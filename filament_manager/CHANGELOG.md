@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.3.0
+
+- Comptabilité : chaque bobine est comptée à son propre prix (impressions, ventes, dons, pertes, valeur du stock).
+  Auparavant, le coût était pris sur la plus ancienne bobine de la même référence. Les chiffres passés sont recalculés.
+  Le paramètre « Regrouper par couleur pour le calcul des coûts » disparaît.
+- Nouvelle bobine : champ « Quantité » pour créer plusieurs bobines identiques en une fois, avec le prix par bobine
+  ou pour le lot (réparti à parts égales, centimes restants aux premières bobines).
+- « Support » devient « Conditionnement » : « Livrée avec sa bobine » ou « Recharge » ; affiché dans la liste des
+  bobines et dans l'export CSV.
+
 ## 0.2.0
 
 - Références : case « Translucide » (pastille quadrillée, « translucide » ajouté au libellé).
