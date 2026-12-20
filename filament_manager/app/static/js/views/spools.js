@@ -1,11 +1,55 @@
-// Liste des bobines : recherche, filtres (matière, couleur, marque, statut, emplacement), terminées masquées.
+// Liste des bobines : recherche, filtres (matière, couleur, marque, statut, emplacement), terminées masquées ;
+// regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, LOCATIONS, locationLabel, STATUS_LABELS } from "../format.js";
+import { cumulText, groupSpools } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
 const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "", include_finished: false };
+
+// Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
+const openGroups = new Map();
+
+/** Groupe repliable ; par défaut, marques repliées et niveaux inférieurs dépliés ; tout déplié si `expandAll`. */
+function group(key, level, expandAll, summaryContent, content) {
+  const defaultOpen = level !== "brand";
+  const details = h("details", { class: `group group-${level}`,
+    open: expandAll || (openGroups.has(key) ? openGroups.get(key) : defaultOpen) },
+  h("summary", {}, summaryContent), content);
+  details.addEventListener("toggle", () => openGroups.set(key, details.open));
+  return details;
+}
+
+const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 bobine" : `${n} bobines` }, String(n));
+
+function referenceBlock(ref) {
+  return h("div", { class: "ref-block" },
+    h("div", { class: "ref-head" },
+      h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, ref.model),
+      h("span", { class: "ref-cumul" }, cumulText(ref.counts)),
+      h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`)),
+    h("ul", { class: "list spool-list" }, ref.spools.map(spoolRow)));
+}
+
+function groupedList(rows, summaries, expandAll) {
+  return groupSpools(rows, summaries).map((b) => {
+    const bk = `b:${b.brand}`;
+    return group(bk, "brand", expandAll,
+      [h("span", { class: "group-title" }, b.brand), countBadge(b.count)],
+      b.materials.map((m) => {
+        const mk = `${bk}|m:${m.material}`;
+        return group(mk, "material", expandAll,
+          [h("span", { class: "group-title" }, m.material), countBadge(m.count)],
+          m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
+            [swatch(c.hex, "", c.translucent),
+              h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
+              countBadge(c.count)],
+            c.references.map(referenceBlock))));
+      }));
+  });
+}
 
 function spoolRow(s) {
   const sub = [STATUS_LABELS[s.status] || s.status, `n° ${s.id}`].join(" · ");
@@ -21,12 +65,12 @@ function spoolRow(s) {
 }
 
 export async function render(root) {
-  const [materials, brands, filaments] = await Promise.all(
-    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments")]);
+  const [materials, brands, filaments, summaries] = await Promise.all(
+    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments"), api.get("api/filaments/summary")]);
   const colors = [...new Set(filaments.map((f) => f.color_name))].sort((a, b) => a.localeCompare(b, "fr"));
   if (filters.color && !colors.includes(filters.color)) filters.color = "";
 
-  const list = h("ul", { class: "list spool-list" });
+  const list = h("div", { class: "spool-groups" });
   const count = h("p", { class: "muted count" });
   let token = 0;
 
@@ -39,7 +83,7 @@ export async function render(root) {
     try {
       rows = await api.get(`api/spools?${p}`);
     } catch (e) {
-      if (t === token) list.replaceChildren(h("li", { class: "error-box" }, e.message));
+      if (t === token) list.replaceChildren(h("p", { class: "error-box" }, e.message));
       return;
     }
     if (t !== token) return;
@@ -48,8 +92,10 @@ export async function render(root) {
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
     count.textContent = rows.length === 1 ? "1 bobine" : `${rows.length} bobines`;
-    list.replaceChildren(...(rows.length ? rows.map(spoolRow)
-      : [h("li", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
+    const expandAll = Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
+      .some((k) => filters[k]);
+    list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
+      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
   }
 
   const bind = (key, el, prop = "value") => {

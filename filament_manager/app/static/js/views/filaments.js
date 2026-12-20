@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
+import { cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -221,8 +222,9 @@ async function renderNew(root, query) {
 
 async function renderFilament(root, id) {
   async function draw() {
-    const [f, settings, nozzles, lists] = await Promise.all([
-      api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists()]);
+    const [f, settings, nozzles, lists, summaries] = await Promise.all([
+      api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists(),
+      api.get("api/filaments/summary")]);
     const ctx = { f, settings, nozzles, lists, reload };
     root.replaceChildren(
       h("div", { class: "spool-head" },
@@ -232,6 +234,7 @@ async function renderFilament(root, id) {
       h("div", { class: "actions wrap top-actions" },
         h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine"),
         h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer")),
+      cumulCard(summaries.find((x) => x.filament_id === f.id)),
       settingsCard(ctx),
       barcodesCard(f),
       editCard(ctx));
@@ -242,6 +245,18 @@ async function renderFilament(root, id) {
     window.scrollTo(0, y);
   }
   await draw();
+}
+
+const CUMUL_ROWS = [["neuve", "Pleines"], ["entamee", "Entamées"], ["terminee", "Vides"],
+  ["vendue", "Vendues"], ["donnee", "Données"], ["jetee", "Jetées"]];
+
+function cumulCard(sum) {
+  const counts = sum?.counts ?? {};
+  return h("section", { class: "card" },
+    h("h2", {}, "Cumul"),
+    h("p", { class: "strong" }, cumulText(counts), " · ", `${grams(sum?.remaining_g ?? 0)} restants`),
+    h("dl", { class: "cumul-grid" }, CUMUL_ROWS.map(([k, label]) => h("div", {},
+      h("dt", {}, label), h("dd", { class: "num" }, String(counts[k] ?? 0))))));
 }
 
 function barcodesCard(f) {

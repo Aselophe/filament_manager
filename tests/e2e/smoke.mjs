@@ -115,6 +115,45 @@ try {
     assert.equal(f.note, "note source");
   });
 
+  step("(d) liste des bobines regroupée : marque avec nombre, dépliable, cumul de la référence", async () => {
+    await open("/bobines");
+    const brandGroup = page.locator("details.group-brand", { has: page.locator("summary", { hasText: "Bambu Lab" }) });
+    await brandGroup.waitFor();
+    assert.equal(await brandGroup.evaluate((d) => d.open), false);
+    assert.match(await brandGroup.locator(":scope > summary").innerText(), /Bambu Lab\s*1/);
+    await brandGroup.locator(":scope > summary").click();
+    const ref = brandGroup.locator(".ref-head", { hasText: "PLA Galaxy" });
+    await ref.waitFor();
+    assert.match(await ref.innerText(), /1 pleine/);
+    assert.match(await ref.innerText(), /750 g restants/);
+    assert.equal(await brandGroup.locator(".spool-row").count(), 1);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-390.png"), fullPage: true });
+    // état conservé pendant la session
+    await open("/references");
+    await open("/bobines");
+    await page.locator("details.group-brand").first().waitFor();
+    assert.equal(await page.locator("details.group-brand").first().evaluate((d) => d.open), true);
+    // recherche active : tout déplié
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
+    await page.locator("details.group-color[open]").first().waitFor();
+  });
+
+  step("(e) fiche référence : bloc Cumul", async () => {
+    await open(`/reference/${galaxy.id}`);
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Cumul" }) });
+    await card.waitFor();
+    assert.match(await card.innerText(), /1 pleine/);
+    assert.match(await card.innerText(), /750 g/);
+  });
+
+  step("(f) PC : liste des bobines", async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open("/bobines");
+    await page.locator("details.group-brand").first().waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-1280.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
   for (const [name, fn] of steps) {
     try {
       await fn();
