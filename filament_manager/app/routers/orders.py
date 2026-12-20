@@ -1,0 +1,104 @@
+"""Commandes (lots) : fournisseur, date, frais ; répartition des frais sur leurs bobines."""
+import sqlite3
+from typing import Optional
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field, field_validator
+
+from ..db import DB
+from ..errors import Invalid, NotFound
+from ..services.ledger import spool_costs
+from ._common import normalize_date, require_row
+
+router = APIRouter()
+
+FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
+ORDER_COLS = ("supplier_id", "order_date", "order_number") + FEE_COLS + ("note",)
+
+
+class OrderBody(BaseModel):
+    supplier_id: Optional[int] = None
+    order_date: str
+    order_number: Optional[str] = None
+    shipping_cents: int = Field(default=0, ge=0)
+    customs_cents: int = Field(default=0, ge=0)
+    taxes_cents: int = Field(default=0, ge=0)
+    other_cents: int = Field(default=0, ge=0)
+    note: Optional[str] = None
+
+    @field_validator("order_date")
+    @classmethod
+    def _date(cls, v: str) -> str:
+        return normalize_date(v)
+
+
+ORDER_SELECT = ("SELECT o.*, su.name AS supplier,"
+                " (SELECT COUNT(*) FROM spools s WHERE s.order_id = o.id) AS spool_count"
+                " FROM orders o LEFT JOIN suppliers su ON su.id = o.supplier_id")
+
+
+def _order_out(row: sqlite3.Row) -> dict:
+    d = dict(row)
+    d["fees_total_cents"] = sum(d[c] for c in FEE_COLS)
+    return d
+
+
+def _get_order(conn, order_id: int) -> dict:
+    row = conn.execute(ORDER_SELECT + " WHERE o.id = ?", (order_id,)).fetchone()
+    if row is None:
+        raise NotFound("Commande introuvable")
+    d = _order_out(row)
+    costs = spool_costs(conn)
+    rows = conn.execute(
+        "SELECT s.id, s.price_cents, b.name AS brand, f.model, m.name AS material, f.color_name"
+        " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
+        " JOIN materials m ON m.id = f.material_id WHERE s.order_id = ? ORDER BY s.id", (order_id,)).fetchall()
+    d["spools"] = [{"id": r["id"], "label": f"{r['brand']} {r['model']} {r['material']} {r['color_name']}",
+                    "price_cents": r["price_cents"], **costs[r["id"]]} for r in rows]
+    return d
+
+
+def _check_supplier(conn, supplier_id: int | None) -> None:
+    if supplier_id is not None and conn.execute(
+            "SELECT 1 FROM suppliers WHERE id = ?", (supplier_id,)).fetchone() is None:
+        raise Invalid("Fournisseur inconnu")
+
+
+@router.get("/orders")
+def list_orders(conn: DB):
+    return [_order_out(r) for r in conn.execute(ORDER_SELECT + " ORDER BY o.order_date DESC, o.id DESC")]
+
+
+@router.post("/orders")
+def create_order(body: OrderBody, conn: DB):
+    _check_supplier(conn, body.supplier_id)
+    cur = conn.execute(f"INSERT INTO orders({', '.join(ORDER_COLS)}) VALUES ({', '.join('?' * len(ORDER_COLS))})",
+                       [getattr(body, c) for c in ORDER_COLS])
+    return _get_order(conn, cur.lastrowid)
+
+
+@router.get("/orders/{order_id}")
+def get_order(order_id: int, conn: DB):
+    return _get_order(conn, order_id)
+
+
+@router.put("/orders/{order_id}")
+def update_order(order_id: int, body: OrderBody, conn: DB):
+    old = require_row(conn, "orders", order_id, "Commande")
+    _check_supplier(conn, body.supplier_id)
+    conn.execute(f"UPDATE orders SET {', '.join(c + ' = ?' for c in ORDER_COLS)} WHERE id = ?",
+                 [getattr(body, c) for c in ORDER_COLS] + [order_id])
+    if body.order_date != old["order_date"]:
+        # correction après coup : seules les bobines encore à l'ancienne date suivent ; une date saisie à la main est conservée
+        conn.execute("UPDATE spools SET purchase_date = ? WHERE order_id = ? AND purchase_date = ?",
+                     (body.order_date, order_id, old["order_date"]))
+    return _get_order(conn, order_id)
+
+
+@router.delete("/orders/{order_id}")
+def delete_order(order_id: int, conn: DB):
+    require_row(conn, "orders", order_id, "Commande")
+    # les bobines restent, détachées ; leur date d'achat est conservée
+    conn.execute("UPDATE spools SET order_id = NULL WHERE order_id = ?", (order_id,))
+    conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+    return {"ok": True}

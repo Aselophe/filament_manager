@@ -1,0 +1,329 @@
+"""Tableau de bord, comptabilité, statistiques et exports CSV.
+
+Tout est recalculé à chaque requête depuis les faits enregistrés. Les montants exacts (Fraction,
+en centimes) sont sommés d'abord ; seul le total affiché est arrondi par `round_cents`.
+
+Périodes : `start` / `end` au format AAAA-MM-JJ, `end` exclu, absents = sans borne. Un mouvement
+appartient à la période selon la partie date de son instant (`ledger.in_period`).
+"""
+import csv
+import io
+import sqlite3
+from datetime import date
+from fractions import Fraction
+from typing import Optional
+
+from fastapi import APIRouter, Query
+from fastapi.responses import Response
+
+from ..costing import round_cents
+from ..db import DB
+from ..errors import Invalid
+from ..services.ledger import (Group, group_movements, group_stock_value, in_period, load_groups,
+                               spool_costs)
+from ..spool_state import consumed_between
+from ._common import normalize_date
+from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
+from .settings import read_settings
+from .spools import LOCATIONS, SPOOL_SELECT, _spool_out
+
+router = APIRouter()
+
+SLOTS = tuple(loc for loc in LOCATIONS if loc != "STOCK")  # AMS1-1 … AMS2-4, EXT
+INACTIVE = ("terminee", "sortie")
+NO_SUPPLIER = "(sans fournisseur)"
+FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
+BREAKDOWN_KEYS = {
+    "brand": lambda r: r["brand"],
+    "material": lambda r: r["material"],
+    "supplier": lambda r: r["supplier"] or NO_SUPPLIER,
+}
+
+
+# ---------- Aides ----------
+
+def _period(start: Optional[str], end: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    out = []
+    for name, value in (("start", start), ("end", end)):
+        if value is None or not value.strip():
+            out.append(None)
+            continue
+        try:
+            out.append(normalize_date(value))
+        except ValueError as exc:
+            raise Invalid(f"Champ « {name} » invalide : {exc}") from None
+    return out[0], out[1]
+
+
+def _label(row: sqlite3.Row) -> str:
+    """Libellé de la référence d'une ligne SPOOL_SELECT (même format que les fiches bobine)."""
+    return f"{row['brand']} {row['model']} {row['material']} {row['color_name']}"
+
+
+def _spool_rows(conn) -> dict[int, sqlite3.Row]:
+    return {r["id"]: r for r in conn.execute(SPOOL_SELECT + " ORDER BY s.id")}
+
+
+def _ledger(conn) -> tuple[dict[tuple, Group], dict[tuple, list]]:
+    """Groupes FIFO (selon le paramètre de regroupement) et leurs mouvements coûtés."""
+    groups = load_groups(conn, read_settings(conn)["group_by_color"])
+    return groups, {key: group_movements(g) for key, g in groups.items()}
+
+
+def _physical_consumed(group: Group, spool: sqlite3.Row, start: Optional[str], end: Optional[str]) -> int:
+    """Grammes physiquement consommés par une bobine du groupe sur [start, end) (relevés de restant)."""
+    events = [(at, g) for _, at, g in group.events[spool["id"]]]
+    return consumed_between(spool["initial_net_g"], events, start, end)
+
+
+def _total_stock_value(groups: dict[tuple, Group], moves: dict[tuple, list]) -> int:
+    return round_cents(sum((group_stock_value(g, moves[k]) for k, g in groups.items()), Fraction(0)))
+
+
+# ---------- Tableau de bord ----------
+
+@router.get("/dashboard")
+def dashboard(conn: DB):
+    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    spools = [_spool_out(conn, r, costs, threshold) for r in _spool_rows(conn).values()]
+    active = [s for s in spools if s["status"] not in INACTIVE]
+    mounted_row = conn.execute(NOZZLE_SELECT + " WHERE n.mounted = 1 ORDER BY n.id").fetchone()
+    mounted = _nozzle_out(mounted_row) if mounted_row else None
+
+    def with_settings(spool: dict) -> dict:
+        settings = None
+        if mounted is not None:
+            settings = next((p for p in _settings_list(conn, spool["filament_id"])
+                             if p["nozzle_id"] == mounted["id"]), None)
+        return {**spool, "settings": settings}
+
+    by_location = {s["location"]: s for s in active}
+    slots = [{"location": loc, "spool": with_settings(by_location[loc]) if loc in by_location else None}
+             for loc in SLOTS]
+    by_material: dict[str, int] = {}
+    for s in active:
+        by_material[s["material"]] = by_material.get(s["material"], 0) + s["remaining_g"]
+    groups, moves = _ledger(conn)
+    return {
+        "slots": slots,
+        "low": [s for s in active if s["low"]],
+        "stock_value_cents": _total_stock_value(groups, moves),
+        "stock_by_material": [{"material": m, "grams": g}
+                              for m, g in sorted(by_material.items(), key=lambda kv: kv[0].casefold())],
+        "mounted_nozzle": mounted,
+    }
+
+
+# ---------- Dépenses ----------
+
+def _spending(conn, year: int) -> dict:
+    months = {f"{year:04d}-{m:02d}": {"month": f"{year:04d}-{m:02d}", "spools_cents": 0,
+                                      **{c: 0 for c in FEE_COLS}} for m in range(1, 13)}
+    prefix = f"{year:04d}-"
+    for r in conn.execute("SELECT purchase_date, price_cents FROM spools WHERE substr(purchase_date, 1, 5) = ?",
+                          (prefix,)):
+        months[r["purchase_date"][:7]]["spools_cents"] += r["price_cents"] or 0
+    for r in conn.execute("SELECT * FROM orders WHERE substr(order_date, 1, 5) = ?", (prefix,)):
+        for c in FEE_COLS:
+            months[r["order_date"][:7]][c] += r[c]
+    rows = list(months.values())
+    amount_cols = ("spools_cents",) + FEE_COLS
+    for row in rows:
+        row["total_cents"] = sum(row[c] for c in amount_cols)
+    totals = {c: sum(row[c] for row in rows) for c in amount_cols + ("total_cents",)}
+    return {"year": year, "months": rows, "totals": totals}
+
+
+YearQuery = Query(default=None, ge=1, le=9999)
+
+
+@router.get("/stats/spending")
+def spending(conn: DB, year: Optional[int] = YearQuery):
+    """Prix des bobines au mois de leur date d'achat ; frais au mois de la date de commande."""
+    return _spending(conn, year or date.today().year)
+
+
+# ---------- Répartition par marque, matière, fournisseur ----------
+
+@router.get("/stats/breakdown")
+def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Optional[str] = None):
+    if by not in BREAKDOWN_KEYS:
+        raise Invalid("Champ « by » invalide : brand, material ou supplier attendu")
+    start, end = _period(start, end)
+    key_of = BREAKDOWN_KEYS[by]
+    rows = _spool_rows(conn)
+    costs = spool_costs(conn)
+    spent: dict[str, int] = {}
+    grams: dict[str, int] = {}
+    cost: dict[str, Fraction] = {}
+    for sid, r in rows.items():
+        if in_period(r["purchase_date"], start, end):
+            k = key_of(r)
+            spent[k] = spent.get(k, 0) + costs[sid]["real_cost_cents"]
+    groups, moves = _ledger(conn)
+    for gkey, group in groups.items():
+        # grammes physiques de la période, par clé
+        phys: dict[str, int] = {}
+        for s in group.spools:
+            k = key_of(rows[s["id"]])
+            g = _physical_consumed(group, s, start, end)
+            phys[k] = phys.get(k, 0) + g
+            grams[k] = grams.get(k, 0) + g
+        conso = [(o, c) for o, c in moves[gkey] if o.kind == "conso" and in_period(o.at, start, end)]
+        group_cost = sum((c for _, c in conso), Fraction(0))
+        if group_cost == 0:
+            continue
+        # coût FIFO du groupe réparti au prorata des grammes physiques consommés par clé
+        total_g = sum(phys.values())
+        if total_g != 0:
+            shares = {k: Fraction(g, total_g) for k, g in phys.items()}
+        else:  # consommations qui s'annulent : parts égales entre les clés concernées
+            keys = sorted({key_of(rows[o.spool_id]) for o, _ in conso})
+            shares = {k: Fraction(1, len(keys)) for k in keys}
+        for k, share in shares.items():
+            cost[k] = cost.get(k, Fraction(0)) + group_cost * share
+    out = []
+    for k in sorted(set(spent) | set(grams) | set(cost), key=str.casefold):
+        row = {"key": k, "spent_cents": spent.get(k, 0), "consumed_g": grams.get(k, 0),
+               "consumed_cost_cents": round_cents(cost.get(k, Fraction(0)))}
+        if row["spent_cents"] or row["consumed_g"] or cost.get(k, 0):
+            out.append(row)
+    return out
+
+
+# ---------- Synthèse et sorties ----------
+
+@router.get("/stats/summary")
+def summary(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    start, end = _period(start, end)
+    rows = _spool_rows(conn)
+    costs = spool_costs(conn)
+    groups, moves = _ledger(conn)
+    consumed_g = 0
+    by_kind = {k: Fraction(0) for k in ("conso", "vendue", "donnee", "jetee")}
+    sales = 0
+    for ms in moves.values():
+        for o, c in ms:
+            if not in_period(o.at, start, end):
+                continue
+            by_kind[o.kind] += c
+            if o.kind == "conso":
+                consumed_g += o.grams
+            elif o.kind == "vendue":
+                sales += rows[o.spool_id]["sale_price_cents"] or 0
+    sold_cost = round_cents(by_kind["vendue"])
+    return {
+        "consumed_g": consumed_g,
+        "consumed_cost_cents": round_cents(by_kind["conso"]),
+        "stock_value_cents": _total_stock_value(groups, moves),
+        "spent_cents": sum(costs[sid]["real_cost_cents"] for sid, r in rows.items()
+                           if in_period(r["purchase_date"], start, end)),
+        "sales_cents": sales,
+        "sold_cost_cents": sold_cost,
+        "sales_result_cents": sales - sold_cost,
+        "given_cost_cents": round_cents(by_kind["donnee"]),
+        "discarded_cost_cents": round_cents(by_kind["jetee"]),
+    }
+
+
+@router.get("/stats/exits")
+def exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    start, end = _period(start, end)
+    rows = _spool_rows(conn)
+    _, moves = _ledger(conn)
+    out = []
+    for ms in moves.values():
+        for o, c in ms:
+            if o.kind == "conso" or not in_period(o.at, start, end):
+                continue
+            r = rows[o.spool_id]
+            exit_cost = round_cents(c)
+            sale = r["sale_price_cents"] if o.kind == "vendue" else None
+            out.append({"spool_id": o.spool_id, "label": _label(r), "type": o.kind, "at": o.at,
+                        "grams": o.grams, "exit_cost_cents": exit_cost, "sale_price_cents": sale,
+                        "result_cents": None if sale is None else sale - exit_cost})
+    out.sort(key=lambda x: (x["at"], x["spool_id"]))
+    return out
+
+
+# ---------- Classements ----------
+
+@router.get("/stats/top")
+def top(conn: DB, start: Optional[str] = None, end: Optional[str] = None,
+        limit: int = Query(default=10, ge=1)):
+    start, end = _period(start, end)
+    rows = _spool_rows(conn)
+    groups, _ = _ledger(conn)
+    spools, filaments = [], {}
+    for group in groups.values():
+        for s in group.spools:
+            g = _physical_consumed(group, s, start, end)
+            r = rows[s["id"]]
+            spools.append({"spool_id": s["id"], "label": _label(r), "consumed_g": g})
+            f = filaments.setdefault(r["filament_id"], {"filament_id": r["filament_id"], "label": _label(r),
+                                                        "consumed_g": 0})
+            f["consumed_g"] += g
+
+    def ranked(items: list[dict], id_key: str) -> list[dict]:
+        kept = [x for x in items if x["consumed_g"] > 0]
+        return sorted(kept, key=lambda x: (-x["consumed_g"], x[id_key]))[:limit]
+
+    return {"filaments": ranked(list(filaments.values()), "filament_id"), "spools": ranked(spools, "spool_id")}
+
+
+# ---------- Exports CSV ----------
+
+STATUS_FR = {"neuve": "neuve", "entamee": "entamée", "terminee": "terminée", "sortie": "sortie"}
+EXIT_FR = {"vendue": "vendue", "donnee": "donnée", "jetee": "jetée"}
+LOCATION_FR = {"EXT": "Externe", "STOCK": "Stock"}
+
+
+def _chf(cents: Optional[int]) -> str:
+    """Montant en CHF, point décimal, 2 décimales (1234.50) ; vide si inconnu."""
+    if cents is None:
+        return ""
+    sign = "-" if cents < 0 else ""
+    return f"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}"
+
+
+def _csv_response(rows: list[list], filename: str) -> Response:
+    buf = io.StringIO()
+    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows(rows)
+    return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+SPOOLS_CSV_HEADER = [
+    "Référence", "N° bobine", "Marque", "Matière", "Couleur", "Fournisseur", "Date d'achat",
+    "Prix (CHF)", "Quote-part des frais (CHF)", "Coût réel (CHF)", "Coût au kg (CHF)",
+    "Poids initial (g)", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
+    "Prix de vente (CHF)", "Note"]
+
+
+@router.get("/export/spools.csv")
+def export_spools(conn: DB):
+    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    out = [SPOOLS_CSV_HEADER]
+    for r in _spool_rows(conn).values():
+        s = _spool_out(conn, r, costs, threshold)
+        out.append([
+            s["label"], s["id"], s["brand"], s["material"], r["color_name"], s["supplier"] or "",
+            s["purchase_date"], _chf(s["price_cents"]), _chf(s["fee_share_cents"]), _chf(s["real_cost_cents"]),
+            _chf(s["cost_per_kg_cents"]), s["initial_net_g"], s["remaining_g"], STATUS_FR[s["status"]],
+            LOCATION_FR.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
+            _chf(s["sale_price_cents"]), s["note"] or ""])
+    return _csv_response(out, "bobines.csv")
+
+
+SPENDING_CSV_HEADER = ["Mois", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
+                       "Total (CHF)"]
+SPENDING_AMOUNTS = ("spools_cents",) + FEE_COLS + ("total_cents",)
+
+
+@router.get("/export/spending.csv")
+def export_spending(conn: DB, year: Optional[int] = YearQuery):
+    d = _spending(conn, year or date.today().year)
+    out = [SPENDING_CSV_HEADER]
+    out += [[m["month"]] + [_chf(m[c]) for c in SPENDING_AMOUNTS] for m in d["months"]]
+    out.append(["Total"] + [_chf(d["totals"][c]) for c in SPENDING_AMOUNTS])
+    return _csv_response(out, f"depenses-{d['year']}.csv")

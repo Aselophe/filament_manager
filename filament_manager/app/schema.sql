@@ -1,0 +1,84 @@
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE materials (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE nozzle_types (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE brands (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, default_tare_g INTEGER NULL);
+CREATE TABLE suppliers (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+
+CREATE TABLE nozzles (
+  id INTEGER PRIMARY KEY,
+  brand TEXT NOT NULL,
+  type_id INTEGER NOT NULL REFERENCES nozzle_types(id),
+  diameter_mm REAL NOT NULL,
+  mounted INTEGER NOT NULL DEFAULT 0,
+  note TEXT);
+
+CREATE TABLE filaments (
+  id INTEGER PRIMARY KEY,
+  brand_id INTEGER NOT NULL REFERENCES brands(id),
+  model TEXT NOT NULL,
+  material_id INTEGER NOT NULL REFERENCES materials(id),
+  color_name TEXT NOT NULL,
+  color_hex TEXT NOT NULL DEFAULT '#888888',
+  diameter_mm REAL NOT NULL DEFAULT 1.75,
+  nominal_net_g INTEGER NOT NULL DEFAULT 1000,
+  note TEXT);
+
+CREATE TABLE barcodes (
+  code TEXT PRIMARY KEY,
+  filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE);
+
+CREATE TABLE print_settings (
+  filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE,
+  nozzle_id INTEGER NOT NULL REFERENCES nozzles(id) ON DELETE CASCADE,
+  nozzle_temp_c INTEGER NULL,
+  bed_temp_c INTEGER NULL,
+  chamber_temp_c INTEGER NULL,
+  speed_mm_s INTEGER NULL,
+  k_factor REAL NULL,
+  note TEXT,
+  PRIMARY KEY (filament_id, nozzle_id));
+
+CREATE TABLE orders (
+  id INTEGER PRIMARY KEY,
+  supplier_id INTEGER NULL REFERENCES suppliers(id),
+  order_date TEXT NOT NULL,
+  order_number TEXT,
+  shipping_cents INTEGER NOT NULL DEFAULT 0,
+  customs_cents INTEGER NOT NULL DEFAULT 0,
+  taxes_cents INTEGER NOT NULL DEFAULT 0,
+  other_cents INTEGER NOT NULL DEFAULT 0,
+  note TEXT);
+
+CREATE TABLE spools (
+  id INTEGER PRIMARY KEY,
+  filament_id INTEGER NOT NULL REFERENCES filaments(id),
+  order_id INTEGER NULL REFERENCES orders(id) ON DELETE SET NULL,
+  purchase_date TEXT NOT NULL,
+  price_cents INTEGER NULL,
+  initial_net_g INTEGER NOT NULL,
+  support TEXT NULL CHECK (support IN ('marque','personnel')),
+  tare_g INTEGER NULL,
+  location TEXT NOT NULL DEFAULT 'STOCK',
+  note TEXT,
+  created_at TEXT NOT NULL,
+  exit_type TEXT NULL CHECK (exit_type IN ('vendue','donnee','jetee')),
+  exit_at TEXT NULL,
+  sale_price_cents INTEGER NULL);
+CREATE UNIQUE INDEX spools_one_per_location ON spools(location) WHERE location <> 'STOCK';
+
+CREATE TABLE remaining_events (
+  id INTEGER PRIMARY KEY,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  remaining_g INTEGER NOT NULL);
+
+CREATE TABLE photos (
+  id INTEGER PRIMARY KEY,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  created_at TEXT NOT NULL);
+
+INSERT INTO settings(key, value) VALUES ('low_threshold_g', '100'), ('group_by_color', '1');
+INSERT INTO materials(name) VALUES ('PLA'),('PETG'),('ABS'),('ASA'),('TPU'),('PA'),('PC'),('PVA'),('HIPS'),('Autre');
+INSERT INTO nozzle_types(name) VALUES ('Laiton'),('Acier trempé'),('Haut débit');
