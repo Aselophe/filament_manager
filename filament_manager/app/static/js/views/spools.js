@@ -10,7 +10,7 @@ const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", l
 function spoolRow(s) {
   const sub = [STATUS_LABELS[s.status] || s.status, `n° ${s.id}`].join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
-    swatch(s.color_hex),
+    swatch(s.color_hex, "", s.translucent),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, s.label),
       h("span", { class: "row-sub" }, sub),

@@ -153,9 +153,16 @@ export function select(options, value, attrs = {}) {
   return el;
 }
 
-/** Pastille de couleur. */
-export function swatch(hex, size = "") {
-  return h("span", { class: `swatch ${size}`, style: { background: hex || "#888888" }, "aria-hidden": "true" });
+const CHECKER = "repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 0 / 8px 8px";
+
+/** Pastille de couleur ; translucide : couleur à 50 % sur fond quadrillé. */
+export function swatch(hex, size = "", translucent = false) {
+  const color = /^#[0-9a-fA-F]{6}$/.test(hex || "") ? hex : "#888888";
+  if (!translucent) {
+    return h("span", { class: `swatch ${size}`, style: { background: color }, "aria-hidden": "true" });
+  }
+  return h("span", { class: `swatch translucent ${size}`, role: "img", title: "translucide", "aria-label": "translucide",
+    style: { background: `linear-gradient(${color}80, ${color}80), ${CHECKER}` } });
 }
 
 /** Barre de restant. */

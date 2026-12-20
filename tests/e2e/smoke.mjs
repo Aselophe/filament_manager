@@ -1,0 +1,137 @@
+// Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
+// Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures)
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PORT = 8765 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
+  .find((p) => existsSync(p));
+const SHOTS = process.env.SHOTS;
+
+const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
+const server = spawn(join(ROOT, ".venv", "bin", "python"),
+  ["-m", "uvicorn", "app.main:app", "--port", String(PORT), "--log-level", "warning"],
+  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: dataDir }, stdio: "inherit" });
+
+async function api(method, path, body) {
+  const r = await fetch(`${BASE}/${path}`, { method, headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`${method} ${path} : ${r.status} ${JSON.stringify(data)}`);
+  return data;
+}
+
+async function waitServer() {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(`${BASE}/api/health`)).ok) return; } catch { /* pas encore prêt */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("serveur injoignable");
+}
+
+const steps = [];
+const step = (name, fn) => steps.push([name, fn]);
+
+let browser;
+let failed = 0;
+try {
+  await waitServer();
+  // Données de départ
+  const brand = await api("POST", "api/brands", { name: "Bambu Lab" });
+  const pla = (await api("GET", "api/materials")).find((m) => m.name === "PLA");
+  const types = await api("GET", "api/nozzle-types");
+  const nozzle = await api("POST", "api/nozzles", { brand: "Bambu", type_id: types[0].id, diameter_mm: 0.4 });
+  await api("POST", `api/nozzles/${nozzle.id}/mount`);
+  const galaxy = await api("POST", "api/filaments", { brand_id: brand.id, model: "PLA Galaxy", material_id: pla.id,
+    color_name: "Vert", color_hex: "#388E3C", nominal_net_g: 750, note: "note source", barcodes: ["6975337031234"] });
+  await api("PUT", `api/filaments/${galaxy.id}/settings/${nozzle.id}`, { nozzle_temp_c: 227, bed_temp_c: 60 });
+  await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
+
+  browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  const open = async (hash) => { await page.goto(`${BASE}/#${hash}`); await page.waitForSelector(".view"); };
+
+  step("(a) palette : Rouge remplit le nom ; translucide affiché sur la fiche", async () => {
+    await open("/reference/nouvelle");
+    await page.getByLabel("Marque").selectOption({ label: "Bambu Lab" });
+    await page.getByLabel("Modèle").fill("PLA Basic");
+    await page.getByLabel("Matière").selectOption({ label: "PLA" });
+    await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Rouge", exact: true }).click();
+    assert.equal(await page.getByLabel("Nom de la couleur").inputValue(), "Rouge");
+    assert.equal((await page.getByLabel("Code couleur").inputValue()).toLowerCase(), "#d32f2f");
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-formulaire-390.png"), fullPage: true });
+    await page.getByLabel("Translucide", { exact: true }).check();
+    if (SHOTS) await page.locator(".color-picker").screenshot({ path: join(SHOTS, "reference-pastilles-390.png") });
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.waitForSelector(".spool-head h1");
+    assert.match(await page.locator(".spool-head h1").innerText(), /translucide$/);
+    assert.equal(await page.locator('.spool-head [aria-label*="translucide"]').count(), 1);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-fiche-390.png") });
+  });
+
+  step("(b) « Déjà utilisées » contient Rouge", async () => {
+    await open("/reference/nouvelle");
+    const used = page.getByRole("group", { name: "Déjà utilisées" });
+    await used.getByRole("button", { name: /^Rouge/ }).first().waitFor();
+    await used.getByRole("button", { name: "Rouge translucide", exact: true }).click();
+    assert.equal(await page.getByLabel("Nom de la couleur").inputValue(), "Rouge");
+    assert.equal(await page.getByLabel("Translucide", { exact: true }).isChecked(), true);
+  });
+
+  step("(c) dupliquer : même modèle, sans code-barres, mêmes réglages", async () => {
+    await open(`/reference/${galaxy.id}`);
+    await page.getByRole("link", { name: "Dupliquer" }).click();
+    await page.waitForSelector("h1:has-text('copie de')");
+    assert.equal(await page.getByLabel("Modèle").inputValue(), "PLA Galaxy");
+    assert.equal(await page.getByLabel("Nom de la couleur").inputValue(), "");
+    assert.equal(await page.locator(".codes .code").count(), 0);
+    await page.getByLabel("Nom de la couleur").fill("Bleu");
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.waitForFunction((src) => /^#\/reference\/\d+$/.test(location.hash) && location.hash !== `#/reference/${src}`,
+      galaxy.id);
+    await page.waitForSelector(".spool-head h1");
+    assert.match(await page.locator(".spool-head h1").innerText(), /PLA Galaxy PLA Bleu/);
+    const text = await page.locator(".view").innerText();
+    assert.match(text, /Aucun code-barres/);
+    assert.match(text, /227/);
+    const id = Number(page.url().split("/").pop());
+    const settings = await api("GET", `api/filaments/${id}/settings`);
+    assert.equal(settings.length, 1);
+    assert.equal(settings[0].nozzle_temp_c, 227);
+    assert.equal(settings[0].bed_temp_c, 60);
+    const f = await api("GET", `api/filaments/${id}`);
+    assert.deepEqual(f.barcodes, []);
+    assert.equal(f.nominal_net_g, 750);
+    assert.equal(f.note, "note source");
+  });
+
+  for (const [name, fn] of steps) {
+    try {
+      await fn();
+      console.log(`ok   ${name}`);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL ${name}\n     ${String(e.message).split("\n").slice(0, 6).join("\n     ")}`);
+    }
+  }
+  if (pageErrors.length) {
+    failed++;
+    console.log(`FAIL erreurs JavaScript : ${pageErrors.join(" | ")}`);
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+  rmSync(dataDir, { recursive: true, force: true });
+}
+console.log(failed ? `${failed} échec(s)` : `${steps.length} parcours OK`);
+process.exit(failed ? 1 : 0);

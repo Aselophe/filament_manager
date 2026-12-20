@@ -15,7 +15,7 @@ function slotCard(slot, nozzle) {
   else settings = h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée");
   return h("a", { class: `slot${s.low ? " is-low" : ""}`, href: `#/bobine/${s.id}` },
     title,
-    h("div", { class: "slot-main" }, swatch(s.color_hex, "lg"), h("div", { class: "slot-label" }, s.label)),
+    h("div", { class: "slot-main" }, swatch(s.color_hex, "lg", s.translucent), h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" }, bar(s.percent, s.low),
       h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
     settings);
@@ -40,7 +40,7 @@ export async function render(root) {
       d.low.length
         ? h("ul", { class: "list" }, d.low.map((s) => h("li", {},
           h("a", { class: "row", href: `#/bobine/${s.id}` },
-            swatch(s.color_hex),
+            swatch(s.color_hex, "", s.translucent),
             h("span", { class: "row-main" }, h("span", { class: "row-title" }, s.label),
               h("span", { class: "row-sub" }, locationLabel(s.location))),
             h("span", { class: "num strong low-text" }, grams(s.remaining_g))))))

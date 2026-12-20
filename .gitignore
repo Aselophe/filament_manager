@@ -6,3 +6,4 @@ venv/
 *.sqlite3
 .vscode/
 .superpowers/
+node_modules/

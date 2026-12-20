@@ -243,7 +243,7 @@ async function linkToFilament(code) {
       const rows = filaments.filter((f) => !needle || f.label.toLowerCase().includes(needle));
       list.replaceChildren(...(rows.length
         ? rows.map((f) => h("li", {}, h("button", { type: "button", class: "row picker-row", onclick: () => pick(f) },
-          swatch(f.color_hex), h("span", { class: "row-title" }, f.label))))
+          swatch(f.color_hex, "", f.translucent), h("span", { class: "row-title" }, f.label))))
         : [h("li", { class: "muted empty-list" }, filaments.length ? "Aucune référence ne correspond."
           : "Aucune référence pour l'instant.")]));
     }

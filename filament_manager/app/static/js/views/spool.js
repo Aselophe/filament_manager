@@ -165,7 +165,7 @@ async function renderSpool(root, id) {
 
 function header(s) {
   return h("div", { class: "spool-head" },
-    swatch(s.color_hex, "xl"),
+    swatch(s.color_hex, "xl", s.translucent),
     h("div", {},
       h("h1", {}, s.label),
       h("p", { class: "muted" },

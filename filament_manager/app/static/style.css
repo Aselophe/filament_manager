@@ -196,6 +196,16 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 }
 .swatch.lg { width: 40px; height: 40px; }
 .swatch.xl { width: 56px; height: 56px; }
+.swatch.sm { width: 30px; height: 30px; }
+
+.color-picker { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.color-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+.color-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-height: 44px; padding: 0;
+  border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer;
+}
+.color-chip:hover, .color-chip:focus-visible { border-color: currentColor; }
 
 .bar {
   display: inline-block; flex: 1; min-width: 60px;

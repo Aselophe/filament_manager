@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
+import { PALETTE } from "../palette.js";
 import { parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
@@ -58,7 +59,7 @@ function filamentRow(f) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
     f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row", href: `#/reference/${f.id}` },
-    swatch(f.color_hex),
+    swatch(f.color_hex, "", f.translucent),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, f.label),
       h("span", { class: "row-sub" }, sub))));
@@ -69,17 +70,39 @@ function filamentRow(f) {
 const DIAMETERS = [1.75, 2.85];
 
 async function loadLists() {
-  const [brands, materials] = await Promise.all([api.get("api/brands"), api.get("api/materials")]);
-  return { brands, materials };
+  const [brands, materials, colors] = await Promise.all([
+    api.get("api/brands"), api.get("api/materials"), api.get("api/colors")]);
+  return { brands, materials, colors };
+}
+
+/** Rangée de pastilles-boutons ; `onPick(couleur)` au clic. */
+function colorChips(label, colors, onPick) {
+  return h("div", { class: "color-chips-block" },
+    h("span", { class: "hint" }, label),
+    h("div", { class: "color-chips", role: "group", "aria-label": label },
+      colors.map((c) => {
+        const name = c.translucent ? `${c.name} translucide` : c.name;
+        return h("button", { type: "button", class: "color-chip", title: name, "aria-label": name,
+          onclick: () => onPick(c) }, swatch(c.hex, "sm", c.translucent));
+      })));
 }
 
 /** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
-function filamentForm(f, { brands, materials }, prefill = {}) {
+function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
   const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
   const colorNameIn = h("input", { type: "text", value: f?.color_name ?? "", placeholder: "Rouge", autocomplete: "off" });
   const colorIn = h("input", { type: "color", class: "color-input", value: f?.color_hex ?? "#888888" });
+  const translucentIn = h("input", { type: "checkbox", checked: Boolean(f?.translucent) });
+  const pick = (c, withTranslucent) => {
+    colorNameIn.value = c.name;
+    colorIn.value = c.hex.toLowerCase();
+    if (withTranslucent) translucentIn.checked = Boolean(c.translucent);
+  };
+  const chips = h("div", { class: "span-2 color-picker" },
+    colors.length ? colorChips("Déjà utilisées", colors, (c) => pick(c, true)) : null,
+    colorChips("Palette", PALETTE, (c) => pick(c, false)));
   const diameters = DIAMETERS.includes(f?.diameter_mm ?? 1.75) ? DIAMETERS : [...DIAMETERS, f.diameter_mm];
   const diamSel = select(diameters.map((d) => [d, `${d} mm`]), f?.diameter_mm ?? 1.75);
   const nominalIn = numberInput(String(f?.nominal_net_g ?? 1000), "1000");
@@ -114,7 +137,9 @@ function filamentForm(f, { brands, materials }, prefill = {}) {
     field("Matière", materialSel),
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
+    chips,
     field("Code couleur", colorIn, "Couleur de la pastille"),
+    h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")),
     field("Poids net nominal (g)", nominalIn, "Poids de filament d'une bobine neuve"),
     h("div", { class: "span-2" },
       h("div", { class: "field" },
@@ -142,6 +167,7 @@ function filamentForm(f, { brands, materials }, prefill = {}) {
       material_id: Number(materialSel.value),
       color_name: colorName,
       color_hex: colorIn.value,
+      translucent: translucentIn.checked,
       diameter_mm: Number(diamSel.value),
       nominal_net_g: nominal,
       note: noteIn.value.trim() || null,
@@ -153,12 +179,22 @@ function filamentForm(f, { brands, materials }, prefill = {}) {
 
 // ---------- Création ----------
 
+const SETTING_KEYS = ["nozzle_temp_c", "bed_temp_c", "chamber_temp_c", "speed_mm_s", "k_factor", "note"];
+
 async function renderNew(root, query) {
-  const lists = await loadLists();
-  const form = filamentForm(null, lists, { barcode: query.barcode });
+  const fromId = query.from ? Number(query.from) : null;
+  const [lists, source, sourceSettings] = await Promise.all([loadLists(),
+    fromId ? api.get(`api/filaments/${fromId}`) : null,
+    fromId ? api.get(`api/filaments/${fromId}/settings`) : []]);
+  // Copie : mêmes marque, modèle, matière, diamètre, poids nominal et note ; couleur et codes-barres à saisir.
+  const base = source && { brand_id: source.brand_id, model: source.model, material_id: source.material_id,
+    diameter_mm: source.diameter_mm, nominal_net_g: source.nominal_net_g, note: source.note,
+    color_name: "", color_hex: "#888888", translucent: false, barcodes: [] };
+  const form = filamentForm(base, lists, { barcode: query.barcode });
   const save = h("button", { type: "submit", class: "btn primary" }, "Créer la référence");
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Nouvelle référence")),
+    h("div", { class: "page-head" },
+      h("h1", {}, source ? `Nouvelle référence (copie de ${source.label})` : "Nouvelle référence")),
     h("form", {
       class: "card",
       onsubmit: (e) => {
@@ -167,6 +203,10 @@ async function renderNew(root, query) {
           save.disabled = true;
           try {
             const created = await api.post("api/filaments", form.read());
+            for (const st of sourceSettings) {
+              await api.put(`api/filaments/${created.id}/settings/${st.nozzle_id}`,
+                Object.fromEntries(SETTING_KEYS.map((k) => [k, st[k]])));
+            }
             toast("Référence créée", "ok");
             go(`#/reference/${created.id}`);
           } finally {
@@ -174,7 +214,7 @@ async function renderNew(root, query) {
           }
         });
       },
-    }, form.el, h("div", { class: "actions" }, h("a", { class: "btn", href: "#/references" }, "Annuler"), save)));
+    }, form.el, h("div", { class: "actions" }, h("a", { class: "btn", href: source ? `#/reference/${source.id}` : "#/references" }, "Annuler"), save)));
 }
 
 // ---------- Fiche ----------
@@ -186,11 +226,12 @@ async function renderFilament(root, id) {
     const ctx = { f, settings, nozzles, lists, reload };
     root.replaceChildren(
       h("div", { class: "spool-head" },
-        swatch(f.color_hex, "xl"),
+        swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
           h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`))),
       h("div", { class: "actions wrap top-actions" },
-        h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine")),
+        h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine"),
+        h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer")),
       settingsCard(ctx),
       barcodesCard(f),
       editCard(ctx));
