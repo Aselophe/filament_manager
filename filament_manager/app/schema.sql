@@ -20,6 +20,7 @@ CREATE TABLE filaments (
   material_id INTEGER NOT NULL REFERENCES materials(id),
   color_name TEXT NOT NULL,
   color_hex TEXT NOT NULL DEFAULT '#888888',
+  translucent INTEGER NOT NULL DEFAULT 0 CHECK (translucent IN (0,1)),
   diameter_mm REAL NOT NULL DEFAULT 1.75,
   nominal_net_g INTEGER NOT NULL DEFAULT 1000,
   note TEXT);

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
-from ._common import refuse_if_used, require_row
+from ._common import refuse_if_used, require_row, spool_state
 
 router = APIRouter()
 
@@ -160,6 +160,7 @@ class FilamentBody(BaseModel):
     material_id: int
     color_name: str
     color_hex: str = Field(default="#888888", pattern=HEX_PATTERN)
+    translucent: bool = False
     diameter_mm: float = Field(default=1.75, gt=0)
     nominal_net_g: int = Field(default=1000, gt=0)
     note: Optional[str] = None
@@ -190,10 +191,15 @@ FILAMENT_SELECT = (
     " JOIN brands b ON b.id = f.brand_id JOIN materials m ON m.id = f.material_id")
 
 
+def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
+    return f"{brand} {model} {material} {color_name}" + (" translucide" if translucent else "")
+
+
 def _filament_out(conn, row: sqlite3.Row) -> dict:
     d = dict(row)
     brand, material = d.pop("brand_name"), d.pop("material_name")
-    d["label"] = f"{brand} {d['model']} {material} {d['color_name']}"
+    d["translucent"] = bool(d["translucent"])
+    d["label"] = filament_label(brand, d["model"], material, d["color_name"], d["translucent"])
     d["barcodes"] = [r["code"] for r in conn.execute(
         "SELECT code FROM barcodes WHERE filament_id = ? ORDER BY code", (d["id"],))]
     return d
@@ -240,12 +246,49 @@ def list_filaments(conn: DB, q: str = ""):
 def create_filament(body: FilamentBody, conn: DB):
     _check_filament_refs(conn, body)
     cur = conn.execute(
-        "INSERT INTO filaments(brand_id, model, material_id, color_name, color_hex, diameter_mm, nominal_net_g, note)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex,
+        "INSERT INTO filaments(brand_id, model, material_id, color_name, color_hex, translucent,"
+        " diameter_mm, nominal_net_g, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex, int(body.translucent),
          body.diameter_mm, body.nominal_net_g, body.note))
     _save_barcodes(conn, cur.lastrowid, body.barcodes)
     return _get_filament(conn, cur.lastrowid)
+
+
+SUMMARY_COUNTS = ("neuve", "entamee", "terminee", "vendue", "donnee", "jetee")
+
+
+@router.get("/filaments/summary")
+def filaments_summary(conn: DB):
+    """Cumul par référence (tous statuts) : nombre de bobines par état et poids restant."""
+    out: dict[int, dict] = {}
+    for r in conn.execute(FILAMENT_SELECT + " ORDER BY f.id").fetchall():
+        out[r["id"]] = {
+            "filament_id": r["id"],
+            "label": filament_label(r["brand_name"], r["model"], r["material_name"], r["color_name"], r["translucent"]),
+            "brand_id": r["brand_id"], "brand": r["brand_name"],
+            "material_id": r["material_id"], "material": r["material_name"],
+            "color_name": r["color_name"], "color_hex": r["color_hex"], "translucent": bool(r["translucent"]),
+            "model": r["model"], "counts": dict.fromkeys(SUMMARY_COUNTS, 0), "remaining_g": 0}
+    for s in conn.execute("SELECT * FROM spools").fetchall():
+        st = spool_state(conn, s)  # même calcul d'état que GET /api/spools
+        entry = out[s["filament_id"]]
+        key = s["exit_type"] if st.status == "sortie" else st.status
+        entry["counts"][key] += 1
+        if st.status in ("neuve", "entamee"):
+            entry["remaining_g"] += st.remaining_g
+    return list(out.values())
+
+
+@router.get("/colors")
+def list_colors(conn: DB):
+    """Couleurs déjà utilisées, distinctes par (nom sans casse ni espaces, translucide) ;
+    nom et teinte de la référence la plus récente."""
+    seen: dict[tuple, dict] = {}
+    for r in conn.execute("SELECT color_name, color_hex, translucent FROM filaments ORDER BY id DESC"):
+        key = (r["color_name"].casefold().strip(), bool(r["translucent"]))
+        seen.setdefault(key, {"name": r["color_name"].strip(), "hex": r["color_hex"],
+                              "translucent": bool(r["translucent"])})
+    return sorted(seen.values(), key=lambda c: (c["name"].casefold(), c["translucent"]))
 
 
 @router.get("/filaments/{filament_id}")
@@ -259,8 +302,8 @@ def update_filament(filament_id: int, body: FilamentBody, conn: DB):
     _check_filament_refs(conn, body)
     conn.execute(
         "UPDATE filaments SET brand_id = ?, model = ?, material_id = ?, color_name = ?, color_hex = ?,"
-        " diameter_mm = ?, nominal_net_g = ?, note = ? WHERE id = ?",
-        (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex,
+        " translucent = ?, diameter_mm = ?, nominal_net_g = ?, note = ? WHERE id = ?",
+        (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex, int(body.translucent),
          body.diameter_mm, body.nominal_net_g, body.note, filament_id))
     _save_barcodes(conn, filament_id, body.barcodes)
     return _get_filament(conn, filament_id)

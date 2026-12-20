@@ -10,9 +10,9 @@ from ..costing import round_cents
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
-from ..spool_state import compute_state
 from .photos import delete_spool_photo_files, photo_filenames
-from ._common import normalize_at, normalize_date, now_at, require_row
+from .catalog import filament_label
+from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 from .settings import read_settings
 
 router = APIRouter()
@@ -119,7 +119,7 @@ class EventBody(BaseModel):
 # ---------- Lecture ----------
 
 SPOOL_SELECT = (
-    "SELECT s.*, b.name AS brand, m.name AS material, f.model, f.color_name, f.color_hex,"
+    "SELECT s.*, b.name AS brand, m.name AS material, f.model, f.color_name, f.color_hex, f.translucent,"
     " b.default_tare_g, su.name AS supplier"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
@@ -133,14 +133,15 @@ def _events(conn, spool_id: int) -> list[sqlite3.Row]:
 
 
 def _state(conn, spool: sqlite3.Row):
-    evs = [(e["at"], e["remaining_g"]) for e in _events(conn, spool["id"])]
-    return compute_state(spool["initial_net_g"], evs, spool["exit_at"])
+    return spool_state(conn, spool)
 
 
 def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -> dict:
     d = dict(row)
     model, color_name, default_tare = d.pop("model"), d.pop("color_name"), d.pop("default_tare_g")
-    d["label"] = f"{d['brand']} {model} {d['material']} {color_name}"
+    d["label"] = filament_label(d["brand"], model, d["material"], color_name, d["translucent"])
+    d["translucent"] = bool(d["translucent"])
+    d["model"], d["color_name"] = model, color_name
     st = _state(conn, row)
     d.update(remaining_g=st.remaining_g, percent=st.percent, status=st.status,
              opened_at=st.opened_at, finished_at=st.finished_at)

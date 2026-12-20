@@ -87,7 +87,7 @@ def group_key(filament_row, by_color: bool) -> tuple:
         filament_row["diameter_mm"],
     )
     if by_color:
-        key += ((filament_row["color_name"] or "").casefold().strip(),)
+        key += ((filament_row["color_name"] or "").casefold().strip(), bool(filament_row["translucent"]))
     return key
 
 

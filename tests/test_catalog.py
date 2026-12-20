@@ -1,0 +1,63 @@
+from conftest import make_filament
+
+
+def test_filament_translucent_roundtrip(client):
+    f = make_filament(client, translucent=True)
+    assert f["translucent"] is True
+    got = client.get(f"/api/filaments/{f['id']}").json()
+    assert got["translucent"] is True
+    assert got["label"].endswith("translucide")
+    body = {k: got[k] for k in ("brand_id", "model", "material_id", "color_name", "color_hex",
+                                "diameter_mm", "nominal_net_g", "note", "barcodes")}
+    r = client.put(f"/api/filaments/{f['id']}", json=body)
+    assert r.status_code == 200
+    assert r.json()["translucent"] is False
+    assert not r.json()["label"].endswith("translucide")
+
+
+def test_colors_distinct_casefold(client):
+    make_filament(client, "Rouge", "#D32F2F")
+    make_filament(client, "rouge ", "#C62828", model="PLA Matte")
+    make_filament(client, "Rouge", "#E53935", model="PLA Silk", translucent=True)
+    colors = client.get("/api/colors").json()
+    assert len(colors) == 2
+    assert {"name": "rouge", "hex": "#C62828", "translucent": False} in colors
+    assert {"name": "Rouge", "hex": "#E53935", "translucent": True} in colors
+
+
+def _spool(client, filament_id, **extra):
+    r = client.post("/api/spools", json={"filament_id": filament_id, "purchase_date": "2026-01-01",
+                                         "initial_net_g": 1000, **extra})
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def test_filament_summary_counts(client):
+    f = make_filament(client)
+    other = make_filament(client, "Noir", "#000000")
+    _spool(client, f["id"])  # neuve
+    s = _spool(client, f["id"])
+    client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 400})
+    s = _spool(client, f["id"])
+    client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 0})
+    for kind in ("vendue", "donnee", "jetee"):
+        s = _spool(client, f["id"])
+        r = client.post(f"/api/spools/{s}/exit", json={"type": kind, "sale_price_cents": 500 if kind == "vendue" else None})
+        assert r.status_code == 200, r.text
+    summary = {x["filament_id"]: x for x in client.get("/api/filaments/summary").json()}
+    a = summary[f["id"]]
+    assert a["counts"] == {"neuve": 1, "entamee": 1, "terminee": 1, "vendue": 1, "donnee": 1, "jetee": 1}
+    assert a["remaining_g"] == 1400
+    assert a["brand"] == "Bambu Lab" and a["material"] == "PLA" and a["model"] == "PLA Basic"
+    assert a["color_name"] == "Rouge" and a["translucent"] is False
+    b = summary[other["id"]]
+    assert b["counts"] == {k: 0 for k in a["counts"]}
+    assert b["remaining_g"] == 0
+
+
+def test_spool_exposes_translucent(client):
+    f = make_filament(client, translucent=True)
+    sid = _spool(client, f["id"])
+    s = client.get(f"/api/spools/{sid}").json()
+    assert s["translucent"] is True and s["label"].endswith("translucide")
+    assert s["model"] == "PLA Basic" and s["color_name"] == "Rouge"

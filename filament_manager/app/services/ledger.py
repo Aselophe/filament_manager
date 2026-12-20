@@ -47,7 +47,7 @@ def load_groups(conn: sqlite3.Connection, by_color: bool) -> dict[tuple, Group]:
     """Bobines regroupées par « même référence » (group_key), avec leurs lots et relevés."""
     costs = spool_costs(conn)
     rows = conn.execute(
-        "SELECT s.*, f.brand_id, f.model, f.material_id, f.diameter_mm, f.color_name"
+        "SELECT s.*, f.brand_id, f.model, f.material_id, f.diameter_mm, f.color_name, f.translucent"
         " FROM spools s JOIN filaments f ON f.id = s.filament_id ORDER BY s.id").fetchall()
     events: dict[int, list[tuple[int, str, int]]] = {}
     for e in conn.execute("SELECT id, spool_id, at, remaining_g FROM remaining_events ORDER BY at, id"):

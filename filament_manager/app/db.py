@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -17,12 +17,21 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(data_dir / "filaments.db", check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
-    if conn.execute("PRAGMA user_version").fetchone()[0] == 0:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version == 0:
         # executescript valide toute transaction en cours ; le schéma et la
         # version sont appliqués ensemble pour rester atomiques.
         conn.executescript(
             "BEGIN;\n" + SCHEMA_FILE.read_text(encoding="utf-8")
             + f"\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
+        )
+    elif version == 1:
+        # 1 -> 2 : drapeau « translucide » sur les références ; aucune ligne modifiée.
+        conn.executescript(
+            "BEGIN;\n"
+            "ALTER TABLE filaments ADD COLUMN translucent INTEGER NOT NULL DEFAULT 0"
+            " CHECK (translucent IN (0,1));\n"
+            "PRAGMA user_version = 2;\nCOMMIT;"
         )
     return conn
 
