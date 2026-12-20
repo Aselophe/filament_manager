@@ -59,6 +59,8 @@ export function todayInput() {
 }
 
 export const STATUS_LABELS = { neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
+/** Conditionnement (champ « support » en base). */
+export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };
 export const LOCATIONS = ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4", "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK"];
 

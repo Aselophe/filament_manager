@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, LOCATIONS, locationLabel, nowLocalInput,
-  settingsText, STATUS_LABELS, todayInput,
+  settingsText, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -38,7 +38,7 @@ function spoolForm(spool, refs, prefill = {}) {
   const dateIn = h("input", { type: "date", value: spool ? spool.purchase_date : (prefill.order_id ? "" : todayInput()) });
   const priceIn = numberInput(spool ? amountInput(spool.price_cents) : "", "0.00");
   const initialIn = numberInput(spool ? spool.initial_net_g : "", "");
-  const supportSel = select([["", "Non renseigné"], ["marque", "Support de la marque"], ["personnel", "Support personnel"]],
+  const supportSel = select([["", "Non renseigné"], ["marque", SUPPORT_LABELS.marque], ["personnel", SUPPORT_LABELS.personnel]],
     spool ? spool.support : "");
   const tareIn = numberInput(spool ? spool.tare_g ?? "" : "", "");
   const locationSel = select(LOCATIONS.map((l) => [l, locationLabel(l)]), spool ? spool.location : "STOCK");
@@ -74,7 +74,7 @@ function spoolForm(spool, refs, prefill = {}) {
     field("Date d'achat", dateIn, "Vide = date de la commande"),
     field("Prix d'achat (CHF)", priceIn),
     field("Poids net initial (g)", initialIn, initialHint),
-    field("Support", supportSel),
+    field("Conditionnement", supportSel),
     field("Support vide (g)", tareIn, tareHint),
     spool ? null : field("Emplacement", locationSel),
     h("div", { class: "span-2" }, field("Note", noteIn)));
@@ -423,7 +423,7 @@ function infoCard({ spool: s, refs }) {
   const order = refs.orders.find((o) => o.id === s.order_id);
   const tare = s.effective_tare_g === null ? "inconnu"
     : `${grams(s.effective_tare_g)}${s.tare_g === null ? " (défaut de la marque)" : ""}`;
-  const support = { marque: "Support de la marque", personnel: "Support personnel" }[s.support] || "Non renseigné";
+  const support = SUPPORT_LABELS[s.support] || "Non renseigné";
   const rows = [
     ["Matière", s.material],
     ["Marque", s.brand],
@@ -435,7 +435,7 @@ function infoCard({ spool: s, refs }) {
     ["Coût réel", chf(s.real_cost_cents)],
     ["Coût au kg", chf(s.cost_per_kg_cents)],
     ["Poids net initial", grams(s.initial_net_g)],
-    ["Support", support],
+    ["Conditionnement", support],
     ["Support vide", tare],
     ["Entamée le", dateTimeFr(s.opened_at)],
     ["Terminée le", dateTimeFr(s.finished_at)],

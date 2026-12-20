@@ -189,6 +189,16 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
+  step("(j) conditionnement : champ « Conditionnement », « Recharge » dans la liste", async () => {
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}`);
+    await page.getByLabel("Conditionnement").selectOption({ label: "Recharge" });
+    await page.getByRole("button", { name: /Créer|Enregistrer/ }).click();
+    await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
+    await open("/bobines");
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
+    await page.locator(".spool-row", { hasText: "Recharge" }).first().waitFor();
+  });
+
   for (const [name, fn] of steps) {
     try {
       await fn();

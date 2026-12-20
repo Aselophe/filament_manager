@@ -59,7 +59,8 @@ function groupedList(rows, summaries, expandAll) {
 }
 
 function spoolRow(s) {
-  const sub = [STATUS_LABELS[s.status] || s.status, `n° ${s.id}`].join(" · ");
+  const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`]
+    .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
     swatch(s.color_hex, "", s.translucent),
     h("span", { class: "row-main" },

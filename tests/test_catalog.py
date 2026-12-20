@@ -73,3 +73,16 @@ def test_order_and_stats_labels_show_translucent(client):
     assert client.post(f"/api/spools/{sid}/exit", json={"type": "jetee"}).status_code == 200
     exits = client.get("/api/stats/exits").json()
     assert exits and all(e["label"].endswith("translucide") for e in exits)
+
+
+def test_spools_csv_has_conditionnement(client):
+    import csv
+    import io
+    f = make_filament(client)
+    for support in ("personnel", "marque", None):
+        _spool(client, f["id"], support=support)
+    text = client.get("/api/export/spools.csv").content.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(text), delimiter=";"))
+    col = rows[0].index("Conditionnement")
+    assert rows[0][col - 1] == "Poids initial (g)"
+    assert [r[col] for r in rows[1:]] == ["Recharge", "Livrée avec sa bobine", ""]

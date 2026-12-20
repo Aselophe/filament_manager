@@ -294,10 +294,12 @@ def _csv_response(rows: list[list], filename: str) -> Response:
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
+SUPPORT_FR = {"marque": "Livrée avec sa bobine", "personnel": "Recharge"}
+
 SPOOLS_CSV_HEADER = [
     "Référence", "N° bobine", "Marque", "Matière", "Couleur", "Fournisseur", "Date d'achat",
     "Prix (CHF)", "Quote-part des frais (CHF)", "Coût réel (CHF)", "Coût au kg (CHF)",
-    "Poids initial (g)", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
+    "Poids initial (g)", "Conditionnement", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
     "Prix de vente (CHF)", "Note"]
 
 
@@ -310,7 +312,7 @@ def export_spools(conn: DB):
         out.append([
             s["label"], s["id"], s["brand"], s["material"], r["color_name"], s["supplier"] or "",
             s["purchase_date"], _chf(s["price_cents"]), _chf(s["fee_share_cents"]), _chf(s["real_cost_cents"]),
-            _chf(s["cost_per_kg_cents"]), s["initial_net_g"], s["remaining_g"], STATUS_FR[s["status"]],
+            _chf(s["cost_per_kg_cents"]), s["initial_net_g"], SUPPORT_FR.get(s["support"], ""), s["remaining_g"], STATUS_FR[s["status"]],
             LOCATION_FR.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
     return _csv_response(out, "bobines.csv")
