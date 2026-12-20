@@ -1,12 +1,12 @@
 """Bobines : fiche, relevés de restant, sorties de stock, emplacements, duplication."""
 import sqlite3
 from fractions import Fraction
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
-from ..costing import round_cents
+from ..costing import allocate_fees, round_cents
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
@@ -256,15 +256,47 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
     return out
 
 
-@router.post("/spools")
-def create_spool(body: SpoolBody, conn: DB):
-    v = _resolve_spool_body(conn, body)
+def _insert_spool(conn, v: dict) -> int:
     cur = conn.execute(
         f"INSERT INTO spools({', '.join(SPOOL_COLS)}, location, created_at)"
         f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, 'STOCK', ?)",
         [v[c] for c in SPOOL_COLS] + [now_at()])
-    moved = _place(conn, cur.lastrowid, body.location)
-    return {**_get_spool(conn, cur.lastrowid), "moved_to_stock": moved}
+    return cur.lastrowid
+
+
+@router.post("/spools")
+def create_spool(body: SpoolBody, conn: DB):
+    spool_id = _insert_spool(conn, _resolve_spool_body(conn, body))
+    moved = _place(conn, spool_id, body.location)
+    return {**_get_spool(conn, spool_id), "moved_to_stock": moved}
+
+
+class BatchBody(BaseModel):
+    spool: SpoolBody
+    quantity: int = Field(ge=1, le=50)
+    price_mode: Literal["unit", "lot"] = "unit"
+
+
+@router.post("/spools/batch")
+def create_spools_batch(body: BatchBody, conn: DB):
+    """N bobines identiques en une fois (tout ou rien : une erreur annule la transaction de la requête).
+
+    price_mode « lot » : spool.price_cents est le prix du lot, réparti à parts égales, centimes
+    restants aux premières bobines."""
+    if body.quantity > 1 and body.spool.location != "STOCK":
+        raise Invalid("Plusieurs bobines : emplacement Stock uniquement")
+    v = _resolve_spool_body(conn, body.spool)
+    price = body.spool.price_cents
+    if body.price_mode == "lot" and price is not None:
+        prices = allocate_fees(price, [1] * body.quantity)
+    else:
+        prices = [price] * body.quantity
+    ids = [_insert_spool(conn, {**v, "price_cents": p}) for p in prices]
+    if body.quantity == 1:
+        _place(conn, ids[0], body.spool.location)
+    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    rows = [conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (i,)).fetchone() for i in ids]
+    return {"spools": [_spool_out(conn, r, costs, threshold) for r in rows]}
 
 
 @router.get("/spools/{spool_id}")
