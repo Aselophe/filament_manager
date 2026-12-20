@@ -1,4 +1,4 @@
-"""Comptabilité FIFO : coût réel des bobines et lots regroupés par référence, depuis la base.
+"""Comptabilité : coût réel de chaque bobine ; consommations et sorties au coût de leur propre bobine.
 
 Les montants ne sont jamais stockés : tout est recalculé à partir des faits (prix, frais,
 relevés de restant, sorties).
@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from ..costing import Lot, Outflow, allocate_fees, group_key, outflow_costs, round_cents
+from ..costing import Lot, Outflow, allocate_fees, outflow_costs, round_cents
 from ..spool_state import spool_outflows
 
 
@@ -43,18 +43,18 @@ class Group:
     events: dict[int, list[tuple[int, str, int]]] = field(default_factory=dict)  # (event_id, at, g), ordre (at, id)
 
 
-def load_groups(conn: sqlite3.Connection, by_color: bool) -> dict[tuple, Group]:
-    """Bobines regroupées par « même référence » (group_key), avec leurs lots et relevés."""
+def load_groups(conn: sqlite3.Connection) -> dict[tuple, Group]:
+    """Un groupe par bobine (clé `(spool_id,)`), avec son lot et ses relevés : chaque gramme consommé
+    ou sorti est valorisé au coût de sa propre bobine."""
     costs = spool_costs(conn)
     rows = conn.execute(
-        "SELECT s.*, f.brand_id, f.model, f.material_id, f.diameter_mm, f.color_name, f.translucent"
-        " FROM spools s JOIN filaments f ON f.id = s.filament_id ORDER BY s.id").fetchall()
+        "SELECT * FROM spools ORDER BY id").fetchall()
     events: dict[int, list[tuple[int, str, int]]] = {}
     for e in conn.execute("SELECT id, spool_id, at, remaining_g FROM remaining_events ORDER BY at, id"):
         events.setdefault(e["spool_id"], []).append((e["id"], e["at"], e["remaining_g"]))
     groups: dict[tuple, Group] = {}
     for r in rows:
-        g = groups.setdefault(group_key(r, by_color), Group())
+        g = groups.setdefault((r["id"],), Group())
         g.spools.append(r)
         g.lots.append(Lot(r["id"], r["purchase_date"], r["initial_net_g"], costs[r["id"]]["real_cost_cents"]))
         g.events[r["id"]] = events.get(r["id"], [])
@@ -68,7 +68,7 @@ def _exit_of(spool: sqlite3.Row) -> tuple[str, str] | None:
 def group_movements(group: Group,
                     exit_override: dict[int, tuple[str, str] | None] | None = None
                     ) -> list[tuple[Outflow, Fraction]]:
-    """Mouvements (consommations et sorties) de toutes les bobines du groupe, avec leur coût FIFO.
+    """Mouvements (consommations et sorties) de toutes les bobines du groupe, avec leur coût.
 
     `exit_override` remplace la sortie enregistrée de certaines bobines (simulation).
     """
@@ -81,7 +81,7 @@ def group_movements(group: Group,
 
 
 def exit_cost_preview(group: Group, spool_id: int, at: str) -> int:
-    """Coût FIFO (centimes arrondis) qu'aurait la sortie de la bobine à l'instant `at`."""
+    """Coût (centimes arrondis) qu'aurait la sortie de la bobine à l'instant `at`."""
     moves = group_movements(group, {spool_id: ("preview", at)})
     return next(round_cents(cost) for o, cost in moves if o.spool_id == spool_id and o.kind == "preview")
 

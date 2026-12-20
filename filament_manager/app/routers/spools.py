@@ -443,6 +443,6 @@ def exit_preview(conn: DB, spool_id: int, at: Optional[str] = None):
     except ValueError as exc:
         raise Invalid(f"Champ « at » invalide : {exc}") from None
     at = _exit_at(conn, spool_id, at)
-    groups = load_groups(conn, read_settings(conn)["group_by_color"])
+    groups = load_groups(conn)
     group = next(g for g in groups.values() if any(s["id"] == spool_id for s in g.spools))
     return {"exit_cost_cents": exit_cost_preview(group, spool_id, at)}

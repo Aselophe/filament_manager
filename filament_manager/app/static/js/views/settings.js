@@ -1,4 +1,4 @@
-// Paramètres : seuil bas, regroupement par couleur, listes (matières, marques, fournisseurs,
+// Paramètres : seuil bas, listes (matières, marques, fournisseurs,
 // types de buse), sauvegarde et restauration.
 import { api } from "../api.js";
 import { dateTimeFr, grams } from "../format.js";
@@ -35,7 +35,6 @@ export async function render(root) {
 
 function rulesCard(app) {
   const thresholdIn = numberInput(String(app.low_threshold_g), "100");
-  const groupIn = h("input", { type: "checkbox", checked: app.group_by_color });
   return h("section", { class: "card" },
     h("h2", {}, "Règles"),
     h("form", {
@@ -44,19 +43,13 @@ function rulesCard(app) {
         attempt(async () => {
           const g = readNumber(thresholdIn, parseGrams, "Seuil bas");
           if (g === null || g < 0) throw new Error("Seuil bas : nombre de grammes positif attendu");
-          const saved = await api.put("api/settings", { low_threshold_g: g, group_by_color: groupIn.checked });
+          const saved = await api.put("api/settings", { low_threshold_g: g });
           thresholdIn.value = String(saved.low_threshold_g);
-          groupIn.checked = saved.group_by_color;
           toast("Paramètres enregistrés", "ok");
         });
       },
     },
     field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
-    h("label", { class: "check" }, groupIn, "Regrouper par couleur pour le calcul des coûts"),
-    h("p", { class: "hint" },
-      "Coché : seules les bobines de même marque, modèle, matière, couleur et diamètre forment une même référence "
-      + "pour la comptabilité « premier entré, premier sorti ». Décoché : la couleur n'est pas prise en compte. "
-      + "Les chiffres sont recalculés aussitôt."),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
 }
 

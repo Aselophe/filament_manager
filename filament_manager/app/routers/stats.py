@@ -66,8 +66,8 @@ def _spool_rows(conn) -> dict[int, sqlite3.Row]:
 
 
 def _ledger(conn) -> tuple[dict[tuple, Group], dict[tuple, list]]:
-    """Groupes FIFO (selon le paramètre de regroupement) et leurs mouvements coûtés."""
-    groups = load_groups(conn, read_settings(conn)["group_by_color"])
+    """Groupes (un par bobine) et leurs mouvements coûtés."""
+    groups = load_groups(conn)
     return groups, {key: group_movements(g) for key, g in groups.items()}
 
 
@@ -174,7 +174,7 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
         group_cost = sum((c for _, c in conso), Fraction(0))
         if group_cost == 0:
             continue
-        # coût FIFO du groupe réparti au prorata des grammes physiques consommés par clé
+        # coût du groupe réparti au prorata des grammes physiques consommés par clé
         total_g = sum(phys.values())
         if total_g != 0:
             shares = {k: Fraction(g, total_g) for k, g in phys.items()}

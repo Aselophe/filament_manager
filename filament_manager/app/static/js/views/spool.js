@@ -342,7 +342,7 @@ async function openExitDialog({ spool: s, reload }) {
         const r = await api.get(`api/spools/${s.id}/exit-preview${qs}`);
         if (t !== previewToken) return;
         costCents = r.exit_cost_cents;
-        costLine.textContent = `Coût de sortie (comptabilité interne, plus ancienne bobine de la référence d'abord) : ${chf(costCents)}`;
+        costLine.textContent = `Coût de sortie (restant de cette bobine, à son coût réel) : ${chf(costCents)}`;
         if (!priceTouched) priceIn.value = amountInput(costCents);
         err.show("");
       } catch (e) {

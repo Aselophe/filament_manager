@@ -79,18 +79,6 @@ def round_cents(x: Fraction) -> int:
     return sign * ((2 * n + d) // (2 * d))
 
 
-def group_key(filament_row, by_color: bool) -> tuple:
-    key = (
-        filament_row["brand_id"],
-        (filament_row["model"] or "").casefold().strip(),
-        filament_row["material_id"],
-        filament_row["diameter_mm"],
-    )
-    if by_color:
-        key += ((filament_row["color_name"] or "").casefold().strip(), bool(filament_row["translucent"]))
-    return key
-
-
 def outflow_costs(lots: list[Lot], outflows: list[Outflow]) -> list[Fraction]:
     """Coût FIFO de chaque mouvement (chronologique par (at, seq)), aligné sur l'ordre d'entrée."""
     order = sorted(range(len(outflows)), key=lambda i: (outflows[i].at, outflows[i].seq))
