@@ -131,7 +131,7 @@ function summaryCard(s) {
       item("Coût consommé", chf(s.consumed_cost_cents)),
       item("Valeur du stock (aujourd'hui)", chf(s.stock_value_cents))),
     h("p", { class: "hint" }, "Dépensé : coût réel (prix et quote-part des frais) des bobines achetées dans la période. "
-      + "Coût consommé : premier entré, premier sorti, hors sorties de stock."));
+      + "Coût consommé : au coût réel de chaque bobine utilisée, hors sorties de stock."));
 }
 
 function breakdownCard(rows, summary, onBy) {
@@ -196,7 +196,7 @@ function exitsCard(exits, s) {
           moneyTd("Prix de vente", x.sale_price_cents),
           moneyTd("Résultat", x.result_cents)))))
       : h("p", { class: "muted" }, "Aucune sortie de stock dans la période."),
-    h("p", { class: "hint" }, "Coût de sortie : premier entré, premier sorti. Dons et pertes sont comptés à ce coût."));
+    h("p", { class: "hint" }, "Coût de sortie : restant de la bobine, au coût réel de chaque bobine. Dons et pertes sont comptés à ce coût."));
 }
 
 // ---------- Page ----------

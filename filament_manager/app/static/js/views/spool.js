@@ -122,7 +122,8 @@ function spoolForm(spool, refs, prefill = {}) {
       initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
       support: supportSel.value || null,
       tare_g: readNumber(tareIn, parseGrams, "Support vide"),
-      location: spool ? spool.location : locationSel.value,
+      // plusieurs bobines : emplacement masqué, toujours Stock
+      location: spool ? spool.location : (n > 1 ? "STOCK" : locationSel.value),
       note: noteIn.value.trim() || null,
     };
   }

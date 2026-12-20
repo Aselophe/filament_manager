@@ -223,6 +223,26 @@ try {
     await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
   });
 
+  step("(k) lot après avoir choisi un emplacement AMS : enregistré en Stock", async () => {
+    const before = (await api("GET", "api/spools?include_finished=1")).length;
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}`);
+    await page.getByLabel("Emplacement").selectOption("AMS1-1");
+    await page.getByLabel("Quantité").fill("2");
+    await page.getByRole("button", { name: /Créer/ }).click();
+    await page.waitForFunction(() => location.hash === "#/bobines");
+    const after = await api("GET", "api/spools?include_finished=1");
+    assert.equal(after.length, before + 2);
+    assert.ok(after.slice(-2).every((s) => s.location === "STOCK"));
+  });
+
+  step("(l) comptabilité : plus de mention « premier entré, premier sorti »", async () => {
+    await open("/compta");
+    await page.getByText("Coût de sortie").first().waitFor();
+    const text = await page.locator(".view").innerText();
+    assert.doesNotMatch(text, /premier entré/);
+    assert.match(text, /coût réel de chaque bobine/);
+  });
+
   for (const [name, fn] of steps) {
     try {
       await fn();
