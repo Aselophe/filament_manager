@@ -61,3 +61,15 @@ def test_spool_exposes_translucent(client):
     s = client.get(f"/api/spools/{sid}").json()
     assert s["translucent"] is True and s["label"].endswith("translucide")
     assert s["model"] == "PLA Basic" and s["color_name"] == "Rouge"
+
+
+def test_order_and_stats_labels_show_translucent(client):
+    f = make_filament(client, translucent=True)
+    order = client.post("/api/orders", json={"order_date": "2026-01-01"})
+    assert order.status_code == 200, order.text
+    sid = _spool(client, f["id"], order_id=order.json()["id"])
+    got = client.get(f"/api/orders/{order.json()['id']}").json()
+    assert got["spools"][0]["label"].endswith("translucide")
+    assert client.post(f"/api/spools/{sid}/exit", json={"type": "jetee"}).status_code == 200
+    exits = client.get("/api/stats/exits").json()
+    assert exits and all(e["label"].endswith("translucide") for e in exits)

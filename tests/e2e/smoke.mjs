@@ -53,13 +53,28 @@ try {
     color_name: "Vert", color_hex: "#388E3C", nominal_net_g: 750, note: "note source", barcodes: ["6975337031234"] });
   await api("PUT", `api/filaments/${galaxy.id}/settings/${nozzle.id}`, { nozzle_temp_c: 227, bed_temp_c: 60 });
   await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
+  const poly = await api("POST", "api/brands", { name: "Polymaker" });
+  const petg = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id:
+    (await api("GET", "api/materials")).find((m) => m.name === "PETG").id, color_name: "Noir", color_hex: "#000000" });
+  await api("POST", "api/spools", { filament_id: petg.id, purchase_date: "2026-01-01" });
 
   browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
-  const open = async (hash) => { await page.goto(`${BASE}/#${hash}`); await page.waitForSelector(".view"); };
+  // rechargement complet : la vue lue est forcément celle demandée
+  const open = async (hash) => {
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/#${hash}`);
+    await page.waitForSelector(".view");
+  };
+  // navigation interne (mémoire de session des vues conservée)
+  const navigate = async (hash, selector) => {
+    await page.evaluate((hsh) => { location.hash = hsh; }, hash);
+    await page.waitForFunction((hsh) => location.hash === `#${hsh}`, hash);
+    await page.waitForSelector(selector);
+  };
 
   step("(a) palette : Rouge remplit le nom ; translucide affiché sur la fiche", async () => {
     await open("/reference/nouvelle");
@@ -129,13 +144,33 @@ try {
     assert.equal(await brandGroup.locator(".spool-row").count(), 1);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-390.png"), fullPage: true });
     // état conservé pendant la session
-    await open("/references");
-    await open("/bobines");
-    await page.locator("details.group-brand").first().waitFor();
+    await navigate("/references", "h1:has-text('Références')");
+    await navigate("/bobines", "details.group-brand");
     assert.equal(await page.locator("details.group-brand").first().evaluate((d) => d.open), true);
     // recherche active : tout déplié
     await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
     await page.locator("details.group-color[open]").first().waitFor();
+    // recherche effacée : les marques jamais ouvertes par l'utilisateur sont de nouveau repliées
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("Poly");
+    const polyGroup = page.locator("details.group-brand", { has: page.locator("summary", { hasText: "Polymaker" }) });
+    await page.locator("details.group-brand[open]", { hasText: "Polymaker" }).waitFor();
+    await page.waitForTimeout(100);
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("");
+    await page.locator("details.group-brand", { hasText: "Bambu Lab" }).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await polyGroup.evaluate((d) => d.open), false);
+  });
+
+  step("(g) duplication : échec de copie des réglages → pas de seconde référence au nouvel essai", async () => {
+    const tmpNozzle = await api("POST", "api/nozzles", { brand: "Temp", type_id: types[0].id, diameter_mm: 0.6 });
+    await api("PUT", `api/filaments/${galaxy.id}/settings/${tmpNozzle.id}`, { nozzle_temp_c: 230 });
+    const before = (await api("GET", "api/filaments")).length;
+    await open(`/reference/nouvelle?from=${galaxy.id}`);
+    await api("DELETE", `api/nozzles/${tmpNozzle.id}`); // la copie vers cette buse échouera (404)
+    await page.getByLabel("Nom de la couleur").fill("Orange");
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.waitForFunction(() => /^#\/reference\/\d+$/.test(location.hash));
+    assert.equal((await api("GET", "api/filaments")).length, before + 1);
   });
 
   step("(e) fiche référence : bloc Cumul", async () => {

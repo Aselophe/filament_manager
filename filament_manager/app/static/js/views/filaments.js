@@ -204,9 +204,21 @@ async function renderNew(root, query) {
           save.disabled = true;
           try {
             const created = await api.post("api/filaments", form.read());
+            // La référence existe : quoi qu'il arrive à la copie des réglages, on ouvre sa fiche
+            // (un nouvel essai depuis ce formulaire créerait une seconde référence).
+            let failedCopies = 0;
             for (const st of sourceSettings) {
-              await api.put(`api/filaments/${created.id}/settings/${st.nozzle_id}`,
-                Object.fromEntries(SETTING_KEYS.map((k) => [k, st[k]])));
+              try {
+                await api.put(`api/filaments/${created.id}/settings/${st.nozzle_id}`,
+                  Object.fromEntries(SETTING_KEYS.map((k) => [k, st[k]])));
+              } catch {
+                failedCopies += 1;
+              }
+            }
+            if (failedCopies) {
+              toast(`Référence créée, mais ${failedCopies} réglage(s) d'impression n'ont pas pu être copiés`);
+              go(`#/reference/${created.id}`);
+              return;
             }
             toast("Référence créée", "ok");
             go(`#/reference/${created.id}`);

@@ -18,7 +18,14 @@ function group(key, level, expandAll, summaryContent, content) {
   const details = h("details", { class: `group group-${level}`,
     open: expandAll || (openGroups.has(key) ? openGroups.get(key) : defaultOpen) },
   h("summary", {}, summaryContent), content);
-  details.addEventListener("toggle", () => openGroups.set(key, details.open));
+  // « toggle » part aussi, en différé, pour l'ouverture à la création (dont « tout déplié ») : seuls les
+  // vrais changements d'état, donc ceux de l'utilisateur, sont mémorisés.
+  let state = details.open;
+  details.addEventListener("toggle", () => {
+    if (details.open === state) return;
+    state = details.open;
+    openGroups.set(key, state);
+  });
   return details;
 }
 

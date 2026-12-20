@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..db import DB
 from ..errors import Invalid, NotFound
 from ..services.ledger import spool_costs
+from .catalog import filament_label
 from ._common import normalize_date, require_row
 
 router = APIRouter()
@@ -50,10 +51,10 @@ def _get_order(conn, order_id: int) -> dict:
     d = _order_out(row)
     costs = spool_costs(conn)
     rows = conn.execute(
-        "SELECT s.id, s.price_cents, b.name AS brand, f.model, m.name AS material, f.color_name"
+        "SELECT s.id, s.price_cents, b.name AS brand, f.model, m.name AS material, f.color_name, f.translucent"
         " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
         " JOIN materials m ON m.id = f.material_id WHERE s.order_id = ? ORDER BY s.id", (order_id,)).fetchall()
-    d["spools"] = [{"id": r["id"], "label": f"{r['brand']} {r['model']} {r['material']} {r['color_name']}",
+    d["spools"] = [{"id": r["id"], "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"]),
                     "price_cents": r["price_cents"], **costs[r["id"]]} for r in rows]
     return d
 

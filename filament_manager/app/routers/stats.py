@@ -25,6 +25,7 @@ from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
 from .settings import read_settings
+from .catalog import filament_label
 from .spools import LOCATIONS, SPOOL_SELECT, _spool_out
 
 router = APIRouter()
@@ -57,7 +58,7 @@ def _period(start: Optional[str], end: Optional[str]) -> tuple[Optional[str], Op
 
 def _label(row: sqlite3.Row) -> str:
     """Libellé de la référence d'une ligne SPOOL_SELECT (même format que les fiches bobine)."""
-    return f"{row['brand']} {row['model']} {row['material']} {row['color_name']}"
+    return filament_label(row["brand"], row["model"], row["material"], row["color_name"], row["translucent"])
 
 
 def _spool_rows(conn) -> dict[int, sqlite3.Row]:
