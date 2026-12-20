@@ -199,6 +199,30 @@ try {
     await page.locator(".spool-row", { hasText: "Recharge" }).first().waitFor();
   });
 
+  step("(h) commande : 3 bobines pour le lot", async () => {
+    const order = await api("POST", "api/orders", { order_date: "2026-12-13" });
+    await open(`/bobine/nouvelle?order_id=${order.id}`);
+    await page.getByLabel("Référence").selectOption({ label: galaxy.label });
+    await page.getByLabel("Quantité").fill("3");
+    await page.getByLabel("Prix d'achat (CHF)").fill("50");
+    await page.getByLabel("pour le lot").check();
+    await page.getByText("16.67 CHF (×2), 16.66 CHF").waitFor();
+    assert.equal(await page.getByLabel("Emplacement").isVisible(), false);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobine-lot-390.png"), fullPage: true });
+    await page.getByRole("button", { name: /Créer/ }).click();
+    await page.waitForFunction((id) => location.hash === `#/commande/${id}`, order.id);
+    await page.locator(".order-spools tbody tr").nth(2).waitFor();
+    assert.equal(await page.locator(".order-spools tbody tr").count(), 3);
+    assert.match(await page.locator(".view").innerText(), /Prix des bobines\s+50\.00 CHF/);
+  });
+
+  step("(i) quantité 1 : comportement inchangé", async () => {
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}`);
+    assert.equal(await page.getByLabel("Quantité").inputValue(), "1");
+    await page.getByRole("button", { name: /Créer/ }).click();
+    await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
+  });
+
   for (const [name, fn] of steps) {
     try {
       await fn();

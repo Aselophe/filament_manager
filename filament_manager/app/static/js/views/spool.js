@@ -5,6 +5,7 @@ import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, LOCATIONS, locationLabel, nowLocalInput,
   settingsText, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
+import { lotSummary } from "../lot.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, swatch, toast,
@@ -28,7 +29,8 @@ function movedMessage(movedId) {
 
 // ---------- Formulaire (création et édition) ----------
 
-/** Champs de la bobine ; read() renvoie le corps complet attendu par POST/PUT api/spools. */
+/** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
+ * (création en lot) — spoolBody() retire ces deux champs. */
 function spoolForm(spool, refs, prefill = {}) {
   const { filaments, orders, brands } = refs;
   const filamentSel = select([["", "Choisir une référence…"], ...filaments.map((f) => [f.id, f.label])],
@@ -43,6 +45,30 @@ function spoolForm(spool, refs, prefill = {}) {
   const tareIn = numberInput(spool ? spool.tare_g ?? "" : "", "");
   const locationSel = select(LOCATIONS.map((l) => [l, locationLabel(l)]), spool ? spool.location : "STOCK");
   const noteIn = h("textarea", { rows: 2 }, spool?.note ?? "");
+  // Création seulement : plusieurs bobines identiques, prix par bobine ou pour le lot.
+  const quantityIn = numberInput("1", "1");
+  quantityIn.inputMode = "numeric";
+  let priceMode = "unit";
+  const modeRadios = h("fieldset", { class: "radios span-2", hidden: true },
+    h("legend", {}, "Le prix saisi est"),
+    [["unit", "par bobine"], ["lot", "pour le lot"]].map(([value, label]) => h("label", { class: "radio" },
+      h("input", { type: "radio", name: "price-mode", value, checked: value === "unit",
+        onchange: () => { priceMode = value; updateLot(); } }), label)));
+  const lotLine = h("p", { class: "strong span-2 lot-summary", "aria-live": "polite" });
+  const locationField = field("Emplacement", locationSel);
+  const quantity = () => {
+    const n = Number(quantityIn.value.trim());
+    return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
+  };
+  function updateLot() {
+    const n = quantity() ?? 1;
+    modeRadios.hidden = n <= 1;
+    locationField.hidden = n > 1;
+    const price = parseAmountToCents(priceIn.value);
+    lotLine.textContent = Number.isNaN(price) ? "" : lotSummary(price, n, priceMode);
+  }
+  quantityIn.addEventListener("input", updateLot);
+  priceIn.addEventListener("input", updateLot);
   const initialHint = h("span", { class: "hint" });
   const tareHint = h("span", { class: "hint" });
 
@@ -72,16 +98,23 @@ function spoolForm(spool, refs, prefill = {}) {
     h("div", { class: "span-2" }, field("Référence", filamentSel)),
     field("Commande", orderSel),
     field("Date d'achat", dateIn, "Vide = date de la commande"),
+    spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
     field("Prix d'achat (CHF)", priceIn),
+    spool ? null : modeRadios,
+    spool ? null : lotLine,
     field("Poids net initial (g)", initialIn, initialHint),
     field("Conditionnement", supportSel),
     field("Support vide (g)", tareIn, tareHint),
-    spool ? null : field("Emplacement", locationSel),
+    spool ? null : locationField,
     h("div", { class: "span-2" }, field("Note", noteIn)));
 
   function read() {
     if (!filamentSel.value) throw new Error("Choisissez une référence");
+    const n = spool ? 1 : quantity();
+    if (n === null) throw new Error("Quantité : nombre entier de 1 à 50");
     return {
+      quantity: n,
+      price_mode: priceMode,
       filament_id: Number(filamentSel.value),
       order_id: orderSel.value ? Number(orderSel.value) : null,
       purchase_date: dateIn.value || null,
@@ -94,6 +127,11 @@ function spoolForm(spool, refs, prefill = {}) {
     };
   }
   return { el, read };
+}
+
+/** Corps de POST/PUT api/spools (sans les champs de lot). */
+function spoolBody({ quantity, price_mode: _mode, ...body }) {
+  return body;
 }
 
 async function loadRefs() {
@@ -122,7 +160,15 @@ async function renderNew(root, query) {
       attempt(async () => {
         save.disabled = true;
         try {
-          const created = await api.post("api/spools", form.read());
+          const values = form.read();
+          if (values.quantity > 1) {
+            await api.post("api/spools/batch",
+              { quantity: values.quantity, price_mode: values.price_mode, spool: spoolBody(values) });
+            toast(`${values.quantity} bobines ajoutées`, "ok");
+            go(values.order_id ? `#/commande/${values.order_id}` : "#/bobines");
+            return;
+          }
+          const created = await api.post("api/spools", spoolBody(values));
           toast("Bobine créée", "ok");
           movedMessage(created.moved_to_stock);
           go(`#/bobine/${created.id}`);
@@ -548,7 +594,7 @@ function editCard({ spool: s, refs, reload }) {
       onsubmit: (e) => {
         e.preventDefault();
         attempt(async () => {
-          await api.put(`api/spools/${s.id}`, form.read());
+          await api.put(`api/spools/${s.id}`, spoolBody(form.read()));
           toast("Fiche enregistrée", "ok");
           await reload();
         });
