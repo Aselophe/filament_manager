@@ -28,3 +28,24 @@ une par une (décision de l'utilisateur). Pas de modification groupée après co
    prix différents ; écartée.
 
 **Laissé au constructeur :** nom exact des champs, présentation du choix par bobine / pour le lot (boutons radio).
+
+---
+
+## Ajouts validés le 2026-12-21
+
+### Coût propre à chaque bobine (remplace le FIFO par référence)
+
+**Constat :** la vente de la bobine n° 35 (8.64 CHF) a été comptée 0.00 CHF : le coût était pris sur la plus ancienne
+bobine de la même référence (n° 26, sans prix). La même règle s'applique aux impressions et à la valeur du stock.
+**Décision (option 1, choisie par l'utilisateur) :** chaque bobine a son propre coût partout. Coût d'une consommation
+= grammes × coût réel de cette bobine / poids initial ; coût d'une sortie = restant × même taux ; valeur du stock =
+somme des restants valorisés au taux de leur bobine. Les chiffres passés sont recalculés.
+**Option écartée :** coût propre pour les sorties seulement, FIFO pour les impressions — les deux règles comptent
+deux fois le même prix.
+**Conséquence :** le paramètre « Regrouper par couleur pour le calcul des coûts » disparaît (API, écran Paramètres).
+
+### Conditionnement (renommage du champ « Support »)
+
+Libellé « Conditionnement » ; choix « Livrée avec sa bobine » (valeur stockée `marque`) et « Recharge » (`personnel`) ;
+aucune donnée modifiée. Affiché dans la liste des bobines (« Recharge » à côté du statut), colonne « Conditionnement »
+dans l'export CSV des bobines ; fait partie des champs communs d'un lot.

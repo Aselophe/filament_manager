@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Créer N bobines identiques en une saisie, prix donné par bobine ou pour le lot.
+**Goal:** Coût propre à chaque bobine dans toute la comptabilité ; champ « Conditionnement » ; créer N bobines identiques en une saisie, prix donné par bobine ou pour le lot.
 
 **Architecture:** Un endpoint `POST /api/spools/batch` crée toutes les bobines dans la transaction de la requête (tout-ou-rien) et répartit un prix de lot avec `costing.allocate_fees` (parts égales, centimes restants aux premières). Le formulaire « Nouvelle bobine » existant gagne « Quantité » et « par bobine / pour le lot » et appelle cet endpoint quand la quantité dépasse 1.
 
@@ -27,6 +27,34 @@
 5. Frais de commande répartis ensuite au prorata comme pour des bobines saisies une à une. → `test_batch_fees_share`.
 
 ---
+
+### Task 0: Coût propre à chaque bobine
+
+**Files:**
+- Modify: `filament_manager/app/services/ledger.py` (`load_groups`), `filament_manager/app/routers/stats.py`, `filament_manager/app/routers/spools.py` (exit-preview), `filament_manager/app/routers/settings.py`, `filament_manager/app/costing.py` (retirer `group_key`), `filament_manager/app/static/js/views/settings.js`
+- Test: `tests/test_costs_per_spool.py` ; retirer `tests/test_costing.py::test_group_key_translucent` (fonction supprimée)
+
+**Interfaces:**
+- Produces: `load_groups(conn) -> dict[tuple, Group]`, une entrée par bobine, clé `(spool_id,)` ; plus de paramètre `by_color`. `read_settings` / `GET|PUT /api/settings` : seulement `low_threshold_g` (un `group_by_color` envoyé par un ancien client est ignoré, pas une erreur).
+
+- [ ] **Step 1: Write the failing tests** (`tests/test_costs_per_spool.py`) :
+  - `test_exit_cost_is_own_spool_cost` : même référence, n° A achetée 2026-10-15 sans prix, n° B 2026-12-13 à 864 → `exit-preview` de B = 864 ; après vente à 1100, `stats/exits` : `exit_cost_cents == 864`, `result_cents == 236`.
+  - `test_consumption_cost_is_own_spool_cost` : A à 1000 (1000 g), B à 2000 (1000 g), relevé B → 800 g → `stats/summary` `consumed_cost_cents == 400`.
+  - `test_stock_value_per_spool` : même données après le relevé → `stock_value_cents == 1000 + 1600`.
+  - `test_settings_without_group_by_color` : `GET /api/settings` n'a pas `group_by_color` ; `PUT` `{"low_threshold_g": 50, "group_by_color": true}` → 200.
+- [ ] **Step 2: Run** `.venv/bin/pytest -q tests/test_costs_per_spool.py` → FAIL (exit 0 au lieu de 864, etc.).
+- [ ] **Step 3: Implement** ; libellés « FIFO » / « plus ancienne bobine de la référence d'abord » de l'interface remplacés par « coût de cette bobine » (`spool.js` aperçu de sortie, `stats.js`, docstrings).
+- [ ] **Step 4: Run** `.venv/bin/pytest -q` → PASS ; e2e → PASS.
+- [ ] **Step 5: Commit** `git commit -m "Coût propre à chaque bobine (fin du FIFO par référence)"`
+
+### Task 0b: Conditionnement
+
+**Files:** `filament_manager/app/static/js/views/spool.js`, `filament_manager/app/static/js/views/spools.js`, `filament_manager/app/routers/stats.py` (CSV) ; Test: `tests/test_catalog.py`, `tests/e2e/smoke.mjs`
+
+- [ ] **Step 1: Tests** : `test_spools_csv_has_conditionnement` (bobine `support: "personnel"` → colonne « Conditionnement » = « Recharge » ; `marque` → « Livrée avec sa bobine » ; null → vide). e2e : le formulaire de nouvelle bobine a un champ « Conditionnement » avec l'option « Recharge » ; une bobine recharge affiche « Recharge » dans sa ligne de la liste.
+- [ ] **Step 2: Run** → FAIL.
+- [ ] **Step 3: Implement** : libellés uniquement (« Conditionnement », « Non renseigné », « Livrée avec sa bobine », « Recharge » ; « Support vide (g) » reste, aide inchangée) ; sous-ligne de la liste : `Neuve · Recharge · n° 12` ; colonne CSV « Conditionnement » après « Poids initial (g) ».
+- [ ] **Step 4: Run** les trois suites → PASS. **Step 5: Commit** `git commit -m "Conditionnement : livrée avec sa bobine ou recharge"`
 
 ### Task 1: Serveur — `POST /api/spools/batch`
 
