@@ -4,7 +4,8 @@
 import { barPct, currentRange, pctChange, periodLabel, presetRange } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
-import { field, h } from "../ui.js";
+import { field, h, select, toast } from "../ui.js";
+import { labelStep, niceScale, SERIES, seriesValue, tickText } from "../chart.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -14,7 +15,8 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 const TOP_SHOWN = 5;
 
 // Choix conservés le temps de la session (retour depuis une fiche).
-const state = { preset: "year", ...presetRange("year"), by: "brand", topMore: false };
+const state = { preset: "year", ...presetRange("year"), by: "brand", topMore: false,
+  chart: { series: ["buy", "use"], unit: "chf", material_id: "", brand_id: "", key: null } };
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -105,35 +107,186 @@ function summaryCard(s) {
       + "n'y sont pas (voir Sorties de stock)."));
 }
 
-// ---------- Par mois / par année ----------
+// ---------- Graphique ----------
 
-function periodsCard(d) {
-  const title = d.unit === "year" ? "Par année" : "Par mois";
-  const maxSpent = Math.max(0, ...d.rows.map((r) => r.total_cents));
-  const maxUsed = Math.max(0, ...d.rows.map((r) => r.consumed_cost_cents));
-  const row = (r) => {
-    const head = [
-      h("span", { class: "period-name" }, periodLabel(r.key, d.unit)),
-      h("span", { class: "period-bars" },
-        h("span", { class: "bar-line spent" }, hbar(barPct(r.total_cents, maxSpent), "spent"),
-          h("span", { class: "num" }, `${chf(r.total_cents)} dépensé`)),
-        h("span", { class: "bar-line used" }, hbar(barPct(r.consumed_cost_cents, maxUsed), "used"),
-          h("span", { class: "num muted" }, `${chf(r.consumed_cost_cents)} utilisé · ${kg(r.consumed_g)}`))),
-    ];
-    if (!r.total_cents) return h("div", { class: "period-row empty" }, ...head);
-    return h("details", { class: "period-row" }, h("summary", {}, ...head),
-      h("dl", { class: "period-detail" },
-        [["spools_cents", "Bobines"], ...FEES].filter(([k]) => r[k]).map(([k, label]) =>
-          h("div", {}, h("dt", {}, label), h("dd", { class: "num" }, chf(r[k]))))));
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined) el.append(c);
+  return el;
+}
+
+/** Barre au sommet arrondi (4 px), posée sur la ligne de base. */
+function barPath(x, w, yTop, yBase) {
+  const r = Math.min(4, w / 2, (yBase - yTop));
+  return `M${x},${yBase}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBase}Z`;
+}
+
+/** Montant d'une série, avec son unité. */
+function valueText(v, unit) {
+  return unit === "kg" ? `${Number(v.toFixed(2))} kg` : chf(Math.round(v * 100));
+}
+
+/** Graphique en barres groupées, dessiné à la largeur réelle de la carte (redessiné si elle change). */
+function drawChart(box, d, onPick) {
+  const c = state.chart;
+  const shown = SERIES.filter((x) => c.series.includes(x.key));
+  const width = Math.max(260, box.clientWidth || 340);
+  const height = 220;
+  const pad = { left: 40, right: 4, top: 10, bottom: 26 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const n = d.rows.length;
+  const values = d.rows.map((r) => shown.map((x) => seriesValue(r, x.key, c.unit)));
+  const scale = niceScale(Math.max(0, ...values.flat()));
+  const y = (v) => pad.top + plotH - (v / scale.max) * plotH;
+  const groupW = plotW / n;
+  const gap = 2;
+  const barW = Math.max(2, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
+  const step = labelStep(n, plotW);
+  // mois sur plusieurs années : année courte gardée (« Déc. 25 », « Janv. 26 »)
+  const multiYear = d.unit === "month" && d.rows[0].key.slice(0, 4) !== d.rows[n - 1].key.slice(0, 4);
+  const parts = [];
+  for (const t of scale.ticks) {
+    parts.push(svg("line", { class: "grid", x1: pad.left, x2: width - pad.right, y1: y(t), y2: y(t) }),
+      svg("text", { class: "tick", x: pad.left - 6, y: y(t) + 4, "text-anchor": "end" }, tickText(t)));
+  }
+  d.rows.forEach((r, i) => {
+    const x0 = pad.left + i * groupW;
+    if (r.key === c.key) parts.push(svg("rect", { class: "picked", x: x0, y: pad.top, width: groupW, height: plotH }));
+    const inner = shown.length * barW + gap * (shown.length - 1);
+    shown.forEach((x, k) => {
+      const v = values[i][k];
+      if (v <= 0) return;
+      const bx = x0 + (groupW - inner) / 2 + k * (barW + gap);
+      parts.push(svg("path", { class: `bar s${SERIES.indexOf(x) + 1}`, d: barPath(bx, barW, y(v), y(0)) }));
+    });
+    if ((n - 1 - i) % step === 0) { // étiquettes comptées depuis la dernière période (la plus récente)
+      parts.push(svg("text", { class: "tick", x: x0 + groupW / 2, y: height - 8, "text-anchor": "middle" },
+        periodLabel(r.key, d.unit).replace(/ \d{4}$/, multiYear ? ` ${r.key.slice(2, 4)}` : "")));
+    }
+    // zone de toucher : toute la colonne, plus large que les barres
+    parts.push(svg("rect", { class: "hit", x: x0, y: pad.top, width: groupW, height: plotH + pad.bottom,
+      onclick: () => onPick(r.key), onpointerenter: (e) => { if (e.pointerType === "mouse") onPick(r.key); } },
+    svg("title", {}, periodLabel(r.key, d.unit))));
+  });
+  parts.push(svg("line", { class: "axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
+  box.replaceChildren(svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`,
+    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : "CHF"})` }, parts));
+}
+
+function chartDetail(d) {
+  const c = state.chart;
+  const r = d.rows.find((x) => x.key === c.key);
+  if (!r) return h("p", { class: "muted chart-detail" }, "Touchez une période pour ses chiffres.");
+  const shown = SERIES.filter((x) => c.series.includes(x.key));
+  const fees = FEES.filter(([k]) => r[k]).map(([k, label]) => `${label.toLowerCase()} ${chf(r[k])}`);
+  const buyParts = c.unit === "chf" && r.total_cents
+    ? ` (bobines ${chf(r.spools_cents)}${fees.length ? `, ${fees.join(", ")}` : r.fees_cents ? `, frais ${chf(r.fees_cents)}` : ""})`
+    : "";
+  return h("div", { class: "chart-detail" },
+    h("strong", {}, periodLabel(r.key, d.unit)),
+    h("ul", { class: "chart-values" }, shown.map((x) => h("li", {},
+      h("span", { class: `key s${SERIES.indexOf(x) + 1}`, "aria-hidden": "true" }),
+      `${x.label} : `, h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
+      x.key === "buy" ? buyParts : "",
+      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : ""))));
+}
+
+function chartTable(d) {
+  const c = state.chart;
+  return h("details", { class: "fold" }, h("summary", {}, "Voir les chiffres"),
+    h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, h("th", {}, d.unit === "year" ? "Année" : "Mois"),
+        SERIES.map((x) => h("th", { class: "right" }, x.label)))),
+      h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", {}, periodLabel(r.key, d.unit)),
+        SERIES.map((x) => h("td", { class: "num right" }, valueText(seriesValue(r, x.key, c.unit), c.unit)))))),
+      h("tfoot", {}, h("tr", {}, h("th", {}, "Total"),
+        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit)))))));
+}
+
+/** Carte « Graphique » : séries, unité et filtres règlent l'affichage ; seul un filtre redemande les données. */
+function chartCard(d, lists, reload) {
+  const card = h("section", { class: "card chart-card" });
+  let observer = null;
+  const fill = () => {
+    observer?.disconnect();
+    observer = fillChart(card, d, lists, reload, fill);
   };
-  return h("section", { class: "card" },
-    h("h2", {}, title),
-    d.rows.length
-      ? [h("p", { class: "legend muted" }, hbar(100, "spent"), " dépensé ", hbar(100, "used"), " utilisé"),
-        ...d.rows.map(row),
-        h("p", { class: "total-line" }, `Total : ${chf(d.totals.total_cents)} dépensés · ${chf(d.totals.consumed_cost_cents)} utilisés (${kg(d.totals.consumed_g)})`)]
-      : h("p", { class: "muted" }, "Aucune donnée dans la période."),
-    h("p", { class: "hint" }, "Touchez une ligne pour le détail : bobines, port, douane, taxes, autres."));
+  fill();
+  card.stop = () => observer?.disconnect(); // carte remplacée : plus de redessin
+  return card;
+}
+
+/** (Re)remplit la carte du graphique ; renvoie l'observateur de largeur (ou null). */
+function fillChart(card, d, lists, reload, redraw) {
+  const c = state.chart;
+  if (!d.rows.some((r) => r.key === c.key)) {
+    const filled = d.rows.filter((r) => SERIES.some((x) => seriesValue(r, x.key, "chf") || seriesValue(r, x.key, "kg")));
+    c.key = (filled.at(-1) || d.rows.at(-1) || {}).key ?? null;
+  }
+  const box = h("div", { class: "chart-box" });
+  let detail = chartDetail(d);
+  // autre période : seuls le détail et la colonne mise en avant changent (le tableau reste ouvert)
+  const pick = (key) => {
+    if (key === c.key) return;
+    c.key = key;
+    const next = chartDetail(d);
+    detail.replaceWith(next);
+    detail = next;
+    drawChart(box, d, pick);
+  };
+  const toggle = (key) => {
+    const on = c.series.includes(key);
+    if (on && c.series.length === 1) return; // au moins une série
+    c.series = on ? c.series.filter((k) => k !== key) : SERIES.map((x) => x.key).filter((k) => k === key || c.series.includes(k));
+    redraw();
+  };
+  const seriesButtons = h("div", { class: "actions wrap chart-series", role: "group", "aria-label": "Séries" },
+    SERIES.map((x, i) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
+      onclick: () => toggle(x.key) }, h("span", { class: `key s${i + 1}`, "aria-hidden": "true" }), x.label)));
+  const unitButtons = h("div", { class: "tabs unit-tabs", role: "group", "aria-label": "Unité" },
+    [["chf", "CHF"], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
+      "aria-pressed": String(c.unit === u), onclick: () => { if (c.unit !== u) { c.unit = u; redraw(); } } }, label)));
+  const filter = (name, list, prop) => {
+    const sel = select([["", "Toutes"], ...list.map((x) => [x.id, x.name])], c[prop]);
+    sel.addEventListener("change", () => { c[prop] = sel.value; reload(); });
+    return field(name, sel);
+  };
+  const chosen = [lists.materials.find((x) => String(x.id) === c.material_id)?.name,
+    lists.brands.find((x) => String(x.id) === c.brand_id)?.name].filter(Boolean);
+  card.replaceChildren(
+    h("h2", {}, "Graphique"),
+    seriesButtons,
+    h("div", { class: "chart-controls" }, unitButtons,
+      filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id")),
+    ...[chosen.length ? h("p", { class: "chart-filter-note muted" }, `Seulement : ${chosen.join(" · ")}`) : null,
+      ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
+      h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
+        + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
+        + "Dons et pertes : au coût de sortie.")].filter(Boolean));
+  if (!d.rows.length) return null;
+  // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
+  let lastW = 0;
+  const observer = new ResizeObserver(() => {
+    if (!box.isConnected) { observer.disconnect(); return; }
+    if (box.clientWidth && box.clientWidth !== lastW) { lastW = box.clientWidth; drawChart(box, d, pick); }
+  });
+  observer.observe(box);
+  return observer;
+}
+
+/** Paramètres de période et filtres du graphique pour /api/stats/periods. */
+function chartQuery() {
+  const p = periodQuery();
+  if (state.chart.material_id) p.set("material_id", state.chart.material_id);
+  if (state.chart.brand_id) p.set("brand_id", state.chart.brand_id);
+  return p;
 }
 
 // ---------- Prix au kg et répartition ----------
@@ -266,16 +419,71 @@ export async function render(root) {
   const body = h("div", {});
   let token = 0;
   let byToken = 0;
+  let chartToken = 0;
+  const [materials, brands] = await Promise.all([api.get("api/materials"), api.get("api/brands")]);
+  const lists = { materials, brands };
+  // filtre gardé en session sur une matière ou une marque supprimée depuis : retiré
+  if (!materials.some((x) => String(x.id) === state.chart.material_id)) state.chart.material_id = "";
+  if (!brands.some((x) => String(x.id) === state.chart.brand_id)) state.chart.brand_id = "";
+  // cartes rechargées seules (graphique, prix au kg + répartition) : au niveau de la page, pour qu'un choix
+  // fait pendant le rechargement de toute la page ne se perde pas
+  let chart = null;
+  let price = null;
+  let split = null;
+
+  function setChart(next) {
+    chart?.stop();
+    if (chart?.isConnected) chart.replaceWith(next);
+    chart = next;
+  }
+
+  async function loadChart() {
+    const ct = ++chartToken;
+    let d;
+    try {
+      d = await api.get(`api/stats/periods?${chartQuery()}`);
+    } catch (e) {
+      if (ct === chartToken) toast(e.message);
+      return;
+    }
+    if (ct === chartToken && chart) setChart(chartCard(d, lists, loadChart));
+  }
+
+  function setBreakdown(rows) {
+    const p = priceCard(rows, loadBreakdown);
+    const b = breakdownCard(rows);
+    if (price?.isConnected) price.replaceWith(p);
+    if (split?.isConnected) split.replaceWith(b);
+    price = p;
+    split = b;
+  }
+
+  async function loadBreakdown() {
+    const bt = ++byToken;
+    let rows;
+    try {
+      rows = await api.get(`api/stats/breakdown?by=${state.by}&${periodQuery()}`);
+    } catch (e) {
+      if (bt === byToken) toast(e.message);
+      return;
+    }
+    if (bt === byToken && split) setBreakdown(rows);
+  }
+
   async function load() {
     const t = ++token;
     refreshRange();
     const q = periodQuery();
+    const chartQ = chartQuery().toString();
+    const by = state.by;
+    ++chartToken; // les rechargements partiels en cours sont remplacés par celui-ci
+    ++byToken;
     let data;
     try {
       data = await Promise.all([
         api.get(`api/stats/summary?${q}`),
-        api.get(`api/stats/periods?${q}`),
-        api.get(`api/stats/breakdown?by=${state.by}&${q}`),
+        api.get(`api/stats/periods?${chartQ}`),
+        api.get(`api/stats/breakdown?by=${by}&${q}`),
         api.get(`api/stats/top?${q}&limit=10`),
         api.get(`api/stats/exits?${q}`),
       ]);
@@ -285,8 +493,11 @@ export async function render(root) {
     }
     if (t !== token) return;
     const [summary, periods, breakdown, top, exits] = data;
-    let price = priceCard(breakdown, loadBreakdown);
-    let split = breakdownCard(breakdown);
+    chart?.stop();
+    chart = chartCard(periods, lists, loadChart);
+    price = null;
+    split = null;
+    setBreakdown(breakdown);
     let topEl = null;
     const drawTop = () => {  // « Voir plus / moins » : sans rien recharger
       const el = topCard(top, drawTop);
@@ -294,32 +505,17 @@ export async function render(root) {
       topEl = el;
     };
     drawTop();
-    // autre regroupement : seule la répartition est redemandée
-    async function loadBreakdown() {
-      const bt = ++byToken;
-      let rows;
-      try {
-        rows = await api.get(`api/stats/breakdown?by=${state.by}&${periodQuery()}`);
-      } catch (e) {
-        if (bt === byToken && t === token) split.replaceWith(split = h("p", { class: "error-box" }, e.message));
-        return;
-      }
-      if (bt !== byToken || t !== token) return;
-      const p = priceCard(rows, loadBreakdown);
-      const b = breakdownCard(rows);
-      price.replaceWith(p);
-      split.replaceWith(b);
-      price = p;
-      split = b;
-    }
     body.replaceChildren(
       summaryCard(summary),
-      periodsCard(periods),
+      chart,
       price,
       split,
       topEl,
       exitsCard(exits, summary),
       exportsCard());
+    // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
+    if (chartQuery().toString() !== chartQ) loadChart();
+    if (state.by !== by) loadBreakdown();
   }
   refreshRange();
   root.append(

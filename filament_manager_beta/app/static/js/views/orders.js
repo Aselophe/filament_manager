@@ -5,6 +5,7 @@ import { amountInput, chf, dateFr, todayInput } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { groupOrders } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
+import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 
@@ -26,6 +27,27 @@ function orderTitle(o) {
 }
 
 // ---------- Liste ----------
+
+// Commandes pas (entièrement) livrées : id -> état de réception (voir order-receipt.js).
+let receipts = new Map();
+
+function receiptPill(st) {
+  return h("span", { class: `receipt-pill ${st.kind}` }, st.text);
+}
+
+/** Carte « À recevoir » en haut de la liste : visible même si l'année de la commande est repliée. */
+function toReceiveCard(due) {
+  return h("section", { class: "card to-receive" },
+    h("h2", {}, `À recevoir (${due.length})`),
+    h("ul", { class: "list" }, due.map(({ order: o, state: st }) => h("li", {},
+      h("a", { class: "row", href: `#/commande/${o.id}` },
+        h("span", { class: "row-main" },
+          h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
+          h("span", { class: "row-sub" }, `${st.received} sur ${st.total} bobine${st.total > 1 ? "s" : ""} reçue${st.received > 1 ? "s" : ""}`)),
+        receiptPill(st))))),
+    h("p", { class: "hint" }, "Ouvrez la commande pour la réceptionner (« Commande reçue ») ou rangez les bobines "
+      + "depuis l'encadré « En commande » de l'accueil."));
+}
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
@@ -54,11 +76,17 @@ function orderRow(o) {
   const sub = [o.order_number ? `n° ${o.order_number}` : null,
     o.spool_count === 1 ? "1 bobine" : `${o.spool_count} bobines`,
     o.consumed ? "consommée" : null].filter(Boolean).join(" · ");
-  return h("li", {}, h("a", { class: `row${o.consumed ? " consumed" : ""}`, href: `#/commande/${o.id}` },
+  const st = receipts.get(o.id);
+  return h("li", {}, h("a", { class: `row${o.consumed ? " consumed" : ""}${st ? ` due ${st.kind}` : ""}`,
+    href: `#/commande/${o.id}` },
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
-      h("span", { class: "row-sub" }, sub)),
+      h("span", { class: "row-sub" }, sub, st ? receiptPill(st) : null)),
     h("span", { class: "num strong" }, chf(o.total_cents))));
+}
+
+function hasDue(node) {
+  return node.children ? node.children.some(hasDue) : node.orders.some((o) => receipts.has(o.id));
 }
 
 function renderTree(nodes, parentKey = "", depth = 0) {
@@ -69,7 +97,8 @@ function renderTree(nodes, parentKey = "", depth = 0) {
     const content = node.children
       ? h("div", { class: "group-body" }, ...renderTree(node.children, key, depth + 1))
       : h("ul", { class: "list spool-list" }, node.orders.map(orderRow));
-    return orderGroup(key, LEVELS[depth], depth === 0 && node.key === thisYear, node, content);
+    // ouverts par défaut : l'année en cours, et tout groupe qui contient une commande à recevoir
+    return orderGroup(key, LEVELS[depth], (depth === 0 && node.key === thisYear) || hasDue(node), node, content);
   });
 }
 
@@ -79,6 +108,8 @@ async function renderList(root) {
     [api.get("api/orders"), api.get("api/spools?status=@all"), api.get("api/settings")]);
   const tree = groupOrders(orders, spools,
     { grouping: settings.orders_grouping, consumed: settings.consumed_orders });
+  const due = toReceive(orders, spools);
+  receipts = new Map(due.map((x) => [x.order.id, x.state]));
   const groups = h("div", { class: "spool-groups" }, ...renderTree(tree));
   const box = h("input", { type: "checkbox", checked: expandAll, onchange: () => {
     expandAll = box.checked;
@@ -90,6 +121,7 @@ async function renderList(root) {
     h("div", { class: "page-head" },
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
+    ...(due.length ? [toReceiveCard(due)] : []),
     ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, h("p", { class: "muted" },
         orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
           : "Aucune commande pour l'instant."))]));

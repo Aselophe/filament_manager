@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.4.4-beta.11
+
+- Comptabilité : graphique à la place de « Par mois ». Séries à cocher (Achats, Consommation, Ventes,
+  Dons et pertes), affichage en CHF ou en kg, filtres Matière et Marque. Il suit la période choisie en
+  haut (par mois, par année au-delà de 24 mois). Toucher une colonne affiche ses chiffres dessous ;
+  « Voir les chiffres » ouvre le tableau complet.
+- Commandes : carte « À recevoir » en haut de la page pour les commandes pas encore livrées ou livrées en
+  partie, avec une étiquette orange « Pas livrée » ou jaune « Partielle 2/5 », aussi dans la liste. Les
+  groupes qui en contiennent sont ouverts.
+
 ## 0.4.4-beta.10
 
 - Comptabilité : le coût du filament utilisé est mis en avant, comme le dépensé : « 12.30 CHF utilisés

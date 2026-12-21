@@ -264,52 +264,88 @@ def _month_keys(first: str, last: str) -> list[str]:
     return out
 
 
-def _periods(conn, start: Optional[str], end: Optional[str]) -> dict:
-    """Dépenses (prix des bobines au mois d'achat, frais au mois de commande) et grammes consommés, par mois
-    de la période ; par année au-delà de MAX_MONTHS mois. Sans début : depuis la première donnée ; sans fin :
-    jusqu'au mois en cours (ou la dernière donnée)."""
+def _periods(conn, start: Optional[str], end: Optional[str],
+             material_id: Optional[int] = None, brand_id: Optional[int] = None) -> dict:
+    """Par mois de la période (par année au-delà de MAX_MONTHS mois) : achats (prix des bobines au mois
+    d'achat, frais au mois de commande), poids acheté, consommation (g et coût réel), ventes et dons /
+    pertes (montant et grammes sortis). Sans début : depuis la première donnée ; sans fin : jusqu'au mois
+    en cours (ou la dernière donnée).
+
+    Filtré par matière ou marque : seules ses bobines ; les frais comptent alors par la quote-part de
+    chaque bobine, à sa date d'achat (« fees_cents », sans détail port / douane…)."""
     dates = [r[0] for r in conn.execute(
         "SELECT purchase_date FROM spools UNION ALL SELECT order_date FROM orders"
-        " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events") if r[0]]
+        " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events"
+        " UNION ALL SELECT substr(exit_at, 1, 10) FROM spools") if r[0]]
     today = date.today().isoformat()
     first = (start or min(dates, default=today))[:7]
     last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
     months = _month_keys(first, last) if first <= last and (dates or start or end) else []  # base vide : rien
     unit = "year" if len(months) > MAX_MONTHS else "month"
     key = (lambda d: d[:4]) if unit == "year" else (lambda d: d[:7])
+    filtered = material_id is not None or brand_id is not None
+    spools = _spool_rows(conn)
+    kept = {sid for sid, r in spools.items()
+            if (material_id is None or r["material_id"] == material_id)
+            and (brand_id is None or r["brand_id"] == brand_id)}
     amount_cols = ("spools_cents",) + FEE_COLS
+    counters = amount_cols + ("bought_g", "consumed_g", "sales_cents", "sold_g", "given_lost_g")
     rows: dict[str, dict] = {}
     for m in months:
-        rows.setdefault(key(m), {"key": key(m), **{c: 0 for c in amount_cols}, "consumed_g": 0})
-    for r in conn.execute("SELECT purchase_date, price_cents FROM spools"):
-        if in_period(r["purchase_date"], start, end) and key(r["purchase_date"]) in rows:
-            rows[key(r["purchase_date"])]["spools_cents"] += r["price_cents"] or 0
-    for r in conn.execute("SELECT * FROM orders"):
-        if in_period(r["order_date"], start, end) and key(r["order_date"]) in rows:
-            for c in FEE_COLS:
-                rows[key(r["order_date"])][c] += r[c]
-    used: dict[str, Fraction] = {k: Fraction(0) for k in rows}  # coût exact du filament consommé (hors sorties)
+        rows.setdefault(key(m), {"key": key(m), **{c: 0 for c in counters}, "share_cents": 0})
+    exact = {k: {"used": Fraction(0), "given_lost": Fraction(0)} for k in rows}
+
+    def row_of(day: Optional[str]) -> Optional[str]:
+        return key(day) if day and in_period(day, start, end) and key(day) in rows else None
+
+    costs = spool_costs(conn) if filtered else None
+    for sid in kept:
+        r = spools[sid]
+        k = row_of(r["purchase_date"])
+        if k:
+            rows[k]["spools_cents"] += r["price_cents"] or 0
+            rows[k]["bought_g"] += r["initial_net_g"]
+            if filtered:
+                rows[k]["share_cents"] += costs[sid]["fee_share_cents"]
+    if not filtered:
+        for r in conn.execute("SELECT * FROM orders"):
+            k = row_of(r["order_date"])
+            if k:
+                for c in FEE_COLS:
+                    rows[k][c] += r[c]
     _, moves = _ledger(conn)
     for ms in moves.values():
         for o, c in ms:
-            if o.kind == "conso" and in_period(o.at, start, end) and key(o.at) in rows:
-                rows[key(o.at)]["consumed_g"] += o.grams
-                used[key(o.at)] += c
+            k = row_of(o.at)
+            if not k or o.spool_id not in kept:
+                continue
+            if o.kind == "conso":
+                rows[k]["consumed_g"] += o.grams
+                exact[k]["used"] += c
+            elif o.kind == "vendue":
+                rows[k]["sales_cents"] += spools[o.spool_id]["sale_price_cents"] or 0
+                rows[k]["sold_g"] += o.grams
+            else:  # donnée ou jetée : au coût de sortie
+                rows[k]["given_lost_g"] += o.grams
+                exact[k]["given_lost"] += c
     out = list(rows.values())
     for row in out:
-        row["fees_cents"] = sum(row[c] for c in FEE_COLS)
+        row["fees_cents"] = sum(row[c] for c in FEE_COLS) + row.pop("share_cents")
         row["total_cents"] = row["spools_cents"] + row["fees_cents"]
-        row["consumed_cost_cents"] = round_cents(used[row["key"]])
-    cols = amount_cols + ("fees_cents", "total_cents", "consumed_g")
+        row["consumed_cost_cents"] = round_cents(exact[row["key"]]["used"])
+        row["given_lost_cents"] = round_cents(exact[row["key"]]["given_lost"])
+    cols = counters + ("fees_cents", "total_cents")
     totals = {c: sum(r[c] for r in out) for c in cols}
-    totals["consumed_cost_cents"] = round_cents(sum(used.values(), Fraction(0)))
+    totals["consumed_cost_cents"] = round_cents(sum((e["used"] for e in exact.values()), Fraction(0)))
+    totals["given_lost_cents"] = round_cents(sum((e["given_lost"] for e in exact.values()), Fraction(0)))
     return {"unit": unit, "rows": out, "totals": totals}
 
 
 @router.get("/stats/periods")
-def periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+def periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None,
+            material_id: Optional[int] = None, brand_id: Optional[int] = None):
     start, end = _period(start, end)
-    return _periods(conn, start, end)
+    return _periods(conn, start, end, material_id, brand_id)
 
 
 # ---------- Répartition par marque, matière, fournisseur ----------
