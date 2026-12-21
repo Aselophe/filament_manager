@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.4.4-beta.7
+
+- Double confirmation : toute suppression (bobine, référence, commande, photo, relevé, alerte, buse, emplacement,
+  AMS, éléments des listes) et la restauration d'une sauvegarde demandent une seconde validation
+  « Dernière vérification ». Annuler à n'importe quelle étape ne change rien.
+
 ## 0.4.4-beta.6
 
 - Bobine terminée : elle n'est plus rangée nulle part (plus de « Stock » ni d'étagère affichés à côté de

@@ -352,7 +352,7 @@ function backupCard(safetyCopies) {
       if (!file) return;
       const ok = await confirmBox(
         "Toutes les données actuelles seront remplacées. Une copie de sécurité est conservée.",
-        "Restaurer", true);
+        "Restaurer", true, "Êtes-vous sûr ? Toutes les données actuelles seront remplacées par celles du fichier.");
       if (!ok) return;
       await attempt(async () => {
         const r = await api.upload("api/backup", file);
