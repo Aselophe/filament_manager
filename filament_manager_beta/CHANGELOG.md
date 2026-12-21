@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.4.4-beta.4
+
+- Seuil bas retiré (le poids réel des bobines n'est pas connu assez précisément) : plus de carte « Règles » dans
+  Paramètres, plus d'encadré « Alertes de seuil bas » sur l'accueil, plus de barre rouge. Les alertes de stock
+  (« À racheter ») ne changent pas.
+
 ## 0.4.4-beta.3
 
 - Sauvegarde automatique : une par jour, gardée un mois, puis une par mois (la dernière du mois). Dans

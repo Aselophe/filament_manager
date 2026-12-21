@@ -1,4 +1,4 @@
-// Paramètres : seuil bas, alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
+// Paramètres : alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
 // listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration, sauvegarde automatique.
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
@@ -30,35 +30,12 @@ export async function render(root) {
     api.get("api/backup/safety-copies"), api.get("api/backup/auto")]);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
-    rulesCard(app),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
     ...cards,
     backupCard(safetyCopies),
     autoBackupCard(app, autoBackups));
-}
-
-// ---------- Règles ----------
-
-function rulesCard(app) {
-  const thresholdIn = numberInput(String(app.low_threshold_g), "100");
-  return h("section", { class: "card" },
-    h("h2", {}, "Règles"),
-    h("form", {
-      onsubmit: (e) => {
-        e.preventDefault();
-        attempt(async () => {
-          const g = readNumber(thresholdIn, parseGrams, "Seuil bas");
-          if (g === null || g < 0) throw new Error("Seuil bas : nombre de grammes positif attendu");
-          const saved = await api.put("api/settings", { low_threshold_g: g });
-          thresholdIn.value = String(saved.low_threshold_g);
-          toast("Paramètres enregistrés", "ok");
-        });
-      },
-    },
-    field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
 }
 
 // ---------- Alertes de stock ----------
@@ -233,8 +210,7 @@ async function installationCard(app) {
     onsubmit: (e) => {
       e.preventDefault();
       attempt(async () => {
-        const current = await api.get("api/settings");
-        const saved = await api.put("api/settings", { low_threshold_g: current.low_threshold_g,
+        const saved = await api.put("api/settings", {
           external_slots: Number(externalSel.value), stock_name: stockIn.value.trim() });
         externalSel.value = String(saved.external_slots);
         stockIn.value = saved.stock_name;

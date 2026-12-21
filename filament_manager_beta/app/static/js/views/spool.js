@@ -289,9 +289,9 @@ function remainingCard({ spool: s, reload }) {
 
   return h("section", { class: "card" },
     h("h2", {}, "Restant"),
-    h("div", { class: "remaining-big" }, bar(s.percent, s.low),
+    h("div", { class: "remaining-big" }, bar(s.percent),
       h("span", { class: "num strong" }, `${s.percent} %`),
-      h("span", { class: `num${s.low ? " low-text" : ""}` }, `${grams(s.remaining_g)} / ${grams(s.initial_net_g)}`)),
+      h("span", { class: "num" }, `${grams(s.remaining_g)} / ${grams(s.initial_net_g)}`)),
     exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.")
       : s.status === "commandee"
         ? h("p", { class: "muted" }, "Bobine commandée : quand elle arrive, rangez-la (Emplacement, ci-dessous) pour noter son restant.")

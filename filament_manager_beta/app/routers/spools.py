@@ -14,7 +14,6 @@ from .photos import delete_spool_photo_files, photo_filenames
 from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
-from .settings import read_settings
 
 router = APIRouter()
 
@@ -122,7 +121,7 @@ def _state(conn, spool: sqlite3.Row):
     return spool_state(conn, spool)
 
 
-def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -> dict:
+def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict]) -> dict:
     d = dict(row)
     model, color_name, default_tare = d.pop("model"), d.pop("color_name"), d.pop("default_tare_g")
     d["label"] = filament_label(d["brand"], model, d["material"], color_name, d["translucent"])
@@ -137,7 +136,6 @@ def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -
         d["effective_tare_g"] = default_tare
     else:
         d["effective_tare_g"] = None
-    d["low"] = st.remaining_g <= threshold and st.status not in ("terminee", "sortie", "commandee")
     d.update(costs[d["id"]])
     return d
 
@@ -146,7 +144,7 @@ def _get_spool(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
-    return _spool_out(conn, row, spool_costs(conn), read_settings(conn)["low_threshold_g"])
+    return _spool_out(conn, row, spool_costs(conn))
 
 
 # ---------- Règles partagées ----------
@@ -261,8 +259,8 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
         where.append("s.location = ?")
         params.append(location)
     sql = SPOOL_SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.id"
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
-    out = [_spool_out(conn, r, costs, threshold) for r in conn.execute(sql, params).fetchall()]
+    costs = spool_costs(conn)
+    out = [_spool_out(conn, r, costs) for r in conn.execute(sql, params).fetchall()]
     # état : « @all » (toutes), un statut, ou un type de sortie (vendue, donnee, jetee)
     if status in EXIT_TYPES:
         out = [s for s in out if s["status"] == "sortie" and s["exit_type"] == status]
@@ -316,9 +314,9 @@ def create_spools_batch(body: BatchBody, conn: DB):
     ids = [_insert_spool(conn, {**v, "price_cents": p}) for p in prices]
     for i in ids:  # quantité > 1 : jamais une place d'imprimante, donc personne n'est délogé
         _place(conn, i, body.spool.location)
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    costs = spool_costs(conn)
     rows = [conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (i,)).fetchone() for i in ids]
-    return {"spools": [_spool_out(conn, r, costs, threshold) for r in rows]}
+    return {"spools": [_spool_out(conn, r, costs) for r in rows]}
 
 
 @router.get("/spools/{spool_id}")

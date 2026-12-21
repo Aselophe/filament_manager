@@ -272,7 +272,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--surface); color: var(--text); text-decoration: none;
   border: 1px solid var(--border); border-radius: var(--radius);
 }
-.slot.is-low { border-color: var(--low); border-width: 2px; }
 .slot.empty { border-style: dashed; background: transparent; }
 .slot-loc { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .slot-empty { color: var(--muted); margin: auto 0; }

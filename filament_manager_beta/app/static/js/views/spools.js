@@ -77,9 +77,9 @@ function spoolRow(s) {
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, s.label),
       h("span", { class: "row-sub" }, sub),
-      h("span", { class: "row-remaining" }, bar(s.percent, s.low),
+      h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),
-        h("span", { class: `num${s.low ? " low-text" : " muted"}` }, grams(s.remaining_g)))),
+        h("span", { class: "num muted" }, grams(s.remaining_g)))),
     placeBadge(s)));
 }
 
