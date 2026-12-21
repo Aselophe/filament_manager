@@ -6,6 +6,7 @@ import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
 import { bar, h, swatch, toast } from "../ui.js";
+import { logo } from "../icons.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -107,7 +108,8 @@ function slotCard(slot, nozzle) {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
-    return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
+    return h("div", { class: "slot empty" }, h("span", { class: "slot-hole", "aria-hidden": "true" }), title,
+      h("div", { class: "slot-empty" }, "Vide"));
   }
   // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
   const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
@@ -120,7 +122,11 @@ function slotCard(slot, nozzle) {
   const reserve = s.reserve || { new: 0, ordered: 0 };
   return h("a", { class: "slot", href: `#/bobine/${s.id}` },
     title,
-    h("div", { class: "slot-main" }, swatch(s.color_hex, "lg", s.translucent), h("div", { class: "slot-label" }, s.label)),
+    h("div", { class: "slot-main" },
+      // anneau du restant autour de la pastille de couleur
+      h("span", { class: "ring", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
+        swatch(s.color_hex, "lg", s.translucent)),
+      h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" }, bar(s.percent),
       h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
     h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
@@ -130,10 +136,16 @@ function slotCard(slot, nozzle) {
 export async function render(root) {
   const d = await api.get("api/dashboard");
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
-  const group = (g) => h("section", { class: "slot-group" },
-    h("h2", {}, g.title), h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
+  // un AMS sans bobine se résume à une ligne de places vides, compacte
+  const group = (g) => {
+    const used = g.slots.filter((slot) => slot.spool).length;
+    return h("section", { class: `slot-group${used ? "" : " all-empty"}` },
+      h("h2", {}, g.title, h("span", { class: "slot-count" }, used ? `${used}/${g.slots.length}` : "vide")),
+      h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
+  };
 
   root.append(
+    h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
     h("div", { class: "page-head" },
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
@@ -141,7 +153,7 @@ export async function render(root) {
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },
-      h("section", { class: "card" },
+      h("section", { class: "card hero" },
         h("h2", {}, "Valeur du stock"),
         h("p", { class: "big num" }, chf(d.stock_value_cents)),
         h("p", { class: "value-count" }, countKgText(d.stock_count_new + d.stock_count_started,

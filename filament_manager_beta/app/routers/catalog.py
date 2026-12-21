@@ -1,4 +1,5 @@
 """Catalogue : marques, fournisseurs, matières, types de buse, buses, références, codes-barres, réglages."""
+import re
 import sqlite3
 from typing import Optional
 
@@ -193,7 +194,11 @@ FILAMENT_SELECT = (
 
 
 def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
-    return f"{brand} {model} {material} {color_name}" + (" translucide" if translucent else "")
+    """« Bambu Lab PLA Basic Noir » : la matière n'est pas répétée quand le modèle la nomme déjà
+    (« PLA Basic », « PLA+ », « PETG »), mais reste pour « PCTG » avec la matière PC."""
+    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
+    parts = [brand, model] + ([] if named or not material else [material]) + [color_name]
+    return " ".join(p for p in parts if p) + (" translucide" if translucent else "")
 
 
 def _filament_out(conn, row: sqlite3.Row) -> dict:

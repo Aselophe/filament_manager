@@ -51,11 +51,19 @@ function referenceBlock(ref) {
     h("ul", { class: "list spool-list" }, ref.spools.map(spoolRow)));
 }
 
+/** Pastilles des couleurs d'une marque, visibles même groupe replié (8 au plus, puis « +3 »). */
+function brandDots(b) {
+  const colors = b.materials.flatMap((m) => m.colors);
+  const shown = colors.slice(0, 8).map((c) => swatch(c.hex, "dot", c.translucent));
+  return h("span", { class: "group-dots", "aria-hidden": "true" }, shown,
+    colors.length > 8 ? h("span", { class: "group-more" }, `+${colors.length - 8}`) : null);
+}
+
 function groupedList(rows, summaries, expandAll) {
   return groupSpools(rows, summaries).map((b) => {
     const bk = `b:${b.brand}`;
     return group(bk, "brand", expandAll,
-      [h("span", { class: "group-title" }, b.brand), countBadge(b.count)],
+      [h("span", { class: "group-title" }, b.brand), brandDots(b), countBadge(b.count)],
       b.materials.map((m) => {
         const mk = `${bk}|m:${m.material}`;
         return group(mk, "material", expandAll,
@@ -144,6 +152,7 @@ export async function render(root, _params, query = {}) {
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
+      if (el.type !== "search") markFilters();
       clearTimeout(typing);
       if (el.type === "search") typing = setTimeout(refresh, 250);
       else refresh();
@@ -159,6 +168,9 @@ export async function render(root, _params, query = {}) {
     if (!expandAllBox) openGroups.clear(); // retour à l'affichage habituel
     refresh();
   } });
+  // Filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir).
+  const markFilters = () => {};
+  const filtersFold = (content) => h("div", { class: "filters-body" }, content);
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
@@ -169,11 +181,12 @@ export async function render(root, _params, query = {}) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
-    facetMenus(owned, filters, { brands, materials }, refresh),
-    h("div", { class: "facet-grid two" },
-      field("État", bind("status", select(STATE_OPTIONS, filters.status))),
-      field("Lieu", bind("location", select(places, filters.location)))),
-    h("label", { class: "check" }, expandBox, "Tout déplier"),
+    filtersFold([
+      facetMenus(owned, filters, { brands, materials }, () => { markFilters(); refresh(); }),
+      h("div", { class: "facet-grid two" },
+        field("État", bind("status", select(STATE_OPTIONS, filters.status))),
+        field("Lieu", bind("location", select(places, filters.location)))),
+      h("label", { class: "check" }, expandBox, "Tout déplier")]),
     count,
     list);
   await refresh();

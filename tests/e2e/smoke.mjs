@@ -127,7 +127,7 @@ try {
     await page.waitForFunction((src) => /^#\/reference\/\d+$/.test(location.hash) && location.hash !== `#/reference/${src}`,
       galaxy.id);
     await page.waitForSelector(".spool-head h1");
-    assert.match(await page.locator(".spool-head h1").innerText(), /PLA Galaxy PLA Bleu/);
+    assert.match(await page.locator(".spool-head h1").innerText(), /PLA Galaxy (PLA )?Bleu/);
     const text = await page.locator(".view").innerText();
     assert.match(text, /Aucun code-barres/);
     assert.match(text, /227/);

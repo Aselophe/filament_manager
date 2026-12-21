@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 0.4.4-beta.16
+
+Nouveau look « Filothèque »
+- Nom, logo (bobine en dégradé) et icône de l'onglet du navigateur ; icône du module dans Home Assistant.
+- Navigation avec icônes : barre flottante translucide sur téléphone, barre latérale claire sur PC.
+- Cartes aux coins arrondis avec ombres douces, accent violet, mode sombre revu.
+- Accueil : anneau du restant autour de la couleur de chaque bobine de l'AMS ; un AMS vide tient sur une
+  ligne ; carte « Valeur du stock » en dégradé.
+- Bobines : les pastilles des couleurs de chaque marque se voient même quand elle est repliée.
+- Noms des références : la matière n'est plus répétée quand le modèle la contient (« Bambu Lab PLA Basic
+  Noir » au lieu de « Bambu Lab PLA Basic PLA Noir »).
+
 ## 0.4.4-beta.15
 
 - Changer la marque, la matière ou le modèle d'une référence : sa fiche fabricant et ses réglages par
