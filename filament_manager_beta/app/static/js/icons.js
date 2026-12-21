@@ -13,6 +13,8 @@ const PATHS = {
   parametres: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm7.4 3a7.4 7.4 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.2-1.3L14.3 2h-4l-.4 2.4a7.6 7.6 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.2 1.3l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z",
   plus: "M5 12h.01M12 12h.01M19 12h.01",
   filtres: "M3 5h18l-7 8.5V19l-4 2v-7.5z",
+  ajouter: "M12 5v14M5 12h14",
+  scanner: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8",
 };
 
 /** Icône de navigation ou d'action ; `name` est une clé de PATHS. */
@@ -40,6 +42,20 @@ export const LOGO_SVG = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/
 </svg>`;
 
 let logoCount = 0;
+
+/** État vide : icône dans un disque, puis le texte (inchangé, lu par les tests et les lecteurs d'écran). */
+export function emptyState(name, text) {
+  const box = document.createElement("div");
+  box.className = "empty-state";
+  const disc = document.createElement("span");
+  disc.className = "empty-icon";
+  disc.append(icon(name));
+  const p = document.createElement("p");
+  p.className = "muted";
+  p.textContent = text;
+  box.append(disc, p);
+  return box;
+}
 
 /** Logo dans un élément (barre latérale, en-tête). */
 export function logo(cls = "logo") {

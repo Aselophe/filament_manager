@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
 import { attempt, confirmBox, h, swatch, toast } from "../ui.js";
+import { emptyState } from "../icons.js";
 
 /** Lien vers la page d'une gamme. */
 export function lineHref(l) {
@@ -43,7 +44,7 @@ async function renderList(root) {
             h("span", { class: "row-sub" }, sub)),
           h("span", { class: "line-swatches" }, l.colors.slice(0, 8).map((c) => swatch(c.color_hex, "", c.translucent)))));
       }))))
-      : [h("section", { class: "card" }, h("p", { class: "muted" }, "Aucune référence pour l'instant."))]));
+      : [h("section", { class: "card" }, emptyState("reglages", "Aucune référence pour l'instant."))]));
 }
 
 async function renderLine(root, query) {

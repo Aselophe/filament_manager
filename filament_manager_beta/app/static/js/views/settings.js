@@ -2,6 +2,7 @@
 // listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration, sauvegarde automatique.
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
+import { appearanceCard } from "../theme.js";
 import { api } from "../api.js";
 import { dateFr, dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
@@ -30,12 +31,26 @@ export async function render(root) {
     api.get("api/backup/safety-copies"), api.get("api/backup/auto")]);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
+    appearanceCard(),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
     ...cards,
     backupCard(safetyCopies),
     autoBackupCard(app, autoBackups));
+  root.querySelector(".page-head").after(sectionIndex(root));
+}
+
+/** Sommaire en pastilles, collé en haut de l'écran : un toucher amène à la carte. */
+function sectionIndex(root) {
+  const cards = [...root.querySelectorAll(":scope > section.card")].filter((c) => c.querySelector("h2"));
+  return h("nav", { class: "section-index", "aria-label": "Sections" }, cards.map((card, i) => {
+    const title = card.querySelector("h2").textContent;
+    card.id ||= `section-${i}`;
+    card.classList.add("anchored");
+    return h("button", { type: "button", class: "index-chip",
+      onclick: () => card.scrollIntoView({ behavior: "smooth", block: "start" }) }, title);
+  }));
 }
 
 // ---------- Alertes de stock ----------

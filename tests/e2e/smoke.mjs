@@ -1,5 +1,6 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
-// Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures)
+// Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures,
+//   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv)
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,13 +15,14 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
   .find((p) => existsSync(p));
 const SHOTS = process.env.SHOTS;
+const ADDON = process.env.ADDON || "filament_manager";
 
 const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
 const shareDir = join(dataDir, "share"); // dossier partagé de Home Assistant simulé
 mkdirSync(shareDir);
-const server = spawn(join(ROOT, ".venv", "bin", "python"),
+const server = spawn(process.env.PYTHON || join(ROOT, ".venv", "bin", "python"),
   ["-m", "uvicorn", "app.main:app", "--port", String(PORT), "--log-level", "warning"],
-  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: join(dataDir, "data"), SHARE_DIR: shareDir }, stdio: "inherit" });
+  { cwd: join(ROOT, ADDON), env: { ...process.env, DATA_DIR: join(dataDir, "data"), SHARE_DIR: shareDir }, stdio: "inherit" });
 
 async function api(method, path, body) {
   const r = await fetch(`${BASE}/${path}`, { method, headers: { "content-type": "application/json" },
@@ -684,7 +686,7 @@ try {
   step("(ai) sauvegarde automatique : sauvegarde du jour listée, choix de l'endroit enregistré", async () => {
     await open("/parametres");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sauvegarde automatique" }) });
-    await card.getByText("Dossier partagé : /share/filament_manager").waitFor();
+    await card.getByText(`Dossier partagé : /share/${ADDON}`).waitFor();
     await card.getByText(/^Voir les sauvegardes \(1 · .* au total\)$/).click();
     await card.getByText(/Module · /).waitFor();
     await card.getByLabel("Où").selectOption("both");

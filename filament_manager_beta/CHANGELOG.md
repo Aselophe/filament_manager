@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## 0.4.4-beta.17
+
+Filothèque, suite du nouveau look
+- Accueil : salutation selon l'heure et raccourcis (Nouvelle bobine, Scanner, Commande, Dépenses).
+- Fiche bobine : en-tête teinté de la couleur de la bobine, grand anneau avec le pourcentage restant.
+- Commutateurs (%, g net, poids brut ; CHF / kg…) en style segmenté ; périodes de la comptabilité en pastilles.
+- Fenêtres : feuille qui monte du bas sur téléphone, fond flouté.
+- Pages vides illustrées (commandes, buses, réglages) ; petite animation au changement de page et au chargement.
+- Informations de la fiche en lignes séparées, valeurs alignées à droite.
+- Paramètres : nouvelle carte « Apparence » (5 couleurs d'accent ; mode automatique, clair ou sombre, gardés
+  dans le navigateur) et sommaire en pastilles collé en haut pour aller directement à une section.
+- Références : nombre de bobines en stock (neuves et entamées) à droite de chaque référence.
+- Bobines : petit anneau du restant autour de la couleur de chaque bobine.
+- Accueil : bande des couleurs en stock sous chaque matière.
+- Ajout à l'écran d'accueil du téléphone : nom et icône Filothèque.
+
 ## 0.4.4-beta.16
 
 Nouveau look « Filothèque »

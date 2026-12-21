@@ -1,10 +1,13 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "filament_manager"))
+# Module testé : le normal par défaut, la bêta avec ADDON=filament_manager_beta.
+ADDON_DIR = Path(__file__).resolve().parent.parent / os.environ.get("ADDON", "filament_manager")
+sys.path.insert(0, str(ADDON_DIR))
 
 from app.main import create_app  # noqa: E402
 

@@ -83,7 +83,8 @@ function spoolRow(s) {
   const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`, cost]
     .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
-    swatch(s.color_hex, "", s.translucent),
+    h("span", { class: "ring sm", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
+      swatch(s.color_hex, "", s.translucent)),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, s.label),
       h("span", { class: "row-sub" }, sub),

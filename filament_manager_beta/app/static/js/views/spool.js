@@ -223,8 +223,11 @@ async function renderSpool(root, id) {
 }
 
 function header(s) {
-  return h("div", { class: "spool-head" },
-    swatch(s.color_hex, "xl", s.translucent),
+  const p = Math.max(0, Math.min(100, s.percent || 0));
+  const hex = /^#[0-9a-fA-F]{6}$/.test(s.color_hex || "") ? s.color_hex : "#888888";
+  return h("div", { class: "spool-head", style: `--spool: ${hex}` },
+    h("span", { class: "ring xl", style: `--p: ${p}%` }, swatch(s.color_hex, "xl", s.translucent),
+      h("span", { class: "ring-label num", "aria-hidden": "true" }, `${p} %`)),
     h("div", {},
       h("h1", {}, s.label),
       h("p", { class: "muted" },

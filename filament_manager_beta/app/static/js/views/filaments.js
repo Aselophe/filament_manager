@@ -34,8 +34,9 @@ function matches(f, needle) {
 }
 
 async function renderList(root) {
-  const [filaments, brands, materials] = await Promise.all(
-    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials")]);
+  const [filaments, brands, materials, summaries] = await Promise.all(
+    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials"), api.get("api/filaments/summary")]);
+  stockById = new Map(summaries.map((r) => [r.filament_id, r]));
   const list = h("ul", { class: "list spool-list" });
   const count = h("p", { class: "muted count" });
 
@@ -66,6 +67,16 @@ async function renderList(root) {
   refresh();
 }
 
+let stockById = new Map();
+
+/** Pastille de stock : bobines neuves et entamées de la référence, ou « aucune ». */
+function stockPill(f) {
+  const c = stockById.get(f.id)?.counts || {};
+  const n = (c.neuve || 0) + (c.entamee || 0);
+  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? `${c.neuve || 0} neuve(s), ${c.entamee || 0} entamée(s)` : "Aucune bobine en stock" },
+    n ? `${n} en stock` : "aucune");
+}
+
 function filamentRow(f) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
     f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
@@ -73,7 +84,8 @@ function filamentRow(f) {
     swatch(f.color_hex, "", f.translucent),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, f.label),
-      h("span", { class: "row-sub" }, sub))));
+      h("span", { class: "row-sub" }, sub)),
+    stockPill(f)));
 }
 
 // ---------- Formulaire (création et édition) ----------

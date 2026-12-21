@@ -8,6 +8,7 @@ import { stateLabel, stateSummary } from "../spool-state.js";
 import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
+import { emptyState } from "../icons.js";
 
 export async function render(root, [id]) {
   if (id === undefined) await renderList(root);
@@ -122,7 +123,7 @@ async function renderList(root) {
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
     ...(due.length ? [toReceiveCard(due)] : []),
-    ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, h("p", { class: "muted" },
+    ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, emptyState("commandes",
         orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
           : "Aucune commande pour l'instant."))]));
 }

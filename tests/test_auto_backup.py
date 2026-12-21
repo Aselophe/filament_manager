@@ -164,6 +164,6 @@ def test_failed_write_still_prunes_and_other_place_continues(env, monkeypatch):
 
 
 def test_auto_backups_excluded_from_home_assistant_backups():
-    from pathlib import Path
-    config = (Path(__file__).resolve().parent.parent / "filament_manager" / "config.yaml").read_text()
+    from conftest import ADDON_DIR
+    config = (ADDON_DIR / "config.yaml").read_text()
     assert "backup_exclude:\n  - backups/auto" in config

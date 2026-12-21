@@ -6,7 +6,8 @@ import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
 import { bar, h, swatch, toast } from "../ui.js";
-import { logo } from "../icons.js";
+import { icon, logo } from "../icons.js";
+import { scanButton } from "../barcode.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -66,6 +67,8 @@ function materialRow(m) {
         h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
           : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
       h("span", { class: "num strong" }, kg(m.grams))),
+    m.colors.length ? h("div", { class: "color-strip", "aria-hidden": "true" },
+      m.colors.map((c) => h("span", { style: `background: ${/^#[0-9a-fA-F]{6}$/.test(c.hex || "") ? c.hex : "#888888"}` }))) : null,
     dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
 }
 
@@ -133,6 +136,20 @@ function slotCard(slot, nozzle) {
     lines);
 }
 
+/** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 5 || hour >= 18 ? "Bonsoir" : hour < 12 ? "Bonjour" : "Bon après-midi";
+}
+
+/** Bouton « Scanner » de la barre de raccourcis : même action que celui des listes. */
+function quickScan() {
+  const b = scanButton();
+  b.className = "quick";
+  b.replaceChildren(icon("scanner"), "Scanner");
+  return b;
+}
+
 export async function render(root) {
   const d = await api.get("api/dashboard");
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
@@ -146,10 +163,16 @@ export async function render(root) {
 
   root.append(
     h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
+    h("p", { class: "greeting muted" }, greeting()),
     h("div", { class: "page-head" },
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
+    h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
+      h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
+      quickScan(),
+      h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Dépenses")),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },

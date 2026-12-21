@@ -2,6 +2,9 @@
 import { loadLocations } from "./locations.js";
 import { h, toast } from "./ui.js";
 import { icon, logo } from "./icons.js";
+import { applyTheme } from "./theme.js";
+
+applyTheme();
 import * as dashboard from "./views/dashboard.js";
 import * as spools from "./views/spools.js";
 import * as spool from "./views/spool.js";
