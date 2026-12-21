@@ -68,6 +68,16 @@ try {
     await page.goto("about:blank");
     await page.goto(`${BASE}/#${hash}`);
     await page.waitForSelector(".view");
+    // aucun « null » / « undefined » écrit dans la page (valeur absente ajoutée telle quelle)
+    const stray = await page.evaluate(() => {
+      const walker = document.createTreeWalker(document.querySelector("#main"), NodeFilter.SHOW_TEXT);
+      const found = [];
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (/^\s*(null|undefined)\s*$/.test(n.textContent)) found.push(n.textContent.trim());
+      }
+      return found;
+    });
+    assert.deepEqual(stray, [], `texte parasite sur #${hash}`);
   };
   // navigation interne (mémoire de session des vues conservée)
   const navigate = async (hash, selector) => {

@@ -92,7 +92,7 @@ export async function render(root) {
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
-    restockCard(d.restock),
+    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("section", { class: "card" },
       h("h2", {}, "Alertes de seuil bas"),

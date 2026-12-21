@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.4.1
+
+- Correctif : le mot « null » ne s'affiche plus en haut du tableau de bord (aucune alerte de stock déclenchée)
+  ni sur la fiche d'une référence sans alerte.
+
 ## 0.4.0
 
 - Paramètres › Mon installation : nombre d'AMS (4 places ou AMS HT à 1 place, jusqu'à 4 de chaque, ou aucun),

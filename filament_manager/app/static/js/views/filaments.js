@@ -246,7 +246,8 @@ async function renderFilament(root, id) {
       api.get("api/filaments/summary"), api.get("api/stock-alerts")]);
     const alert = alerts.find((a) => a.filament_id === id) || null;
     const ctx = { f, settings, nozzles, lists, reload };
-    root.replaceChildren(
+    // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
+    root.replaceChildren(...[
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
@@ -265,7 +266,7 @@ async function renderFilament(root, id) {
       cumulCard(summaries.find((x) => x.filament_id === f.id)),
       settingsCard(ctx),
       barcodesCard(f),
-      editCard(ctx));
+      editCard(ctx)].filter(Boolean));
   }
   async function reload() {
     const y = window.scrollY;
