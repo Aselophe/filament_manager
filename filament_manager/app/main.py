@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import connect
 from .errors import register_error_handlers
-from .routers import backup, catalog, orders, photos, settings, spools, stats
+from .routers import alerts, backup, catalog, installation, orders, photos, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -40,6 +40,8 @@ def create_app(data_dir: Path) -> FastAPI:
 
     api.include_router(catalog.router)
     api.include_router(settings.router)
+    api.include_router(installation.router)
+    api.include_router(alerts.router)
     api.include_router(orders.router)
     api.include_router(spools.router)
     api.include_router(photos.router)
@@ -52,6 +54,17 @@ def create_app(data_dir: Path) -> FastAPI:
         return FileResponse(STATIC_DIR / "index.html")
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.middleware("http")
+    async def revalidate_interface(request, call_next):
+        # Interface : le navigateur revérifie chaque fichier (ETag, réponse 304 s'il n'a pas changé).
+        # Sans cela, après une mise à jour, d'anciens modules gardés en cache côtoient les nouveaux
+        # et l'application ne démarre pas.
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     return app
 
 

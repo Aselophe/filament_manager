@@ -12,6 +12,23 @@
     <nav id="nav" aria-label="Navigation principale"></nav>
     <main id="main"><p class="muted">Chargement…</p></main>
   </div>
+  <script>
+    // Si l'interface ne démarre pas (erreur de chargement d'un module, par exemple un ancien fichier gardé
+    // en cache après une mise à jour), on le dit au lieu de laisser « Chargement… » indéfiniment.
+    window.addEventListener("error", function () {
+      if (window.appStarted) return;
+      var main = document.getElementById("main");
+      main.innerHTML = '<p class="error-box">L\'application n\'a pas pu démarrer, sans doute à cause d\'une mise à jour. ' +
+        'Rechargez la page.</p><p><button type="button" class="btn primary">Recharger</button></p>';
+      main.querySelector("button").addEventListener("click", function () {
+        // re-télécharge les fichiers de l'interface déjà chargés (cache contourné), puis recharge
+        var urls = performance.getEntriesByType("resource").map(function (e) { return e.name; })
+          .filter(function (u) { return u.indexOf("/static/") !== -1; });
+        Promise.all(urls.map(function (u) { return fetch(u, { cache: "reload" }).catch(function () {}); }))
+          .then(function () { location.reload(); });
+      });
+    });
+  </script>
   <script type="module" src="static/js/app.js"></script>
 </body>
 </html>

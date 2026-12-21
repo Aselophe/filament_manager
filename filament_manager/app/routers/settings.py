@@ -1,21 +1,47 @@
-"""Paramètres de l'application (seuil bas)."""
+"""Paramètres de l'application : seuil bas, supports externes, nom de « Stock », affichage des commandes."""
 import sqlite3
+from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
+from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
 
 router = APIRouter(prefix="/settings", tags=["paramètres"])
 
 
 class AppSettings(BaseModel):
-    low_threshold_g: int = Field(ge=0)  # un ancien champ group_by_color envoyé est ignoré
+    low_threshold_g: int | None = Field(default=None, ge=0)  # absent : inchangé ; group_by_color ignoré
+    external_slots: int | None = Field(default=None, ge=0, le=2)  # absent : inchangé (anciens clients)
+    stock_name: str | None = None
+    # liste des commandes : ordre des regroupements, commandes dont toutes les bobines sont consommées
+    orders_grouping: Literal["annee-fournisseur-mois", "annee-mois-fournisseur"] | None = None
+    consumed_orders: Literal["gris", "masquer", "normal"] | None = None
+
+    @field_validator("stock_name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("le nom ne peut pas être vide")
+        return v
+
+
+ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
 
 
 def read_settings(conn: sqlite3.Connection) -> dict:
     kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
-    return {"low_threshold_g": int(kv.get("low_threshold_g", 100))}
+    return {"low_threshold_g": int(kv.get("low_threshold_g", 100)), **installation_settings(conn),
+            **{k: kv.get(k, default) for k, default in ORDER_DISPLAY_DEFAULTS.items()}}
+
+
+def _set(conn, key: str, value: str) -> None:
+    conn.execute("INSERT INTO settings(key, value) VALUES (?, ?)"
+                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
 
 
 @router.get("")
@@ -25,7 +51,17 @@ def get_settings(conn: DB):
 
 @router.put("")
 def put_settings(body: AppSettings, conn: DB):
-    for key, value in (("low_threshold_g", str(body.low_threshold_g)),):
-        conn.execute("INSERT INTO settings(key, value) VALUES (?, ?)"
-                     " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+    if body.external_slots is not None:
+        current = installation_settings(conn)["external_slots"]
+        for i, code in enumerate(external_codes(current)[body.external_slots:], start=body.external_slots + 1):
+            refuse_if_occupied(conn, [code], "Externe" if i == 1 else f"Externe {i}")
+        _set(conn, "external_slots", str(body.external_slots))
+    if body.stock_name is not None:
+        check_storage_name(conn, body.stock_name, own_id=0)
+        _set(conn, "stock_name", body.stock_name)
+    for key in ORDER_DISPLAY_DEFAULTS:
+        if getattr(body, key) is not None:
+            _set(conn, key, getattr(body, key))
+    if body.low_threshold_g is not None:
+        _set(conn, "low_threshold_g", str(body.low_threshold_g))
     return read_settings(conn)

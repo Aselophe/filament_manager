@@ -1,11 +1,71 @@
-// Tableau de bord : emplacements AMS et externe, alertes de seuil bas, valeur du stock, stock par matière.
+// Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
-import { chf, grams, kg, locationLabel, settingsText } from "../format.js";
+import { restockText } from "../alerts.js";
+import { chf, grams, kg, settingsText } from "../format.js";
+import { locationLabel } from "../locations.js";
 import { bar, h, swatch } from "../ui.js";
+
+/** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
+function restockCard(restock) {
+  if (!restock.length) return null;
+  return h("section", { class: "card restock" },
+    h("h2", {}, "À racheter"),
+    h("ul", { class: "list" }, restock.map((a) => {
+      const main = h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, a.target_label),
+        h("span", { class: "row-sub" }, restockText(a)));
+      // matière jamais achetée : pas de lien (la liste filtrée serait vide)
+      if (a.material_id && !a.has_spools) return h("li", {}, h("div", { class: "row" }, main));
+      return h("li", {}, h("a", { class: "row",
+        href: a.material_id ? `#/bobines?material_id=${a.material_id}` : `#/reference/${a.filament_id}` }, main));
+    })));
+}
+
+/** « Neuves 20.00 CHF · Entamées 5.00 CHF » */
+const splitText = (r) => `Neuves ${chf(r.new_cents)} · Entamées ${chf(r.started_cents)}`;
+
+/** Une ligne de la répartition : nom (pastille pour une couleur), total, neuves et entamées ;
+ *  un niveau avec `children` s'ouvre d'un clic sur le niveau suivant (matières, puis couleurs). */
+function valueNode(r) {
+  const head = [
+    h("span", { class: "value-name" }, r.hex !== undefined ? swatch(r.hex, "dot", r.translucent) : null,
+      r.translucent ? `${r.name} translucide` : r.name),
+    h("span", { class: "num strong" }, chf(r.cents)),
+    h("span", { class: "value-split-line" }, splitText(r)),
+  ];
+  if (!r.children) return h("div", { class: "value-leaf" }, ...head);
+  return h("details", { class: "value-node" }, h("summary", {}, ...head),
+    h("div", { class: "value-children" }, ...r.children.map(valueNode)));
+}
+
+/** Répartition de la valeur du stock (neuves et entamées), repliée par défaut. */
+function valueFold(title, rows) {
+  if (!rows.length) return null;
+  return h("details", { class: "fold" }, h("summary", {}, title), ...rows.map(valueNode));
+}
+
+/** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */
+function materialRow(m) {
+  const base = `#/bobines?material_id=${m.material_id}`;
+  // toutes les couleurs : elles passent à la ligne quand il n'y a plus de place
+  const dots = m.colors.map((c) => {
+    const name = c.translucent ? `${c.name} translucide` : c.name;
+    return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
+      title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
+  });
+  return h("li", { class: "material-row" },
+    h("a", { class: "row", href: base },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, m.material),
+        h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
+          : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
+      h("span", { class: "num strong" }, kg(m.grams))),
+    dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
+}
 
 function slotCard(slot, nozzle) {
   const s = slot.spool;
-  const title = h("div", { class: "slot-loc" }, locationLabel(slot.location));
+  const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
     return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
   }
@@ -23,18 +83,17 @@ function slotCard(slot, nozzle) {
 
 export async function render(root) {
   const d = await api.get("api/dashboard");
-  const bySlot = Object.fromEntries(d.slots.map((s) => [s.location, s]));
-  const group = (title, locs) => h("section", { class: "slot-group" },
-    h("h2", {}, title), h("div", { class: "slots" }, locs.map((l) => slotCard(bySlot[l], d.mounted_nozzle))));
+  // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
+  const group = (g) => h("section", { class: "slot-group" },
+    h("h2", {}, g.title), h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
 
   root.append(
     h("div", { class: "page-head" },
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
-    group("AMS 1", ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4"]),
-    group("AMS 2", ["AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4"]),
-    group("Support externe", ["EXT"]),
+    restockCard(d.restock),
+    ...d.groups.map(group),
     h("section", { class: "card" },
       h("h2", {}, "Alertes de seuil bas"),
       d.low.length
@@ -48,11 +107,16 @@ export async function render(root) {
     h("div", { class: "grid-2" },
       h("section", { class: "card" },
         h("h2", {}, "Valeur du stock"),
-        h("p", { class: "big num" }, chf(d.stock_value_cents))),
+        h("p", { class: "big num" }, chf(d.stock_value_cents)),
+        h("dl", { class: "stats value-split" },
+          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
+          h("div", { class: "stat" }, h("dt", {}, "Entamées"),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents)))),
+        valueFold("Par marque", d.stock_value_by_brand),
+        valueFold("Par matière", d.stock_value_by_material)),
       h("section", { class: "card" },
         h("h2", {}, "Stock par matière"),
         d.stock_by_material.length
-          ? h("table", { class: "table" }, h("tbody", {}, d.stock_by_material.map((m) =>
-            h("tr", {}, h("td", {}, m.material), h("td", { class: "num right" }, kg(m.grams))))))
+          ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
           : h("p", { class: "muted" }, "Aucune bobine en stock."))));
 }

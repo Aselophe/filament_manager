@@ -286,13 +286,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 
 .searchbar { margin-bottom: 8px; }
 .searchbar input { min-height: 48px; }
-.filters { margin-bottom: 4px; }
-.filters summary {
-  display: flex; align-items: center;
-  min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--primary);
-}
-.filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding-top: 4px; }
-@media (min-width: 900px) { .filter-grid { grid-template-columns: repeat(5, 1fr); } }
 .count { margin: 4px 0; font-size: 0.9rem; }
 .spool-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 10px; }
 .empty-list { padding: 16px 4px; }
@@ -302,6 +295,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--primary); color: var(--primary-text);
 }
 .loc-badge.stock { background: var(--bar-bg); color: var(--text); }
+.loc-badge.out { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 
 /* Liste regroupée : marque > matière > couleur > référence */
 .spool-groups { display: flex; flex-direction: column; gap: 8px; }
@@ -311,6 +305,14 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 }
 .group-brand { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .group-brand > summary { font-size: 1.05rem; }
+/* Commandes : année > (fournisseur ou mois) > (mois ou fournisseur) */
+.group-year { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.group-year > summary { font-size: 1.05rem; }
+.group-second { margin: 0 6px 6px 14px; }
+.group-third { margin: 0 0 6px 14px; }
+.group-second > summary, .group-third > summary { font-weight: 600; }
+.group-total { flex: none; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.row.consumed .row-title, .row.consumed .num { color: var(--muted); }
 .group-material { margin: 0 6px 6px 14px; }
 .group-color { margin: 0 0 6px 14px; }
 .group-material > summary, .group-color > summary { font-weight: 600; }
@@ -476,3 +478,51 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
   .stack-table td:first-child::before { content: none; }
   .stack-table td:empty { display: none; }
 }
+
+/* Menus Marque / Matière / Couleur sous la barre de recherche (Références, Bobines) */
+.facet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 8px; }
+.facet-grid .field { margin-bottom: 4px; }
+.facet-grid select { min-width: 0; width: 100%; }
+.facet-grid.two { grid-template-columns: 1fr 1fr; }
+
+/* Bloc repliable (détail des sorties de stock) */
+.fold > summary {
+  display: flex; align-items: center; min-height: var(--tap);
+  cursor: pointer; font-weight: 600; color: var(--primary);
+}
+.fold[open] > summary { margin-bottom: 6px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "▸"; width: 1.2em; }
+.fold[open] > summary::before { content: "▾"; }
+
+/* Alertes de stock */
+.alert-rule { display: grid; grid-template-columns: minmax(80px, 2fr) 3fr; gap: 0 10px; align-items: end; }
+.alert-preview { padding: 10px 12px; border-radius: 8px; background: var(--bar-bg); margin: 4px 0 10px; }
+.alert-preview.is-triggered strong { color: var(--low); }
+.restock { border-left: 4px solid var(--low); }
+
+/* Accueil : valeur du stock séparée, couleurs par matière */
+.value-split { margin-top: 10px; }
+.color-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 0 8px 4px; }
+.dot-link { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 34px; border-radius: 50%; }
+.dot-link:focus-visible, .dot-link:hover { background: var(--bar-bg); }
+.swatch.dot { width: 18px; height: 18px; }
+.stats.value-split { grid-template-columns: 1fr 1fr; }
+/* stock par matière : le trait de séparation passe sous les pastilles, pas entre la matière et ses couleurs */
+.material-row { border-bottom: 1px solid var(--border); }
+.material-row:last-child { border-bottom: 0; }
+.material-row .row { border-bottom: 0; min-height: 0; padding-bottom: 2px; }
+
+/* Valeur du stock : par marque > matière > couleur */
+.value-node > summary, .value-leaf {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center;
+  padding: 8px 4px; border-bottom: 1px solid var(--border); cursor: pointer;
+}
+.value-leaf { cursor: default; }
+.value-node > summary::-webkit-details-marker { display: none; }
+.value-node > summary .value-name::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--primary); }
+.value-node[open] > summary .value-name::before { content: "▾"; }
+.value-name { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.value-split-line { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; padding-left: 1.1em; }
+.value-leaf .value-split-line { padding-left: 0; }
+.value-children { padding-left: 14px; }

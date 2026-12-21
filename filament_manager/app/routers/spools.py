@@ -11,22 +11,16 @@ from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
 from .photos import delete_spool_photo_files, photo_filenames
+from ..locations import STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 from .settings import read_settings
 
 router = APIRouter()
 
-LOCATIONS = ("AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4", "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK")
 SUPPORTS = ("marque", "personnel")
 EXIT_TYPES = ("vendue", "donnee", "jetee")
 EXITED = "Bobine sortie du stock"
-
-
-def _check_location(v: str) -> str:
-    if v not in LOCATIONS:
-        raise ValueError("emplacement inconnu (AMS1-1 à AMS1-4, AMS2-1 à AMS2-4, EXT ou STOCK)")
-    return v
 
 
 def _optional_at(v: Optional[str]) -> Optional[str]:
@@ -58,19 +52,11 @@ class SpoolBody(BaseModel):
             raise ValueError("support attendu : marque ou personnel")
         return v
 
-    @field_validator("location")
-    @classmethod
-    def _location(cls, v: str) -> str:
-        return _check_location(v)
 
 
 class LocationBody(BaseModel):
     location: str
 
-    @field_validator("location")
-    @classmethod
-    def _location(cls, v: str) -> str:
-        return _check_location(v)
 
 
 class AtBody(BaseModel):
@@ -119,7 +105,7 @@ class EventBody(BaseModel):
 # ---------- Lecture ----------
 
 SPOOL_SELECT = (
-    "SELECT s.*, b.name AS brand, m.name AS material, f.model, f.color_name, f.color_hex, f.translucent,"
+    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.model, f.color_name, f.color_hex, f.translucent,"
     " b.default_tare_g, su.name AS supplier"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
@@ -174,16 +160,28 @@ def _refuse_if_exited(spool: sqlite3.Row) -> None:
         raise Conflict(EXITED)
 
 
-def _refuse_if_finished_elsewhere(conn, spool: sqlite3.Row, location: str) -> None:
-    """Une bobine terminée (0 g) ne peut aller que dans STOCK."""
-    if location != "STOCK" and _state(conn, spool).status == "terminee":
+def _location_kind(conn, location: str) -> str:
+    """Type de l'emplacement (ams, external, stock, storage) ; 400 s'il n'existe pas dans la configuration."""
+    kind = location_kind(conn, location)
+    if kind is None:
+        raise Invalid(f"Emplacement inconnu : {location}")
+    return kind
+
+
+def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
+    """Une bobine sortie du stock reste dans « Stock » ; une bobine terminée (0 g) ne va pas sur une
+    place d'imprimante (AMS ou support externe)."""
+    kind = _location_kind(conn, location)
+    if location != STOCK:
+        _refuse_if_exited(spool)
+    if is_printer(kind) and _state(conn, spool).status == "terminee":
         raise Conflict("Bobine terminée")
 
 
 def _place(conn, spool_id: int, location: str) -> Optional[int]:
-    """Place la bobine ; l'occupant éventuel de l'emplacement passe en STOCK (son id est renvoyé)."""
+    """Place la bobine ; sur une place d'imprimante, l'occupant éventuel passe en STOCK (son id est renvoyé)."""
     occupant = None
-    if location != "STOCK":
+    if is_printer(location_kind(conn, location)):
         row = conn.execute("SELECT id FROM spools WHERE location = ? AND id <> ?", (location, spool_id)).fetchone()
         if row is not None:
             occupant = row["id"]
@@ -193,8 +191,10 @@ def _place(conn, spool_id: int, location: str) -> Optional[int]:
 
 
 def _stock_if_empty(conn, spool_id: int) -> None:
-    """Une bobine dont le restant vaut 0 repasse en STOCK."""
-    if _state(conn, _require_spool(conn, spool_id)).remaining_g == 0:
+    """Une bobine qui arrive à 0 g sur une place d'imprimante repasse en STOCK ; dans un emplacement de
+    stock, elle y reste."""
+    spool = _require_spool(conn, spool_id)
+    if is_printer(location_kind(conn, spool["location"])) and _state(conn, spool).remaining_g == 0:
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
@@ -238,17 +238,33 @@ SPOOL_COLS = ("filament_id", "order_id", "purchase_date", "price_cents", "initia
 def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
                 brand_id: Optional[int] = None, location: str = "", q: str = "", include_finished: int = 0):
     where, params = [], []
-    for cond, value in (("f.material_id = ?", material_id), ("f.brand_id = ?", brand_id),
-                        ("s.location = ?", location or None)):
+    for cond, value in (("f.material_id = ?", material_id), ("f.brand_id = ?", brand_id)):
         if value is not None:
             where.append(cond)
             params.append(value)
+    # emplacement : un code, ou « @printer » (places d'AMS et supports externes), « @stock » (Stock et
+    # emplacements de stock), « @ams-<n> » (toutes les places de l'AMS numéro n)
+    if location.startswith("@ams-"):
+        where.append("s.location LIKE ?")
+        params.append(f"AMS{location[5:]}-%")
+    elif location == "@stock":
+        where.append("(s.location = 'STOCK' OR s.location LIKE 'STO-%')")
+    elif location == "@printer":
+        codes = [l["code"] for l in all_locations(conn) if is_printer(l["kind"])] or [""]
+        where.append(f"s.location IN ({', '.join('?' * len(codes))})")
+        params += codes
+    elif location:
+        where.append("s.location = ?")
+        params.append(location)
     sql = SPOOL_SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.id"
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
     out = [_spool_out(conn, r, costs, threshold) for r in conn.execute(sql, params).fetchall()]
-    if status:
+    # état : « @all » (toutes), un statut, ou un type de sortie (vendue, donnee, jetee)
+    if status in EXIT_TYPES:
+        out = [s for s in out if s["status"] == "sortie" and s["exit_type"] == status]
+    elif status and status != "@all":
         out = [s for s in out if s["status"] == status]
-    elif not include_finished:
+    elif not status and not include_finished:
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     needle = q.strip().casefold()
     if needle:
@@ -266,6 +282,7 @@ def _insert_spool(conn, v: dict) -> int:
 
 @router.post("/spools")
 def create_spool(body: SpoolBody, conn: DB):
+    _location_kind(conn, body.location)
     spool_id = _insert_spool(conn, _resolve_spool_body(conn, body))
     moved = _place(conn, spool_id, body.location)
     return {**_get_spool(conn, spool_id), "moved_to_stock": moved}
@@ -283,8 +300,9 @@ def create_spools_batch(body: BatchBody, conn: DB):
 
     price_mode « lot » : spool.price_cents est le prix du lot, réparti à parts égales, centimes
     restants aux premières bobines."""
-    if body.quantity > 1 and body.spool.location != "STOCK":
-        raise Invalid("Plusieurs bobines : emplacement Stock uniquement")
+    if body.quantity > 1 and is_printer(_location_kind(conn, body.spool.location)):
+        raise Invalid("Plusieurs bobines : choisissez Stock ou un emplacement de stock")
+    _location_kind(conn, body.spool.location)
     v = _resolve_spool_body(conn, body.spool)
     price = body.spool.price_cents
     if body.price_mode == "lot" and price is not None:
@@ -292,8 +310,8 @@ def create_spools_batch(body: BatchBody, conn: DB):
     else:
         prices = [price] * body.quantity
     ids = [_insert_spool(conn, {**v, "price_cents": p}) for p in prices]
-    if body.quantity == 1:
-        _place(conn, ids[0], body.spool.location)
+    for i in ids:  # quantité > 1 : jamais une place d'imprimante, donc personne n'est délogé
+        _place(conn, i, body.spool.location)
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
     rows = [conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (i,)).fetchone() for i in ids]
     return {"spools": [_spool_out(conn, r, costs, threshold) for r in rows]}
@@ -307,9 +325,7 @@ def get_spool(spool_id: int, conn: DB):
 @router.put("/spools/{spool_id}")
 def update_spool(spool_id: int, body: SpoolBody, conn: DB):
     spool = _require_spool(conn, spool_id)
-    if body.location != "STOCK":
-        _refuse_if_exited(spool)
-        _refuse_if_finished_elsewhere(conn, spool, body.location)
+    _check_move(conn, spool, body.location)
     v = _resolve_spool_body(conn, body)
     top = conn.execute("SELECT MAX(remaining_g) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
     if top is not None and v["initial_net_g"] < top:
@@ -345,9 +361,7 @@ def duplicate_spool(spool_id: int, conn: DB):
 @router.put("/spools/{spool_id}/location")
 def set_location(spool_id: int, body: LocationBody, conn: DB):
     spool = _require_spool(conn, spool_id)
-    if body.location != "STOCK":
-        _refuse_if_exited(spool)
-        _refuse_if_finished_elsewhere(conn, spool, body.location)
+    _check_move(conn, spool, body.location)
     moved = _place(conn, spool_id, body.location)
     return {"spool": _get_spool(conn, spool_id), "moved_to_stock": moved}
 

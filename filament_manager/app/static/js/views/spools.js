@@ -2,15 +2,23 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { chf, grams, LOCATIONS, locationLabel, STATUS_LABELS } from "../format.js";
+import { facetMenus } from "../facet-menus.js";
+import { chf, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
-const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "", include_finished: false };
+const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+
+/** Menu « État » : "" = neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Neuves et entamées"], ["@all", "Toutes"],
+  ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
+  ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
+let expandAllBox = false; // case « Tout déplier », conservée le temps de la session
 
 /** Groupe repliable ; par défaut, marques repliées et niveaux inférieurs dépliés ; tout déplié si `expandAll`. */
 function group(key, level, expandAll, summaryContent, content) {
@@ -72,14 +80,26 @@ function spoolRow(s) {
       h("span", { class: "row-remaining" }, bar(s.percent, s.low),
         h("span", { class: "num" }, `${s.percent} %`),
         h("span", { class: `num${s.low ? " low-text" : " muted"}` }, grams(s.remaining_g)))),
-    h("span", { class: `loc-badge${s.location === "STOCK" ? " stock" : ""}` }, locationLabel(s.location))));
+    placeBadge(s)));
 }
 
-export async function render(root) {
-  const [materials, brands, filaments, summaries] = await Promise.all(
-    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments"), api.get("api/filaments/summary")]);
-  const colors = [...new Set(filaments.map((f) => f.color_name))].sort((a, b) => a.localeCompare(b, "fr"));
-  if (filters.color && !colors.includes(filters.color)) filters.color = "";
+function placeBadge(s) {
+  const place = spoolPlace(s, locationLabel);
+  const cls = place.out ? " out" : isPrinterLocation(s.location) ? "" : " stock";
+  return h("span", { class: `loc-badge${cls}` }, place.text);
+}
+
+export async function render(root, _params, query = {}) {
+  // liens du tableau de bord (#/bobines?material_id=…[&color=…]) : cette matière (et couleur) seule,
+  // autres choix effacés
+  if (query.material_id) {
+    Object.assign(filters, { q: "", brand_id: "", status: "", location: "",
+      material_id: query.material_id, color: query.color || "" });
+  }
+  const [materials, brands, summaries] = await Promise.all(
+    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
+  // menus Marque / Matière / Couleur : seulement les références dont on a (ou a eu) des bobines
+  const owned = summaries.filter((r) => Object.values(r.counts).some((n) => n > 0));
 
   const list = h("div", { class: "spool-groups" });
   const count = h("p", { class: "muted count" });
@@ -89,7 +109,6 @@ export async function render(root) {
     const t = ++token;
     const p = new URLSearchParams();
     for (const k of ["q", "material_id", "brand_id", "status", "location"]) if (filters[k]) p.set(k, filters[k]);
-    if (filters.include_finished) p.set("include_finished", "1");
     let rows;
     try {
       rows = await api.get(`api/spools?${p}`);
@@ -99,11 +118,11 @@ export async function render(root) {
     }
     if (t !== token) return;
     if (filters.color) {
-      const ids = new Set(filaments.filter((f) => f.color_name === filters.color).map((f) => f.id));
+      const ids = new Set(summaries.filter((f) => f.color_name === filters.color).map((f) => f.filament_id));
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
     count.textContent = rows.length === 1 ? "1 bobine" : `${rows.length} bobines`;
-    const expandAll = Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
+    const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
       : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
@@ -112,7 +131,6 @@ export async function render(root) {
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      if (key === "status") finished.disabled = Boolean(el.value);
       refresh();
     });
     return el;
@@ -121,9 +139,13 @@ export async function render(root) {
   // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
   const search = acceptScanner(bind("q", h("input", { type: "search", placeholder: "Rechercher (marque, couleur, note…)",
     value: filters.q, "aria-label": "Rechercher" })));
-  const finished = h("input", { type: "checkbox", checked: filters.include_finished, disabled: Boolean(filters.status) });
-  bind("include_finished", finished, "checked");
-  const activeCount = ["material_id", "color", "brand_id", "status", "location"].filter((k) => filters[k]).length;
+  const expandBox = h("input", { type: "checkbox", checked: expandAllBox, onchange: () => {
+    expandAllBox = expandBox.checked;
+    if (!expandAllBox) openGroups.clear(); // retour à l'affichage habituel
+    refresh();
+  } });
+  const places = placeFilterOptions();
+  if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
   root.append(
     h("div", { class: "page-head" },
@@ -132,16 +154,11 @@ export async function render(root) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
-    h("details", { class: "filters", open: activeCount > 0 },
-      h("summary", {}, activeCount ? `Filtres (${activeCount})` : "Filtres"),
-      h("div", { class: "filter-grid" },
-        field("Matière", bind("material_id", select([["", "Toutes"], ...materials.map((m) => [m.id, m.name])], filters.material_id))),
-        field("Couleur", bind("color", select([["", "Toutes"], ...colors.map((c) => [c, c])], filters.color))),
-        field("Marque", bind("brand_id", select([["", "Toutes"], ...brands.map((b) => [b.id, b.name])], filters.brand_id))),
-        field("Statut", bind("status", select([["", "Neuves et entamées"],
-          ...Object.entries(STATUS_LABELS)], filters.status))),
-        field("Emplacement", bind("location", select([["", "Tous"], ...LOCATIONS.map((l) => [l, locationLabel(l)])], filters.location))))),
-    h("label", { class: "check" }, finished, "Afficher les bobines terminées et sorties du stock"),
+    facetMenus(owned, filters, { brands, materials }, refresh),
+    h("div", { class: "facet-grid two" },
+      field("État", bind("status", select(STATE_OPTIONS, filters.status))),
+      field("Lieu", bind("location", select(places, filters.location)))),
+    h("label", { class: "check" }, expandBox, "Tout déplier"),
     count,
     list);
   await refresh();

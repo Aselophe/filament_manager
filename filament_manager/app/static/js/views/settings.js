@@ -1,10 +1,13 @@
-// Paramètres : seuil bas, listes (matières, marques, fournisseurs,
-// types de buse), sauvegarde et restauration.
+// Paramètres : seuil bas, alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
+// listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration.
+import { openAlertDialog } from "../alert-dialog.js";
+import { alertRule, currentText } from "../alerts.js";
 import { api } from "../api.js";
 import { dateTimeFr, grams } from "../format.js";
+import { loadLocations } from "../locations.js";
 import { parseGrams } from "../parse.js";
 import {
-  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, toast,
+  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, toast,
 } from "../ui.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
@@ -27,6 +30,9 @@ export async function render(root) {
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     rulesCard(app),
+    await alertsCard(),
+    ordersCard(app),
+    await installationCard(app),
     ...cards,
     backupCard(safetyCopies));
 }
@@ -51,6 +57,204 @@ function rulesCard(app) {
     },
     field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
+}
+
+// ---------- Alertes de stock ----------
+
+/** Alertes « À racheter » : liste en phrases, ajout, modification, suppression. */
+async function alertsCard() {
+  const list = h("ul", { class: "list" });
+
+  async function refresh() {
+    const alerts = await api.get("api/stock-alerts");
+    list.replaceChildren(...(alerts.length ? alerts.map(alertRow)
+      : [h("li", { class: "muted empty-list" }, "Aucune alerte.")]));
+  }
+
+  function alertRow(a) {
+    return h("li", { class: "row item-row" },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, a.target_label),
+        h("span", { class: "row-sub" }, alertRule(a), " · aujourd'hui : ", currentText(a.unit, a.current),
+          a.triggered ? h("strong", { class: "low-text" }, " · à racheter") : null)),
+      h("span", { class: "row-actions" },
+        h("button", { type: "button", class: "btn small", onclick: async () => {
+          if (await openAlertDialog({ alert: a })) {
+            toast("Alerte enregistrée", "ok");
+            await attempt(refresh);
+          }
+        } }, "Modifier"),
+        h("button", { type: "button", class: "btn small danger", onclick: async () => {
+          if (!(await confirmBox(`Supprimer l'alerte pour « ${a.target_label} » ?`, "Supprimer", true))) return;
+          await attempt(async () => {
+            await api.del(`api/stock-alerts/${a.id}`);
+            toast("Alerte supprimée", "ok");
+            await refresh();
+          });
+        } }, "Supprimer")));
+  }
+
+  await refresh();
+  return h("section", { class: "card" },
+    h("h2", {}, "Alertes de stock"),
+    h("p", { class: "hint" }, "Être prévenu sur le tableau de bord quand il est temps de racheter : "
+      + "par matière ou par référence, en grammes ou en bobines neuves."),
+    list,
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: async () => {
+        if (await openAlertDialog()) {
+          toast("Alerte ajoutée", "ok");
+          await attempt(refresh);
+        }
+      } }, "Ajouter une alerte")));
+}
+
+// ---------- Commandes ----------
+
+const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › Mois"],
+  ["annee-mois-fournisseur", "Année › Mois › Fournisseur"]];
+const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
+
+/** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
+function ordersCard(app) {
+  const groupingSel = select(ORDER_GROUPINGS, app.orders_grouping);
+  const consumedSel = select(CONSUMED_ORDERS, app.consumed_orders);
+  return h("section", { class: "card" },
+    h("h2", {}, "Commandes"),
+    h("form", {
+      onsubmit: (e) => {
+        e.preventDefault();
+        attempt(async () => {
+          await api.put("api/settings", {
+            orders_grouping: groupingSel.value, consumed_orders: consumedSel.value });
+          toast("Paramètres enregistrés", "ok");
+        });
+      },
+    },
+    field("Classement", groupingSel),
+    field("Commandes consommées", consumedSel,
+      "Commandes dont toutes les bobines sont terminées, vendues, données ou jetées."),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
+}
+
+// ---------- Mon installation ----------
+
+const AMS_TYPES = [[4, "4 places (AMS, AMS 2 Pro, AMS lite)"], [1, "1 place (AMS HT)"]];
+
+/** AMS, supports externes, nom de « Stock » et emplacements de stock ; recharge les emplacements après chaque
+ * modification (listes de choix, tableau de bord). */
+async function installationCard(app) {
+  const amsList = h("ul", { class: "list" });
+  const storageList = h("ul", { class: "list" });
+
+  async function refresh() {
+    const [units, storage] = await Promise.all([api.get("api/ams-units"), api.get("api/storage-locations")]);
+    amsList.replaceChildren(...(units.length ? units.map(unitRow)
+      : [h("li", { class: "muted empty-list" }, "Aucun AMS.")]));
+    storageList.replaceChildren(...(storage.length ? storage.map(storageRow)
+      : [h("li", { class: "muted empty-list" }, "Aucun emplacement en plus de l'emplacement par défaut.")]));
+    await loadLocations(true);
+  }
+
+  const row = (title, sub, ...buttons) => h("li", { class: "row item-row" },
+    h("span", { class: "row-main" }, h("span", { class: "row-title" }, title),
+      sub ? h("span", { class: "row-sub" }, sub) : null),
+    h("span", { class: "row-actions" }, buttons));
+
+  function unitForm(unit) {
+    const nameIn = h("input", { type: "text", value: unit?.name ?? "", autocomplete: "off" });
+    const typeSel = select(AMS_TYPES, unit?.slots ?? 4);
+    return { fields: [field("Nom", nameIn), field("Type", typeSel)],
+      read: () => ({ name: nameIn.value.trim(), slots: Number(typeSel.value) }) };
+  }
+
+  function unitRow(u) {
+    return row(u.name, u.slots === 4 ? "4 places" : "1 place (AMS HT)",
+      h("button", { type: "button", class: "btn small", onclick: async () => {
+        const f = unitForm(u);
+        if (await formModal(`Modifier « ${u.name} »`, f.fields, () => api.put(`api/ams-units/${u.id}`, f.read()))) {
+          toast("AMS enregistré", "ok");
+          await attempt(refresh);
+        }
+      } }, "Modifier"),
+      h("button", { type: "button", class: "btn small danger", onclick: async () => {
+        if (!(await confirmBox(`Retirer « ${u.name} » de l'installation ?`, "Retirer", true))) return;
+        await attempt(async () => {
+          await api.del(`api/ams-units/${u.id}`);
+          toast("AMS retiré", "ok");
+          await refresh();
+        });
+      } }, "Retirer"));
+  }
+
+  function storageRow(loc) {
+    const nameIn = h("input", { type: "text", value: loc.name, autocomplete: "off" });
+    return row(loc.name, null,
+      h("button", { type: "button", class: "btn small", onclick: async () => {
+        nameIn.value = loc.name;
+        if (await formModal(`Renommer « ${loc.name} »`, [field("Nom", nameIn)],
+          () => api.put(`api/storage-locations/${loc.id}`, { name: nameIn.value.trim() }))) {
+          toast("Emplacement renommé", "ok");
+          await attempt(refresh);
+        }
+      } }, "Renommer"),
+      h("button", { type: "button", class: "btn small danger", onclick: async () => {
+        if (!(await confirmBox(`Supprimer l'emplacement « ${loc.name} » ?`, "Supprimer", true))) return;
+        await attempt(async () => {
+          await api.del(`api/storage-locations/${loc.id}`);
+          toast("Emplacement supprimé", "ok");
+          await refresh();
+        });
+      } }, "Supprimer"));
+  }
+
+  const addUnit = h("button", { type: "button", class: "btn", onclick: async () => {
+    const f = unitForm(null);
+    if (await formModal("Ajouter un AMS", f.fields, () => api.post("api/ams-units", f.read()))) {
+      toast("AMS ajouté", "ok");
+      await attempt(refresh);
+    }
+  } }, "Ajouter un AMS");
+
+  const addStorage = h("button", { type: "button", class: "btn", onclick: async () => {
+    const nameIn = h("input", { type: "text", autocomplete: "off", placeholder: "Bureau, Cave…" });
+    if (await formModal("Ajouter un emplacement", [field("Nom", nameIn)],
+      () => api.post("api/storage-locations", { name: nameIn.value.trim() }))) {
+      toast("Emplacement ajouté", "ok");
+      await attempt(refresh);
+    }
+  } }, "Ajouter un emplacement");
+
+  const externalSel = select([[0, "Aucun"], [1, "1"], [2, "2"]], app.external_slots);
+  const stockIn = h("input", { type: "text", value: app.stock_name, autocomplete: "off" });
+  const generalForm = h("form", {
+    onsubmit: (e) => {
+      e.preventDefault();
+      attempt(async () => {
+        const current = await api.get("api/settings");
+        const saved = await api.put("api/settings", { low_threshold_g: current.low_threshold_g,
+          external_slots: Number(externalSel.value), stock_name: stockIn.value.trim() });
+        externalSel.value = String(saved.external_slots);
+        stockIn.value = saved.stock_name;
+        toast("Installation enregistrée", "ok");
+        await refresh();
+      });
+    },
+  },
+  h("div", { class: "grid-2" },
+    field("Supports externes", externalSel, "Bobines montées hors AMS, à l'arrière de l'imprimante"),
+    field("Emplacement par défaut", stockIn,
+      "Reçoit les bobines terminées, sorties du stock ou délogées d'un AMS")),
+  h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer l'installation")));
+
+  await refresh();
+  return h("section", { class: "card" },
+    h("h2", {}, "Mon installation"),
+    h("h3", {}, "AMS"), amsList, h("div", { class: "actions wrap" }, addUnit),
+    generalForm,
+    h("h3", {}, "Emplacements de stock"),
+    h("p", { class: "hint" }, "Endroits où ranger des bobines (bureau, cave…), sans limite de nombre."),
+    storageList, h("div", { class: "actions wrap" }, addStorage));
 }
 
 // ---------- Listes ----------

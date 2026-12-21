@@ -26,11 +26,12 @@ from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
 from .settings import read_settings
 from .catalog import filament_label
-from .spools import LOCATIONS, SPOOL_SELECT, _spool_out
+from ..locations import all_locations
+from .spools import SPOOL_SELECT, _spool_out
+from .alerts import list_alerts
 
 router = APIRouter()
 
-SLOTS = tuple(loc for loc in LOCATIONS if loc != "STOCK")  # AMS1-1 … AMS2-4, EXT
 INACTIVE = ("terminee", "sortie")
 NO_SUPPLIER = "(sans fournisseur)"
 FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
@@ -83,6 +84,35 @@ def _total_stock_value(groups: dict[tuple, Group], moves: dict[tuple, list]) -> 
 
 # ---------- Tableau de bord ----------
 
+def _add_value(tree: dict, path: list, spool: dict, value: Fraction) -> None:
+    """Ajoute la valeur d'une bobine à chaque niveau du chemin (marque > matière > couleur…) ;
+    le dernier niveau est une couleur (clé (nom sans casse, translucide))."""
+    level = tree
+    for depth, key in enumerate(path):
+        node = level.setdefault(key, {"new": Fraction(0), "started": Fraction(0), "children": {}})
+        if depth == len(path) - 1:
+            node.update(name=spool["color_name"], hex=spool["color_hex"], translucent=bool(spool["translucent"]))
+        else:
+            node["name"] = key
+        node["new" if spool["status"] == "neuve" else "started"] += value
+        level = node["children"]
+
+
+def _value_rows(tree: dict) -> list[dict]:
+    """Lignes du plus gros au plus petit montant, puis par nom ; `children` sauf au dernier niveau."""
+    rows = []
+    for node in tree.values():
+        new, started = round_cents(node["new"]), round_cents(node["started"])
+        row = {"name": node["name"], "cents": round_cents(node["new"] + node["started"]),
+               "new_cents": new, "started_cents": started}
+        if "hex" in node:
+            row.update(hex=node["hex"], translucent=node["translucent"])
+        else:
+            row["children"] = _value_rows(node["children"])
+        rows.append(row)
+    return sorted(rows, key=lambda r: (-r["cents"], r["name"].casefold()))
+
+
 @router.get("/dashboard")
 def dashboard(conn: DB):
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
@@ -98,19 +128,55 @@ def dashboard(conn: DB):
                              if p["nozzle_id"] == mounted["id"]), None)
         return {**spool, "settings": settings}
 
+    # une section par unité d'AMS déclarée, puis les supports externes (aucune section s'il n'y en a pas)
     by_location = {s["location"]: s for s in active}
-    slots = [{"location": loc, "spool": with_settings(by_location[loc]) if loc in by_location else None}
-             for loc in SLOTS]
-    by_material: dict[str, int] = {}
+    sections: list[dict] = []
+    for loc in all_locations(conn):
+        if loc["kind"] not in ("ams", "external"):
+            continue
+        title = loc["unit_name"] if loc["kind"] == "ams" else "Supports externes"
+        if not sections or sections[-1]["title"] != title:
+            sections.append({"title": title, "slots": []})
+        spool = by_location.get(loc["code"])
+        sections[-1]["slots"].append({"location": loc["code"], "label": loc["label"],
+                                      "spool": with_settings(spool) if spool else None})
+    # stock par matière : restant, nombre de bobines neuves, couleurs présentes (neuves et entamées)
+    by_material: dict[int, dict] = {}
     for s in active:
-        by_material[s["material"]] = by_material.get(s["material"], 0) + s["remaining_g"]
+        m = by_material.setdefault(s["material_id"], {"material": s["material"], "material_id": s["material_id"],
+                                                       "grams": 0, "new_count": 0, "colors": {}})
+        m["grams"] += s["remaining_g"]
+        m["new_count"] += s["status"] == "neuve"
+        m["colors"].setdefault((s["color_name"].casefold(), bool(s["translucent"])),
+                               {"name": s["color_name"], "hex": s["color_hex"], "translucent": bool(s["translucent"])})
+    for m in by_material.values():
+        m["colors"] = sorted(m["colors"].values(), key=lambda c: (c["name"].casefold(), c["translucent"]))
     groups, moves = _ledger(conn)
+    # valeur du stock : par bobine (clé (spool_id,)), séparée entre neuves et entamées
+    by_id = {s["id"]: s for s in spools}
+    value_by = {"neuve": Fraction(0), "entamee": Fraction(0)}
+    brand_tree: dict = {}
+    material_tree: dict = {}
+    for key, g in groups.items():
+        s = by_id.get(key[0])
+        if s is None or s["status"] not in value_by:
+            continue
+        v = group_stock_value(g, moves[key])
+        value_by[s["status"]] += v
+        color = (s["color_name"].casefold(), bool(s["translucent"]))
+        _add_value(brand_tree, [s["brand"], s["material"], color], s, v)
+        _add_value(material_tree, [s["material"], color], s, v)
+
     return {
-        "slots": slots,
+        "groups": sections,
         "low": [s for s in active if s["low"]],
+        "restock": [a for a in list_alerts(conn) if a["triggered"]],
         "stock_value_cents": _total_stock_value(groups, moves),
-        "stock_by_material": [{"material": m, "grams": g}
-                              for m, g in sorted(by_material.items(), key=lambda kv: kv[0].casefold())],
+        "stock_value_new_cents": round_cents(value_by["neuve"]),
+        "stock_value_started_cents": round_cents(value_by["entamee"]),
+        "stock_value_by_brand": _value_rows(brand_tree),
+        "stock_value_by_material": _value_rows(material_tree),
+        "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
         "mounted_nozzle": mounted,
     }
 
@@ -276,7 +342,6 @@ def top(conn: DB, start: Optional[str] = None, end: Optional[str] = None,
 
 STATUS_FR = {"neuve": "neuve", "entamee": "entamée", "terminee": "terminée", "sortie": "sortie"}
 EXIT_FR = {"vendue": "vendue", "donnee": "donnée", "jetee": "jetée"}
-LOCATION_FR = {"EXT": "Externe", "STOCK": "Stock"}
 
 
 def _chf(cents: Optional[int]) -> str:
@@ -307,13 +372,14 @@ SPOOLS_CSV_HEADER = [
 def export_spools(conn: DB):
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
     out = [SPOOLS_CSV_HEADER]
+    labels = {l["code"]: l["label"] for l in all_locations(conn)}
     for r in _spool_rows(conn).values():
         s = _spool_out(conn, r, costs, threshold)
         out.append([
             s["label"], s["id"], s["brand"], s["material"], r["color_name"], s["supplier"] or "",
             s["purchase_date"], _chf(s["price_cents"]), _chf(s["fee_share_cents"]), _chf(s["real_cost_cents"]),
             _chf(s["cost_per_kg_cents"]), s["initial_net_g"], SUPPORT_FR.get(s["support"], ""), s["remaining_g"], STATUS_FR[s["status"]],
-            LOCATION_FR.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
+            labels.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
     return _csv_response(out, "bobines.csv")
 

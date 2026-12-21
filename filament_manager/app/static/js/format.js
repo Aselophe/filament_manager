@@ -62,15 +62,6 @@ export const STATUS_LABELS = { neuve: "Neuve", entamee: "Entamée", terminee: "T
 /** Conditionnement (champ « support » en base). */
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };
-export const LOCATIONS = ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4", "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK"];
-
-/** « AMS1-2 » → « AMS 1 · 2 », « EXT » → « Externe », « STOCK » → « Stock ». */
-export function locationLabel(loc) {
-  if (loc === "EXT") return "Externe";
-  if (loc === "STOCK") return "Stock";
-  const m = /^AMS(\d)-(\d)$/.exec(loc || "");
-  return m ? `AMS ${m[1]} · ${m[2]}` : loc || DASH;
-}
 
 /** Réglages d'impression → « Buse 215 °C · Plateau 60 °C · 250 mm/s · K 0.025 ». */
 export function settingsText(s) {
@@ -82,4 +73,13 @@ export function settingsText(s) {
   if (s.speed_mm_s !== null && s.speed_mm_s !== undefined) parts.push(`${s.speed_mm_s} mm/s`);
   if (s.k_factor !== null && s.k_factor !== undefined) parts.push(`K ${s.k_factor}`);
   return parts.join(" · ");
+}
+
+/** Ce qu'on affiche à la place de l'emplacement : le type de sortie (« Vendue »…) ou « Terminée »
+ *  pour une bobine qui n'est plus utilisable, sinon le nom de l'emplacement (label(code)).
+ *  out = true : bobine hors service (étiquette grise). */
+export function spoolPlace(s, label) {
+  if (s.status === "sortie") return { text: EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie, out: true };
+  if (s.status === "terminee") return { text: STATUS_LABELS.terminee, out: true };
+  return { text: label(s.location), out: false };
 }
