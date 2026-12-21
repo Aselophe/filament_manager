@@ -36,3 +36,10 @@ export function presetRange(preset, today = new Date()) {
   if (preset === "lastyear") return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
   return { from: "", to: "" };
 }
+
+/** Dates à afficher : un choix rapide suit la date du jour (page restée ouverte au Nouvel An) ;
+ * une période saisie (« custom ») reste telle quelle. */
+export function currentRange(state, today = new Date()) {
+  if (state.preset === "custom") return { from: state.from, to: state.to };
+  return presetRange(state.preset, today);
+}

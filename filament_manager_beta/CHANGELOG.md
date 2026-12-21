@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 0.4.4-beta.9
+
+- Comptabilité : un seul choix Marque / Matière / Fournisseur, dans « Prix moyen au kg », règle aussi
+  « Répartition » (son titre l'indique : « Répartition par matière »). Changer ce choix ou toucher
+  « Voir plus » ne recharge plus toute la page.
+- « Ce mois » et « Cette année » suivent la date du jour, même si la page est restée ouverte au passage
+  du mois ou de l'année.
+- « Tout » sans aucune donnée affiche « Aucune donnée dans la période » au lieu d'une ligne à zéro.
+- Bobines : la sélection posée par un lien (tableau de bord, comptabilité) s'efface en revenant par le
+  menu Bobines.
+- Lecteurs d'écran : les boutons de période et de regroupement sont annoncés comme des groupes nommés.
+
 ## 0.4.4-beta.8
 
 - Comptabilité repensée : un seul choix de période en haut (Ce mois, Cette année, Année dernière, Tout,
