@@ -1178,3 +1178,6 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .track-buttons .btn { min-height: 36px; }
 .track-carrier { font-weight: 600; opacity: 0.9; margin-left: 5px; }
 .track-buttons .btn { gap: 4px; }
+/* Commande : réception bobine par bobine, ou tout (avec récapitulatif) */
+.receive-one { margin-top: 4px; min-height: 36px; border-color: var(--primary); color: var(--primary); }
+.receive-recap { font-weight: 700; padding: 12px 14px; border-radius: 12px; background: var(--primary-soft); color: var(--text); }

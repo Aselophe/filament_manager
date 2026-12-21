@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.5.4-beta.1
+
+- Commande pas encore livrée : chaque bobine « Commandée » a son bouton « Reçue → ranger… » pour la recevoir
+  seule, en choisissant où la ranger (Stock ou un emplacement de stock).
+- « Tout recevoir (N bobines) » en deux étapes : où ranger, puis un récapitulatif à confirmer (« Les 3 bobines
+  encore en commande passent de « Commandé » à « Cave » »). Annuler au récapitulatif ne change rien.
+- L'encadré indique combien de bobines sont reçues (« 9 sur 11 reçues · 2 en commande »).
+
 ## 0.5.3-beta.1
 
 - Restauration : une sauvegarde faite avec une version 0.4.x est de nouveau acceptée (refusée depuis la 0.5.0 :

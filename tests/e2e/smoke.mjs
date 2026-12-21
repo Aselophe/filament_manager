@@ -675,9 +675,18 @@ try {
     await spools.getByText("1 commandée · 1 neuve").waitFor();
     await spools.locator(".state-pill.commandee", { hasText: "Commandée" }).first().waitFor();
     if (SHOTS) await spools.screenshot({ path: join(SHOTS, "commande-a-recevoir-390.png") });
-    await page.getByRole("button", { name: "Commande reçue" }).click();
+    if (await page.getByRole("button", { name: "Commande reçue" }).count()) {
+      await page.getByRole("button", { name: "Commande reçue" }).click();
+    } else {
+      // bêta : « Tout recevoir » en deux étapes (où ranger, puis récapitulatif à confirmer)
+      await page.getByRole("button", { name: /^Tout recevoir/ }).click();
+      await page.getByRole("dialog", { name: "Tout recevoir" }).getByRole("button", { name: "Stock", exact: true }).click();
+      const recap = page.getByRole("dialog", { name: "Vérifiez avant de ranger" });
+      await recap.getByText("passe de « Commandé » à « Stock »").waitFor();
+      await recap.getByRole("button", { name: /^Oui, ranger/ }).click();
+    }
     await spools.getByText("2 neuves").waitFor();
-    assert.equal(await page.getByRole("button", { name: "Commande reçue" }).count(), 0, "bouton encore là");
+    assert.equal(await page.getByRole("button", { name: /^(Commande reçue|Tout recevoir)/ }).count(), 0, "bouton encore là");
     await open("/commandes");
     await page.locator("h1", { hasText: "Commandes" }).waitFor();
     assert.equal(await page.locator("section.card.to-receive a", { hasText: "Fournisseur test" }).count(), 0);
@@ -1061,6 +1070,26 @@ try {
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(`${BASE}/#/parametres?ouvrir=marques`);
     await page.locator("section.card", { has: page.locator("h2", { hasText: /^Marques$/ }) }).getByText("Nouvelle marque").waitFor();
+  });
+
+  step("(au) commande : recevoir une seule bobine et choisir son emplacement (bêta)", async () => {
+    const order = await api("POST", "api/orders", { order_date: "2026-12-14" });
+    const a = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, purchase_date: "2026-12-14", location: "COMMANDE" });
+    const b = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, purchase_date: "2026-12-14", location: "COMMANDE" });
+    await open(`/commande/${order.id}`);
+    const one = page.getByRole("button", { name: `Bobine n° ${a.id} reçue : choisir où la ranger` });
+    if (!(await one.count())) return; // module sans réception bobine par bobine
+    await one.click();
+    await page.getByRole("dialog", { name: `Bobine n° ${a.id} reçue` }).getByRole("button", { name: "Stock", exact: true }).click();
+    await page.getByText(`Bobine n° ${a.id} reçue, rangée : Stock`).waitFor();
+    assert.equal((await api("GET", `api/spools/${a.id}`)).location, "STOCK");
+    assert.equal((await api("GET", `api/spools/${b.id}`)).location, "COMMANDE"); // l'autre attend toujours
+    await page.getByText("1 sur 2 reçue").waitFor();
+    // « Tout recevoir » : rien ne bouge si on annule au récapitulatif
+    await page.getByRole("button", { name: /^Tout recevoir/ }).click();
+    await page.getByRole("dialog", { name: "Tout recevoir" }).getByRole("button", { name: "Stock", exact: true }).click();
+    await page.getByRole("dialog", { name: "Vérifiez avant de ranger" }).getByRole("button", { name: "Annuler" }).click();
+    assert.equal((await api("GET", `api/spools/${b.id}`)).location, "COMMANDE");
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
