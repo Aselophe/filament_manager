@@ -2,7 +2,7 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { chf, grams, STATUS_LABELS } from "../format.js";
+import { chf, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
@@ -73,7 +73,13 @@ function spoolRow(s) {
       h("span", { class: "row-remaining" }, bar(s.percent, s.low),
         h("span", { class: "num" }, `${s.percent} %`),
         h("span", { class: `num${s.low ? " low-text" : " muted"}` }, grams(s.remaining_g)))),
-    h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location))));
+    placeBadge(s)));
+}
+
+function placeBadge(s) {
+  const place = spoolPlace(s, locationLabel);
+  const cls = place.out ? " out" : isPrinterLocation(s.location) ? "" : " stock";
+  return h("span", { class: `loc-badge${cls}` }, place.text);
 }
 
 export async function render(root) {

@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
-  settingsText, STATUS_LABELS, SUPPORT_LABELS, todayInput,
+  settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
 import { locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
@@ -228,7 +228,7 @@ function header(s) {
       h("h1", {}, s.label),
       h("p", { class: "muted" },
         h("span", { class: `status status-${s.status}` }, STATUS_LABELS[s.status] || s.status),
-        ` · n° ${s.id} · ${locationLabel(s.location)}`)));
+        ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`)));
 }
 
 function remainingCard({ spool: s, reload }) {

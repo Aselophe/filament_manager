@@ -74,3 +74,12 @@ export function settingsText(s) {
   if (s.k_factor !== null && s.k_factor !== undefined) parts.push(`K ${s.k_factor}`);
   return parts.join(" · ");
 }
+
+/** Ce qu'on affiche à la place de l'emplacement : le type de sortie (« Vendue »…) ou « Terminée »
+ *  pour une bobine qui n'est plus utilisable, sinon le nom de l'emplacement (label(code)).
+ *  out = true : bobine hors service (étiquette grise). */
+export function spoolPlace(s, label) {
+  if (s.status === "sortie") return { text: EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie, out: true };
+  if (s.status === "terminee") return { text: STATUS_LABELS.terminee, out: true };
+  return { text: label(s.location), out: false };
+}

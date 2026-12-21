@@ -293,6 +293,21 @@ try {
     await page.getByText(/Impossible : \d+ bobine\(s\) dans Cave/).waitFor();
   });
 
+  step("(r) bobine vendue : étiquette « Vendue » au lieu de « Stock »", async () => {
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
+    await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 500 });
+    await open("/bobines");
+    await page.getByLabel("Afficher les bobines terminées et sorties du stock").check();
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
+    const row = page.locator(".spool-row", { hasText: `n° ${s.id} ` });
+    await row.locator(".loc-badge.out", { hasText: "Vendue" }).waitFor();
+    if (SHOTS) await row.screenshot({ path: join(SHOTS, "bobine-vendue-390.png") });
+    await open(`/bobine/${s.id}`);
+    const head = await page.locator(".spool-head").innerText();
+    assert.match(head, /Vendue/);
+    assert.doesNotMatch(head, /Stock/);
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
