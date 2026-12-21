@@ -500,3 +500,9 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .alert-preview { padding: 10px 12px; border-radius: 8px; background: var(--bar-bg); margin: 4px 0 10px; }
 .alert-preview.is-triggered strong { color: var(--low); }
 .restock { border-left: 4px solid var(--low); }
+
+/* Accueil : valeur du stock séparée, couleurs par matière */
+.value-split { margin-top: 10px; }
+.color-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.swatch.dot { width: 18px; height: 18px; }
+.stats.value-split { grid-template-columns: 1fr 1fr; }
