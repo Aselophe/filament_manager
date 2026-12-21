@@ -78,7 +78,7 @@ def connect(data_dir: Path) -> sqlite3.Connection:
         conn.executescript("BEGIN;\n" + MIGRATION_V6 + "PRAGMA user_version = 6;\nCOMMIT;")
         version = 6
     if version == 6:
-        # 6 -> 7 : index (relevés, photos et bobines d'une commande) ; aucune ligne modifiée.
+        # 6 -> 7 : index (relevés, photos et bobines d'une commande) ; bobines terminées remises en STOCK.
         conn.executescript("BEGIN;\n" + MIGRATION_V7 + "PRAGMA user_version = 7;\nCOMMIT;")
     return conn
 

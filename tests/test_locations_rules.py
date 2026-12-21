@@ -31,19 +31,19 @@ def test_storage_holds_many(client):
     assert a.json()["moved_to_stock"] is None
 
 
-def test_finished_in_storage_stays(client):
+def test_finished_leaves_its_place(client):
     cave = _cave(client)
     s = _spool(client, cave).json()["id"]
     client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 0})
-    assert client.get(f"/api/spools/{s}").json()["location"] == cave
+    assert client.get(f"/api/spools/{s}").json()["location"] == "STOCK"  # plus rangée nulle part
     a = _spool(client, "AMS1-1").json()["id"]
     client.post(f"/api/spools/{a}/remaining", json={"mode": "net", "value": 0})
     assert client.get(f"/api/spools/{a}").json()["location"] == "STOCK"
     e = _spool(client, cave).json()["id"]
     client.post(f"/api/spools/{e}/exit", json={"type": "jetee"})
     assert client.get(f"/api/spools/{e}").json()["location"] == "STOCK"
-    # une bobine terminée peut aller dans un emplacement de stock, pas dans un AMS
-    assert client.put(f"/api/spools/{a}/location", json={"location": cave}).status_code == 200
+    # une bobine terminée n'est plus rangée : ni emplacement de stock, ni AMS
+    assert client.put(f"/api/spools/{a}/location", json={"location": cave}).status_code == 409
     assert client.put(f"/api/spools/{a}/location", json={"location": "AMS1-2"}).status_code == 409
     # une bobine sortie ne peut pas être déplacée
     assert client.put(f"/api/spools/{e}/location", json={"location": cave}).status_code == 409

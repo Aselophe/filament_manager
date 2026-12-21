@@ -17,7 +17,10 @@ export async function shrinkPhoto(file) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // JPEG sans transparence : fond blanc plutôt que noir
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
     return blob ? new File([blob], "photo.jpg", { type: "image/jpeg" }) : file;
