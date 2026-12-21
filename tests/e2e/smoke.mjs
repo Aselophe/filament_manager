@@ -375,6 +375,19 @@ try {
     await page.waitForSelector(".view");
   });
 
+  step("(w) comptabilité : détail des sorties replié, ouvert d'un clic", async () => {
+    await open("/compta");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sorties de stock" }) });
+    await card.getByText("Ventes", { exact: true }).waitFor(); // totaux toujours visibles
+    const table = card.locator("table");
+    assert.equal(await table.isVisible(), false);
+    await card.getByText(/^Voir le détail \(\d+ bobines?\)$/).click();
+    await table.waitFor();
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "compta-sorties-390.png") });
+    await card.getByText(/^Voir le détail/).click();
+    await table.waitFor({ state: "hidden" });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
