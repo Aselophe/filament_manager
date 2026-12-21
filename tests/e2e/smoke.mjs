@@ -308,6 +308,35 @@ try {
     assert.doesNotMatch(head, /Stock/);
   });
 
+  step("(s) références : menus Marque / Matière / Couleur qui s'adaptent", async () => {
+    await open("/references");
+    const options = async (label) => (await page.getByLabel(label, { exact: true }).locator("option").allInnerTexts());
+    assert.deepEqual(await options("Matière"), ["Toutes", "PETG", "PLA"]);
+    await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
+    assert.deepEqual(await options("Matière"), ["Toutes", "PETG"]);
+    assert.deepEqual(await options("Couleur"), ["Toutes", "Noir"]);
+    await page.getByText("1 référence", { exact: true }).waitFor();
+    assert.equal(await page.locator(".list .row-title").count(), 1);
+    assert.match(await page.locator(".list .row-title").innerText(), /Polymaker/);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "references-menus-390.png") });
+    // la barre de recherche reste et se combine
+    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("Galaxy");
+    await page.getByText("Aucune référence ne correspond.").waitFor();
+    await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Toutes" });
+    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("");
+  });
+
+  step("(t) bobines : Marque / Matière / Couleur visibles sans ouvrir « Filtres »", async () => {
+    await open("/bobines");
+    const marque = page.getByLabel("Marque", { exact: true });
+    assert.ok(await marque.isVisible());
+    await marque.selectOption({ label: "Polymaker" });
+    assert.deepEqual(await page.getByLabel("Matière", { exact: true }).locator("option").allInnerTexts(), ["Toutes", "PETG"]);
+    await page.getByText("1 bobine", { exact: true }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-menus-390.png") });
+    await marque.selectOption({ label: "Toutes" });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
