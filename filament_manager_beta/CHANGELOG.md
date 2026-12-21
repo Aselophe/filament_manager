@@ -12,6 +12,12 @@
   navigateur, ou au choix dans Paramètres > Apparence (Automatique, Français, English ; gardé dans ce
   navigateur). Toute l'interface, les messages d'erreur, les exports CSV et la palette de couleurs. Vos
   données (noms, notes, couleurs, avertissements) restent comme vous les avez écrites.
+- Fournisseurs (Paramètres) : site internet, téléphone et e-mail, affichés en liens à toucher (ouvrir le site,
+  appeler, écrire).
+- Commandes : lien de la commande chez le fournisseur, et suivi d'un ou plusieurs colis (transporteur, numéro
+  de suivi, lien de suivi). Sur la fiche, une carte « Livraison et contact » avec « Ouvrir la commande », les
+  coordonnées du fournisseur et un bouton « Suivre » par colis.
+- Base de données version 10 (contacts, lien et colis ajoutés ; migration automatique, rien de modifié).
 
 ## 0.4.4-beta.22
 

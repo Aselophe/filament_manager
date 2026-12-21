@@ -1142,3 +1142,14 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .card.hero .value-node > summary, .card.hero .value-leaf { border-bottom-color: var(--border); }
 /* raccourci « Nouvelle bobine » : même accent que le reste */
 .quick:first-child .icon { background: var(--primary); color: var(--primary-text); }
+
+/* Fournisseurs et commandes : coordonnées, lien de la commande, colis */
+.contact-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; margin-top: 2px; }
+.contact-links a { text-decoration: none; color: var(--primary); overflow-wrap: anywhere; }
+.parcels { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; }
+.parcel-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 14px; background: var(--bar-bg); }
+.parcel-head { display: flex; align-items: center; justify-content: space-between; }
+.parcel-fields { display: grid; grid-template-columns: 1fr 1.4fr; gap: 6px; }
+.parcel-line { gap: 10px; }
+.parcel-icon { font-size: 1.3rem; }
+.delivery .btn { margin-bottom: 4px; }

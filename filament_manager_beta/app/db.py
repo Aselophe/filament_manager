@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -30,8 +30,11 @@ MIGRATION_V7 = _SCHEMA_TEXT.split(V7_MARKER, 1)[1].split(V8_MARKER, 1)[0]
 V9_MARKER = "-- Avis sur les références (version 9)"
 # Section « version 8 » : fiche fabricant et réglages par gamme, appliquée aussi par la migration 7 -> 8.
 MIGRATION_V8 = _SCHEMA_TEXT.split(V8_MARKER, 1)[1].split(V9_MARKER, 1)[0]
-# Dernière section : avis sur les références (note, commentaire, statut), appliquée aussi par la migration 8 -> 9.
-MIGRATION_V9 = _SCHEMA_TEXT.split(V9_MARKER, 1)[1]
+V10_MARKER = "-- Contacts et suivi (version 10)"
+# Section « version 9 » : avis et avertissements, appliquée aussi par la migration 8 -> 9.
+MIGRATION_V9 = _SCHEMA_TEXT.split(V9_MARKER, 1)[1].split(V10_MARKER, 1)[0]
+# Dernière section : contacts des fournisseurs, lien et colis des commandes, appliquée aussi par la migration 9 -> 10.
+MIGRATION_V10 = _SCHEMA_TEXT.split(V10_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -95,6 +98,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 8:
         # 8 -> 9 : avis sur les références (sans note, sans commentaire, statut « ok ») ; aucune ligne modifiée.
         conn.executescript("BEGIN;\n" + MIGRATION_V9 + "PRAGMA user_version = 9;\nCOMMIT;")
+        version = 9
+    if version == 9:
+        # 9 -> 10 : contacts des fournisseurs, lien et colis des commandes (vides) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V10 + "PRAGMA user_version = 10;\nCOMMIT;")
     return conn
 
 

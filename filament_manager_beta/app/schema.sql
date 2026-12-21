@@ -189,3 +189,18 @@ CREATE TABLE filament_warnings (
   filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE,
   warning_id INTEGER NOT NULL REFERENCES warnings(id) ON DELETE CASCADE,
   PRIMARY KEY (filament_id, warning_id));
+
+-- Contacts et suivi (version 10)
+-- Fournisseur : site internet, téléphone, e-mail. Commande : lien de la commande chez le fournisseur, et ses
+-- colis (un ou plusieurs) : transporteur, numéro de suivi, lien de suivi.
+ALTER TABLE suppliers ADD COLUMN website TEXT NULL;
+ALTER TABLE suppliers ADD COLUMN phone TEXT NULL;
+ALTER TABLE suppliers ADD COLUMN email TEXT NULL;
+ALTER TABLE orders ADD COLUMN order_url TEXT NULL;
+CREATE TABLE order_parcels (
+  id INTEGER PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  carrier TEXT NULL,
+  tracking_number TEXT NULL,
+  tracking_url TEXT NULL);
+CREATE INDEX order_parcels_order ON order_parcels(order_id);

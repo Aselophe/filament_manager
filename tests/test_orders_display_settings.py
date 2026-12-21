@@ -60,3 +60,30 @@ def test_timezone_shown(client, monkeypatch):
         pytest.skip("fuseau horaire absent de ce module")
     monkeypatch.setenv("TZ", "Europe/Zurich")
     assert client.get("/api/settings").json()["timezone"] == "Europe/Zurich"
+
+
+def test_supplier_contact_and_order_tracking(client):
+    """Fournisseur : site, téléphone, e-mail. Commande : lien et colis (transporteur, n° et lien de suivi)."""
+    import pytest
+    s = client.post("/api/suppliers", json={"name": "Boutique", "website": "www.boutique.ch",
+                                            "phone": " +41 21 000 00 00 ", "email": "info@boutique.ch"}).json()
+    if "website" not in s:
+        pytest.skip("contacts absents de ce module")
+    assert (s["website"], s["phone"], s["email"]) == ("https://www.boutique.ch", "+41 21 000 00 00", "info@boutique.ch")
+    assert client.post("/api/suppliers", json={"name": "X", "email": "pas-un-mail"}).status_code == 400
+    assert client.post("/api/suppliers", json={"name": "Y", "website": "ftp://x"}).status_code == 400
+    o = client.post("/api/orders", json={"order_date": "2026-12-01", "supplier_id": s["id"],
+                                         "order_url": "https://boutique.ch/commande/42",
+                                         "parcels": [{"carrier": "La Poste", "tracking_number": "99.00.123",
+                                                      "tracking_url": "https://service.post.ch/x"},
+                                                     {"carrier": "DHL", "tracking_number": "JD0001"},
+                                                     {"carrier": " ", "tracking_number": ""}]}).json()
+    assert o["order_url"] == "https://boutique.ch/commande/42"
+    assert [(p["carrier"], p["tracking_number"]) for p in o["parcels"]] == [("La Poste", "99.00.123"), ("DHL", "JD0001")]
+    assert o["supplier_website"] == "https://www.boutique.ch" and o["supplier_email"] == "info@boutique.ch"
+    # modification sans « parcels » : colis inchangés ; avec une liste : remplacés
+    body = {k: o[k] for k in ("supplier_id", "order_date", "order_number", "shipping_cents", "customs_cents",
+                              "taxes_cents", "other_cents", "note", "order_url")}
+    assert len(client.put(f"/api/orders/{o['id']}", json=body).json()["parcels"]) == 2
+    assert len(client.put(f"/api/orders/{o['id']}", json={**body, "parcels": [{"tracking_number": "A1"}]}).json()["parcels"]) == 1
+    assert client.delete(f"/api/orders/{o['id']}").status_code == 200  # ses colis partent avec elle
