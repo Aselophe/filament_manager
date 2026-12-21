@@ -25,7 +25,7 @@ from ..services.ledger import (Group, group_movements, group_stock_value, in_per
 from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out
-from .lines import get_filament_spec, settings_list
+from .lines import get_filament_spec, settings_list, warning_names
 from .catalog import filament_label
 from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
@@ -149,7 +149,7 @@ def dashboard(conn: DB):
                              if p["nozzle_id"] == mounted["id"]), None)
         r = reserve.get(spool["filament_id"], {"new": 0, "ordered": 0})
         own_new = 1 if spool["status"] == "neuve" else 0
-        return {**spool, "settings": settings,
+        return {**spool, "settings": settings, "warnings": warning_names(conn, spool["filament_id"]),
                 # fiche fabricant (gamme comprise) : plages de température quand le réglage de la buse manque
                 "spec": get_filament_spec(spool["filament_id"], conn)["effective"],
                 "reserve": {"new": r["new"] - own_new, "ordered": r["ordered"]}}

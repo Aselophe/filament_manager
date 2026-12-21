@@ -1,6 +1,7 @@
 """Catalogue : marques, fournisseurs, matières, types de buse, buses, références, codes-barres, réglages."""
+import re
 import sqlite3
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ._common import refuse_if_used, require_row, spool_state
+from .lines import all_warning_names, follow_rename, line_of
 
 router = APIRouter()
 
@@ -75,6 +77,7 @@ _simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", 
 _simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse(s)")])
 _simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence(s)")])
 _simple_crud("suppliers", "suppliers", "Fournisseur", NameBody, (), [("orders", "supplier_id", "commande(s)")])
+_simple_crud("warnings", "warnings", "Avertissement", NameBody, (), [])
 
 
 # ---------- Buses ----------
@@ -192,7 +195,11 @@ FILAMENT_SELECT = (
 
 
 def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
-    return f"{brand} {model} {material} {color_name}" + (" translucide" if translucent else "")
+    """« Bambu Lab PLA Basic Noir » : la matière n'est pas répétée quand le modèle la nomme déjà
+    (« PLA Basic », « PLA+ », « PETG »), mais reste pour « PCTG » avec la matière PC."""
+    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
+    parts = [brand, model] + ([] if named or not material else [material]) + [color_name]
+    return " ".join(p for p in parts if p) + (" translucide" if translucent else "")
 
 
 def _filament_out(conn, row: sqlite3.Row) -> dict:
@@ -261,6 +268,7 @@ SUMMARY_COUNTS = ("commandee", "neuve", "entamee", "terminee", "vendue", "donnee
 def filaments_summary(conn: DB):
     """Cumul par référence (tous statuts) : nombre de bobines par état et poids restant."""
     out: dict[int, dict] = {}
+    warnings = all_warning_names(conn)
     for r in conn.execute(FILAMENT_SELECT + " ORDER BY f.id").fetchall():
         out[r["id"]] = {
             "filament_id": r["id"],
@@ -268,7 +276,8 @@ def filaments_summary(conn: DB):
             "brand_id": r["brand_id"], "brand": r["brand_name"],
             "material_id": r["material_id"], "material": r["material_name"],
             "color_name": r["color_name"], "color_hex": r["color_hex"], "translucent": bool(r["translucent"]),
-            "model": r["model"], "counts": dict.fromkeys(SUMMARY_COUNTS, 0), "remaining_g": 0}
+            "model": r["model"], "counts": dict.fromkeys(SUMMARY_COUNTS, 0), "remaining_g": 0,
+            "rating": r["rating"], "usage_status": r["usage_status"], "warnings": warnings.get(r["id"], [])}
     for s in conn.execute("SELECT * FROM spools").fetchall():
         st = spool_state(conn, s)  # même calcul d'état que GET /api/spools
         entry = out[s["filament_id"]]
@@ -298,14 +307,38 @@ def get_filament(filament_id: int, conn: DB):
 
 @router.put("/filaments/{filament_id}")
 def update_filament(filament_id: int, body: FilamentBody, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    old = line_of(conn, filament_id)
     _check_filament_refs(conn, body)
     conn.execute(
         "UPDATE filaments SET brand_id = ?, model = ?, material_id = ?, color_name = ?, color_hex = ?,"
         " translucent = ?, diameter_mm = ?, nominal_net_g = ?, note = ? WHERE id = ?",
         (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex, int(body.translucent),
          body.diameter_mm, body.nominal_net_g, body.note, filament_id))
+    follow_rename(conn, old, (body.brand_id, body.material_id, body.model))
     _save_barcodes(conn, filament_id, body.barcodes)
+    return _get_filament(conn, filament_id)
+
+
+USAGE_STATUSES = ("ok", "plus_livrable", "bloquee", "incompatible")
+
+
+class ReviewBody(BaseModel):
+    """Avis sur une référence : note 1 à 10 (vide = sans note), commentaire, statut d'usage."""
+    rating: Optional[int] = Field(default=None, ge=1, le=10)
+    review: Optional[str] = Field(default=None, max_length=2000)
+    usage_status: Literal["ok", "plus_livrable", "bloquee", "incompatible"] = "ok"
+
+    @field_validator("review", mode="before")
+    @classmethod
+    def _blank(cls, v):
+        return v.strip() or None if isinstance(v, str) else v
+
+
+@router.put("/filaments/{filament_id}/review")
+def put_review(filament_id: int, body: ReviewBody, conn: DB):
+    require_row(conn, "filaments", filament_id, "Référence")
+    conn.execute("UPDATE filaments SET rating = ?, review = ?, usage_status = ? WHERE id = ?",
+                 (body.rating, body.review, body.usage_status, filament_id))
     return _get_filament(conn, filament_id)
 
 

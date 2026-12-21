@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
 import { attempt, confirmBox, h, swatch, toast } from "../ui.js";
+import { emptyState } from "../icons.js";
+import { lineWarningsCard } from "../warnings.js";
 
 /** Lien vers la page d'une gamme. */
 export function lineHref(l) {
@@ -43,20 +45,22 @@ async function renderList(root) {
             h("span", { class: "row-sub" }, sub)),
           h("span", { class: "line-swatches" }, l.colors.slice(0, 8).map((c) => swatch(c.color_hex, "", c.translucent)))));
       }))))
-      : [h("section", { class: "card" }, h("p", { class: "muted" }, "Aucune référence pour l'instant."))]));
+      : [h("section", { class: "card" }, emptyState("reglages", "Aucune référence pour l'instant."))]));
 }
 
 async function renderLine(root, query) {
   const key = { brand_id: Number(query.brand_id), material_id: Number(query.material_id), model: query.model || "" };
   const qs = new URLSearchParams(key);
   async function draw() {
-    const [d, nozzles] = await Promise.all([api.get(`api/lines/detail?${qs}`), api.get("api/nozzles")]);
+    const [d, nozzles, warningsCard] = await Promise.all([api.get(`api/lines/detail?${qs}`), api.get("api/nozzles"),
+      lineWarningsCard(key, reload)]);
     root.replaceChildren(
       h("div", { class: "page-head" }, h("h1", {}, `${d.brand} ${d.model}`)),
       h("p", { class: "muted" }, `${d.material} · ${plural(d.colors.length, "couleur", "couleurs")} · `,
         h("a", { href: "#/reglages" }, "Toutes les gammes")),
       specCard(d),
       settingsCard(d, nozzles),
+      warningsCard,
       colorsCard(d));
   }
   async function reload() {

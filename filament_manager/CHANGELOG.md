@@ -1,5 +1,47 @@
 # Journal des modifications
 
+## 0.5.0
+
+Nouveau look « Filothèque »
+- Nom, logo et icône (onglet du navigateur, écran d'accueil du téléphone, module dans Home Assistant).
+- Navigation avec icônes : barre flottante sur téléphone, barre latérale claire sur PC ; cartes arrondies,
+  ombres douces, animations discrètes, fenêtres qui montent du bas sur téléphone.
+- Paramètres > Apparence : 5 couleurs d'accent et mode automatique, clair ou sombre (gardés dans le
+  navigateur) ; sommaire en pastilles pour aller directement à une section ; Modifier / Supprimer en icônes.
+- Noms des références sans matière répétée (« Bambu Lab PLA Basic Noir »).
+
+Accueil
+- Salutation et raccourcis (Nouvelle bobine, Scanner, Commande, Dépenses).
+- Places d'AMS : anneau du restant autour de la couleur ; AMS vide sur une ligne ; « Aucune buse montée »
+  dit une seule fois. Paramètres > Accueil : afficher tout (températures, K, débit…), les températures
+  seulement, ou rien.
+- Place vide : un toucher pour « Mettre une bobine » (pastilles Marque, Matière, Couleur à choix multiple ;
+  entamées d'abord, puis neuves). Place occupée : la carte ouvre la fiche, le bouton ⇄ ouvre une fenêtre
+  rapide (−50 / −100 / −250 g, Changer de bobine, Ranger, Terminée). La bobine qui sort : choix de
+  l'emplacement de rangement s'il en reste. « Terminée » : confirmation claire avec ce qu'il reste.
+- Valeur du stock dans la couleur d'accent ; bande des couleurs en stock sous chaque matière.
+
+Bobines, références, fiches
+- Bobines : un niveau de moins (marque > couleur > référence), matière en étiquette, pastilles des couleurs
+  sur chaque marque, petit anneau du restant.
+- Références : nombre de bobines en stock à droite de chaque ligne.
+- Fiche bobine : en-tête à la couleur de la bobine, boutons −50 / −100 / −250 g, actions rares à part.
+- Nouvelle bobine : recherche de référence, couleur de la référence choisie à côté du menu.
+- Référence, code couleur : aperçu, code modifiable et 5 nuances ; le grand sélecteur derrière « Autre… ».
+- Changer la marque, la matière ou le modèle d'une référence : sa fiche fabricant et ses réglages suivent.
+
+Mon avis et avertissements
+- Sur chaque référence : statut (OK, ⊘ Plus livrable, ⛔ Bloquée, ⚠ Pas compatible), note de 1 à 10,
+  commentaire ; visibles dans les listes ; références bloquées ou pas compatibles barrées, en fin de liste
+  et confirmées avant d'aller dans l'AMS.
+- Paramètres > Avertissements (« Appliquer de la colle », « Se coince dans l'AMS »…), à cocher sur une gamme
+  ou une référence ; rappelés à chaque mise sur l'imprimante ; triangle ⚠ pour les revoir (accueil, Bobines,
+  Références).
+
+Données
+- Base de données version 9 (avis et avertissements), mise à jour automatique au premier démarrage, sans
+  rien modifier. Après cette mise à jour, on ne peut plus revenir à une version 0.4.x du module.
+
 ## 0.4.4
 
 Commandes et réception

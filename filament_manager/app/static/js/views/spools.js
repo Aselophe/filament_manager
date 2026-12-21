@@ -7,6 +7,8 @@ import { chf, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
+import { reviewBadges } from "../review.js";
+import { warnButton } from "../warnings.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
 const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
@@ -41,30 +43,42 @@ function group(key, level, expandAll, summaryContent, content) {
 
 const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 bobine" : `${n} bobines` }, String(n));
 
+let warningsById = new Map(); // avertissements par référence (cumul), posés par render
+
 function referenceBlock(ref) {
   return h("div", { class: "ref-block" },
     h("div", { class: "ref-head" },
       h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, ref.model),
+      reviewBadges(ref.spools[0]?.rating, ref.spools[0]?.usage_status),
+      warnButton(ref.spools[0]?.label || ref.model, warningsById.get(ref.filament_id)),
       h("span", { class: "ref-cumul" }, cumulText(ref.counts)),
       h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`),
       h("span", { class: "ref-cost num" }, refCostText(ref))),
     h("ul", { class: "list spool-list" }, ref.spools.map(spoolRow)));
 }
 
+/** Pastilles des couleurs d'une marque, visibles même groupe replié (8 au plus, puis « +3 »). */
+function brandDots(b) {
+  const colors = b.materials.flatMap((m) => m.colors);
+  const shown = colors.slice(0, 8).map((c) => swatch(c.hex, "dot", c.translucent));
+  return h("span", { class: "group-dots", "aria-hidden": "true" }, shown,
+    colors.length > 8 ? h("span", { class: "group-more" }, `+${colors.length - 8}`) : null);
+}
+
 function groupedList(rows, summaries, expandAll) {
   return groupSpools(rows, summaries).map((b) => {
     const bk = `b:${b.brand}`;
     return group(bk, "brand", expandAll,
-      [h("span", { class: "group-title" }, b.brand), countBadge(b.count)],
-      b.materials.map((m) => {
+      [h("span", { class: "group-title" }, b.brand), brandDots(b), countBadge(b.count)],
+      // un niveau de moins : la matière s'affiche en étiquette sur chaque couleur (marque > couleur > référence)
+      b.materials.flatMap((m) => {
         const mk = `${bk}|m:${m.material}`;
-        return group(mk, "material", expandAll,
-          [h("span", { class: "group-title" }, m.material), countBadge(m.count)],
-          m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
-            [swatch(c.hex, "", c.translucent),
-              h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
-              countBadge(c.count)],
-            c.references.map(referenceBlock))));
+        return m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
+          [swatch(c.hex, "", c.translucent),
+            h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
+            h("span", { class: "material-tag" }, m.material),
+            countBadge(c.count)],
+          c.references.map(referenceBlock)));
       }));
   });
 }
@@ -75,7 +89,8 @@ function spoolRow(s) {
   const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`, cost]
     .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
-    swatch(s.color_hex, "", s.translucent),
+    h("span", { class: "ring sm", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
+      swatch(s.color_hex, "", s.translucent)),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, s.label),
       h("span", { class: "row-sub" }, sub),
@@ -106,6 +121,7 @@ export async function render(root, _params, query = {}) {
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
   // menus Marque / Matière / Couleur : seulement les références dont on a (ou a eu) des bobines
+  warningsById = new Map(summaries.map((r) => [r.filament_id, r.warnings]));
   const owned = summaries.filter((r) => Object.values(r.counts).some((n) => n > 0));
 
   const list = h("div", { class: "spool-groups" });
@@ -144,6 +160,7 @@ export async function render(root, _params, query = {}) {
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
+      if (el.type !== "search") markFilters();
       clearTimeout(typing);
       if (el.type === "search") typing = setTimeout(refresh, 250);
       else refresh();
@@ -159,6 +176,9 @@ export async function render(root, _params, query = {}) {
     if (!expandAllBox) openGroups.clear(); // retour à l'affichage habituel
     refresh();
   } });
+  // Filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir).
+  const markFilters = () => {};
+  const filtersFold = (content) => h("div", { class: "filters-body" }, content);
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
@@ -169,11 +189,12 @@ export async function render(root, _params, query = {}) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
-    facetMenus(owned, filters, { brands, materials }, refresh),
-    h("div", { class: "facet-grid two" },
-      field("État", bind("status", select(STATE_OPTIONS, filters.status))),
-      field("Lieu", bind("location", select(places, filters.location)))),
-    h("label", { class: "check" }, expandBox, "Tout déplier"),
+    filtersFold([
+      facetMenus(owned, filters, { brands, materials }, () => { markFilters(); refresh(); }),
+      h("div", { class: "facet-grid two" },
+        field("État", bind("status", select(STATE_OPTIONS, filters.status))),
+        field("Lieu", bind("location", select(places, filters.location)))),
+      h("label", { class: "check" }, expandBox, "Tout déplier")]),
     count,
     list);
   await refresh();

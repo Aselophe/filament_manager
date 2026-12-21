@@ -1,6 +1,10 @@
 // Point d'entrée : routeur par hash, navigation, zone de message.
 import { loadLocations } from "./locations.js";
 import { h, toast } from "./ui.js";
+import { icon, logo } from "./icons.js";
+import { applyTheme } from "./theme.js";
+
+applyTheme();
 import * as dashboard from "./views/dashboard.js";
 import * as spools from "./views/spools.js";
 import * as spool from "./views/spool.js";
@@ -45,17 +49,18 @@ let renderToken = 0;
 
 function buildNav() {
   const more = h("div", { class: "nav-more", hidden: true },
-    NAV.filter((n) => !n[3]).map(([key, label, href]) => h("a", { href, "data-key": key }, label)));
+    NAV.filter((n) => !n[3]).map(([key, label, href]) => h("a", { href, "data-key": key }, icon(key), label)));
   const moreBtn = h("button", { type: "button", class: "nav-item nav-more-btn", "aria-expanded": "false",
     onclick: () => {
       more.hidden = !more.hidden;
       moreBtn.setAttribute("aria-expanded", String(!more.hidden));
-    } }, "Plus");
+    } }, icon("plus"), h("span", { class: "nav-label" }, "Plus"));
   nav.replaceChildren(
-    h("div", { class: "nav-title" }, "Filaments"),
+    h("a", { class: "nav-title", href: "#/" }, logo(), h("span", {}, "Filothèque")),
     h("div", { class: "nav-items" },
       NAV.map(([key, label, href, primary]) =>
-        h("a", { href, class: `nav-item${primary ? "" : " secondary"}`, "data-key": key }, label)),
+        h("a", { href, class: `nav-item${primary ? "" : " secondary"}`, "data-key": key },
+          icon(key), h("span", { class: "nav-label" }, label))),
       moreBtn),
     more);
   document.addEventListener("click", (e) => {

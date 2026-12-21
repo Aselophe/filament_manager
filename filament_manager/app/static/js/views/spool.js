@@ -6,12 +6,14 @@ import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
   settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
-import { locationLabel, locationOptions } from "../locations.js";
+import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
+import { reviewBadges, reviewSuffix } from "../review.js";
+import { remindWarnings } from "../warnings.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -31,11 +33,57 @@ function movedMessage(movedId) {
 
 // ---------- Formulaire (création et édition) ----------
 
+/** Choix de la référence : le menu « Référence » garde sa place, avec à côté la pastille de la couleur choisie,
+ *  et au-dessus une recherche qui réduit le menu et propose les références trouvées en pastilles à toucher. */
+function referencePicker(sel, filaments) {
+  const preview = h("span", { class: "ref-preview" });
+  const note = h("div", { class: "ref-review" }); // avis de la référence choisie
+  const results = h("div", { class: "ref-results", role: "group", "aria-label": "Résultats de la recherche" });
+  const all = [...sel.options].map((o) => [o.value, o.textContent]);
+  const drawPreview = () => {
+    const f = filaments.find((x) => String(x.id) === sel.value);
+    preview.replaceChildren(f ? swatch(f.color_hex, "", f.translucent) : h("span", { class: "swatch empty-swatch" }));
+    note.replaceChildren(...(f ? [reviewBadges(f.rating, f.usage_status), f.review ? h("span", { class: "hint" }, f.review) : null]
+      .filter(Boolean) : []));
+  };
+  const choose = (f) => {
+    sel.value = String(f.id);
+    sel.dispatchEvent(new Event("change"));
+    search.value = "";
+    filter();
+  };
+  function filter() {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const keep = (label) => words.every((w) => label.toLowerCase().includes(w));
+    const current = sel.value;
+    sel.replaceChildren(...all.filter(([v, t]) => !v || v === current || keep(t))
+      .map(([v, t]) => h("option", { value: v }, t)));
+    sel.value = current;
+    const found = words.length ? filaments.filter((f) => keep(f.label)).slice(0, 8) : [];
+    results.replaceChildren(...found.map((f) => h("button", { type: "button", class: "ref-result", onclick: () => choose(f) },
+      swatch(f.color_hex, "dot", f.translucent), f.label)));
+    results.hidden = !found.length;
+  }
+  const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)",
+    "aria-label": "Rechercher une référence", autocomplete: "off", oninput: filter });
+  sel.addEventListener("change", drawPreview);
+  drawPreview();
+  results.hidden = true;
+  if (!sel.id) sel.id = "choix-reference";
+  return h("div", { class: "field ref-picker" },
+    h("label", { class: "field-label", for: sel.id }, "Référence"),
+    filaments.length > 6 ? search : null,
+    results,
+    h("div", { class: "ref-select-row" }, preview, sel),
+    note);
+}
+
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
  * (création en lot) — spoolBody() retire ces deux champs. */
 function spoolForm(spool, refs, prefill = {}) {
   const { filaments, orders, brands } = refs;
-  const filamentSel = select([["", "Choisir une référence…"], ...filaments.map((f) => [f.id, f.label])],
+  const filamentSel = select([["", "Choisir une référence…"],
+    ...filaments.map((f) => [f.id, f.label + reviewSuffix(f.rating, f.usage_status)])],
     spool ? spool.filament_id : prefill.filament_id);
   const orderSel = select([["", "Sans commande"], ...orders.map((o) => [o.id, orderLabel(o)])],
     spool ? spool.order_id : prefill.order_id);
@@ -108,7 +156,7 @@ function spoolForm(spool, refs, prefill = {}) {
   });
 
   const el = h("div", { class: "form-grid" },
-    h("div", { class: "span-2" }, field("Référence", filamentSel)),
+    h("div", { class: "span-2" }, referencePicker(filamentSel, filaments)),
     field("Commande", orderSel),
     field("Date d'achat", dateIn, "Vide = date de la commande"),
     spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
@@ -223,13 +271,28 @@ async function renderSpool(root, id) {
 }
 
 function header(s) {
-  return h("div", { class: "spool-head" },
-    swatch(s.color_hex, "xl", s.translucent),
+  const p = Math.max(0, Math.min(100, s.percent || 0));
+  const hex = /^#[0-9a-fA-F]{6}$/.test(s.color_hex || "") ? s.color_hex : "#888888";
+  return h("div", { class: "spool-head", style: `--spool: ${hex}` },
+    h("span", { class: "ring xl", style: `--p: ${p}%` }, swatch(s.color_hex, "xl", s.translucent),
+      h("span", { class: "ring-label num", "aria-hidden": "true" }, `${p} %`)),
     h("div", {},
       h("h1", {}, s.label),
       h("p", { class: "muted" },
         h("span", { class: `status status-${s.status}` }, STATUS_LABELS[s.status] || s.status),
         ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`)));
+}
+
+/** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */
+function quickMinus(s, reload) {
+  return h("div", { class: "quick-minus", role: "group", "aria-label": "Retirer rapidement" },
+    h("span", { class: "hint" }, "Imprimé :"),
+    [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
+      "aria-label": `Retirer ${g} g`, onclick: () => attempt(async () => {
+        await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
+        toast(`−${g} g`, "ok");
+        await reload();
+      }) }, `−${g} g`)));
 }
 
 function remainingCard({ spool: s, reload }) {
@@ -284,6 +347,7 @@ function remainingCard({ spool: s, reload }) {
       });
     },
   },
+  quickMinus(s, reload),
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);
@@ -309,6 +373,7 @@ function actionsCard(ctx) {
     const r = await api.put(`api/spools/${s.id}/location`, { location: locSel.value });
     toast(`Bobine placée : ${locationLabel(r.spool.location)}`, "ok");
     movedMessage(r.moved_to_stock);
+    if (isPrinterLocation(r.spool.location)) await remindWarnings(r.spool, locationLabel(r.spool.location));
     await reload();
     return true;
   }).then((ok) => { if (!ok) locSel.value = s.location; }));
@@ -316,7 +381,9 @@ function actionsCard(ctx) {
   const buttons = [];
   if (!exited && s.status !== "terminee" && s.status !== "commandee") {
     buttons.push(h("button", { type: "button", class: "btn", onclick: async () => {
-      if (!(await confirmBox("Marquer la bobine comme terminée ? Le restant passe à 0 g.", "Terminer"))) return;
+      const left = s.remaining_g > 0 ? ` Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli.` : "";
+      if (!(await confirmBox(`Marquer la bobine comme terminée ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
+        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Terminer"))) return;
       await attempt(async () => {
         await api.post(`api/spools/${s.id}/finish`, {});
         toast("Bobine terminée", "ok");
@@ -327,12 +394,13 @@ function actionsCard(ctx) {
   if (!exited) {
     buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Sortir du stock"));
   }
-  buttons.push(h("button", { type: "button", class: "btn", onclick: () => attempt(async () => {
+  const rare = [];
+  rare.push(h("button", { type: "button", class: "btn small ghost", onclick: () => attempt(async () => {
     const copy = await api.post(`api/spools/${s.id}/duplicate`);
     toast(`Copie créée (n° ${copy.id})`, "ok");
     go(`#/bobine/${copy.id}`);
   }) }, "Dupliquer"));
-  buttons.push(h("button", { type: "button", class: "btn danger", onclick: async () => {
+  rare.push(h("button", { type: "button", class: "btn small ghost danger", onclick: async () => {
     if (!(await confirmBox("Supprimer définitivement cette bobine, son historique et ses photos ?", "Supprimer", true))) return;
     await attempt(async () => {
       await api.del(`api/spools/${s.id}`);
@@ -348,7 +416,9 @@ function actionsCard(ctx) {
         h("p", { class: "muted" }, `${exited ? "Bobine sortie du stock" : "Bobine terminée"} : elle n'est plus rangée nulle part.`))
       : field("Emplacement", locSel,
         s.status === "commandee" ? "Commandée, pas encore arrivée : choisissez où la ranger quand elle arrive." : null),
-    h("div", { class: "actions wrap" }, buttons));
+    buttons.length ? h("div", { class: "actions wrap" }, buttons) : null,
+    // actions rares, à part et plus discrètes
+    h("div", { class: "actions wrap rare-actions" }, rare));
 }
 
 function exitCard(ctx) {

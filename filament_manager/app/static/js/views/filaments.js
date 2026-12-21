@@ -16,6 +16,9 @@ import { parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
+import { reviewBadges, reviewCard } from "../review.js";
+import { filamentWarningsCard } from "../warnings.js";
+import { warnButton } from "../warnings.js";
 
 export async function render(root, [id], query) {
   if (id === undefined) await renderList(root);
@@ -34,8 +37,9 @@ function matches(f, needle) {
 }
 
 async function renderList(root) {
-  const [filaments, brands, materials] = await Promise.all(
-    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials")]);
+  const [filaments, brands, materials, summaries] = await Promise.all(
+    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials"), api.get("api/filaments/summary")]);
+  stockById = new Map(summaries.map((r) => [r.filament_id, r]));
   const list = h("ul", { class: "list spool-list" });
   const count = h("p", { class: "muted count" });
 
@@ -66,14 +70,27 @@ async function renderList(root) {
   refresh();
 }
 
+let stockById = new Map();
+
+/** Pastille de stock : bobines neuves et entamées de la référence, ou « aucune ». */
+function stockPill(f) {
+  const c = stockById.get(f.id)?.counts || {};
+  const n = (c.neuve || 0) + (c.entamee || 0);
+  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? `${c.neuve || 0} neuve(s), ${c.entamee || 0} entamée(s)` : "Aucune bobine en stock" },
+    n ? `${n} en stock` : "aucune");
+}
+
 function filamentRow(f) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
     f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
-  return h("li", {}, h("a", { class: "row", href: `#/reference/${f.id}` },
+  return h("li", { class: "row-with-warn" }, h("a", { class: `row${f.usage_status === "bloquee" || f.usage_status === "incompatible" ? " avoided" : ""}`,
+    href: `#/reference/${f.id}` },
     swatch(f.color_hex, "", f.translucent),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, f.label),
-      h("span", { class: "row-sub" }, sub))));
+      h("span", { class: "row-sub" }, sub),
+      reviewBadges(f.rating, f.usage_status)),
+    stockPill(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
 }
 
 // ---------- Formulaire (création et édition) ----------
@@ -98,17 +115,78 @@ function colorChips(label, colors, onPick) {
       })));
 }
 
+const HEX = /^#?[0-9a-fA-F]{6}$/;
+
+/** Éclaircit (t > 0) ou fonce (t < 0) une couleur #RRGGBB, en mélangeant avec du blanc ou du noir. */
+function shade(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t));
+  const r = mix(n >> 16), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase()}`;
+}
+
+/** Autour du champ « Code couleur » : aperçu, nuances de la couleur choisie et bouton « Autre… »
+ *  (grand sélecteur du système). `value()` donne toujours un code valide (le dernier bon si la saisie est fausse). */
+function colorCodeField(input) {
+  let current = HEX.test(input.value) ? `#${input.value.replace("#", "").toUpperCase()}` : "#888888";
+  const preview = h("span", { class: "hex-preview", "aria-hidden": "true" });
+  const shades = h("div", { class: "color-chips shades", role: "group", "aria-label": "Nuances" });
+  const native = h("input", { type: "color", class: "native-color", tabindex: "-1", "aria-hidden": "true",
+    oninput: () => set(native.value) });
+  const other = h("button", { type: "button", class: "btn small ghost", onclick: () => {
+    native.value = current.toLowerCase();
+    if (native.showPicker) { try { native.showPicker(); return; } catch { /* repli : clic */ } }
+    native.click();
+  } }, "Autre…");
+
+  function draw() {
+    preview.style.background = current;
+    input.classList.toggle("invalid", !HEX.test(input.value));
+    shades.replaceChildren(...[-0.45, -0.25, 0, 0.3, 0.55].map((t) => {
+      const hex = t === 0 ? current : shade(current, t);
+      return h("button", { type: "button", class: `color-chip${t === 0 ? " current" : ""}`, title: hex,
+        "aria-label": t < 0 ? `Plus foncé ${hex}` : t > 0 ? `Plus clair ${hex}` : `Couleur actuelle ${hex}`,
+        onclick: () => set(hex) }, swatch(hex, "sm"));
+    }));
+  }
+  function set(hex) {
+    current = `#${hex.replace("#", "").toUpperCase()}`;
+    input.value = current;
+    draw();
+  }
+  input.addEventListener("input", () => {
+    if (HEX.test(input.value.trim())) current = `#${input.value.trim().replace("#", "").toUpperCase()}`;
+    draw();
+  });
+  input.addEventListener("blur", () => { input.value = current; draw(); });
+  draw();
+  input.id ||= "code-couleur";
+  return {
+    set,
+    value: () => current,
+    // libellé relié au champ texte ; aperçu à gauche, « Autre… » à droite
+    field: h("div", { class: "field" },
+      h("label", { class: "field-label", for: input.id }, "Code couleur"),
+      h("div", { class: "hex-row" }, preview, input, other, native)),
+    extras: h("div", { class: "span-2 shades-block" }, h("span", { class: "hint" }, "Nuances : plus foncé ← → plus clair"), shades),
+  };
+}
+
 /** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
 function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
   const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
   const colorNameIn = h("input", { type: "text", value: f?.color_name ?? "", placeholder: "Rouge", autocomplete: "off" });
-  const colorIn = h("input", { type: "color", class: "color-input", value: f?.color_hex ?? "#888888" });
+  // Code couleur : champ texte compact (#RRGGBB) avec aperçu et nuances ; le grand sélecteur du système
+  // reste derrière « Autre… ».
+  const colorIn = h("input", { type: "text", class: "hex-input", value: (f?.color_hex ?? "#888888").toUpperCase(),
+    maxlength: 7, autocomplete: "off", spellcheck: false, inputmode: "text" });
+  const colorCode = colorCodeField(colorIn);
   const translucentIn = h("input", { type: "checkbox", checked: Boolean(f?.translucent) });
   const pick = (c, withTranslucent) => {
     colorNameIn.value = c.name;
-    colorIn.value = c.hex.toLowerCase();
+    colorCode.set(c.hex);
     if (withTranslucent) translucentIn.checked = Boolean(c.translucent);
   };
   const chips = h("div", { class: "span-2 color-picker" },
@@ -149,7 +227,8 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
     chips,
-    field("Code couleur", colorIn, "Couleur de la pastille"),
+    colorCode.field,
+    colorCode.extras,
     h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")),
     field("Poids net nominal (g)", nominalIn, "Poids de filament d'une bobine neuve"),
     h("div", { class: "span-2" },
@@ -177,7 +256,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
       model,
       material_id: Number(materialSel.value),
       color_name: colorName,
-      color_hex: colorIn.value,
+      color_hex: colorCode.value(),
       translucent: translucentIn.checked,
       diameter_mm: Number(diamSel.value),
       nominal_net_g: nominal,
@@ -259,13 +338,16 @@ async function renderFilament(root, id) {
       api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists(),
       api.get("api/filaments/summary"), api.get("api/stock-alerts"), api.get(`api/filaments/${id}/spec`)]);
     const alert = alerts.find((a) => a.filament_id === id) || null;
+    const lineHref = `#/gamme?${new URLSearchParams({ brand_id: f.brand_id, material_id: f.material_id, model: f.model.trim() })}`;
+    const warningsCard = await filamentWarningsCard(f, lineHref, reload);
     const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
-          h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`))),
+          h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`),
+          reviewBadges(f.rating, f.usage_status))),
       h("div", { class: "actions wrap top-actions" },
         h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine"),
         h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer"),
@@ -278,6 +360,8 @@ async function renderFilament(root, id) {
       alert ? h("p", { class: alert.triggered ? "low-text strong" : "muted" },
         `Alerte : ${alertRule(alert)}`, alert.triggered ? " · à racheter" : "") : null,
       cumulCard(summaries.find((x) => x.filament_id === f.id)),
+      reviewCard(f, reload),
+      warningsCard,
       specCard(ctx),
       settingsCard(ctx),
       barcodesCard(f),

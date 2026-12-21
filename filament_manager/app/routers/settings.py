@@ -23,6 +23,8 @@ class AppSettings(BaseModel):
     # sauvegarde automatique : où (module, dossier partagé, les deux, désactivée), sauvegardes mensuelles gardées
     auto_backup_target: Literal["module", "share", "both", "off"] | None = None
     auto_backup_monthly: Literal["all", "12"] | None = None
+    # accueil, places d'AMS : températures et réglages (K, débit…), températures seulement, ou rien
+    home_print_info: Literal["tout", "temperatures", "rien"] | None = None
 
     @field_validator("stock_name")
     @classmethod
@@ -37,7 +39,8 @@ class AppSettings(BaseModel):
 
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
 AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "12"}
-CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS}
+HOME_DEFAULTS = {"home_print_info": "tout"}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS}
 
 
 def read_settings(conn: sqlite3.Connection) -> dict:

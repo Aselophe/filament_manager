@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.4.4-beta.22
+
+- Accueil, « Valeur du stock » : plus de dégradé violet-rose-orange ; carte comme les autres, montant et cases
+  Neuves / Entamées dans la couleur d'accent (Paramètres > Apparence), en clair comme en sombre. Raccourci
+  « Nouvelle bobine » dans la même couleur.
+
 ## 0.4.4-beta.21
 
 Mon avis sur chaque référence

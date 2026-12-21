@@ -1129,3 +1129,16 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .list li.row-with-warn { border-bottom: 1px solid var(--border); }
 .list li.row-with-warn:last-child { border-bottom: 0; }
 .list li.row-with-warn > .row { border-bottom: 0; }
+
+/* Valeur du stock : carte comme les autres (plus de dégradé), montant et cases dans la couleur d'accent */
+.card.hero { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.card.hero h2 { color: var(--text); }
+.card.hero .big { color: var(--primary); font-size: 2.1rem; letter-spacing: -0.02em; }
+.card.hero .value-count, .card.hero dt, .card.hero .value-split-line, .card.hero .muted { color: var(--muted) !important; }
+.card.hero .stats .stat { background: var(--primary-soft); border-radius: 12px; padding: 8px 10px; }
+.card.hero .stats .stat dd.num { color: var(--text); }
+.card.hero .fold > summary { color: var(--primary) !important; }
+.card.hero .fold > summary::before, .card.hero .value-name::before { color: var(--primary) !important; }
+.card.hero .value-node > summary, .card.hero .value-leaf { border-bottom-color: var(--border); }
+/* raccourci « Nouvelle bobine » : même accent que le reste */
+.quick:first-child .icon { background: var(--primary); color: var(--primary-text); }

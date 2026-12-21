@@ -5,7 +5,11 @@ import { chf, dateFr, grams, kg } from "../format.js";
 import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
-import { bar, h, swatch, toast } from "../ui.js";
+import { h, swatch, toast } from "../ui.js";
+import { icon, logo } from "../icons.js";
+import { scanButton } from "../barcode.js";
+import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
+import { warnButton } from "../warnings.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -65,6 +69,8 @@ function materialRow(m) {
         h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
           : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
       h("span", { class: "num strong" }, kg(m.grams))),
+    m.colors.length ? h("div", { class: "color-strip", "aria-hidden": "true" },
+      m.colors.map((c) => h("span", { style: `background: ${/^#[0-9a-fA-F]{6}$/.test(c.hex || "") ? c.hex : "#888888"}` }))) : null,
     dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
 }
 
@@ -103,45 +109,97 @@ function orderedCard(ordered, refresh) {
     }));
 }
 
-function slotCard(slot, nozzle) {
+/** Accueil redessiné après un changement fait dans une fenêtre rapide (défini par render). */
+let refreshHome = async () => {};
+
+function slotCard(slot, nozzle, printInfo = "tout") {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
-    return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
+    // place vide : un toucher propose d'y mettre une bobine
+    return h("button", { type: "button", class: "slot empty", "aria-label": `${slot.label} : vide, mettre une bobine`,
+      onclick: async () => { if (await openLoadSheet(slot)) await refreshHome(); } },
+    h("span", { class: "slot-hole", "aria-hidden": "true" }, icon("ajouter")), title,
+    h("div", { class: "slot-empty" }, "Vide"));
   }
   // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
   const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
-  const lines = [
+  // Paramètres > Accueil : tout, températures seulement, ou rien
+  const lines = printInfo === "rien" ? [] : [
     temps.length ? h("div", { class: "slot-temps" }, temps.join(" · ")) : null,
-    tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
+    printInfo === "tout" && tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
   ].filter(Boolean);
-  if (!nozzle) lines.push(h("div", { class: "slot-settings muted" }, "Aucune buse montée"));
-  else if (!tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
+  // sans buse montée : dit une seule fois, en haut de la page
+  if (printInfo === "tout" && nozzle && !tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
   const reserve = s.reserve || { new: 0, ordered: 0 };
+  // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
+  const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
+    title: "Changer, retirer, terminée…", onclick: async () => { if (await openSlotSheet(slot)) await refreshHome(); } },
+  h("span", { "aria-hidden": "true" }, "⇄"));
+  return h("div", { class: "slot-wrap" }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
+}
+
+function slotLink(s, title, lines, reserve) {
   return h("a", { class: "slot", href: `#/bobine/${s.id}` },
     title,
-    h("div", { class: "slot-main" }, swatch(s.color_hex, "lg", s.translucent), h("div", { class: "slot-label" }, s.label)),
-    h("div", { class: "slot-remaining" }, bar(s.percent),
-      h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    h("div", { class: "slot-main" },
+      // anneau du restant autour de la pastille de couleur
+      h("span", { class: "ring", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
+        swatch(s.color_hex, "lg", s.translucent)),
+      h("div", { class: "slot-label" }, s.label)),
+    h("div", { class: "slot-remaining" },
+      h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
     h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
     lines);
 }
 
+/** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 5 || hour >= 18 ? "Bonsoir" : hour < 12 ? "Bonjour" : "Bon après-midi";
+}
+
+/** Bouton « Scanner » de la barre de raccourcis : même action que celui des listes. */
+function quickScan() {
+  const b = scanButton();
+  b.className = "quick";
+  b.replaceChildren(icon("scanner"), "Scanner");
+  return b;
+}
+
 export async function render(root) {
-  const d = await api.get("api/dashboard");
+  refreshHome = async () => {
+    const y = window.scrollY;
+    root.replaceChildren();
+    await render(root);
+    window.scrollTo(0, y);
+  };
+  const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
-  const group = (g) => h("section", { class: "slot-group" },
-    h("h2", {}, g.title), h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
+  // un AMS sans bobine se résume à une ligne de places vides, compacte
+  const group = (g) => {
+    const used = g.slots.filter((slot) => slot.spool).length;
+    return h("section", { class: `slot-group${used ? "" : " all-empty"}` },
+      h("h2", {}, g.title, h("span", { class: "slot-count" }, used ? `${used}/${g.slots.length}` : "vide")),
+      h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle, app.home_print_info))));
+  };
 
   root.append(
+    h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
+    h("p", { class: "greeting muted" }, greeting()),
     h("div", { class: "page-head" },
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
+    h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
+      h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
+      quickScan(),
+      h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Dépenses")),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },
-      h("section", { class: "card" },
+      h("section", { class: "card hero" },
         h("h2", {}, "Valeur du stock"),
         h("p", { class: "big num" }, chf(d.stock_value_cents)),
         h("p", { class: "value-count" }, countKgText(d.stock_count_new + d.stock_count_started,

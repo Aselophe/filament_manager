@@ -4,6 +4,7 @@ import { parseDecimal } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, toast,
 } from "../ui.js";
+import { emptyState } from "../icons.js";
 
 const DIAMETERS = ["0.2", "0.4", "0.6", "0.8"];
 
@@ -22,7 +23,7 @@ export async function render(root) {
       : "Aucune buse montée : choisissez la buse montée sur l'imprimante avec « Monter »."),
     nozzles.length
       ? h("ul", { class: "list card-list" }, nozzles.map((n) => nozzleRow(n, nozzles, types, reload)))
-      : h("section", { class: "card" }, h("p", { class: "muted" }, "Aucune buse enregistrée.")));
+      : h("section", { class: "card" }, emptyState("buses", "Aucune buse enregistrée.")));
 }
 
 function nozzleRow(n, nozzles, types, reload) {

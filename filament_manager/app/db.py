@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -27,8 +27,11 @@ MIGRATION_V6 = _SCHEMA_TEXT.split(V6_MARKER, 1)[1].split(V7_MARKER, 1)[0]
 V8_MARKER = "-- Réglages par gamme (version 8)"
 # Section « version 7 » : index de rapidité, appliquée aussi par la migration 6 -> 7.
 MIGRATION_V7 = _SCHEMA_TEXT.split(V7_MARKER, 1)[1].split(V8_MARKER, 1)[0]
-# Dernière section : fiche fabricant et réglages par gamme, appliquée aussi par la migration 7 -> 8.
-MIGRATION_V8 = _SCHEMA_TEXT.split(V8_MARKER, 1)[1]
+V9_MARKER = "-- Avis sur les références (version 9)"
+# Section « version 8 » : fiche fabricant et réglages par gamme, appliquée aussi par la migration 7 -> 8.
+MIGRATION_V8 = _SCHEMA_TEXT.split(V8_MARKER, 1)[1].split(V9_MARKER, 1)[0]
+# Dernière section : avis sur les références (note, commentaire, statut), appliquée aussi par la migration 8 -> 9.
+MIGRATION_V9 = _SCHEMA_TEXT.split(V9_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -88,6 +91,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
         # 7 -> 8 : fiche fabricant et réglages par gamme (tables vides) ; réglages existants gardés comme
         # valeurs de la couleur, deux colonnes ajoutées (ratio de débit, débit volumétrique max).
         conn.executescript("BEGIN;\n" + MIGRATION_V8 + "PRAGMA user_version = 8;\nCOMMIT;")
+        version = 8
+    if version == 8:
+        # 8 -> 9 : avis sur les références (sans note, sans commentaire, statut « ok ») ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V9 + "PRAGMA user_version = 9;\nCOMMIT;")
     return conn
 
 
