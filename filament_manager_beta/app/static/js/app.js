@@ -1,0 +1,110 @@
+// Point d'entrée : routeur par hash, navigation, zone de message.
+import { loadLocations } from "./locations.js";
+import { h, toast } from "./ui.js";
+import * as dashboard from "./views/dashboard.js";
+import * as spools from "./views/spools.js";
+import * as spool from "./views/spool.js";
+import * as filaments from "./views/filaments.js";
+import * as nozzles from "./views/nozzles.js";
+import * as orders from "./views/orders.js";
+import * as settings from "./views/settings.js";
+import * as stats from "./views/stats.js";
+
+// [motif du hash, vue, rubrique de navigation active]
+const ROUTES = [
+  [/^\/$/, dashboard, "accueil"],
+  [/^\/bobines$/, spools, "bobines"],
+  [/^\/bobine\/(nouvelle|\d+)$/, spool, "bobines"],
+  [/^\/references$/, filaments, "references"],
+  [/^\/reference\/(nouvelle|\d+)$/, filaments, "references"],
+  [/^\/buses$/, nozzles, "buses"],
+  [/^\/commandes$/, orders, "commandes"],
+  [/^\/commande\/(nouvelle|\d+)$/, orders, "commandes"],
+  [/^\/compta$/, stats, "compta"],
+  [/^\/parametres$/, settings, "parametres"],
+];
+
+// [rubrique, libellé, lien, visible dans la barre du bas sur téléphone]
+const NAV = [
+  ["accueil", "Accueil", "#/", true],
+  ["bobines", "Bobines", "#/bobines", true],
+  ["references", "Références", "#/references", true],
+  ["commandes", "Commandes", "#/commandes", false],
+  ["buses", "Buses", "#/buses", false],
+  ["compta", "Comptabilité", "#/compta", false],
+  ["parametres", "Paramètres", "#/parametres", false],
+];
+
+const nav = document.getElementById("nav");
+const main = document.getElementById("main");
+let renderToken = 0;
+
+function buildNav() {
+  const more = h("div", { class: "nav-more", hidden: true },
+    NAV.filter((n) => !n[3]).map(([key, label, href]) => h("a", { href, "data-key": key }, label)));
+  const moreBtn = h("button", { type: "button", class: "nav-item nav-more-btn", "aria-expanded": "false",
+    onclick: () => {
+      more.hidden = !more.hidden;
+      moreBtn.setAttribute("aria-expanded", String(!more.hidden));
+    } }, "Plus");
+  nav.replaceChildren(
+    h("div", { class: "nav-title" }, "Filaments"),
+    h("div", { class: "nav-items" },
+      NAV.map(([key, label, href, primary]) =>
+        h("a", { href, class: `nav-item${primary ? "" : " secondary"}`, "data-key": key }, label)),
+      moreBtn),
+    more);
+  document.addEventListener("click", (e) => {
+    if (!more.hidden && !nav.contains(e.target)) {
+      more.hidden = true;
+      moreBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
+function setActive(key) {
+  for (const a of nav.querySelectorAll("a[data-key]")) {
+    a.classList.toggle("active", a.dataset.key === key);
+    if (a.dataset.key === key) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  const secondary = NAV.some((n) => n[0] === key && !n[3]);
+  nav.querySelector(".nav-more-btn").classList.toggle("active", secondary);
+  nav.querySelector(".nav-more").hidden = true;
+}
+
+/** Analyse « #/bobine/12?filament_id=3 » → { path, query }. */
+function parseHash() {
+  const raw = location.hash.replace(/^#/, "") || "/";
+  const [path, qs = ""] = raw.split("?");
+  return { path: path || "/", query: Object.fromEntries(new URLSearchParams(qs)) };
+}
+
+async function route() {
+  const token = ++renderToken;
+  // une fenêtre restée ouverte (retour arrière du navigateur) se ferme comme sur « Annuler »
+  for (const dlg of document.querySelectorAll("dialog.modal[open]")) dlg.dispatchEvent(new Event("cancel"));
+  const { path, query } = parseHash();
+  const match = ROUTES.map(([re, view, key]) => [re.exec(path), view, key]).find(([m]) => m);
+  if (!match) {
+    location.replace("#/");
+    return;
+  }
+  const [m, view, key] = match;
+  setActive(key);
+  const root = h("div", { class: "view" });
+  try {
+    await loadLocations();
+    await view.render(root, m.slice(1), query);
+  } catch (e) {
+    if (token !== renderToken) return;
+    root.replaceChildren(h("p", { class: "error-box" }, e.message || String(e)));
+    toast(e.message || String(e));
+  }
+  if (token !== renderToken) return; // une autre page a été demandée entre-temps
+  main.replaceChildren(root);
+  window.scrollTo(0, 0);
+}
+
+buildNav();
+window.addEventListener("hashchange", route);
+route();
