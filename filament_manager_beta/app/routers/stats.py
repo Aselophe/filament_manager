@@ -28,6 +28,7 @@ from .settings import read_settings
 from .catalog import filament_label
 from ..locations import all_locations
 from .spools import SPOOL_SELECT, _spool_out
+from .alerts import list_alerts
 
 router = APIRouter()
 
@@ -117,6 +118,7 @@ def dashboard(conn: DB):
     return {
         "groups": sections,
         "low": [s for s in active if s["low"]],
+        "restock": [a for a in list_alerts(conn) if a["triggered"]],
         "stock_value_cents": _total_stock_value(groups, moves),
         "stock_by_material": [{"material": m, "grams": g}
                               for m, g in sorted(by_material.items(), key=lambda kv: kv[0].casefold())],

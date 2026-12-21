@@ -1,5 +1,7 @@
-// Paramètres : seuil bas, mon installation (AMS, supports externes, emplacements de stock),
+// Paramètres : seuil bas, alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
 // listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration.
+import { openAlertDialog } from "../alert-dialog.js";
+import { alertRule, currentText } from "../alerts.js";
 import { api } from "../api.js";
 import { dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
@@ -28,6 +30,7 @@ export async function render(root) {
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     rulesCard(app),
+    await alertsCard(),
     ordersCard(app),
     await installationCard(app),
     ...cards,
@@ -54,6 +57,56 @@ function rulesCard(app) {
     },
     field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
+}
+
+// ---------- Alertes de stock ----------
+
+/** Alertes « À racheter » : liste en phrases, ajout, modification, suppression. */
+async function alertsCard() {
+  const list = h("ul", { class: "list" });
+
+  async function refresh() {
+    const alerts = await api.get("api/stock-alerts");
+    list.replaceChildren(...(alerts.length ? alerts.map(alertRow)
+      : [h("li", { class: "muted empty-list" }, "Aucune alerte.")]));
+  }
+
+  function alertRow(a) {
+    return h("li", { class: "row item-row" },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, a.target_label),
+        h("span", { class: "row-sub" }, alertRule(a), " · aujourd'hui : ", currentText(a.unit, a.current),
+          a.triggered ? h("strong", { class: "low-text" }, " · à racheter") : null)),
+      h("span", { class: "row-actions" },
+        h("button", { type: "button", class: "btn small", onclick: async () => {
+          if (await openAlertDialog({ alert: a })) {
+            toast("Alerte enregistrée", "ok");
+            await attempt(refresh);
+          }
+        } }, "Modifier"),
+        h("button", { type: "button", class: "btn small danger", onclick: async () => {
+          if (!(await confirmBox(`Supprimer l'alerte pour « ${a.target_label} » ?`, "Supprimer", true))) return;
+          await attempt(async () => {
+            await api.del(`api/stock-alerts/${a.id}`);
+            toast("Alerte supprimée", "ok");
+            await refresh();
+          });
+        } }, "Supprimer")));
+  }
+
+  await refresh();
+  return h("section", { class: "card" },
+    h("h2", {}, "Alertes de stock"),
+    h("p", { class: "hint" }, "Être prévenu sur le tableau de bord quand il est temps de racheter : "
+      + "par matière ou par référence, en grammes ou en bobines neuves."),
+    list,
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: async () => {
+        if (await openAlertDialog()) {
+          toast("Alerte ajoutée", "ok");
+          await attempt(refresh);
+        }
+      } }, "Ajouter une alerte")));
 }
 
 // ---------- Commandes ----------

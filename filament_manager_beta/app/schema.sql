@@ -95,3 +95,17 @@ CREATE TABLE ams_units (
 CREATE TABLE storage_locations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 INSERT INTO ams_units(number, name, slots) VALUES (1, 'AMS 1', 4), (2, 'AMS 2', 4);
 INSERT INTO settings(key, value) VALUES ('external_slots', '1'), ('stock_name', 'Stock');
+
+-- Alertes de stock (version 4)
+-- « À racheter » : une matière (toutes marques) ou une référence ; seuil en grammes (restant des bobines
+-- neuves et entamées) ou en bobines neuves ; déclenchée quand la valeur actuelle est inférieure au seuil.
+CREATE TABLE stock_alerts (
+  id INTEGER PRIMARY KEY,
+  material_id INTEGER NULL REFERENCES materials(id) ON DELETE CASCADE,
+  filament_id INTEGER NULL REFERENCES filaments(id) ON DELETE CASCADE,
+  unit TEXT NOT NULL CHECK (unit IN ('g','neuves')),
+  threshold INTEGER NOT NULL CHECK (threshold >= 1),
+  CHECK ((material_id IS NULL) <> (filament_id IS NULL))
+);
+CREATE UNIQUE INDEX stock_alerts_one_per_material ON stock_alerts(material_id) WHERE material_id IS NOT NULL;
+CREATE UNIQUE INDEX stock_alerts_one_per_filament ON stock_alerts(filament_id) WHERE filament_id IS NOT NULL;

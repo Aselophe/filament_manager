@@ -16,6 +16,8 @@ from ..db import connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
 
+OPTIONAL_TABLES = ("stock_alerts",)
+
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
 FORMAT = "gestion-filaments"
@@ -109,6 +111,10 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         # sauvegarde d'avant « Mon installation » : configuration par défaut (celle d'alors)
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
+    for t in OPTIONAL_TABLES:
+        # sauvegarde d'avant les alertes de stock : aucune alerte
+        if t in current_tables and t not in tables:
+            tables[t] = []
     for t in current_tables:
         rows = tables.get(t)
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):

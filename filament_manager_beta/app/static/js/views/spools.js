@@ -89,7 +89,11 @@ function placeBadge(s) {
   return h("span", { class: `loc-badge${cls}` }, place.text);
 }
 
-export async function render(root) {
+export async function render(root, _params, query = {}) {
+  // lien « À racheter » du tableau de bord (#/bobines?material_id=…) : cette matière seule, autres choix effacés
+  if (query.material_id) {
+    Object.assign(filters, { q: "", brand_id: "", color: "", status: "", location: "", material_id: query.material_id });
+  }
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
   // menus Marque / Matière / Couleur : seulement les références dont on a (ou a eu) des bobines
