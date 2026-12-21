@@ -494,3 +494,9 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary::before { content: "▸"; width: 1.2em; }
 .fold[open] > summary::before { content: "▾"; }
+
+/* Alertes de stock */
+.alert-rule { display: grid; grid-template-columns: minmax(80px, 2fr) 3fr; gap: 0 10px; align-items: end; }
+.alert-preview { padding: 10px 12px; border-radius: 8px; background: var(--bar-bg); margin: 4px 0 10px; }
+.alert-preview.is-triggered strong { color: var(--low); }
+.restock { border-left: 4px solid var(--low); }

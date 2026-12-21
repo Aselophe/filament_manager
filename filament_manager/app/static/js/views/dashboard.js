@@ -1,8 +1,22 @@
-// Tableau de bord : places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
+// Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
+import { currentText } from "../alerts.js";
 import { chf, grams, kg, settingsText } from "../format.js";
 import { locationLabel } from "../locations.js";
 import { bar, h, swatch } from "../ui.js";
+
+/** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
+function restockCard(restock) {
+  if (!restock.length) return null;
+  const unitText = (a) => (a.unit === "g" ? `alerte sous ${grams(a.threshold)}` : `alerte sous ${a.threshold}`);
+  return h("section", { class: "card restock" },
+    h("h2", {}, "À racheter"),
+    h("ul", { class: "list" }, restock.map((a) => h("li", {},
+      h("a", { class: "row", href: a.material_id ? `#/bobines?material_id=${a.material_id}` : `#/reference/${a.filament_id}` },
+        h("span", { class: "row-main" },
+          h("span", { class: "row-title" }, a.target_label),
+          h("span", { class: "row-sub" }, `il reste ${currentText(a.unit, a.current)} (${unitText(a)})`)))))));
+}
 
 function slotCard(slot, nozzle) {
   const s = slot.spool;
@@ -33,6 +47,7 @@ export async function render(root) {
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
+    restockCard(d.restock),
     ...d.groups.map(group),
     h("section", { class: "card" },
       h("h2", {}, "Alertes de seuil bas"),

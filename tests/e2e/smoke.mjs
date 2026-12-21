@@ -439,6 +439,63 @@ try {
     await page.waitForFunction(() => document.querySelector("details.group:not([open])"));
   });
 
+  step("(aa) alerte de stock par matière : Paramètres, phrase de contrôle, tableau de bord, lien filtré", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Alertes de stock" }) });
+    await card.getByText("Aucune alerte.").waitFor();
+    await card.getByRole("button", { name: "Ajouter une alerte" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByLabel("Une matière").check();
+    await dlg.getByLabel("Matière", { exact: true }).selectOption({ label: "PLA" });
+    await dlg.getByLabel("Unité").selectOption({ label: "bobines neuves" });
+    await dlg.getByLabel("Prévenir quand il reste moins de").fill("99");
+    await dlg.getByText(/Aujourd'hui : \d+ bobines? neuves?.*alerte déclenchée/).waitFor();
+    assert.match(await dlg.locator(".alert-preview").innerText(),
+      /Prévenu quand il restera moins de 99 bobines neuves de PLA \(toutes marques\)/);
+    if (SHOTS) await dlg.screenshot({ path: join(SHOTS, "alerte-fenetre-390.png") });
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await card.getByText("PLA (toutes marques)").waitFor();
+    await card.getByText("moins de 99 bobines neuves").waitFor();
+    await open("/");
+    const restock = page.locator("section.card", { has: page.locator("h2", { hasText: "À racheter" }) });
+    await restock.getByText("PLA (toutes marques)").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "a-racheter-390.png") });
+    await restock.getByRole("link", { name: /PLA \(toutes marques\)/ }).click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
+    await page.waitForSelector(".view");
+    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PLA");
+    // doublon refusé avec un message clair
+    await open("/parametres");
+    await card.getByRole("button", { name: "Ajouter une alerte" }).click();
+    await dlg.getByLabel("Une matière").check();
+    await dlg.getByLabel("Matière", { exact: true }).selectOption({ label: "PLA" });
+    await dlg.getByLabel("Prévenir quand il reste moins de").fill("2");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await dlg.getByText("Une alerte existe déjà pour PLA (toutes marques)").waitFor();
+    await dlg.getByRole("button", { name: "Annuler" }).click();
+  });
+
+  step("(ab) alerte depuis une fiche référence : pré-remplie, puis « Modifier l'alerte », suppression", async () => {
+    await open(`/reference/${galaxy.id}`);
+    await page.getByRole("button", { name: "Créer une alerte" }).click();
+    const dlg = page.getByRole("dialog");
+    assert.equal(await dlg.getByLabel("Une référence").isChecked(), true);
+    assert.equal(await dlg.getByLabel("Référence", { exact: true }).inputValue(), String(galaxy.id));
+    await dlg.getByLabel("Unité").selectOption({ label: "grammes" });
+    await dlg.getByLabel("Prévenir quand il reste moins de").fill("500");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByRole("button", { name: "Modifier l'alerte" }).waitFor();
+    await page.getByText("Alerte : moins de 500 g").waitFor();
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Alertes de stock" }) });
+    for (const name of [galaxy.label, "PLA (toutes marques)"]) {
+      await card.locator("li", { hasText: name }).getByRole("button", { name: "Supprimer" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+      await card.locator("li", { hasText: name }).waitFor({ state: "detached" });
+    }
+    await card.getByText("Aucune alerte.").waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

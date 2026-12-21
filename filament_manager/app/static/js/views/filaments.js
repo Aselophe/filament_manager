@@ -5,6 +5,8 @@ import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
 import { facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
+import { openAlertDialog } from "../alert-dialog.js";
+import { alertRule } from "../alerts.js";
 import { cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseDecimal, parseGrams } from "../parse.js";
@@ -239,9 +241,10 @@ async function renderNew(root, query) {
 
 async function renderFilament(root, id) {
   async function draw() {
-    const [f, settings, nozzles, lists, summaries] = await Promise.all([
+    const [f, settings, nozzles, lists, summaries, alerts] = await Promise.all([
       api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists(),
-      api.get("api/filaments/summary")]);
+      api.get("api/filaments/summary"), api.get("api/stock-alerts")]);
+    const alert = alerts.find((a) => a.filament_id === id) || null;
     const ctx = { f, settings, nozzles, lists, reload };
     root.replaceChildren(
       h("div", { class: "spool-head" },
@@ -250,7 +253,15 @@ async function renderFilament(root, id) {
           h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`))),
       h("div", { class: "actions wrap top-actions" },
         h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine"),
-        h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer")),
+        h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer"),
+        h("button", { type: "button", class: "btn", onclick: async () => {
+          if (await openAlertDialog(alert ? { alert } : { filament_id: f.id })) {
+            toast("Alerte enregistrée", "ok");
+            await reload();
+          }
+        } }, alert ? "Modifier l'alerte" : "Créer une alerte")),
+      alert ? h("p", { class: alert.triggered ? "low-text strong" : "muted" },
+        `Alerte : ${alertRule(alert)}`, alert.triggered ? " · à racheter" : "") : null,
       cumulCard(summaries.find((x) => x.filament_id === f.id)),
       settingsCard(ctx),
       barcodesCard(f),
