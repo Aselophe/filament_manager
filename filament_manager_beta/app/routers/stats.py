@@ -288,17 +288,22 @@ def _periods(conn, start: Optional[str], end: Optional[str]) -> dict:
         if in_period(r["order_date"], start, end) and key(r["order_date"]) in rows:
             for c in FEE_COLS:
                 rows[key(r["order_date"])][c] += r[c]
+    used: dict[str, Fraction] = {k: Fraction(0) for k in rows}  # coût exact du filament consommé (hors sorties)
     _, moves = _ledger(conn)
     for ms in moves.values():
-        for o, _c in ms:
+        for o, c in ms:
             if o.kind == "conso" and in_period(o.at, start, end) and key(o.at) in rows:
                 rows[key(o.at)]["consumed_g"] += o.grams
+                used[key(o.at)] += c
     out = list(rows.values())
     for row in out:
         row["fees_cents"] = sum(row[c] for c in FEE_COLS)
         row["total_cents"] = row["spools_cents"] + row["fees_cents"]
+        row["consumed_cost_cents"] = round_cents(used[row["key"]])
     cols = amount_cols + ("fees_cents", "total_cents", "consumed_g")
-    return {"unit": unit, "rows": out, "totals": {c: sum(r[c] for r in out) for c in cols}}
+    totals = {c: sum(r[c] for r in out) for c in cols}
+    totals["consumed_cost_cents"] = round_cents(sum(used.values(), Fraction(0)))
+    return {"unit": unit, "rows": out, "totals": totals}
 
 
 @router.get("/stats/periods")
@@ -555,7 +560,7 @@ def export_spending(conn: DB, year: Optional[int] = YearQuery):
 
 
 PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
-                      "Total (CHF)", "Consommé (g)"]
+                      "Total (CHF)", "Consommé (g)", "Coût utilisé (CHF)"]
 
 
 @router.get("/export/periods.csv")
@@ -564,8 +569,10 @@ def export_periods(conn: DB, start: Optional[str] = None, end: Optional[str] = N
     d = _periods(conn, start, end)
     amounts = ("spools_cents",) + FEE_COLS + ("total_cents",)
     out = [PERIODS_CSV_HEADER]
-    out += [[r["key"]] + [_chf(r[c]) for c in amounts] + [r["consumed_g"]] for r in d["rows"]]
-    out.append(["Total"] + [_chf(d["totals"][c]) for c in amounts] + [d["totals"]["consumed_g"]])
+    out += [[r["key"]] + [_chf(r[c]) for c in amounts] + [r["consumed_g"], _chf(r["consumed_cost_cents"])]
+            for r in d["rows"]]
+    t = d["totals"]
+    out.append(["Total"] + [_chf(t[c]) for c in amounts] + [t["consumed_g"], _chf(t["consumed_cost_cents"])])
     return _csv_response(out, "depenses.csv")
 
 

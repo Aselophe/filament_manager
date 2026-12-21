@@ -89,11 +89,11 @@ function summaryCard(s) {
   return h("section", { class: "card" },
     h("h2", {}, "Résumé"),
     h("p", { class: "summary-line" }, h("strong", { class: "big num" }, chf(s.spent_cents)), " dépensés"),
-    h("p", { class: "summary-line" }, h("strong", { class: "num" }, kg(s.consumed_g)), " utilisés",
-      h("span", { class: "muted" }, ` (${chf(s.consumed_cost_cents)})`)),
+    h("p", { class: "summary-line" }, h("strong", { class: "big num" }, chf(s.consumed_cost_cents)), " utilisés",
+      h("span", { class: "muted" }, ` (${kg(s.consumed_g)})`)),
     prev ? h("p", { class: "muted compare" }, "Période précédente : ",
       compare(s.spent_cents, prev.spent_cents, chf), " dépensés · ",
-      compare(s.consumed_g, prev.consumed_g, kg), " utilisés") : null,
+      compare(s.consumed_cost_cents, prev.consumed_cost_cents, chf), ` utilisés (${kg(prev.consumed_g)})`) : null,
     h("dl", { class: "stats" },
       stat("Ventes", chf(s.sales_cents)),
       stat("Dons", chf(s.given_cost_cents)),
@@ -101,7 +101,8 @@ function summaryCard(s) {
       stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
       stat("En commande", chf(s.ordered_cents))),
     h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
-      + "Utilisés : filament consommé, à son coût réel."));
+      + "Utilisés : coût réel du filament consommé pour imprimer ; les bobines vendues, données ou jetées "
+      + "n'y sont pas (voir Sorties de stock)."));
 }
 
 // ---------- Par mois / par année ----------
@@ -109,15 +110,15 @@ function summaryCard(s) {
 function periodsCard(d) {
   const title = d.unit === "year" ? "Par année" : "Par mois";
   const maxSpent = Math.max(0, ...d.rows.map((r) => r.total_cents));
-  const maxUsed = Math.max(0, ...d.rows.map((r) => r.consumed_g));
+  const maxUsed = Math.max(0, ...d.rows.map((r) => r.consumed_cost_cents));
   const row = (r) => {
     const head = [
       h("span", { class: "period-name" }, periodLabel(r.key, d.unit)),
       h("span", { class: "period-bars" },
-        h("span", { class: "bar-line" }, hbar(barPct(r.total_cents, maxSpent), "spent"),
-          h("span", { class: "num" }, chf(r.total_cents))),
-        h("span", { class: "bar-line" }, hbar(barPct(r.consumed_g, maxUsed), "used"),
-          h("span", { class: "num muted" }, kg(r.consumed_g)))),
+        h("span", { class: "bar-line spent" }, hbar(barPct(r.total_cents, maxSpent), "spent"),
+          h("span", { class: "num" }, `${chf(r.total_cents)} dépensé`)),
+        h("span", { class: "bar-line used" }, hbar(barPct(r.consumed_cost_cents, maxUsed), "used"),
+          h("span", { class: "num muted" }, `${chf(r.consumed_cost_cents)} utilisé · ${kg(r.consumed_g)}`))),
     ];
     if (!r.total_cents) return h("div", { class: "period-row empty" }, ...head);
     return h("details", { class: "period-row" }, h("summary", {}, ...head),
@@ -130,7 +131,7 @@ function periodsCard(d) {
     d.rows.length
       ? [h("p", { class: "legend muted" }, hbar(100, "spent"), " dépensé ", hbar(100, "used"), " utilisé"),
         ...d.rows.map(row),
-        h("p", { class: "total-line" }, `Total : ${chf(d.totals.total_cents)} · ${kg(d.totals.consumed_g)} utilisés`)]
+        h("p", { class: "total-line" }, `Total : ${chf(d.totals.total_cents)} dépensés · ${chf(d.totals.consumed_cost_cents)} utilisés (${kg(d.totals.consumed_g)})`)]
       : h("p", { class: "muted" }, "Aucune donnée dans la période."),
     h("p", { class: "hint" }, "Touchez une ligne pour le détail : bobines, port, douane, taxes, autres."));
 }
@@ -179,7 +180,7 @@ function breakdownCard(rows) {
       ? h("ul", { class: "list bar-list" }, shown.map((r) => h("li", {},
         h("div", { class: "bar-row" },
           h("span", { class: "bar-name" }, rowName(r),
-            h("span", { class: "row-sub" }, `${kg(r.consumed_g)} utilisés (${chf(r.consumed_cost_cents)})`)),
+            h("span", { class: "row-sub" }, `${chf(r.consumed_cost_cents)} utilisés · ${kg(r.consumed_g)}`)),
           hbar(barPct(r.spent_cents, max), "spent"),
           h("span", { class: "num strong" }, chf(r.spent_cents))))))
       : h("p", { class: "muted" }, "Aucun achat ni consommation dans la période."),

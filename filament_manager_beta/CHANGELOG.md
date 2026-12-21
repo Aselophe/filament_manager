@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.4.4-beta.10
+
+- Comptabilité : le coût du filament utilisé est mis en avant, comme le dépensé : « 12.30 CHF utilisés
+  (1.95 kg) » dans le résumé et la comparaison, « … utilisé · … kg » pour chaque mois, et dans la
+  répartition. Les bobines vendues, données ou jetées n'y sont pas (elles restent dans Sorties de stock).
+- Par mois : le nom du mois passe au-dessus des barres, plus longues sur téléphone.
+- Export « Dépenses de la période » : nouvelle colonne « Coût utilisé (CHF) ».
+
 ## 0.4.4-beta.9
 
 - Comptabilité : un seul choix Marque / Matière / Fournisseur, dans « Prix moyen au kg », règle aussi
