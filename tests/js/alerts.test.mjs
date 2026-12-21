@@ -35,3 +35,10 @@ test("previewAlert : référence ; sans cible ou sans seuil : null", () => {
   assert.equal(previewAlert({ unit: "g", threshold: 5 }, summaries, materials), null);
   assert.equal(previewAlert({ filament_id: 10, unit: "g", threshold: null }, summaries, materials), null);
 });
+
+test("restockText : phrase du tableau de bord, avec l'unité", async () => {
+  const { restockText } = await import("../../filament_manager/app/static/js/alerts.js");
+  assert.equal(restockText({ unit: "neuves", current: 0, threshold: 2 }), "il ne reste aucune bobine neuve (alerte sous 2 bobines neuves)");
+  assert.equal(restockText({ unit: "neuves", current: 1, threshold: 2 }), "il reste 1 bobine neuve (alerte sous 2 bobines neuves)");
+  assert.equal(restockText({ unit: "g", current: 1400, threshold: 2000 }), "il reste 1 400 g (alerte sous 2 000 g)");
+});

@@ -34,13 +34,12 @@ def _targets(conn: sqlite3.Connection) -> tuple[dict, dict]:
 
 
 def _stock(conn: sqlite3.Connection) -> list[dict]:
-    """Bobines neuves et entamées : référence, matière, statut, restant."""
+    """Toutes les bobines : référence, matière, statut, restant (le compte ne retient que neuves et entamées)."""
     out = []
     for s in conn.execute("SELECT s.*, f.material_id FROM spools s JOIN filaments f ON f.id = s.filament_id"):
         st = spool_state(conn, s)
-        if st.status in ACTIVE:
-            out.append({"filament_id": s["filament_id"], "material_id": s["material_id"],
-                        "status": st.status, "remaining_g": st.remaining_g})
+        out.append({"filament_id": s["filament_id"], "material_id": s["material_id"],
+                    "status": st.status, "remaining_g": st.remaining_g})
     return out
 
 
@@ -52,9 +51,12 @@ def _alert_out(row: sqlite3.Row, labels: tuple[dict, dict], stock: list[dict]) -
     else:
         mine = [s for s in stock if s["filament_id"] == row["filament_id"]]
         label = filaments[row["filament_id"]]
-    current = (round(sum(s["remaining_g"] for s in mine)) if row["unit"] == "g"
-               else sum(1 for s in mine if s["status"] == "neuve"))
-    return {**dict(row), "target_label": label, "current": current, "triggered": current < row["threshold"]}
+    active = [s for s in mine if s["status"] in ACTIVE]
+    current = (round(sum(s["remaining_g"] for s in active)) if row["unit"] == "g"
+               else sum(1 for s in active if s["status"] == "neuve"))
+    # has_spools : au moins une bobine achetée (même terminée) ; sinon la liste filtrée serait vide
+    return {**dict(row), "target_label": label, "current": current, "triggered": current < row["threshold"],
+            "has_spools": bool(mine)}
 
 
 def list_alerts(conn: sqlite3.Connection) -> list[dict]:

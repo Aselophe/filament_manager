@@ -102,3 +102,12 @@ def test_import_archive_without_alerts(client):
     r = client.post("/api/backup", files={"file": ("a.zip", out.getvalue(), "application/zip")})
     assert r.status_code == 200, r.text
     assert client.get("/api/stock-alerts").json() == []
+
+
+def test_has_spools(client):
+    f = make_filament(client)
+    pla = _alert(client, material_id=_material_id(client), unit="neuves", threshold=1).json()
+    assert pla["has_spools"] is False  # rien acheté : pas de lien vers une liste vide
+    _spool(client, f, remaining=0)     # même terminée, la bobine existe
+    a = client.get("/api/stock-alerts").json()[0]
+    assert a["has_spools"] is True and a["current"] == 0

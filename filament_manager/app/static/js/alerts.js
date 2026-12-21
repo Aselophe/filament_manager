@@ -15,6 +15,13 @@ export function currentText(unit, value) {
   return value === 0 ? "aucune bobine neuve" : neuves(value);
 }
 
+/** Tableau de bord : « il reste 1 bobine neuve (alerte sous 2 bobines neuves) », « il ne reste aucune… ». */
+export function restockText(a) {
+  const now = a.unit === "neuves" && a.current === 0 ? "il ne reste aucune bobine neuve"
+    : `il reste ${currentText(a.unit, a.current)}`;
+  return `${now} (alerte sous ${a.unit === "g" ? grams(a.threshold) : neuves(a.threshold)})`;
+}
+
 /** { target_label, current, triggered } ; null tant que la cible ou le seuil manquent. */
 export function previewAlert({ material_id, filament_id, unit, threshold }, summaries, materials) {
   if ((!material_id && !filament_id) || !threshold) return null;
