@@ -21,6 +21,15 @@ function restockCard(restock) {
     })));
 }
 
+/** Répartition de la valeur du stock (neuves et entamées), repliée par défaut. */
+function valueFold(title, rows) {
+  if (!rows.length) return null;
+  return h("details", { class: "fold" },
+    h("summary", {}, title),
+    h("table", { class: "table" }, h("tbody", {}, rows.map((r) =>
+      h("tr", {}, h("td", {}, r.name), h("td", { class: "num right" }, chf(r.cents)))))));
+}
+
 /** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */
 function materialRow(m) {
   const base = `#/bobines?material_id=${m.material_id}`;
@@ -88,7 +97,9 @@ export async function render(root) {
         h("dl", { class: "stats value-split" },
           h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
           h("div", { class: "stat" }, h("dt", {}, "Entamées"),
-            h("dd", { class: "num" }, chf(d.stock_value_started_cents))))),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents)))),
+        valueFold("Par marque", d.stock_value_by_brand),
+        valueFold("Par matière", d.stock_value_by_material)),
       h("section", { class: "card" },
         h("h2", {}, "Stock par matière"),
         d.stock_by_material.length
