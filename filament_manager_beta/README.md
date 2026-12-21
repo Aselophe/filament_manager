@@ -1,14 +1,14 @@
-# Gestion filaments
+# Gestion filaments (bêta) — Filothèque
 
-Module complémentaire pour Home Assistant, à installer en local, pour gérer son stock de bobines de filament d'imprimante 3D :
+Version d'essai du module complémentaire pour Home Assistant pour gérer son stock de bobines de filament d'imprimante 3D. L'application s'appelle **Filothèque** et s'ouvre dans la barre latérale.
 
-- bobines, restant, emplacements (AMS 1 et 2, bobine externe, stock) ;
-- références (marque, modèle, matière, couleur) et réglages par buse ;
-- commandes avec répartition des frais, coût de revient par bobine et comptabilité du stock en CHF ;
-- sauvegarde et restauration depuis l'interface.
-
-L'interface est en français et s'ouvre dans la barre latérale de Home Assistant.
+- Accueil avec les places de vos AMS et supports externes : restant, réglages d'impression, changement de bobine en un toucher.
+- Bobines (restant en %, en grammes ou par pesée), références, gammes et réglages par buse.
+- Votre avis sur chaque référence (note, commentaire, bloquée, plus livrable, pas compatible) et vos avertissements (« Appliquer de la colle »…), rappelés au chargement.
+- Commandes avec répartition des frais, coût réel par bobine, comptabilité et exports CSV.
+- Sauvegarde, restauration et sauvegarde automatique.
+- Interface en français, téléphone d'abord ; mode clair ou sombre, couleur d'accent au choix.
 
 Architectures prises en charge : `amd64` et `aarch64`.
 
-Le guide d'installation pas à pas se trouve dans l'onglet **Documentation** du module (fichier `DOCS.md`). En résumé : copier le dossier `filament_manager` dans `/addons`, rechercher les mises à jour dans la boutique des modules complémentaires, puis installer le module depuis la section « Modules complémentaires locaux ».
+Le guide pas à pas se trouve dans l'onglet **Documentation** du module. Présentation complète et captures : https://github.com/Aselophe/filament_manager

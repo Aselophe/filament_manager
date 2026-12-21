@@ -1,0 +1,212 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="112" alt="Logo Filothèque">
+</p>
+
+<h1 align="center">Filothèque</h1>
+
+<p align="center">
+  <strong>Le gestionnaire de bobines de filament pour Home Assistant.</strong><br>
+  Stock, restant, places d'AMS, réglages d'impression, commandes et coûts — sur le téléphone comme sur le PC.
+</p>
+
+<p align="center">
+  <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-5b4ff5">
+  <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
+  <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
+</p>
+
+<p align="center">
+  <img src="docs/images/apercu.png" alt="Filothèque : accueil, choix d'une bobine pour l'AMS, fiche d'une bobine" width="900">
+</p>
+
+---
+
+## Pourquoi Filothèque ?
+
+Quand on a plusieurs dizaines de bobines, on finit par ne plus savoir **ce qui reste**, **où elles sont**, **quels
+réglages marchent** et **combien elles ont coûté**. Filothèque répond à ces questions depuis la barre latérale de
+Home Assistant :
+
+- un **tableau de bord** qui montre chaque place de vos AMS et supports externes, avec le restant de la bobine et
+  les réglages à utiliser ;
+- un **suivi du restant** en pourcentage, en grammes ou en pesant la bobine (le support vide est déduit) ;
+- des **références** (marque, modèle, matière, couleur) avec leurs réglages par buse, votre avis et vos
+  avertissements ;
+- les **commandes**, la répartition des frais de port, le **coût réel** de chaque bobine et une **comptabilité**.
+
+Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée envoyée ailleurs.
+
+## Fonctions
+
+### 🏠 Accueil
+- Places d'AMS (AMS, AMS 2 Pro, AMS lite, AMS HT) et supports externes, déclarés dans **Mon installation**.
+- Pour chaque bobine en place : couleur entourée d'un **anneau du restant**, poids restant, réserve de bobines
+  neuves, températures buse / plateau / caisson, facteur K, ratio de débit, débit max (affichage réglable : tout,
+  températures seulement, ou rien).
+- **Place vide** : un toucher pour y mettre une bobine — filtres Marque, Matière, Couleur à choix multiple,
+  bobines entamées d'abord.
+- **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g), changer de
+  bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation).
+- Valeur du stock (neuves, entamées, par marque, par matière), stock par matière avec ses couleurs, alertes
+  « À racheter », bobines en commande.
+- Raccourcis : nouvelle bobine, scanner un code-barres, nouvelle commande, dépenses.
+
+### 🧵 Bobines et références
+- Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
+  cumul par référence (neuves, entamées, terminées, restant, coût).
+- Fiche bobine : restant (%, g net ou poids brut), historique des relevés, emplacement, photos, sortie du stock
+  (vendue, donnée, jetée), duplication.
+- Création de **plusieurs bobines identiques** d'un coup, avec prix par bobine ou pour le lot.
+- Références avec **codes-barres** (scan par caméra ou douchette USB), choix de couleur rapide (palette,
+  couleurs déjà utilisées, nuances), translucide.
+- **Gammes** (marque + modèle + matière) : fiche fabricant (plages de températures, vitesse, séchage…) et
+  réglages par buse saisis une fois, repris par chaque couleur.
+
+### ⭐ Mon avis et ⚠ avertissements
+- Sur chaque référence : **note de 1 à 10**, commentaire, statut **OK / Plus livrable / Bloquée / Pas
+  compatible**, visibles partout où on choisit une bobine.
+- **Avertissements** que vous définissez (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés sur une
+  gamme ou une référence : rappelés chaque fois qu'une de ces bobines est mise sur l'imprimante, et toujours
+  consultables via un triangle ⚠.
+
+### 🧾 Commandes et comptabilité
+- Commandes par fournisseur avec frais répartis sur les bobines, réception (« Commandé » puis rangé), suivi
+  des livraisons partielles.
+- Comptabilité par période : dépensé, consommé, prix moyen au kg, répartition par marque / matière /
+  fournisseur, graphique, références les plus consommées, sorties du stock, **exports CSV**.
+- Alertes de stock par matière, couleur ou référence, en grammes ou en bobines neuves.
+
+### 🎨 Interface
+- Pensée **téléphone d'abord**, confortable sur PC (barre latérale).
+- Mode **clair, sombre ou automatique**, **5 couleurs d'accent** au choix.
+- Peut s'ajouter à l'écran d'accueil du téléphone, avec son icône.
+
+### 💾 Données et sauvegardes
+- Sauvegarde téléchargeable (données + photos) et restauration, avec copies de sécurité automatiques.
+- Sauvegarde automatique quotidienne, dans le module et/ou dans le dossier partagé de Home Assistant.
+- Les sauvegardes de Home Assistant incluent les données du module.
+
+## Captures d'écran
+
+| Accueil | Fenêtre rapide ⇄ | Mettre une bobine | Rappel d'avertissements |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/ams.png" width="200"> | <img src="docs/images/fenetre-rapide.png" width="200"> | <img src="docs/images/mettre-bobine.png" width="200"> | <img src="docs/images/rappel.png" width="200"> |
+
+| Bobines | Références | Mon avis | Mode sombre |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/bobines.png" width="200"> | <img src="docs/images/references.png" width="200"> | <img src="docs/images/avis.png" width="200"> | <img src="docs/images/sombre.png" width="200"> |
+
+| Fiche bobine | Paramètres | Comptabilité |
+|:---:|:---:|:---:|
+| <img src="docs/images/fiche-bobine.png" width="200"> | <img src="docs/images/parametres.png" width="200"> | <img src="docs/images/compta.png" width="200"> |
+
+<p align="center"><img src="docs/images/pc-accueil.png" alt="Filothèque sur PC" width="900"></p>
+
+*Captures faites avec des données d'exemple.*
+
+## Installation
+
+Filothèque est un **module complémentaire (add-on) de Home Assistant** : il faut Home Assistant OS ou
+Supervised (la boutique des modules complémentaires). Architectures : `amd64` et `aarch64`.
+
+### En un clic
+
+[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilament_manager)
+
+### À la main
+
+1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**.
+2. Menu **⋮** (en haut à droite) → **Dépôts**, ajoutez :
+   ```
+   https://github.com/Aselophe/filament_manager
+   ```
+3. Rechargez la boutique : le module **Gestion filaments** apparaît (l'application s'appelle Filothèque).
+   Cliquez sur **Installer**, puis **Démarrer**.
+4. Activez **Afficher dans la barre latérale** : l'entrée « Filaments » ouvre l'application.
+
+### Premiers pas
+
+1. **Paramètres → Mon installation** : vos AMS (4 places ou 1 place HT), vos supports externes et vos
+   emplacements de stock (étagère, cave…).
+2. **Paramètres** : marques (avec le poids du support vide), matières, fournisseurs, types de buse, et si vous le
+   souhaitez vos avertissements.
+3. **Buses** : ajoutez vos buses et indiquez celle qui est montée.
+4. **Références → Nouvelle référence**, puis **Ajouter une bobine** (ou une commande avec plusieurs bobines).
+5. Sur l'accueil, touchez une place vide de l'AMS pour y mettre une bobine.
+
+La documentation complète (données, sauvegardes, caméra, heure, mise à jour) est dans l'onglet
+**Documentation** du module : [`filament_manager/DOCS.md`](filament_manager/DOCS.md).
+
+## Mise à jour
+
+**Boutique des modules complémentaires → ⋮ → Rechercher des mises à jour**, puis **Mettre à jour** sur le module.
+Les données sont conservées ; la base se met à jour toute seule au premier démarrage.
+Téléchargez une sauvegarde (Paramètres de l'application) avant une mise à jour importante.
+
+Le [journal des modifications](filament_manager/CHANGELOG.md) détaille chaque version.
+
+## Version normale et version bêta
+
+Le dépôt contient deux modules :
+
+| Module | Dossier | Pour qui |
+|---|---|---|
+| **Gestion filaments** | [`filament_manager/`](filament_manager) | l'usage de tous les jours |
+| **Gestion filaments (bêta)** | [`filament_manager_beta/`](filament_manager_beta) | essayer les nouveautés avant tout le monde |
+
+Les deux peuvent tourner en même temps : leurs données sont séparées. Pour essayer la bêta avec vos bobines,
+téléchargez une sauvegarde dans le module normal et restaurez-la dans la bêta. Ne restaurez pas une sauvegarde de
+la bêta dans le module normal.
+
+## Développement
+
+Le module est une application **FastAPI** (Python) avec une base **SQLite**, et une interface en **JavaScript
+sans framework ni dépendance externe** (modules ES, CSS maison).
+
+```
+filament_manager/            module normal (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
+  app/
+    main.py                  application FastAPI, fichiers de l'interface
+    schema.sql, db.py        schéma et migrations automatiques (version de la base dans PRAGMA user_version)
+    routers/                 API : bobines, références, gammes, commandes, statistiques, sauvegardes…
+    static/                  interface : index.html, style.css, js/ (une vue par page)
+filament_manager_beta/       même chose, version bêta
+scripts/make-beta.sh         génère la bêta à partir d'une version du module normal
+tests/                       tests Python (API), JavaScript (calculs) et parcours dans le navigateur
+```
+
+### Lancer en local
+
+```bash
+cd filament_manager
+pip install -r requirements.txt
+DATA_DIR=/tmp/filotheque SHARE_DIR=/tmp/filotheque-share uvicorn app.main:app --port 8099
+# puis http://localhost:8099
+```
+
+### Tests
+
+```bash
+pip install -r filament_manager/requirements.txt pytest httpx
+python -m pytest tests                              # API, module normal
+ADDON=filament_manager_beta python -m pytest tests  # API, bêta
+
+node --test tests/js                                # calculs de l'interface
+
+npm install                                         # playwright-core
+PYTHON=$(which python) node tests/e2e/smoke.mjs     # parcours complets dans Chrome
+ADDON=filament_manager_beta PYTHON=$(which python) node tests/e2e/smoke.mjs
+```
+
+Les tests propres à une nouveauté de la bêta sont ignorés sur le module normal tant qu'elle n'y est pas.
+
+## Contribuer
+
+Les idées et les retours sont les bienvenus : ouvrez une
+[issue](https://github.com/Aselophe/filament_manager/issues) en décrivant ce que vous voulez faire, ou ce qui ne
+marche pas (version du module, téléphone ou PC, étapes pour reproduire).
+
+---
+
+<p align="center"><sub>Fait avec soin pour les imprimeurs 3D qui ont trop de bobines.</sub></p>

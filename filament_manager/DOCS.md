@@ -1,22 +1,20 @@
-# Gestion filaments
+# Gestion filaments — Filothèque
 
-Ce module suit votre stock de bobines de filament : restant, emplacement dans les AMS, réglages par buse, achats et coûts en CHF.
+Ce module (l'application Filothèque) suit votre stock de bobines de filament : restant, emplacement dans les AMS, réglages par buse, achats et coûts en CHF.
 
 ## Installation
 
-Ce module s'installe en local, sans passer par un dépôt en ligne. Les intitulés exacts des menus de Home Assistant peuvent varier légèrement selon la version.
+1. Dans Home Assistant, ouvrez **Paramètres > Modules complémentaires > Boutique des modules complémentaires**.
+2. Menu **⋮** (en haut à droite) > **Dépôts** : ajoutez `https://github.com/Aselophe/filament_manager`, puis fermez.
+3. Rechargez la page : la section du dépôt « Filothèque » apparaît. Ouvrez « Gestion filaments » et cliquez sur **Installer**.
+4. Une fois l'installation terminée, cliquez sur **Démarrer**.
+5. Activez **Afficher dans la barre latérale**. Le module apparaît alors sous le nom « Filaments » dans le menu de gauche.
 
-1. Rendez le dossier de configuration accessible depuis votre ordinateur. Deux possibilités :
-   - le module « Samba share » : une fois démarré, le partage réseau affiche un dossier `addons` ;
-   - ou le module « Terminal & SSH », pour copier les fichiers en ligne de commande.
-2. Copiez le dossier `filament_manager` (le dossier entier, avec tout son contenu) dans le dossier `addons` de Home Assistant (`/addons`). On doit obtenir, par exemple, `addons/filament_manager/config.yaml`.
-3. Dans Home Assistant, ouvrez **Paramètres > Modules complémentaires > Boutique des modules complémentaires**.
-4. Cliquez sur le menu **⋮** (trois points, en haut à droite) puis sur **Rechercher des mises à jour**. Rechargez la page si nécessaire.
-5. Une section **Modules complémentaires locaux** apparaît : ouvrez « Gestion filaments » et cliquez sur **Installer**.
-6. Une fois l'installation terminée, cliquez sur **Démarrer**.
-7. Activez **Afficher dans la barre latérale**. Le module apparaît alors sous le nom « Filaments » dans le menu de gauche.
+Les intitulés exacts des menus de Home Assistant peuvent varier légèrement selon la version.
 
-Si la section « Modules complémentaires locaux » n'apparaît pas, vérifiez que le dossier est bien directement dans `addons` (et non dans un sous-dossier) et que le fichier `config.yaml` s'y trouve.
+### Installation locale (sans dépôt)
+
+Pour installer une copie modifiée, copiez le dossier `filament_manager` entier dans le dossier `addons` de Home Assistant (avec le module « Samba share » ou « Terminal & SSH »), de façon à obtenir `addons/filament_manager/config.yaml`. Dans la boutique, menu **⋮** > **Rechercher des mises à jour** : le module apparaît dans **Modules complémentaires locaux**.
 
 ## Où sont les données
 
@@ -62,9 +60,8 @@ Les dates et heures enregistrées suivent le fuseau horaire de Home Assistant, t
 
 ## Mise à jour
 
-1. Remplacez le dossier `addons/filament_manager` par la nouvelle version (via Samba ou SSH, comme à l'installation). Les données ne sont pas dans ce dossier : elles ne sont pas touchées.
-2. Ouvrez le fichier `config.yaml` du dossier et augmentez le numéro de `version` (par exemple `"0.1.0"` devient `"0.1.1"`). Sans cela, Home Assistant ne détecte pas la nouvelle version.
-3. Dans **Paramètres > Modules complémentaires > Boutique des modules complémentaires**, menu **⋮** puis **Rechercher des mises à jour**.
-4. Ouvrez « Gestion filaments » et cliquez sur **Mettre à jour**.
+1. Avant une mise à jour importante, téléchargez une sauvegarde depuis les Paramètres de l'application.
+2. Dans **Paramètres > Modules complémentaires > Boutique des modules complémentaires**, menu **⋮** puis **Rechercher des mises à jour**.
+3. Ouvrez « Gestion filaments » et cliquez sur **Mettre à jour**. Les données ne sont pas touchées ; la base se met à jour toute seule au premier démarrage.
 
-Avant une mise à jour, téléchargez une sauvegarde depuis les Paramètres de l'application.
+Installation locale : remplacez le dossier `addons/filament_manager` par la nouvelle version, augmentez le numéro de `version` dans `config.yaml` si besoin, puis faites les étapes 2 et 3.
