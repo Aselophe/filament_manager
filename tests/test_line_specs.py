@@ -33,6 +33,7 @@ def test_spec_inherited_and_overridden_per_color(client):
     assert (b["effective"]["nozzle_max_c"], b["sources"]["nozzle_max_c"]) == (255, "couleur")
     assert (b["effective"]["chamber_max_c"], b["effective"]["plate"]) == (40, "PEI texturé")
     assert b["gamme"]["nozzle_max_c"] == 260 and b["own"]["nozzle_min_c"] is None
+    assert (b["line"]["brand"], b["line"]["model"], b["line"]["material"]) == ("Bambu Lab", "petg hf", "PETG")
     assert client.get(f"/api/filaments/{white['id']}/spec").json()["effective"]["nozzle_max_c"] == 260
     assert client.get(f"/api/filaments/{other['id']}/spec").json()["effective"]["nozzle_min_c"] is None
     # vider la valeur de la couleur : retour à la gamme
@@ -61,7 +62,7 @@ def test_nozzle_settings_inherited_with_sources(client):
     s = client.get(f"/api/filaments/{black['id']}/settings").json()[0]
     assert (s["nozzle_temp_c"], s["sources"]["nozzle_temp_c"]) == (255, "couleur")
     assert (s["k_factor"], s["sources"]["k_factor"], s["flow_ratio"]) == (0.024, "gamme", 0.98)
-    assert s["own"] is True
+    assert s["own"] is True and s["own_values"]["nozzle_temp_c"] == 255 and s["own_values"]["k_factor"] is None
     w = client.get(f"/api/filaments/{white['id']}/settings").json()[0]
     assert (w["nozzle_temp_c"], w["own"]) == (250, False)
     # accueil : réglages de la buse montée, gamme comprise

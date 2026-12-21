@@ -3,13 +3,16 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
+import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
+import { editValues, settingsLine, specList } from "../spec-forms.js";
+import { lineHref } from "./lines.js";
 import { facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule } from "../alerts.js";
 import { cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
-import { parseDecimal, parseGrams } from "../parse.js";
+import { parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
@@ -187,7 +190,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
 
 // ---------- Création ----------
 
-const SETTING_KEYS = ["nozzle_temp_c", "bed_temp_c", "chamber_temp_c", "speed_mm_s", "k_factor", "note"];
+const SETTING_KEYS = SETTING_FIELDS.map(([k]) => k);
 
 async function renderNew(root, query) {
   const fromId = query.from ? Number(query.from) : null;
@@ -214,10 +217,11 @@ async function renderNew(root, query) {
             // La référence existe : quoi qu'il arrive à la copie des réglages, on ouvre sa fiche
             // (un nouvel essai depuis ce formulaire créerait une seconde référence).
             let failedCopies = 0;
-            for (const st of sourceSettings) {
+            // seules les valeurs propres à la couleur copiée : celles de la gamme s'appliquent d'elles-mêmes
+            for (const st of sourceSettings.filter((x) => x.own)) {
               try {
                 await api.put(`api/filaments/${created.id}/settings/${st.nozzle_id}`,
-                  Object.fromEntries(SETTING_KEYS.map((k) => [k, st[k]])));
+                  Object.fromEntries(SETTING_KEYS.map((k) => [k, st.own_values[k]])));
               } catch {
                 failedCopies += 1;
               }
@@ -241,11 +245,11 @@ async function renderNew(root, query) {
 
 async function renderFilament(root, id) {
   async function draw() {
-    const [f, settings, nozzles, lists, summaries, alerts] = await Promise.all([
+    const [f, settings, nozzles, lists, summaries, alerts, spec] = await Promise.all([
       api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists(),
-      api.get("api/filaments/summary"), api.get("api/stock-alerts")]);
+      api.get("api/filaments/summary"), api.get("api/stock-alerts"), api.get(`api/filaments/${id}/spec`)]);
     const alert = alerts.find((a) => a.filament_id === id) || null;
-    const ctx = { f, settings, nozzles, lists, reload };
+    const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
       h("div", { class: "spool-head" },
@@ -264,6 +268,7 @@ async function renderFilament(root, id) {
       alert ? h("p", { class: alert.triggered ? "low-text strong" : "muted" },
         `Alerte : ${alertRule(alert)}`, alert.triggered ? " · à racheter" : "") : null,
       cumulCard(summaries.find((x) => x.filament_id === f.id)),
+      specCard(ctx),
       settingsCard(ctx),
       barcodesCard(f),
       editCard(ctx)].filter(Boolean));
@@ -296,7 +301,31 @@ function barcodesCard(f) {
       : h("p", { class: "muted" }, "Aucun code-barres. Ajoutez-en dans « Modifier la référence »."));
 }
 
-function settingsCard({ f, settings, nozzles, reload }) {
+/** Lien vers la gamme de la référence (marque + modèle + matière). */
+function lineLink(spec) {
+  const l = spec.line;
+  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${l.model}`);
+}
+
+function specCard({ f, spec, reload }) {
+  return h("section", { class: "card" },
+    h("h2", {}, "Fiche fabricant"),
+    specList(spec.effective, spec.sources, true)
+      || h("p", { class: "muted" }, "Rien de renseigné. Remplissez la fiche de la gamme : elle vaut pour toutes ses couleurs."),
+    h("div", { class: "actions wrap" },
+      h("button", { type: "button", class: "btn", onclick: async () => {
+        const saved = await editValues({ title: `Fiche fabricant — ${f.color_name} seulement`, fields: SPEC_FIELDS,
+          values: spec.own, placeholders: spec.gamme,
+          hint: "Pour cette couleur seulement. En gris : la valeur de la gamme, reprise si le champ reste vide.",
+          save: (body) => api.put(`api/filaments/${f.id}/spec`, body) });
+        if (saved) { toast("Fiche enregistrée", "ok"); await reload(); }
+      } }, "Modifier pour cette couleur"),
+      h("a", { class: "btn", href: lineHref(spec.line) }, "Modifier la gamme")),
+    h("p", { class: "hint" }, "« gamme » : valeur commune à toutes les couleurs (", lineLink(spec),
+      ") ; « couleur » : valeur propre à celle-ci."));
+}
+
+function settingsCard({ f, settings, nozzles, spec, reload }) {
   const byNozzle = new Map(settings.map((s) => [s.nozzle_id, s]));
   const mounted = nozzles.find((n) => n.mounted);
   // buse montée en premier
@@ -308,73 +337,47 @@ function settingsCard({ f, settings, nozzles, reload }) {
     notice = h("p", { class: "muted" }, "Aucune buse montée. ", h("a", { href: "#/buses" }, "Choisir la buse montée"));
   } else if (!byNozzle.has(mounted.id)) {
     notice = h("p", { class: "notice" }, `Aucun réglage pour la buse montée (${mounted.label}). `
-      + "Saisissez-les, ou copiez ceux d'une autre buse.");
+      + "Saisissez-les pour cette couleur, ou pour toute la gamme.");
   }
   return h("section", { class: "card" },
     h("h2", {}, "Réglages d'impression"),
     notice,
     ordered.length ? h("ul", { class: "list settings-list" }, ordered.map((n) => {
       const st = byNozzle.get(n.id);
-      const sources = settings.filter((s) => s.nozzle_id !== n.id);
+      const sources = settings.filter((s) => s.own && s.nozzle_id !== n.id);
       return h("li", { class: "setting-row" },
         h("div", { class: "row-main" },
           h("span", { class: "row-title" }, n.label, n.mounted ? h("span", { class: "badge" }, "Montée") : null),
-          st && settingsText(st) ? h("span", { class: "strong setting-text" }, settingsText(st)) : null,
+          (st && settingsLine(st, true)) || null,
           st && st.note ? h("span", { class: "row-sub" }, st.note) : null,
           st ? null : h("span", { class: "muted" }, "Aucun réglage")),
         h("div", { class: "row-actions" },
           h("button", { type: "button", class: "btn small", onclick: () => editSettings(f, n, st, reload) },
-            st ? "Modifier" : "Saisir"),
+            st?.own ? "Modifier" : "Saisir pour cette couleur"),
           sources.length ? h("button", { type: "button", class: "btn small",
             onclick: () => copySettings(f, n, st, sources, reload) }, "Copier depuis…") : null,
-          st ? h("button", { type: "button", class: "btn small danger", onclick: async () => {
-            if (!(await confirmBox(`Supprimer les réglages pour la buse « ${n.label} » ?`, "Supprimer", true))) return;
+          st?.own ? h("button", { type: "button", class: "btn small danger", onclick: async () => {
+            const question = st.gamme
+              ? `Retirer les valeurs propres à cette couleur pour la buse « ${n.label} » ? Celles de la gamme s'appliqueront.`
+              : `Supprimer les réglages pour la buse « ${n.label} » ?`;
+            if (!(await confirmBox(question, st.gamme ? "Retirer" : "Supprimer", true))) return;
             await attempt(async () => {
               await api.del(`api/filaments/${f.id}/settings/${n.id}`);
-              toast("Réglages supprimés", "ok");
+              toast(st.gamme ? "Réglages de la gamme rétablis" : "Réglages supprimés", "ok");
               await reload();
             });
-          } }, "Supprimer") : null));
-    })) : null);
-}
-
-/** Entier positif ou nul, null si vide. */
-function readInt(input, label) {
-  const v = readNumber(input, parseDecimal, label);
-  if (v !== null && (!Number.isInteger(v) || v < 0)) throw new Error(`${label} : nombre entier positif attendu`);
-  return v;
+          } }, st.gamme ? "Revenir à la gamme" : "Supprimer") : null));
+    })) : null,
+    h("p", { class: "hint" }, "« gamme » : réglage commun à toutes les couleurs (", lineLink(spec),
+      ") ; « couleur » : propre à celle-ci."));
 }
 
 async function editSettings(f, nozzle, st, reload) {
-  const val = (k) => (st && st[k] !== null && st[k] !== undefined ? String(st[k]) : "");
-  const nozzleIn = numberInput(val("nozzle_temp_c"), "");
-  const bedIn = numberInput(val("bed_temp_c"), "");
-  const chamberIn = numberInput(val("chamber_temp_c"), "");
-  const speedIn = numberInput(val("speed_mm_s"), "");
-  const kIn = numberInput(val("k_factor"), "");
-  const noteIn = h("textarea", { rows: 2 }, st?.note ?? "");
-  const saved = await formModal(`Réglages — ${nozzle.label}`, [
-    h("div", { class: "grid-2" },
-      field("Température buse (°C)", nozzleIn),
-      field("Température plateau (°C)", bedIn),
-      field("Température caisson (°C)", chamberIn),
-      field("Vitesse d'impression (mm/s)", speedIn),
-      field("Facteur K", kIn)),
-    field("Note", noteIn),
-    h("p", { class: "hint" }, "Champ vide = non renseigné."),
-  ], () => {
-    const k = readNumber(kIn, parseDecimal, "Facteur K");
-    if (k !== null && k < 0) throw new Error("Facteur K : nombre positif attendu");
-    const body = {
-      nozzle_temp_c: readInt(nozzleIn, "Température buse"),
-      bed_temp_c: readInt(bedIn, "Température plateau"),
-      chamber_temp_c: readInt(chamberIn, "Température caisson"),
-      speed_mm_s: readInt(speedIn, "Vitesse d'impression"),
-      k_factor: k,
-      note: noteIn.value.trim() || null,
-    };
-    return api.put(`api/filaments/${f.id}/settings/${nozzle.id}`, body);
-  });
+  const saved = await editValues({ title: `Réglages — ${nozzle.label}`, fields: SETTING_FIELDS,
+    values: st?.own_values || null, placeholders: st?.gamme || null,
+    hint: st?.gamme ? "Pour cette couleur seulement. En gris : la valeur de la gamme, reprise si le champ reste vide."
+      : "Pour cette couleur seulement. Champ vide = non renseigné.",
+    save: (body) => api.put(`api/filaments/${f.id}/settings/${nozzle.id}`, body) });
   if (saved) {
     toast("Réglages enregistrés", "ok");
     await reload();

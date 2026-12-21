@@ -174,7 +174,7 @@ def settings_list(conn: sqlite3.Connection, filament_id: int) -> list[dict]:
     for nid in sorted(set(gamme) | set(own), key=lambda i: (nozzles[i]["brand"].casefold(), nozzles[i]["diameter_mm"], i)):
         effective, sources = _merge(gamme.get(nid, {}), own.get(nid, {}), SETTING_COLS)
         out.append({"nozzle_id": nid, "nozzle_label": _nozzle_label(nozzles[nid]), **effective,
-                    "sources": sources, "own": nid in own, "gamme": gamme.get(nid)})
+                    "sources": sources, "own": nid in own, "own_values": own.get(nid), "gamme": gamme.get(nid)})
     return out
 
 
@@ -186,7 +186,10 @@ def get_filament_spec(filament_id: int, conn: DB):
     gamme = _values(conn.execute(f"SELECT * FROM line_specs WHERE {LINE_WHERE}", line).fetchone(), SPEC_COLS)
     own = _values(conn.execute("SELECT * FROM filament_specs WHERE filament_id = ?", (filament_id,)).fetchone(), SPEC_COLS)
     effective, sources = _merge(gamme, own, SPEC_COLS)
-    return {"line": {"brand_id": line[0], "material_id": line[1], "model": line[2]},
+    names = conn.execute("SELECT b.name AS brand, m.name AS material FROM brands b, materials m"
+                         " WHERE b.id = ? AND m.id = ?", line[:2]).fetchone()
+    return {"line": {"brand_id": line[0], "material_id": line[1], "model": line[2],
+                     "brand": names["brand"], "material": names["material"]},
             "gamme": gamme, "own": own, "effective": effective, "sources": sources}
 
 

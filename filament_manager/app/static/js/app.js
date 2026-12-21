@@ -6,6 +6,7 @@ import * as spools from "./views/spools.js";
 import * as spool from "./views/spool.js";
 import * as filaments from "./views/filaments.js";
 import * as nozzles from "./views/nozzles.js";
+import * as lines from "./views/lines.js";
 import * as orders from "./views/orders.js";
 import * as settings from "./views/settings.js";
 import * as stats from "./views/stats.js";
@@ -18,6 +19,8 @@ const ROUTES = [
   [/^\/references$/, filaments, "references"],
   [/^\/reference\/(nouvelle|\d+)$/, filaments, "references"],
   [/^\/buses$/, nozzles, "buses"],
+  [/^\/reglages$/, lines, "reglages"],
+  [/^\/gamme$/, lines, "reglages"],
   [/^\/commandes$/, orders, "commandes"],
   [/^\/commande\/(nouvelle|\d+)$/, orders, "commandes"],
   [/^\/compta$/, stats, "compta"],
@@ -31,6 +34,7 @@ const NAV = [
   ["references", "Références", "#/references", true],
   ["commandes", "Commandes", "#/commandes", false],
   ["buses", "Buses", "#/buses", false],
+  ["reglages", "Réglages filament", "#/reglages", false],
   ["compta", "Comptabilité", "#/compta", false],
   ["parametres", "Paramètres", "#/parametres", false],
 ];

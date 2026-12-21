@@ -867,6 +867,57 @@ try {
     await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année" }).click();
   });
 
+  step("(ao) réglages par gamme : fiche fabricant et buse saisies une fois, reprises par chaque couleur, modifiables", async () => {
+    const white = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id: petg.material_id,
+      color_name: "Blanc", color_hex: "#FFFFFF" });
+    await open("/reglages");
+    await page.locator("h1", { hasText: "Réglages filament" }).waitFor();
+    await page.locator("a.line-row", { hasText: "PolyLite" }).click();
+    await page.locator("h1", { hasText: "Polymaker PolyLite" }).waitFor();
+    const spec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
+    await spec.getByRole("button", { name: "Modifier" }).click();
+    let dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Buse min (°C)").fill("230");
+    await dlg.getByLabel("Buse max (°C)").fill("220");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await dlg.getByText("Buse : le minimum dépasse le maximum").waitFor();
+    await dlg.getByLabel("Buse max (°C)").fill("260");
+    await dlg.getByLabel("Caisson max (°C)").fill("40");
+    await dlg.getByLabel("Lien de la fiche technique").fill("https://exemple.ch/polylite.pdf");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await spec.locator(".spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
+    await spec.locator(".spec-item", { hasText: "Caisson" }).getByText("40 °C max").waitFor();
+    const set = page.locator("section.card", { has: page.locator("h2", { hasText: "Réglages par buse" }) });
+    await set.getByRole("button", { name: "Saisir" }).first().click();
+    dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Température buse (°C)").fill("245");
+    await dlg.getByLabel("Facteur K").fill("0,021");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await set.getByText("Buse 245 °C").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "gamme-390.png"), fullPage: true });
+    // couleur Blanc : tout vient de la gamme ; la buse max est changée pour cette couleur seulement
+    await open(`/reference/${white.id}`);
+    const fspec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
+    await fspec.locator(".spec-item", { hasText: "Buse" }).locator(".source.gamme").waitFor();
+    await fspec.getByRole("button", { name: "Modifier pour cette couleur" }).click();
+    dlg = page.locator("dialog.modal");
+    assert.equal(await dlg.getByLabel("Buse max (°C)").getAttribute("placeholder"), "260");
+    await dlg.getByLabel("Buse max (°C)").fill("250");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await fspec.locator(".spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
+    await fspec.locator(".spec-item", { hasText: "Buse" }).locator(".source.couleur").waitFor();
+    const fset = page.locator("section.card", { has: page.locator("h2", { hasText: "Réglages d'impression" }) });
+    await fset.locator(".setting-part", { hasText: "Buse 245 °C" }).locator(".source.gamme").waitFor();
+    await fset.locator(".setting-part", { hasText: "K 0.021" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-gamme-390.png"), fullPage: true });
+    // la couleur Noir ne change pas
+    await open(`/reference/${petg.id}`);
+    await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
+    // retour : la gamme liste la couleur Blanc avec ses propres valeurs
+    await page.locator("a", { hasText: "Gamme Polymaker PolyLite" }).first().click();
+    await page.locator(".line-color", { hasText: "Blanc" }).getByText(/propres valeurs/).waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
