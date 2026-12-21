@@ -181,7 +181,8 @@ def dashboard(conn: DB):
     return {
         "groups": sections,
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
-        "stock_value_cents": _total_stock_value(conn, groups, moves),
+        # total = neuves + entamées telles qu'affichées (les terminées et sorties valent 0)
+        "stock_value_cents": round_cents(value_by["neuve"]) + round_cents(value_by["entamee"]),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
         "stock_value_started_cents": round_cents(value_by["entamee"]),
         "stock_count_new": count_by["neuve"], "stock_count_started": count_by["entamee"],

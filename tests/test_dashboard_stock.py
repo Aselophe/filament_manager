@@ -75,3 +75,12 @@ def test_stock_value_counts_and_weight(client):
     assert (rouge["new_count"], rouge["started_count"], rouge["grams"]) == (2, 1, 2400)
     petg_row = next(m for m in d["stock_value_by_material"] if m["name"] == "PETG")
     assert (petg_row["new_count"], petg_row["started_count"], petg_row["grams"]) == (0, 1, 250)
+
+
+def test_total_equals_new_plus_started(client):
+    f = make_filament(client, nominal_net_g=3000)
+    _spool(client, f, 1000, remaining=1000)  # 1/3 de 10.00 : 3.333…
+    _spool(client, f, 1000, remaining=1000)
+    _spool(client, f, 999)
+    d = client.get("/api/dashboard").json()
+    assert d["stock_value_cents"] == d["stock_value_new_cents"] + d["stock_value_started_cents"]
