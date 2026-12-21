@@ -322,7 +322,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .ref-block { margin: 0 0 10px 14px; }
 .ref-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 4px 0 6px; }
 .ref-title { font-weight: 700; }
-.ref-cumul, .ref-remaining { color: var(--muted); font-size: 0.9rem; }
+.ref-cumul, .ref-remaining, .ref-cost { color: var(--muted); font-size: 0.9rem; }
 .cumul-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; }
 @media (min-width: 700px) { .cumul-grid { grid-template-columns: repeat(6, 1fr); } }
 .cumul-grid div { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }

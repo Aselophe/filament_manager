@@ -243,6 +243,16 @@ try {
     assert.match(text, /coût réel de chaque bobine/);
   });
 
+  step("(m) liste des bobines : coût réel par bobine et total par référence", async () => {
+    await open("/bobines");
+    await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
+    await page.locator(".spool-row", { hasText: "16.67 CHF" }).first().waitFor();
+    await page.locator(".spool-row", { hasText: "sans prix" }).first().waitFor();
+    const head = await page.locator(".ref-head", { hasText: "PLA Galaxy" }).first().innerText();
+    assert.match(head, /\d+ bobines · \d+\.\d{2} CHF, dont \d+ sans prix/);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-prix-390.png"), fullPage: true });
+  });
+
   for (const [name, fn] of steps) {
     try {
       await fn();

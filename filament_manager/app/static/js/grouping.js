@@ -1,4 +1,5 @@
 // Regroupement des bobines : marque > matière > couleur > référence. Pur, sans DOM.
+import { chf } from "./format.js";
 
 const COUNT_KEYS = ["neuve", "entamee", "terminee", "vendue", "donnee", "jetee"];
 // [singulier, pluriel] pour le texte du cumul
@@ -23,6 +24,13 @@ export function colorKey(name, translucent) {
 export function cumulText(counts) {
   const parts = COUNT_KEYS.filter((k) => counts?.[k]).map((k) => `${counts[k]} ${COUNT_WORDS[k][counts[k] > 1 ? 1 : 0]}`);
   return parts.length ? parts.join(" · ") : "Aucune bobine";
+}
+
+/** « 2 bobines · 17.98 CHF » (+ « , dont 1 sans prix ») pour les bobines affichées d'une référence. */
+export function refCostText(ref) {
+  const n = ref.spools.length;
+  const text = `${n} bobine${n > 1 ? "s" : ""} · ${chf(ref.cost_cents)}`;
+  return ref.unpriced ? `${text}, dont ${ref.unpriced} sans prix` : text;
 }
 
 function emptyCounts() {
@@ -63,10 +71,14 @@ export function groupSpools(spools, summaries) {
     if (!ref) {
       const sum = summaryOf.get(s.filament_id);
       ref = { filament_id: s.filament_id, label: sum?.label ?? s.label, model: sum?.model ?? s.model,
-        counts: { ...emptyCounts(), ...(sum?.counts ?? {}) }, remaining_g: sum?.remaining_g ?? 0, spools: [] };
+        counts: { ...emptyCounts(), ...(sum?.counts ?? {}) }, remaining_g: sum?.remaining_g ?? 0, spools: [],
+        cost_cents: 0, unpriced: 0 };
       color.references.set(s.filament_id, ref);
     }
     ref.spools.push(s);
+    // coût réel (prix + quote-part des frais) des bobines affichées
+    ref.cost_cents += s.real_cost_cents ?? 0;
+    if (s.price_cents === null || s.price_cents === undefined) ref.unpriced += 1;
     brand.count += 1;
     material.count += 1;
     color.count += 1;

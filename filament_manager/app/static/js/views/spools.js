@@ -2,8 +2,8 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { grams, LOCATIONS, locationLabel, STATUS_LABELS } from "../format.js";
-import { cumulText, groupSpools } from "../grouping.js";
+import { chf, grams, LOCATIONS, locationLabel, STATUS_LABELS } from "../format.js";
+import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
@@ -36,7 +36,8 @@ function referenceBlock(ref) {
     h("div", { class: "ref-head" },
       h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, ref.model),
       h("span", { class: "ref-cumul" }, cumulText(ref.counts)),
-      h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`)),
+      h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`),
+      h("span", { class: "ref-cost num" }, refCostText(ref))),
     h("ul", { class: "list spool-list" }, ref.spools.map(spoolRow)));
 }
 
@@ -59,7 +60,9 @@ function groupedList(rows, summaries, expandAll) {
 }
 
 function spoolRow(s) {
-  const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`]
+  // coût réel = prix + quote-part des frais de la commande
+  const cost = s.price_cents === null ? "sans prix" : chf(s.real_cost_cents);
+  const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`, cost]
     .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
     swatch(s.color_hex, "", s.translucent),

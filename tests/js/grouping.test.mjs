@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cumulText, groupSpools } from "../../filament_manager/app/static/js/grouping.js";
+import { cumulText, groupSpools, refCostText } from "../../filament_manager/app/static/js/grouping.js";
 
-const spool = (id, filament_id, brand, material, color_name, color_hex, translucent, model) =>
-  ({ id, filament_id, brand, material, color_name, color_hex, translucent, model });
+const spool = (id, filament_id, brand, material, color_name, color_hex, translucent, model,
+  price_cents = null, real_cost_cents = 0) =>
+  ({ id, filament_id, brand, material, color_name, color_hex, translucent, model, price_cents, real_cost_cents });
 const zero = { neuve: 0, entamee: 0, terminee: 0, vendue: 0, donnee: 0, jetee: 0 };
 const summary = (filament_id, model, counts, remaining_g) =>
   ({ filament_id, model, label: `ref ${filament_id}`, counts: { ...zero, ...counts }, remaining_g });
@@ -61,4 +62,22 @@ test("texte du cumul : zéros omis, accords", () => {
     "2 pleines · 1 entamée · 3 vides · 1 vendue · 1 donnée · 1 jetée");
   assert.equal(cumulText({ ...zero, neuve: 1, donnee: 2 }), "1 pleine · 2 données");
   assert.equal(cumulText(zero), "Aucune bobine");
+});
+
+test("coût réel total des bobines affichées par référence, bobines sans prix comptées", () => {
+  const rows = [
+    spool(1, 20, "Bambu Lab", "PLA", "Noir", "#000000", false, "PLA Basic", 864, 900),
+    spool(2, 20, "Bambu Lab", "PLA", "Noir", "#000000", false, "PLA Basic", 862, 898),
+    spool(3, 20, "Bambu Lab", "PLA", "Noir", "#000000", false, "PLA Basic", null, 36),
+  ];
+  const ref = groupSpools(rows, []).at(0).materials[0].colors[0].references[0];
+  assert.equal(ref.cost_cents, 900 + 898 + 36);
+  assert.equal(ref.unpriced, 1);
+});
+
+test("texte du total de la référence", () => {
+  assert.equal(refCostText({ spools: [{}, {}], cost_cents: 1798, unpriced: 0 }), "2 bobines · 17.98 CHF");
+  assert.equal(refCostText({ spools: [{}], cost_cents: 864, unpriced: 0 }), "1 bobine · 8.64 CHF");
+  assert.equal(refCostText({ spools: [{}, {}, {}], cost_cents: 1834, unpriced: 1 }),
+    "3 bobines · 18.34 CHF, dont 1 sans prix");
 });
