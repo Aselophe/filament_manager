@@ -963,3 +963,49 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .group-dots .swatch.dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(255, 255, 255, 0.28); }
 }
+
+/* Formulaire de référence : code couleur compact (aperçu, code, nuances ; grand sélecteur derrière « Autre… ») */
+.hex-row { display: flex; align-items: center; gap: 8px; position: relative; }
+.hex-preview { flex: none; width: 44px; height: 44px; border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15), inset 0 -3px 6px rgba(0, 0, 0, 0.12); }
+.hex-input { flex: 1; min-width: 0; max-width: 160px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em; text-transform: uppercase; }
+.hex-input.invalid { border-color: var(--danger); }
+.native-color { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.shades-block { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 10px; }
+.color-chip.current { border-color: var(--primary); }
+.color-chip { transition: transform 0.1s; }
+.color-chip:active { transform: scale(0.92); }
+
+/* Paramètres : Modifier / Supprimer / Retirer en icônes */
+.icon-btn { width: 40px; min-width: 40px; padding: 0 !important; border-radius: 12px; }
+.icon-btn .icon { width: 19px; height: 19px; }
+.icon-btn.danger { color: var(--danger); }
+.row-actions { gap: 6px; }
+
+/* Accueil : place d'AMS sans barre (l'anneau montre le restant) */
+.slot-remaining .strong { font-size: 1.05rem; }
+
+/* Fiche bobine : retirer rapidement ce qui a été imprimé ; actions rares à part */
+.quick-minus { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.chip-btn { min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--primary-soft); color: var(--primary); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip-btn:active { transform: scale(0.95); }
+.chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.rare-actions { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.rare-actions .btn { min-height: 38px; }
+
+/* Nouvelle bobine : recherche de référence, résultats en pastilles, couleur choisie à côté du menu */
+.ref-picker input[type="search"] { margin-bottom: 6px; }
+.ref-results { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.ref-result { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: var(--primary-soft); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ref-select-row { display: flex; align-items: center; gap: 10px; }
+.ref-select-row select { flex: 1; min-width: 0; }
+.ref-preview { flex: none; display: inline-flex; }
+.empty-swatch { background: transparent !important; border: 2px dashed var(--border) !important; box-shadow: none !important; }
+
+/* Liste des bobines : la matière en étiquette sur chaque couleur */
+.material-tag { flex: none; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
+  background: var(--bar-bg); color: var(--muted); }
+.group-brand > .group-color { margin: 0 6px 6px 12px; }

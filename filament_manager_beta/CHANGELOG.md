@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## 0.4.4-beta.18
+
+- Référence, code couleur : fini le grand sélecteur du système. Aperçu, code (#D32F2F) modifiable à la main
+  et rangée de 5 nuances (plus foncé ↔ plus clair) de la couleur choisie ; le grand sélecteur reste derrière
+  « Autre… ».
+- Accueil : « Aucune buse montée » n'est plus répété dans chaque place d'AMS (il reste en haut) ; la barre
+  de restant laisse la place à l'anneau seul.
+- Nouvelle bobine : recherche au-dessus du menu « Référence » (résultats en pastilles à toucher) et couleur
+  de la référence choisie à côté du menu.
+- Fiche bobine : boutons « −50 g », « −100 g », « −250 g » pour retirer ce qui vient d'être imprimé ;
+  Dupliquer et Supprimer à part, plus discrets.
+- Bobines : un niveau de moins (marque > couleur > référence), la matière en étiquette sur chaque couleur.
+- Paramètres : Modifier, Supprimer et Retirer en icônes sur chaque ligne.
+- Paramètres > Accueil : choisir ce que les places d'AMS affichent des réglages d'impression — « Tout »
+  (températures buse, plateau, caisson, puis facteur K, débit, débit max, vitesse), « Températures » ou
+  « Rien ». Enregistré dans le module, donc le même sur tous vos appareils.
+
 ## 0.4.4-beta.17
 
 Filothèque, suite du nouveau look

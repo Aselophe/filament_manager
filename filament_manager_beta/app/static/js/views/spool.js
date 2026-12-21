@@ -31,6 +31,47 @@ function movedMessage(movedId) {
 
 // ---------- Formulaire (création et édition) ----------
 
+/** Choix de la référence : le menu « Référence » garde sa place, avec à côté la pastille de la couleur choisie,
+ *  et au-dessus une recherche qui réduit le menu et propose les références trouvées en pastilles à toucher. */
+function referencePicker(sel, filaments) {
+  const preview = h("span", { class: "ref-preview" });
+  const results = h("div", { class: "ref-results", role: "group", "aria-label": "Résultats de la recherche" });
+  const all = [...sel.options].map((o) => [o.value, o.textContent]);
+  const drawPreview = () => {
+    const f = filaments.find((x) => String(x.id) === sel.value);
+    preview.replaceChildren(f ? swatch(f.color_hex, "", f.translucent) : h("span", { class: "swatch empty-swatch" }));
+  };
+  const choose = (f) => {
+    sel.value = String(f.id);
+    sel.dispatchEvent(new Event("change"));
+    search.value = "";
+    filter();
+  };
+  function filter() {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const keep = (label) => words.every((w) => label.toLowerCase().includes(w));
+    const current = sel.value;
+    sel.replaceChildren(...all.filter(([v, t]) => !v || v === current || keep(t))
+      .map(([v, t]) => h("option", { value: v }, t)));
+    sel.value = current;
+    const found = words.length ? filaments.filter((f) => keep(f.label)).slice(0, 8) : [];
+    results.replaceChildren(...found.map((f) => h("button", { type: "button", class: "ref-result", onclick: () => choose(f) },
+      swatch(f.color_hex, "dot", f.translucent), f.label)));
+    results.hidden = !found.length;
+  }
+  const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)",
+    "aria-label": "Rechercher une référence", autocomplete: "off", oninput: filter });
+  sel.addEventListener("change", drawPreview);
+  drawPreview();
+  results.hidden = true;
+  if (!sel.id) sel.id = "choix-reference";
+  return h("div", { class: "field ref-picker" },
+    h("label", { class: "field-label", for: sel.id }, "Référence"),
+    filaments.length > 6 ? search : null,
+    results,
+    h("div", { class: "ref-select-row" }, preview, sel));
+}
+
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
  * (création en lot) — spoolBody() retire ces deux champs. */
 function spoolForm(spool, refs, prefill = {}) {
@@ -108,7 +149,7 @@ function spoolForm(spool, refs, prefill = {}) {
   });
 
   const el = h("div", { class: "form-grid" },
-    h("div", { class: "span-2" }, field("Référence", filamentSel)),
+    h("div", { class: "span-2" }, referencePicker(filamentSel, filaments)),
     field("Commande", orderSel),
     field("Date d'achat", dateIn, "Vide = date de la commande"),
     spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
@@ -235,6 +276,18 @@ function header(s) {
         ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`)));
 }
 
+/** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */
+function quickMinus(s, reload) {
+  return h("div", { class: "quick-minus", role: "group", "aria-label": "Retirer rapidement" },
+    h("span", { class: "hint" }, "Imprimé :"),
+    [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
+      "aria-label": `Retirer ${g} g`, onclick: () => attempt(async () => {
+        await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
+        toast(`−${g} g`, "ok");
+        await reload();
+      }) }, `−${g} g`)));
+}
+
 function remainingCard({ spool: s, reload }) {
   const exited = Boolean(s.exit_at);
   const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
@@ -287,6 +340,7 @@ function remainingCard({ spool: s, reload }) {
       });
     },
   },
+  quickMinus(s, reload),
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);
@@ -330,12 +384,13 @@ function actionsCard(ctx) {
   if (!exited) {
     buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Sortir du stock"));
   }
-  buttons.push(h("button", { type: "button", class: "btn", onclick: () => attempt(async () => {
+  const rare = [];
+  rare.push(h("button", { type: "button", class: "btn small ghost", onclick: () => attempt(async () => {
     const copy = await api.post(`api/spools/${s.id}/duplicate`);
     toast(`Copie créée (n° ${copy.id})`, "ok");
     go(`#/bobine/${copy.id}`);
   }) }, "Dupliquer"));
-  buttons.push(h("button", { type: "button", class: "btn danger", onclick: async () => {
+  rare.push(h("button", { type: "button", class: "btn small ghost danger", onclick: async () => {
     if (!(await confirmBox("Supprimer définitivement cette bobine, son historique et ses photos ?", "Supprimer", true))) return;
     await attempt(async () => {
       await api.del(`api/spools/${s.id}`);
@@ -351,7 +406,9 @@ function actionsCard(ctx) {
         h("p", { class: "muted" }, `${exited ? "Bobine sortie du stock" : "Bobine terminée"} : elle n'est plus rangée nulle part.`))
       : field("Emplacement", locSel,
         s.status === "commandee" ? "Commandée, pas encore arrivée : choisissez où la ranger quand elle arrive." : null),
-    h("div", { class: "actions wrap" }, buttons));
+    buttons.length ? h("div", { class: "actions wrap" }, buttons) : null,
+    // actions rares, à part et plus discrètes
+    h("div", { class: "actions wrap rare-actions" }, rare));
 }
 
 function exitCard(ctx) {

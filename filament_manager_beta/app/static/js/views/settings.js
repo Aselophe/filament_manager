@@ -3,6 +3,7 @@
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
+import { icon } from "../icons.js";
 import { api } from "../api.js";
 import { dateFr, dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
@@ -32,6 +33,7 @@ export async function render(root) {
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     appearanceCard(),
+    homeCard(app),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
@@ -39,6 +41,26 @@ export async function render(root) {
     backupCard(safetyCopies),
     autoBackupCard(app, autoBackups));
   root.querySelector(".page-head").after(sectionIndex(root));
+  compactRowActions(root);
+}
+
+const ROW_ICONS = { Modifier: "modifier", Supprimer: "supprimer", Retirer: "retirer" };
+
+/** Boutons « Modifier », « Supprimer » et « Retirer » des lignes : une icône au lieu du mot. Le mot reste leur
+ *  nom (lecteurs d'écran, info-bulle). Les listes se redessinent : les nouveaux boutons sont transformés aussi. */
+function compactRowActions(root) {
+  const convert = () => {
+    for (const b of root.querySelectorAll(".row-actions button.btn.small:not(.icon-btn)")) {
+      const name = b.textContent.trim();
+      if (!ROW_ICONS[name]) continue;
+      b.classList.add("icon-btn");
+      b.setAttribute("aria-label", name);
+      b.title = name;
+      b.replaceChildren(icon(ROW_ICONS[name]));
+    }
+  };
+  convert();
+  new MutationObserver(convert).observe(root, { childList: true, subtree: true });
 }
 
 /** Sommaire en pastilles, collé en haut de l'écran : un toucher amène à la carte. */
@@ -110,6 +132,35 @@ const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › 
 const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
 
 /** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
+const PRINT_INFO = [["tout", "Tout"], ["temperatures", "Températures"], ["rien", "Rien"]];
+
+/** Accueil : ce que chaque place d'AMS affiche des réglages d'impression ; enregistré dès le choix. */
+function homeCard(app) {
+  let value = app.home_print_info || "tout";
+  const tabs = h("div", { class: "tabs", role: "radiogroup", "aria-label": "Réglages d'impression sur l'accueil" });
+  const example = h("p", { class: "hint" });
+  function draw() {
+    tabs.replaceChildren(...PRINT_INFO.map(([key, label]) => h("button", {
+      type: "button", class: "tab", role: "radio", "aria-checked": String(value === key), "aria-pressed": String(value === key),
+      onclick: () => attempt(async () => {
+        await api.put("api/settings", { home_print_info: key });
+        value = key;
+        draw();
+        toast("Paramètres enregistrés", "ok");
+      }) }, label)));
+    example.textContent = {
+      tout: "Températures buse, plateau et caisson, puis facteur K, ratio de débit, débit max et vitesse.",
+      temperatures: "Températures buse, plateau et caisson seulement.",
+      rien: "Ni températures ni réglages : la couleur, le restant et la réserve.",
+    }[value];
+  }
+  draw();
+  return h("section", { class: "card" },
+    h("h2", {}, "Accueil"),
+    h("p", { class: "field-label" }, "Réglages d'impression dans les places d'AMS"),
+    tabs, example);
+}
+
 function ordersCard(app) {
   const groupingSel = select(ORDER_GROUPINGS, app.orders_grouping);
   const consumedSel = select(CONSUMED_ORDERS, app.consumed_orders);

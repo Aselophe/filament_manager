@@ -27,3 +27,14 @@ def test_old_threshold_field_ignored(client):
     r = client.put("/api/settings", json={"low_threshold_g": 42, "consumed_orders": "normal"})
     assert r.status_code == 200, r.text
     assert "low_threshold_g" not in client.get("/api/settings").json()
+
+
+def test_home_print_info_setting(client):
+    """Accueil : réglages d'impression dans les places d'AMS (tout, températures, rien) ; bêta seulement."""
+    import pytest
+    if "home_print_info" not in client.get("/api/settings").json():
+        pytest.skip("réglage absent de ce module")
+    assert client.get("/api/settings").json()["home_print_info"] == "tout"
+    assert client.put("/api/settings", json={"home_print_info": "temperatures"}).json()["home_print_info"] == "temperatures"
+    assert client.get("/api/settings").json()["home_print_info"] == "temperatures"
+    assert client.put("/api/settings", json={"home_print_info": "autre"}).status_code == 400

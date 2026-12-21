@@ -64,15 +64,15 @@ function groupedList(rows, summaries, expandAll) {
     const bk = `b:${b.brand}`;
     return group(bk, "brand", expandAll,
       [h("span", { class: "group-title" }, b.brand), brandDots(b), countBadge(b.count)],
-      b.materials.map((m) => {
+      // un niveau de moins : la matière s'affiche en étiquette sur chaque couleur (marque > couleur > référence)
+      b.materials.flatMap((m) => {
         const mk = `${bk}|m:${m.material}`;
-        return group(mk, "material", expandAll,
-          [h("span", { class: "group-title" }, m.material), countBadge(m.count)],
-          m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
-            [swatch(c.hex, "", c.translucent),
-              h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
-              countBadge(c.count)],
-            c.references.map(referenceBlock))));
+        return m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
+          [swatch(c.hex, "", c.translucent),
+            h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
+            h("span", { class: "material-tag" }, m.material),
+            countBadge(c.count)],
+          c.references.map(referenceBlock)));
       }));
   });
 }

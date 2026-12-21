@@ -5,7 +5,7 @@ import { chf, dateFr, grams, kg } from "../format.js";
 import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
-import { bar, h, swatch, toast } from "../ui.js";
+import { h, swatch, toast } from "../ui.js";
 import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 
@@ -107,7 +107,7 @@ function orderedCard(ordered, refresh) {
     }));
 }
 
-function slotCard(slot, nozzle) {
+function slotCard(slot, nozzle, printInfo = "tout") {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
@@ -116,12 +116,13 @@ function slotCard(slot, nozzle) {
   }
   // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
   const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
-  const lines = [
+  // Paramètres > Accueil : tout, températures seulement, ou rien
+  const lines = printInfo === "rien" ? [] : [
     temps.length ? h("div", { class: "slot-temps" }, temps.join(" · ")) : null,
-    tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
+    printInfo === "tout" && tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
   ].filter(Boolean);
-  if (!nozzle) lines.push(h("div", { class: "slot-settings muted" }, "Aucune buse montée"));
-  else if (!tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
+  // sans buse montée : dit une seule fois, en haut de la page
+  if (printInfo === "tout" && nozzle && !tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
   const reserve = s.reserve || { new: 0, ordered: 0 };
   return h("a", { class: "slot", href: `#/bobine/${s.id}` },
     title,
@@ -130,8 +131,8 @@ function slotCard(slot, nozzle) {
       h("span", { class: "ring", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
         swatch(s.color_hex, "lg", s.translucent)),
       h("div", { class: "slot-label" }, s.label)),
-    h("div", { class: "slot-remaining" }, bar(s.percent),
-      h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    h("div", { class: "slot-remaining" },
+      h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
     h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
     lines);
 }
@@ -151,14 +152,14 @@ function quickScan() {
 }
 
 export async function render(root) {
-  const d = await api.get("api/dashboard");
+  const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
   const group = (g) => {
     const used = g.slots.filter((slot) => slot.spool).length;
     return h("section", { class: `slot-group${used ? "" : " all-empty"}` },
       h("h2", {}, g.title, h("span", { class: "slot-count" }, used ? `${used}/${g.slots.length}` : "vide")),
-      h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
+      h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle, app.home_print_info))));
   };
 
   root.append(

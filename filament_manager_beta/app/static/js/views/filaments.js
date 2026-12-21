@@ -110,17 +110,78 @@ function colorChips(label, colors, onPick) {
       })));
 }
 
+const HEX = /^#?[0-9a-fA-F]{6}$/;
+
+/** Éclaircit (t > 0) ou fonce (t < 0) une couleur #RRGGBB, en mélangeant avec du blanc ou du noir. */
+function shade(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t));
+  const r = mix(n >> 16), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase()}`;
+}
+
+/** Autour du champ « Code couleur » : aperçu, nuances de la couleur choisie et bouton « Autre… »
+ *  (grand sélecteur du système). `value()` donne toujours un code valide (le dernier bon si la saisie est fausse). */
+function colorCodeField(input) {
+  let current = HEX.test(input.value) ? `#${input.value.replace("#", "").toUpperCase()}` : "#888888";
+  const preview = h("span", { class: "hex-preview", "aria-hidden": "true" });
+  const shades = h("div", { class: "color-chips shades", role: "group", "aria-label": "Nuances" });
+  const native = h("input", { type: "color", class: "native-color", tabindex: "-1", "aria-hidden": "true",
+    oninput: () => set(native.value) });
+  const other = h("button", { type: "button", class: "btn small ghost", onclick: () => {
+    native.value = current.toLowerCase();
+    if (native.showPicker) { try { native.showPicker(); return; } catch { /* repli : clic */ } }
+    native.click();
+  } }, "Autre…");
+
+  function draw() {
+    preview.style.background = current;
+    input.classList.toggle("invalid", !HEX.test(input.value));
+    shades.replaceChildren(...[-0.45, -0.25, 0, 0.3, 0.55].map((t) => {
+      const hex = t === 0 ? current : shade(current, t);
+      return h("button", { type: "button", class: `color-chip${t === 0 ? " current" : ""}`, title: hex,
+        "aria-label": t < 0 ? `Plus foncé ${hex}` : t > 0 ? `Plus clair ${hex}` : `Couleur actuelle ${hex}`,
+        onclick: () => set(hex) }, swatch(hex, "sm"));
+    }));
+  }
+  function set(hex) {
+    current = `#${hex.replace("#", "").toUpperCase()}`;
+    input.value = current;
+    draw();
+  }
+  input.addEventListener("input", () => {
+    if (HEX.test(input.value.trim())) current = `#${input.value.trim().replace("#", "").toUpperCase()}`;
+    draw();
+  });
+  input.addEventListener("blur", () => { input.value = current; draw(); });
+  draw();
+  input.id ||= "code-couleur";
+  return {
+    set,
+    value: () => current,
+    // libellé relié au champ texte ; aperçu à gauche, « Autre… » à droite
+    field: h("div", { class: "field" },
+      h("label", { class: "field-label", for: input.id }, "Code couleur"),
+      h("div", { class: "hex-row" }, preview, input, other, native)),
+    extras: h("div", { class: "span-2 shades-block" }, h("span", { class: "hint" }, "Nuances : plus foncé ← → plus clair"), shades),
+  };
+}
+
 /** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
 function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
   const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
   const colorNameIn = h("input", { type: "text", value: f?.color_name ?? "", placeholder: "Rouge", autocomplete: "off" });
-  const colorIn = h("input", { type: "color", class: "color-input", value: f?.color_hex ?? "#888888" });
+  // Code couleur : champ texte compact (#RRGGBB) avec aperçu et nuances ; le grand sélecteur du système
+  // reste derrière « Autre… ».
+  const colorIn = h("input", { type: "text", class: "hex-input", value: (f?.color_hex ?? "#888888").toUpperCase(),
+    maxlength: 7, autocomplete: "off", spellcheck: false, inputmode: "text" });
+  const colorCode = colorCodeField(colorIn);
   const translucentIn = h("input", { type: "checkbox", checked: Boolean(f?.translucent) });
   const pick = (c, withTranslucent) => {
     colorNameIn.value = c.name;
-    colorIn.value = c.hex.toLowerCase();
+    colorCode.set(c.hex);
     if (withTranslucent) translucentIn.checked = Boolean(c.translucent);
   };
   const chips = h("div", { class: "span-2 color-picker" },
@@ -161,7 +222,8 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
     chips,
-    field("Code couleur", colorIn, "Couleur de la pastille"),
+    colorCode.field,
+    colorCode.extras,
     h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")),
     field("Poids net nominal (g)", nominalIn, "Poids de filament d'une bobine neuve"),
     h("div", { class: "span-2" },
@@ -189,7 +251,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
       model,
       material_id: Number(materialSel.value),
       color_name: colorName,
-      color_hex: colorIn.value,
+      color_hex: colorCode.value(),
       translucent: translucentIn.checked,
       diameter_mm: Number(diamSel.value),
       nominal_net_g: nominal,
