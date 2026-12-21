@@ -282,7 +282,11 @@ function header(s) {
       h("h1", {}, s.label),
       h("p", { class: "muted" },
         h("span", { class: `status status-${s.status}` }, STATUS_LABELS[s.status] || s.status),
-        ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`)));
+        ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`),
+      s.status === "sortie" && s.exit_type === "vendue"
+        ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
+          ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu")
+        : null));
 }
 
 /** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */

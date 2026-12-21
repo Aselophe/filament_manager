@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.5.6
+
+- Bobine vendue : le client est indiqué en haut de sa fiche (« Client : Jean Dupont », le nom ouvre la fiche
+  du client) et sous « Vendue le … » dans la liste des bobines.
+- Liste des bobines : l'étiquette d'une bobine sortie passe à la ligne au lieu de couper le nom de la bobine.
+
 ## 0.5.5
 
 - **Clients** : nouvelle page « Clients » (menu Plus) avec recherche (nom, e-mail, téléphone, adresse). Fiche :

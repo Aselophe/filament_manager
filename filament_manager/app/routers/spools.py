@@ -108,10 +108,12 @@ class EventBody(BaseModel):
 
 SPOOL_SELECT = (
     "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.brand_id, o.supplier_id, f.model, f.color_name, f.color_hex, f.translucent, f.rating, f.usage_status,"
-    " b.default_tare_g, su.name AS supplier, o.order_date"
+    " b.default_tare_g, su.name AS supplier, o.order_date,"
+    " TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')) AS sale_customer_name"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
-    " LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN suppliers su ON su.id = o.supplier_id")
+    " LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN suppliers su ON su.id = o.supplier_id"
+    " LEFT JOIN customers cu ON cu.id = s.sale_customer_id")
 
 
 def _events(conn, spool_id: int) -> list[sqlite3.Row]:
