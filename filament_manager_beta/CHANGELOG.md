@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.4.4-beta.20
+
+- « Mettre une bobine » / « Changer de bobine » : pastilles Marque, Matière et Couleur pour réduire la liste
+  (plusieurs choix possibles dans chaque rangée) ; liste en deux parties, « Entamées » d'abord puis « Neuves ».
+- « Terminée » depuis une place d'AMS : confirmation claire (bobine, numéro, place libérée), mise en garde
+  en rouge s'il reste du filament selon l'appli, bouton « Ranger plutôt », et où la retrouver en cas d'erreur.
+  Fiche bobine : la confirmation de « Terminer » dit aussi ce qu'il reste.
+
 ## 0.4.4-beta.19
 
 Accueil : changer de bobine sans quitter la page

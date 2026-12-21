@@ -6,7 +6,7 @@ import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
   settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
-import { locationLabel, locationOptions } from "../locations.js";
+import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -373,7 +373,9 @@ function actionsCard(ctx) {
   const buttons = [];
   if (!exited && s.status !== "terminee" && s.status !== "commandee") {
     buttons.push(h("button", { type: "button", class: "btn", onclick: async () => {
-      if (!(await confirmBox("Marquer la bobine comme terminée ? Le restant passe à 0 g.", "Terminer"))) return;
+      const left = s.remaining_g > 0 ? ` Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli.` : "";
+      if (!(await confirmBox(`Marquer la bobine comme terminée ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
+        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Terminer"))) return;
       await attempt(async () => {
         await api.post(`api/spools/${s.id}/finish`, {});
         toast("Bobine terminée", "ok");

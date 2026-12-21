@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
-import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
+import { attempt, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
 
 const ring = (s, size = "sm") => h("span", { class: `ring ${size}`, style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
@@ -14,8 +14,8 @@ const ring = (s, size = "sm") => h("span", { class: `ring ${size}`, style: `--p:
 async function candidates(location, current) {
   const rows = await api.get("api/spools");
   const usable = rows.filter((s) => !s.exit_at && (s.status === "neuve" || s.status === "entamee") && s.location !== location);
-  // rangées d'abord (pas déjà sur l'imprimante), puis entamées (à finir), puis même référence que l'actuelle
-  const rank = (s) => (isPrinterLocation(s.location) ? 4 : 0) + (s.status === "entamee" ? 0 : 2)
+  // entamées d'abord (à finir), puis rangées avant celles déjà sur l'imprimante, puis même référence que l'actuelle
+  const rank = (s) => (s.status === "entamee" ? 0 : 10) + (isPrinterLocation(s.location) ? 4 : 0)
     + (current && s.filament_id === current.filament_id ? 0 : 1);
   return usable.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "fr") || a.id - b.id);
 }
@@ -32,37 +32,89 @@ async function chooseStorage(spool) {
       onclick: () => close(l.code) }, icon(l.kind === "stock" ? "bobines" : "accueil"), h("span", {}, l.label))))));
 }
 
+/** Confirmation de « Terminée » : quelle bobine, ce qu'il en reste (mise en garde s'il en reste), où la
+ *  retrouver ; « Ranger plutôt » si elle n'est pas finie. Résout "terminer", "ranger" ou null. */
+function confirmFinish(s, slot) {
+  const left = s.remaining_g > 0;
+  return modal("Bobine terminée ?", (close) => h("div", { class: "sheet-body" },
+    h("div", { class: "sheet-spool" }, ring(s, "md"),
+      h("div", { class: "row-main" },
+        h("span", { class: "row-title" }, s.label),
+        h("span", { class: "row-sub" }, `n° ${s.id} · ${slot.label}`))),
+    left ? h("p", { class: "finish-warning" },
+      `Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli. Si elle n'est pas vide, rangez-la plutôt.`) : null,
+    h("p", {}, `Le restant passe à 0 g et ${slot.label} se libère.`),
+    h("p", { class: "hint" }, "Par erreur ? Retrouvez-la dans Bobines, État « Terminées », et corrigez son restant."),
+    h("div", { class: "actions wrap finish-actions" },
+      h("button", { type: "button", class: "btn", onclick: () => close(null) }, "Annuler"),
+      left ? h("button", { type: "button", class: "btn", onclick: () => close("ranger") }, "Ranger plutôt") : null,
+      h("button", { type: "button", class: "btn primary danger-fill", onclick: () => close("terminer") }, "Oui, elle est finie"))));
+}
+
 /** « Mettre une bobine » dans `slot` (vide ou à remplacer). Résout true si une bobine a été placée. */
 export async function openLoadSheet(slot, current = null) {
   const list = await candidates(slot.location, current);
   return modal(current ? `Changer : ${slot.label}` : `Mettre une bobine : ${slot.label}`, (close) => {
-    const results = h("ul", { class: "list pick-list" });
+    const results = h("div", { class: "pick-results" });
     const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)", "aria-label": "Rechercher une bobine",
       autocomplete: "off", oninput: () => draw() });
+    // pastilles Marque / Matière / Couleur : plusieurs choix possibles dans chaque rangée ; aucun = toutes
+    const picked = { brand: new Set(), material: new Set(), color: new Set() };
+    const colorOf = (s) => (s.color_name || "").trim() || "Sans nom";
+    const facetRow = (key, label, valueOf, withSwatch) => {
+      const values = new Map();
+      for (const s of list) if (!values.has(valueOf(s))) values.set(valueOf(s), s);
+      if (values.size < 2) return null; // une seule valeur : rien à choisir
+      const chips = [...values.entries()].sort(([a], [b]) => a.localeCompare(b, "fr")).map(([v, s]) => {
+        const chip = h("button", { type: "button", class: "facet-chip", "aria-pressed": "false", onclick: () => {
+          if (picked[key].has(v)) picked[key].delete(v); else picked[key].add(v);
+          chip.setAttribute("aria-pressed", String(picked[key].has(v)));
+          draw();
+        } }, withSwatch ? swatch(s.color_hex, "dot", s.translucent) : null, v);
+        return chip;
+      });
+      return h("div", { class: "facet-row", role: "group", "aria-label": label },
+        h("span", { class: "facet-label" }, label), h("div", { class: "facet-chips" }, chips));
+    };
+    const facets = [
+      facetRow("brand", "Marque", (s) => s.brand),
+      facetRow("material", "Matière", (s) => s.material),
+      facetRow("color", "Couleur", colorOf, true),
+    ].filter(Boolean);
+
+    const row = (s) => h("li", {},
+      h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
+        const place = current ? await chooseStorage(current) : null;
+        if (current && !place) return; // fenêtre « Où ranger » fermée : rien ne change
+        await attempt(async () => {
+          if (current) await api.put(`api/spools/${current.id}/location`, { location: place });
+          await api.put(`api/spools/${s.id}/location`, { location: slot.location });
+          toast(current ? `${s.label} : ${slot.label} · l'ancienne rangée (${locationLabel(place)})` : `${s.label} : ${slot.label}`, "ok");
+          close(true);
+        });
+      } },
+      ring(s),
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, s.label),
+        h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)} · n° ${s.id}`)),
+      h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location))));
+
     function draw() {
       const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const shown = list.filter((s) => words.every((w) => s.label.toLowerCase().includes(w)));
-      results.replaceChildren(...(shown.length ? shown.map((s) => h("li", {},
-        h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
-          const place = current ? await chooseStorage(current) : null;
-          if (current && !place) return; // fenêtre « Où ranger » fermée : rien ne change
-          await attempt(async () => {
-            if (current) await api.put(`api/spools/${current.id}/location`, { location: place });
-            await api.put(`api/spools/${s.id}/location`, { location: slot.location });
-            toast(current ? `${s.label} : ${slot.label} · l'ancienne rangée (${locationLabel(place)})` : `${s.label} : ${slot.label}`, "ok");
-            close(true);
-          });
-        } },
-        ring(s),
-        h("span", { class: "row-main" },
-          h("span", { class: "row-title" }, s.label),
-          h("span", { class: "row-sub" }, `${s.status === "entamee" ? "Entamée" : "Neuve"} · ${grams(s.remaining_g)} · n° ${s.id}`)),
-        h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)))))
-        : [h("li", { class: "muted empty-list" }, list.length ? "Aucune bobine ne correspond." : "Aucune bobine neuve ou entamée.")]));
+      const ok = (set, v) => !set.size || set.has(v);
+      const shown = list.filter((s) => words.every((w) => s.label.toLowerCase().includes(w))
+        && ok(picked.brand, s.brand) && ok(picked.material, s.material) && ok(picked.color, colorOf(s)));
+      const started = shown.filter((s) => s.status === "entamee");
+      const fresh = shown.filter((s) => s.status !== "entamee");
+      const section = (title, rows) => (rows.length ? [h("h3", { class: "pick-title" }, `${title} (${rows.length})`),
+        h("ul", { class: "list pick-list" }, rows.map(row))] : []);
+      results.replaceChildren(...(shown.length ? [...section("Entamées", started), ...section("Neuves", fresh)]
+        : [h("p", { class: "muted empty-list" }, list.length ? "Aucune bobine ne correspond." : "Aucune bobine neuve ou entamée.")]));
     }
     draw();
     return h("div", { class: "sheet-body" },
       list.length > 5 ? search : null,
+      facets.length ? h("div", { class: "facet-box" }, facets) : null,
       current ? h("p", { class: "hint" }, `Ensuite, vous choisirez où ranger ${current.label}.`) : null,
       results,
       h("div", { class: "actions" }, h("a", { class: "btn small ghost", href: "#/bobine/nouvelle", onclick: () => close(false) },
@@ -107,10 +159,21 @@ function slotMenu(slot) {
           });
         }),
         act("Terminée", "danger", "supprimer", async () => {
-          if (!(await confirmBox("Marquer la bobine comme terminée ? Le restant passe à 0 g et la place se libère.", "Terminer"))) return;
+          const answer = await confirmFinish(s, slot);
+          if (answer === "ranger") {
+            const place = await chooseStorage(s);
+            if (!place) return;
+            await attempt(async () => {
+              await api.put(`api/spools/${s.id}/location`, { location: place });
+              toast(`${slot.label} libéré : bobine rangée (${locationLabel(place)})`, "ok");
+              close(true);
+            });
+            return;
+          }
+          if (answer !== "terminer") return;
           await attempt(async () => {
             await api.post(`api/spools/${s.id}/finish`, {});
-            toast("Bobine terminée", "ok");
+            toast(`${s.label} terminée`, "ok");
             close(true);
           });
         }),

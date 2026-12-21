@@ -1044,3 +1044,24 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .slot-wrap .slot-loc { margin-right: 40px; min-height: 22px; }
 .store-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .store-choice { min-height: 64px; }
+
+/* « Mettre une bobine » : pastilles Marque / Matière / Couleur (plusieurs choix), Entamées puis Neuves */
+.pick-list { max-height: none; overflow: visible; }
+.pick-results { max-height: 46vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.pick-title { margin: 8px 0 2px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.facet-box { display: flex; flex-direction: column; gap: 6px; }
+.facet-row { display: grid; grid-template-columns: 4.6em 1fr; align-items: start; gap: 6px; }
+.facet-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); padding-top: 8px; }
+.facet-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.facet-chips::-webkit-scrollbar { display: none; }
+.facet-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px;
+  border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
+  font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.facet-chip .swatch.dot { width: 14px; height: 14px; }
+.facet-chip[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.facet-chips { flex-wrap: wrap; overflow: visible; }
+.finish-warning { padding: 10px 12px; border-radius: 12px; font-weight: 600;
+  color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--danger) 30%, transparent); }
+.finish-actions { justify-content: flex-end; }
