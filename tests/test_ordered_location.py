@@ -181,3 +181,42 @@ def test_duplicate_of_ordered_stays_ordered(client):
     s = _spool(client, f)
     copy = client.post(f"/api/spools/{s['id']}/duplicate").json()
     assert client.get(f"/api/spools/{copy['id']}").json()["location"] == "COMMANDE"
+
+
+def test_receive_part_of_one_reference(client):
+    blanc = make_filament(client, color_name="Blanc", color_hex="#FFFFFF")
+    noir = make_filament(client, color_name="Noir", color_hex="#000000")
+    order = _order(client)
+    blancs = [_spool(client, blanc, order)["id"] for _ in range(3)]
+    other = _spool(client, noir, order)["id"]
+    r = client.post("/api/spools/receive", json={"order_id": order["id"], "filament_id": blanc["id"],
+                                                 "count": 2, "location": "STOCK"})
+    assert r.status_code == 200, r.text
+    assert r.json()["moved"] == 2
+    loc = lambda i: client.get(f"/api/spools/{i}").json()["location"]
+    assert [loc(i) for i in blancs] == ["STOCK", "STOCK", "COMMANDE"]  # les plus anciennes d'abord
+    assert loc(other) == "COMMANDE"
+    (o,) = client.get("/api/dashboard").json()["ordered"]
+    assert sorted((l["color_name"], l["count"]) for l in o["lines"]) == [("Blanc", 1), ("Noir", 1)]
+
+
+def test_receive_reference_without_order(client):
+    f = make_filament(client)
+    a = _spool(client, f)["id"]
+    order = _order(client)
+    in_order = _spool(client, f, order)["id"]
+    r = client.post("/api/spools/receive", json={"order_id": None, "filament_id": f["id"], "location": "STOCK"})
+    assert r.json()["moved"] == 1
+    assert client.get(f"/api/spools/{a}").json()["location"] == "STOCK"
+    assert client.get(f"/api/spools/{in_order}").json()["location"] == "COMMANDE"
+
+
+def test_receive_too_many_or_bad_place(client):
+    f = make_filament(client)
+    order = _order(client)
+    _spool(client, f, order)
+    body = {"order_id": order["id"], "filament_id": f["id"], "location": "STOCK"}
+    r = client.post("/api/spools/receive", json={**body, "count": 2})
+    assert r.status_code == 400 and "1 bobine commandée" in r.json()["detail"]
+    assert client.post("/api/spools/receive", json={**body, "count": 0}).status_code == 400
+    assert client.post("/api/spools/receive", json={**body, "location": "AMS1-1"}).status_code == 400
