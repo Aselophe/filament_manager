@@ -637,6 +637,12 @@ try {
     for (let i = 0; i < 2; i++) {
       await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, location: "COMMANDE", price_cents: 2000 });
     }
+    // page Commandes : la commande non livrée se voit tout de suite, en haut et dans la liste
+    await open("/commandes");
+    const due = page.locator("section.card.to-receive");
+    await due.locator("h2", { hasText: "À recevoir" }).waitFor();
+    await due.locator("a", { hasText: "Fournisseur test" }).locator(".receipt-pill.none", { hasText: "Pas livrée" }).waitFor();
+    await page.locator(`.spool-groups a[href='#/commande/${order.id}'] .receipt-pill.none`).waitFor();
     await open("/");
     const card = page.locator("section.card.ordered");
     await card.getByText("Fournisseur test").waitFor();
@@ -654,6 +660,10 @@ try {
     await page.getByText("1 bobine rangée").waitFor();
     await page.locator("section.card.ordered .ordered-order", { hasText: "Fournisseur test" })
       .locator(".ordered-lines", { hasText: "× 1" }).waitFor();
+    await open("/commandes");
+    await page.locator("section.card.to-receive a", { hasText: "Fournisseur test" })
+      .locator(".receipt-pill.partial", { hasText: "Partielle 1/2" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "commandes-a-recevoir-390.png") });
     await open(`/commande/${order.id}`);
     const spools = page.locator("section.card", { has: page.locator("h2", { hasText: "Bobines" }) });
     await spools.getByText("1 commandée · 1 neuve").waitFor();
@@ -662,6 +672,9 @@ try {
     await page.getByRole("button", { name: "Commande reçue" }).click();
     await spools.getByText("2 neuves").waitFor();
     assert.equal(await page.getByRole("button", { name: "Commande reçue" }).count(), 0, "bouton encore là");
+    await open("/commandes");
+    await page.locator("h1", { hasText: "Commandes" }).waitFor();
+    assert.equal(await page.locator("section.card.to-receive a", { hasText: "Fournisseur test" }).count(), 0);
     await open("/");
     // les bobines du lot de (h), ajoutées depuis une commande, sont encore « Commandé » : seule celle-ci a disparu
     await page.locator(".page-head").waitFor();

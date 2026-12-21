@@ -608,3 +608,12 @@ p.value-count { margin-top: -4px; }
 .chart-detail { margin: 8px 0; }
 .chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
 .chart-filter-note { margin: 6px 0 0; }
+
+/* Commandes à recevoir : orange = pas livrée, jaune = partielle (texte foncé ou blanc lisible) */
+.receipt-pill { white-space: nowrap; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-left: 8px; }
+.receipt-pill.none { background: #b45309; color: #fff; }
+.receipt-pill.partial { background: #f2c94c; color: #1d1a10; }
+.row.due { border-left: 4px solid #b45309; padding-left: 8px; }
+.row.due.partial { border-left-color: #f2c94c; }
+.card.to-receive { border-left: 4px solid #b45309; }
+.card.to-receive .row { border-left: 0; }
