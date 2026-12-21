@@ -105,6 +105,7 @@ async function route() {
   window.scrollTo(0, 0);
 }
 
+window.appStarted = true; // index.html : plus de message « n'a pas pu démarrer » après ce point
 buildNav();
 window.addEventListener("hashchange", route);
 route();

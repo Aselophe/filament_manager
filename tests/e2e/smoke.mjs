@@ -296,8 +296,8 @@ try {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
     await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 500 });
     await open("/bobines");
-    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
     await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
+    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
     const row = page.locator(".spool-row", { hasText: `n° ${s.id} ` });
     await row.locator(".loc-badge.out", { hasText: "Vendue" }).waitFor();
     if (SHOTS) await row.screenshot({ path: join(SHOTS, "bobine-vendue-390.png") });
@@ -355,6 +355,24 @@ try {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
     await etat.selectOption({ label: "Neuves et entamées" });
     await lieu.selectOption({ label: "Tous" });
+  });
+
+  step("(v) ancien fichier en cache : message « Recharger » au lieu d'un chargement sans fin", async () => {
+    // version d'avant « Lieu » : il manque un export, le module principal ne peut pas démarrer
+    const stale = "export async function loadLocations() { return []; }\nexport function locationLabel(c) { return c; }\n";
+    await page.route("**/static/js/locations.js", (r) => r.fulfill({ contentType: "text/javascript", body: stale }));
+    const before = pageErrors.length;
+    try {
+      await page.goto("about:blank");
+      await page.goto(`${BASE}/#/bobines`);
+      await page.getByText("L'application n'a pas pu démarrer").waitFor();
+      await page.getByRole("button", { name: "Recharger" }).waitFor();
+    } finally {
+      await page.unroute("**/static/js/locations.js");
+      pageErrors.splice(before); // erreur provoquée exprès
+    }
+    await page.getByRole("button", { name: "Recharger" }).click();
+    await page.waitForSelector(".view");
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

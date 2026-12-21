@@ -53,6 +53,17 @@ def create_app(data_dir: Path) -> FastAPI:
         return FileResponse(STATIC_DIR / "index.html")
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.middleware("http")
+    async def revalidate_interface(request, call_next):
+        # Interface : le navigateur revérifie chaque fichier (ETag, réponse 304 s'il n'a pas changé).
+        # Sans cela, après une mise à jour, d'anciens modules gardés en cache côtoient les nouveaux
+        # et l'application ne démarre pas.
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     return app
 
 
