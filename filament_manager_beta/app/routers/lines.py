@@ -159,6 +159,32 @@ def _upsert(conn, table: str, keys: dict, values: dict, cols) -> None:
         list(keys.values()) + [values.get(c) for c in cols])
 
 
+def follow_rename(conn: sqlite3.Connection, old: tuple[int, int, str], new: tuple[int, int, str]) -> None:
+    """Une référence change de marque, de matière ou de modèle : ses valeurs de gamme la suivent.
+
+    Nouvelle gamme sans aucune autre référence : elle reçoit les valeurs de l'ancienne (copiées si
+    l'ancienne garde d'autres couleurs). Nouvelle gamme déjà existante : la référence prend ses valeurs.
+    Ancienne gamme sans plus aucune référence : ses valeurs sont retirées.
+    À appeler après la mise à jour de la référence."""
+    ob, om, omodel = old
+    nb, nm, nmodel = new
+    if (ob, om, model_key(omodel)) == (nb, nm, model_key(nmodel)):
+        return
+    members = lambda b, m, model: conn.execute(
+        "SELECT COUNT(*) FROM filaments WHERE brand_id = ? AND material_id = ? AND TRIM(model) = ? COLLATE NOCASE",
+        (b, m, model.strip(" "))).fetchone()[0]
+    old_key, new_key = (ob, om, omodel.strip(" ")), (nb, nm, nmodel.strip(" "))
+    if members(*new_key) == 1:  # la référence renommée est seule dans sa nouvelle gamme
+        for table, extra, cols in (("line_specs", (), SPEC_COLS), ("line_print_settings", ("nozzle_id",), SETTING_COLS)):
+            conn.execute(f"DELETE FROM {table} WHERE {LINE_WHERE}", new_key)
+            names = ", ".join(extra + cols)
+            conn.execute(f"INSERT INTO {table}(brand_id, material_id, model, {names})"
+                         f" SELECT ?, ?, ?, {names} FROM {table} WHERE {LINE_WHERE}", new_key + old_key)
+    if members(*old_key) == 0:
+        for table in ("line_specs", "line_print_settings"):
+            conn.execute(f"DELETE FROM {table} WHERE {LINE_WHERE}", old_key)
+
+
 def _nozzles(conn) -> dict[int, sqlite3.Row]:
     return {r["id"]: r for r in conn.execute(
         "SELECT n.*, t.name AS type_name FROM nozzles n JOIN nozzle_types t ON t.id = n.type_id")}

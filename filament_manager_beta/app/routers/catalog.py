@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ._common import refuse_if_used, require_row, spool_state
+from .lines import follow_rename, line_of
 
 router = APIRouter()
 
@@ -298,13 +299,14 @@ def get_filament(filament_id: int, conn: DB):
 
 @router.put("/filaments/{filament_id}")
 def update_filament(filament_id: int, body: FilamentBody, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    old = line_of(conn, filament_id)
     _check_filament_refs(conn, body)
     conn.execute(
         "UPDATE filaments SET brand_id = ?, model = ?, material_id = ?, color_name = ?, color_hex = ?,"
         " translucent = ?, diameter_mm = ?, nominal_net_g = ?, note = ? WHERE id = ?",
         (body.brand_id, body.model, body.material_id, body.color_name, body.color_hex, int(body.translucent),
          body.diameter_mm, body.nominal_net_g, body.note, filament_id))
+    follow_rename(conn, old, (body.brand_id, body.material_id, body.model))
     _save_barcodes(conn, filament_id, body.barcodes)
     return _get_filament(conn, filament_id)
 

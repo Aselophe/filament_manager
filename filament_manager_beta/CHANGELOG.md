@@ -1,133 +1,50 @@
 # Journal des modifications
 
-## 0.4.4-beta.14
+## 0.4.4-beta.15
 
-- Accueil, bobines dans l'AMS : températures buse, plateau et caisson. Celles des réglages de la buse
-  montée, sinon la plage de la fiche fabricant (« Plateau 70–80 °C »). Puis facteur K, ratio de débit,
-  débit max et vitesse.
-- Sous le pourcentage et les grammes : la réserve de la même référence, « Réserve : 2 neuves · 1 en
-  commande », ou « Pas de neuve en réserve » en rouge.
+- Changer la marque, la matière ou le modèle d'une référence : sa fiche fabricant et ses réglages par
+  buse la suivent. Si d'autres couleurs restent dans l'ancienne gamme, elles gardent leurs valeurs ; si
+  la nouvelle gamme existe déjà, la référence prend les valeurs de celle-ci.
 
-## 0.4.4-beta.13
+## 0.4.4
 
-- Nouvelle page « Réglages filament » (menu) : les gammes (marque + modèle + matière) avec leur fiche
-  fabricant et leurs réglages par buse, saisis une seule fois pour toutes les couleurs.
-- Fiche fabricant : température buse, plateau et caisson (min et max), vitesse max, ventilateur
-  (min et max), séchage (température et durée), ramollissement, densité, plateau conseillé, lien de la
-  fiche technique, note.
-- Réglages par buse : nouvelles valeurs ratio de débit et débit volumétrique max (en plus des
-  températures, de la vitesse et du facteur K).
-- Fiche d'une référence : chaque valeur indique sa source, « gamme » ou « couleur ». « Modifier pour
-  cette couleur » change une valeur pour cette couleur seulement (la valeur de la gamme en gris) ; un
-  champ vidé reprend la gamme. Les réglages déjà saisis sont gardés comme valeurs de la couleur.
-- Accueil et fiche bobine : réglages de la buse montée, gamme comprise.
-- Les sauvegardes faites avant cette version se restaurent normalement.
+Commandes et réception
+- Nouvel emplacement « Commandé » : une bobine ajoutée depuis une commande y va par défaut et ne compte
+  pas dans le stock tant qu'elle n'est pas arrivée.
+- Fiche commande : bouton « Commande reçue » pour ranger d'un coup ses bobines (Stock ou un emplacement).
+- Accueil, encadré « En commande » par commande puis par référence ; toucher une ligne ouvre la
+  « Réception » (nombre arrivé et où les ranger).
+- Page Commandes : carte « À recevoir » pour les commandes pas livrées ou livrées en partie, avec une
+  étiquette « Pas livrée » ou « Partielle 2/5 ».
 
-## 0.4.4-beta.12
+Accueil
+- Bobines dans l'AMS : températures buse, plateau et caisson (réglages de la buse montée, sinon la fiche
+  fabricant), facteur K, ratio de débit, débit max et vitesse, et la réserve de la même référence
+  (« Réserve : 2 neuves · 1 en commande », ou « Pas de neuve en réserve » en rouge).
+- Valeur du stock : nombre de bobines et poids restant sous chaque prix.
+- Seuil bas retiré ; les alertes de stock (« À racheter ») restent.
 
-- Comptabilité : « Les plus consommées » devient un graphique en fromage des références consommées dans la
-  période. La légende à droite donne la couleur de chaque part, la référence, les grammes et la part en %.
-  Au-delà de 8 références, les plus petites sont regroupées dans « Autres ». Toucher une référence ouvre
-  sa fiche. Le classement des bobines est retiré.
+Réglages filament (nouvelle page)
+- Par gamme (marque + modèle + matière) : fiche fabricant (températures buse, plateau et caisson min et
+  max, vitesse, ventilateur, séchage, ramollissement, densité, plateau conseillé, fiche technique, note)
+  et réglages par buse (températures, vitesse, facteur K, ratio de débit, débit max).
+- Toutes les couleurs de la gamme reprennent ces valeurs ; chaque valeur peut être changée pour une seule
+  couleur.
 
-## 0.4.4-beta.11
+Comptabilité repensée
+- Un seul choix de période pour toute la page, résumé avec dépensé, coût du filament utilisé (sans les
+  bobines vendues, données ou jetées) et comparaison avec la période précédente.
+- Graphique Achats, Consommation, Ventes, Dons et pertes en CHF ou en kg, filtres Matière et Marque.
+- Prix moyen au kg, répartition, « Les plus consommées » en graphique en fromage.
+- Nouveaux exports CSV : commandes, sorties et dépenses de la période.
 
-- Comptabilité : graphique à la place de « Par mois ». Séries à cocher (Achats, Consommation, Ventes,
-  Dons et pertes), affichage en CHF ou en kg, filtres Matière et Marque. Il suit la période choisie en
-  haut (par mois, par année au-delà de 24 mois). Toucher une colonne affiche ses chiffres dessous ;
-  « Voir les chiffres » ouvre le tableau complet.
-- Commandes : carte « À recevoir » en haut de la page pour les commandes pas encore livrées ou livrées en
-  partie, avec une étiquette orange « Pas livrée » ou jaune « Partielle 2/5 », aussi dans la liste. Les
-  groupes qui en contiennent sont ouverts.
-
-## 0.4.4-beta.10
-
-- Comptabilité : le coût du filament utilisé est mis en avant, comme le dépensé : « 12.30 CHF utilisés
-  (1.95 kg) » dans le résumé et la comparaison, « … utilisé · … kg » pour chaque mois, et dans la
-  répartition. Les bobines vendues, données ou jetées n'y sont pas (elles restent dans Sorties de stock).
-- Par mois : le nom du mois passe au-dessus des barres, plus longues sur téléphone.
-- Export « Dépenses de la période » : nouvelle colonne « Coût utilisé (CHF) ».
-
-## 0.4.4-beta.9
-
-- Comptabilité : un seul choix Marque / Matière / Fournisseur, dans « Prix moyen au kg », règle aussi
-  « Répartition » (son titre l'indique : « Répartition par matière »). Changer ce choix ou toucher
-  « Voir plus » ne recharge plus toute la page.
-- « Ce mois » et « Cette année » suivent la date du jour, même si la page est restée ouverte au passage
-  du mois ou de l'année.
-- « Tout » sans aucune donnée affiche « Aucune donnée dans la période » au lieu d'une ligne à zéro.
-- Bobines : la sélection posée par un lien (tableau de bord, comptabilité) s'efface en revenant par le
-  menu Bobines.
-- Lecteurs d'écran : les boutons de période et de regroupement sont annoncés comme des groupes nommés.
-
-## 0.4.4-beta.8
-
-- Comptabilité repensée : un seul choix de période en haut (Ce mois, Cette année, Année dernière, Tout,
-  ou Du… Au…) pour toute la page.
-- Résumé : dépensé, kg utilisés et leur coût, comparaison avec la période précédente, ventes, dons,
-  pertes, valeur du stock aujourd'hui et montant en commande.
-- Par mois (par année au-delà de 24 mois) : barres du dépensé et des kg utilisés ; touchez un mois pour
-  le détail bobines, port, douane, taxes, autres.
-- Prix moyen au kg par marque, matière ou fournisseur (les bobines sans prix ne le faussent pas).
-- Répartition : touchez une marque ou une matière pour voir ses bobines. Les plus consommées : 5, puis
-  « Voir plus ».
-- Nouveaux exports CSV : commandes, sorties de la période, dépenses de la période.
-- Les étiquettes indiquent la date : « Terminée le 12.12.2026 », « Vendue le 03.11.2026 ».
-
-## 0.4.4-beta.7
-
-- Double confirmation : toute suppression (bobine, référence, commande, photo, relevé, alerte, buse, emplacement,
-  AMS, éléments des listes) et la restauration d'une sauvegarde demandent une seconde validation
-  « Dernière vérification ». Annuler à n'importe quelle étape ne change rien.
-
-## 0.4.4-beta.6
-
-- Bobine terminée : elle n'est plus rangée nulle part (plus de « Stock » ni d'étagère affichés à côté de
-  « Terminée ») ; son étagère ou sa place se libère. Le filtre Lieu ne montre que les bobines présentes.
-- Plus rapide avec beaucoup de bobines (accueil environ 3 fois plus rapide).
-- Retour à la liste des bobines à l'endroit où on l'avait quittée ; recherche plus fluide.
-- Photo réduite sur le téléphone avant l'envoi.
-- Sauvegarde automatique : 12 sauvegardes mensuelles par défaut ; place totale affichée.
-- Mots « neuves / terminées » partout (plus « pleines / vides »).
-- Supprimer une commande : la confirmation indique les frais retirés du coût des bobines.
-- Message clair si deux actions se croisent (« Réessayez dans un instant »).
-- Module : versions des bibliothèques figées, journal allégé, redémarrage automatique s'il ne répond plus.
-
-## 0.4.4-beta.5
-
-- Accueil, Valeur du stock : en petit sous chaque prix, le nombre de bobines et le poids restant (« 10 bobines ·
-  7.75 kg » pour le total, les neuves et les entamées ; « 9 neuves · 1 entamée · 6.75 kg » par marque, matière et
-  couleur).
-
-## 0.4.4-beta.4
-
-- Seuil bas retiré (le poids réel des bobines n'est pas connu assez précisément) : plus de carte « Règles » dans
-  Paramètres, plus d'encadré « Alertes de seuil bas » sur l'accueil, plus de barre rouge. Les alertes de stock
-  (« À racheter ») ne changent pas.
-
-## 0.4.4-beta.3
-
-- Sauvegarde automatique : une par jour, gardée un mois, puis une par mois (la dernière du mois). Dans
-  Paramètres > Sauvegarde automatique : où les ranger (dans le module, dans le dossier partagé de Home Assistant
-  `/share/filament_manager_beta`, les deux, ou désactivée) et combien de sauvegardes mensuelles garder (toutes ou
-  les 12 dernières) ; liste des sauvegardes à télécharger.
-- Le module demande l'accès au dossier partagé de Home Assistant (`share`).
-
-## 0.4.4-beta.2
-
-- Accueil, encadré « En commande » : toucher une ligne (par ex. « Bambu Lab Basic PETG Blanc × 7 ») ouvre la
-  fenêtre « Réception » : nombre de bobines arrivées (les autres restent en commande) et où les ranger.
-
-## 0.4.4-beta.1
-
-- Nouvel emplacement « Commandé » : une bobine ajoutée depuis une commande y va par défaut. Elle ne compte pas
-  dans le stock tant qu'elle n'est pas arrivée (valeur du stock, stock par matière, alertes de stock, cumul des
-  références).
-- Fiche commande : bouton « Commande reçue » pour ranger d'un coup toutes ses bobines commandées (Stock ou un
-  emplacement de stock) ; étiquette « Commandée ».
-- Accueil : encadré « En commande » par commande (fournisseur, date, nombre de bobines, prix) puis par référence
-  (marque, matière, couleur, nombre, prix).
-- Bobines : « Commandée » dans le menu État, « Commandé » dans le menu Lieu (hors de « Tout le stock »).
+Bobines et sécurité
+- Bobine terminée ou sortie : elle n'est plus rangée nulle part et sa date est affichée
+  (« Terminée le 12.12.2026 »).
+- Double confirmation pour toute suppression et pour la restauration d'une sauvegarde.
+- Sauvegarde automatique : une par jour gardée un mois, puis une par mois ; dans le module, dans
+  `/share/filament_manager` de Home Assistant, ou les deux (Paramètres).
+- Plus rapide avec beaucoup de bobines, photos réduites avant l'envoi, messages plus clairs.
 
 ## 0.4.3
 
