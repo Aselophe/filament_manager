@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.3.1
+
+- Liste des bobines : coût réel de chaque bobine (prix + part des frais de la commande), « sans prix » si aucun prix
+  n'est saisi ; sur la ligne de chaque référence, nombre de bobines affichées et total de leur coût réel.
+
 ## 0.3.0
 
 - Comptabilité : chaque bobine est comptée à son propre prix (impressions, ventes, dons, pertes, valeur du stock).
