@@ -418,6 +418,17 @@ try {
     await api("PUT", "api/settings", { low_threshold_g: 100, orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
   });
 
+  step("(y) commandes : case « Tout déplier »", async () => {
+    await open("/commandes");
+    const closed = () => page.locator("details.group:not([open])").count();
+    assert.ok(await closed() > 0);
+    await page.getByLabel("Tout déplier").check();
+    assert.equal(await closed(), 0);
+    await page.getByLabel("Tout déplier").uncheck();
+    assert.ok(await closed() > 0);
+    assert.equal(await page.locator("details.group-year").first().getAttribute("open"), ""); // année en cours
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

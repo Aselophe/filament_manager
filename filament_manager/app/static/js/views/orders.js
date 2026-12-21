@@ -27,17 +27,24 @@ function orderTitle(o) {
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
+let expandAll = false; // case « Tout déplier », conservée le temps de la session
 
 /** Groupe repliable ; par défaut seule l'année en cours est ouverte. */
 function orderGroup(key, level, defaultOpen, node, content) {
   const n = node.count;
   const details = h("details", { class: `group group-${level}`,
-    open: openGroups.has(key) ? openGroups.get(key) : defaultOpen },
+    open: expandAll || (openGroups.has(key) ? openGroups.get(key) : defaultOpen) },
   h("summary", {},
     h("span", { class: "group-title" }, node.title),
     h("span", { class: "group-total num" }, `${n} commande${n > 1 ? "s" : ""} · ${chf(node.total_cents)}`)),
   content);
-  details.addEventListener("toggle", () => openGroups.set(key, details.open));
+  // « toggle » part aussi, en différé, pour l'ouverture à la création : seuls les vrais changements comptent
+  let state = details.open;
+  details.addEventListener("toggle", () => {
+    if (details.open === state) return;
+    state = details.open;
+    openGroups.set(key, state);
+  });
   return details;
 }
 
@@ -70,15 +77,20 @@ async function renderList(root) {
     [api.get("api/orders"), api.get("api/spools?status=@all"), api.get("api/settings")]);
   const tree = groupOrders(orders, spools,
     { grouping: settings.orders_grouping, consumed: settings.consumed_orders });
+  const groups = h("div", { class: "spool-groups" }, ...renderTree(tree));
+  const box = h("input", { type: "checkbox", checked: expandAll, onchange: () => {
+    expandAll = box.checked;
+    if (!expandAll) openGroups.clear(); // retour à l'affichage habituel : année en cours ouverte
+    groups.replaceChildren(...renderTree(tree));
+  } });
+  const expandBox = h("label", { class: "check" }, box, "Tout déplier");
   root.append(
     h("div", { class: "page-head" },
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
-    tree.length
-      ? h("div", { class: "spool-groups" }, ...renderTree(tree))
-      : h("section", { class: "card" }, h("p", { class: "muted" },
+    ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, h("p", { class: "muted" },
         orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
-          : "Aucune commande pour l'instant.")));
+          : "Aucune commande pour l'instant."))]));
 }
 
 // ---------- Formulaire (création et édition) ----------
