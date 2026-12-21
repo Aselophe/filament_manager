@@ -504,7 +504,7 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 /* Accueil : valeur du stock séparée, couleurs par matière */
 .value-split { margin-top: 10px; }
 .color-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 0 8px 4px; }
-.dot-link, .dot-more { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 34px; border-radius: 50%; }
+.dot-link { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 34px; border-radius: 50%; }
 .dot-link:focus-visible, .dot-link:hover { background: var(--bar-bg); }
 .swatch.dot { width: 18px; height: 18px; }
 .stats.value-split { grid-template-columns: 1fr 1fr; }

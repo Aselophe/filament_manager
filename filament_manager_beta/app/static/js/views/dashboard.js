@@ -21,18 +21,15 @@ function restockCard(restock) {
     })));
 }
 
-const MAX_COLORS = 10;
-
 /** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */
 function materialRow(m) {
   const base = `#/bobines?material_id=${m.material_id}`;
-  const dots = m.colors.slice(0, MAX_COLORS).map((c) => {
+  // toutes les couleurs : elles passent à la ligne quand il n'y a plus de place
+  const dots = m.colors.map((c) => {
     const name = c.translucent ? `${c.name} translucide` : c.name;
     return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
       title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
   });
-  const more = m.colors.length > MAX_COLORS
-    ? h("a", { class: "dot-more muted", href: base }, `+${m.colors.length - MAX_COLORS}`) : null;
   return h("li", { class: "material-row" },
     h("a", { class: "row", href: base },
       h("span", { class: "row-main" },
@@ -40,7 +37,7 @@ function materialRow(m) {
         h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
           : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
       h("span", { class: "num strong" }, kg(m.grams))),
-    dots.length ? h("div", { class: "color-dots" }, ...dots, more) : null);
+    dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
 }
 
 function slotCard(slot, nozzle) {
