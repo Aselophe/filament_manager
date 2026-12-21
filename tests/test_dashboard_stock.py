@@ -46,10 +46,32 @@ def test_stock_value_by_brand_and_material(client):
     assert [(m["name"], m["new_cents"]) for m in brands[0]["children"]] == [("PLA", 2000), ("PETG", 1500)]
     rouge = brands[0]["children"][0]["children"][0]
     assert rouge == {"name": "Rouge", "hex": "#D32F2F", "translucent": False,
-                     "cents": 2000, "new_cents": 2000, "started_cents": 0}
+                     "cents": 2000, "new_cents": 2000, "started_cents": 0,
+                     "new_count": 1, "started_count": 0, "grams": 1000}
     # par matière > couleur
     mats = d["stock_value_by_material"]
     assert [(m["name"], m["cents"], m["new_cents"], m["started_cents"]) for m in mats] == [
         ("PLA", 2500, 2000, 500), ("PETG", 1500, 1500, 0)]
     assert [(c["name"], c["cents"]) for c in mats[0]["children"]] == [("Rouge", 2500)]  # Bambu + Elegoo
     assert "children" not in mats[0]["children"][0]
+
+
+def test_stock_value_counts_and_weight(client):
+    bambu = make_filament(client, nominal_net_g=1000)
+    petg = make_filament(client, material="PETG", color_name="Bleu", nominal_net_g=1000)
+    _spool(client, bambu, 2000)                  # neuve 1000 g
+    _spool(client, bambu, 2000)                  # neuve 1000 g
+    _spool(client, bambu, 1000, remaining=400)   # entamée 400 g
+    _spool(client, petg, 1500, remaining=250)    # entamée 250 g
+    _spool(client, bambu, 900, remaining=0)      # terminée : ne compte pas
+    d = client.get("/api/dashboard").json()
+    assert (d["stock_count_new"], d["stock_count_started"]) == (2, 2)
+    assert (d["stock_grams_new"], d["stock_grams_started"]) == (2000, 650)
+    (brand,) = d["stock_value_by_brand"]
+    assert (brand["new_count"], brand["started_count"], brand["grams"]) == (2, 2, 2650)
+    pla = next(m for m in brand["children"] if m["name"] == "PLA")
+    assert (pla["new_count"], pla["started_count"], pla["grams"]) == (2, 1, 2400)
+    (rouge,) = pla["children"]
+    assert (rouge["new_count"], rouge["started_count"], rouge["grams"]) == (2, 1, 2400)
+    petg_row = next(m for m in d["stock_value_by_material"] if m["name"] == "PETG")
+    assert (petg_row["new_count"], petg_row["started_count"], petg_row["grams"]) == (0, 1, 250)

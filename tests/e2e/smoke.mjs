@@ -562,7 +562,13 @@ try {
     const vert = pla.locator(".value-leaf", { hasText: "Vert" });
     await vert.waitFor();
     assert.match(await vert.innerText(), /Neuves .* · Entamées /);
+    assert.match(await vert.locator(".value-count").innerText(), /\d+ (neuve|entamée)s? .*\d+\.\d{2} kg$/);
     assert.equal(await vert.locator(".swatch").count(), 1);
+    // en petit sous les prix : total, neuves, entamées
+    assert.equal(await value.locator(":scope > .value-count").count(), 1);
+    assert.match(await value.locator(":scope > .value-count").innerText(), /^\d+ bobines? · \d+\.\d{2} kg$/);
+    assert.equal(await value.locator(".value-split .value-count").count(), 2);
+    assert.match(await bambu.locator("summary .value-count").first().innerText(), /kg$/);
     const byMat = value.locator("details.fold", { has: page.locator("summary", { hasText: "Par matière" }) });
     await byMat.locator("summary").first().click();
     const matPla = byMat.locator("details.value-node", { has: page.locator("summary", { hasText: "PLA" }) }).first();
