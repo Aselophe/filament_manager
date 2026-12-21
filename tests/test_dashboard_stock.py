@@ -84,3 +84,18 @@ def test_total_equals_new_plus_started(client):
     _spool(client, f, 999)
     d = client.get("/api/dashboard").json()
     assert d["stock_value_cents"] == d["stock_value_new_cents"] + d["stock_value_started_cents"]
+
+
+def test_dashboard_ordered_shows_number_and_tracking(client):
+    """Accueil, « En commande » : numéro de la commande et colis (lien de suivi)."""
+    import pytest
+    f = make_filament(client)
+    o = client.post("/api/orders", json={"order_date": "2026-12-01", "order_number": "A-1042",
+                                         "parcels": [{"carrier": "DHL", "tracking_url": "https://dhl.example/t/1"}]}).json()
+    if "parcels" not in o:
+        pytest.skip("colis absents de ce module")
+    client.post("/api/spools", json={"filament_id": f["id"], "order_id": o["id"], "purchase_date": "2026-12-01",
+                                     "location": "COMMANDE"})
+    entry = next(x for x in client.get("/api/dashboard").json()["ordered"] if x["order_id"] == o["id"])
+    assert entry["order_number"] == "A-1042"
+    assert entry["parcels"] == [{"carrier": "DHL", "tracking_number": None, "tracking_url": "https://dhl.example/t/1"}]

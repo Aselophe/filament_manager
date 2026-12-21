@@ -28,7 +28,7 @@ const LISTS = [
 
 const TARE_LABEL = "Support vide par défaut (g)";
 
-export async function render(root) {
+export async function render(root, _params, query = {}) {
   const app = await api.get("api/settings");
   const cards = await Promise.all(LISTS.map(listCard));
   const [safetyCopies, autoBackups] = await Promise.all([
@@ -44,7 +44,8 @@ export async function render(root) {
     ...cards,
     backupCard(safetyCopies),
     autoBackupCard(app, autoBackups));
-  root.querySelector(".page-head").after(sectionIndex(root));
+  const folds = foldSections(root, query.ouvrir);
+  root.querySelector(".page-head").after(sectionIndex(folds));
   compactRowActions(root);
 }
 
@@ -68,15 +69,54 @@ function compactRowActions(root) {
 }
 
 /** Sommaire en pastilles, collé en haut de l'écran : un toucher amène à la carte. */
-function sectionIndex(root) {
+const OPEN_KEY = "filotheque-parametres-ouverts";
+const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function openSet() {
+  try { return new Set(JSON.parse(sessionStorage.getItem(OPEN_KEY) || "[]")); } catch { return new Set(); }
+}
+function saveOpen(set) {
+  try { sessionStorage.setItem(OPEN_KEY, JSON.stringify([...set])); } catch { /* gardé pour cette page seulement */ }
+}
+
+/** Chaque carte devient repliable : seul son titre se voit, un toucher l'ouvre ou la ferme. Les cartes ouvertes
+ *  sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
+ *  Renvoie [{ card, key, title, setOpen }]. */
+function foldSections(root, openKey) {
+  const opened = openSet();
+  if (openKey) opened.add(openKey);
   const cards = [...root.querySelectorAll(":scope > section.card")].filter((c) => c.querySelector("h2"));
-  return h("nav", { class: "section-index", "aria-label": "Sections" }, cards.map((card, i) => {
-    const title = card.querySelector("h2").textContent;
-    card.id ||= `section-${i}`;
-    card.classList.add("anchored");
-    return h("button", { type: "button", class: "index-chip",
-      onclick: () => card.scrollIntoView({ behavior: "smooth", block: "start" }) }, title);
-  }));
+  return cards.map((card) => {
+    const h2 = card.querySelector("h2");
+    const title = h2.textContent;
+    const key = slug(title);
+    card.dataset.key = key;
+    card.classList.add("fold-card", "anchored");
+    card.id ||= `section-${key}`;
+    const button = h("button", { type: "button", class: "fold-head", "aria-expanded": "false" }, title);
+    h2.replaceChildren(button);
+    // le titre reste le premier enfant de la carte (le reste est masqué quand elle est repliée)
+    card.prepend(h2);
+    const setOpen = (open) => {
+      card.classList.toggle("open", open);
+      button.setAttribute("aria-expanded", String(open));
+      const now = openSet();
+      if (open) now.add(key); else now.delete(key);
+      saveOpen(now);
+    };
+    button.addEventListener("click", () => setOpen(!card.classList.contains("open")));
+    if (opened.has(key)) setOpen(true);
+    return { card, key, title, setOpen };
+  });
+}
+
+/** Sommaire en pastilles, collé en haut : un toucher ouvre la section et y amène. */
+function sectionIndex(folds) {
+  return h("nav", { class: "section-index", "aria-label": "Sections" }, folds.map(({ card, title, setOpen }) =>
+    h("button", { type: "button", class: "index-chip", onclick: () => {
+      setOpen(true);
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    } }, title)));
 }
 
 // ---------- Alertes de stock ----------

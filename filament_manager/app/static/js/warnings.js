@@ -17,7 +17,7 @@ function checklist(all, checked, locked = new Set()) {
 }
 
 const noneYet = () => h("p", { class: "muted" }, "Aucun avertissement pour l'instant : créez-les dans ",
-  h("a", { href: "#/parametres" }, "Paramètres > Avertissements"), " (par exemple « Appliquer de la colle »).");
+  h("a", { href: "#/parametres?ouvrir=avertissements" }, "Paramètres > Avertissements"), " (par exemple « Appliquer de la colle »).");
 
 /** Carte d'une référence : ses avertissements, plus ceux de sa gamme (grisés, avec un lien vers la gamme). */
 export async function filamentWarningsCard(f, lineHref, reload) {

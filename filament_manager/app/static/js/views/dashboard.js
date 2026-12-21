@@ -88,12 +88,22 @@ function orderedCard(ordered, refresh) {
     ordered.map((o) => {
       const title = [o.supplier || (o.order_id ? "Sans fournisseur" : "Sans commande"),
         o.order_date ? dateFr(o.order_date) : null].filter(Boolean).join(" · ");
+      // numéro de commande (la ligne mène à la commande), puis le nombre de bobines
       const head = h("span", { class: "row-main" }, h("span", { class: "row-title" }, title),
-        h("span", { class: "row-sub" }, spoolCount(o.count)));
+        h("span", { class: "row-sub" }, o.order_number ? h("span", { class: "order-no", translate: "no" }, `n° ${o.order_number}`) : null,
+          o.order_number ? " · " : null, spoolCount(o.count)));
+      // un bouton « Suivre » par colis qui a un lien de suivi
+      const tracked = (o.parcels || []).filter((p) => p.tracking_url);
+      const tracking = tracked.length ? h("div", { class: "track-buttons" }, tracked.map((p, i) => h("a", {
+        class: "btn small primary", href: p.tracking_url, target: "_blank", rel: "noopener",
+        "aria-label": `Suivre le colis${tracked.length > 1 ? ` ${i + 1}` : ""}${p.carrier ? ` (${p.carrier})` : ""}` },
+      "📦 ", "Suivre", p.carrier ? h("span", { class: "track-carrier", translate: "no" }, `· ${p.carrier}`)
+        : tracked.length > 1 ? ` ${i + 1}` : null))) : null;
       return h("div", { class: "ordered-order" },
         o.order_id
           ? h("a", { class: "row", href: `#/commande/${o.order_id}` }, head, h("span", { class: "num strong" }, chf(o.cents)))
           : h("div", { class: "row" }, head, h("span", { class: "num strong" }, chf(o.cents))),
+        tracking,
         h("ul", { class: "list ordered-lines" }, o.lines.map((l) => h("li", {},
           h("button", { type: "button", class: "row row-button", "aria-label": `Réception : ${l.label}`,
             onclick: async () => {

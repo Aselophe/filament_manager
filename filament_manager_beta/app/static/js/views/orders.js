@@ -207,7 +207,7 @@ function orderForm(o, suppliers) {
 
   const el = h("div", { class: "form-grid" },
     field("Fournisseur", supplierSel, suppliers.length ? null
-      : h("span", { class: "hint" }, "Aucun fournisseur : ", h("a", { href: "#/parametres" }, "ajoutez-en dans les Paramètres"), ".")),
+      : h("span", { class: "hint" }, "Aucun fournisseur : ", h("a", { href: "#/parametres?ouvrir=fournisseurs" }, "ajoutez-en dans les Paramètres"), ".")),
     field("Date de commande", dateIn),
     field("Numéro de commande", numberIn),
     h("div", { class: "span-2" }, field("Lien de la commande", urlIn, "Page de la commande chez le fournisseur (facultatif).")),

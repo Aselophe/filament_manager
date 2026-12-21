@@ -640,6 +640,11 @@ export const EN = {
   "Livraison et contact": "Delivery and contact",
   "Ouvrir la commande chez le fournisseur": "Open the order on the supplier's site",
   "Suivre": "Track",
+  "Suivre le colis": "Track the parcel",
+  "Suivre le colis {0}": "Track parcel {0}",
+  "Suivre le colis ({0})": "Track the parcel ({0})",
+  "Suivre le colis {0} ({1})": "Track parcel {0} ({1})",
+  "Suivre {0}": "Track {0}",
   "adresse http:// ou https:// attendue": "http:// or https:// address expected",
   "adresse e-mail attendue (nom@exemple.ch)": "e-mail address expected (name@example.com)",
 

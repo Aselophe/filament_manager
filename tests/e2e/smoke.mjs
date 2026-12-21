@@ -72,6 +72,10 @@ try {
     await page.goto("about:blank");
     await page.goto(`${BASE}/#${hash}`);
     await page.waitForSelector(".view");
+    // Paramètres repliables (bêta) : toutes les sections ouvertes pour les étapes qui y travaillent
+    if (hash.startsWith("/parametres")) {
+      await page.$$eval(".fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
+    }
     // aucun « null » / « undefined » écrit dans la page (valeur absente ajoutée telle quelle)
     const stray = await page.evaluate(() => {
       const walker = document.createTreeWalker(document.querySelector("#main"), NodeFilter.SHOW_TEXT);
@@ -1027,12 +1031,36 @@ try {
       await en.getByLabel("Purchase price (CHF)").waitFor();
       // choix explicite : Français, même avec un navigateur en anglais
       await en.goto(`${BASE}/#/parametres`);
+      await en.getByRole("button", { name: "Appearance", exact: true }).first().click();
       await en.getByRole("radio", { name: "Français" }).click();
       await en.waitForLoadState("load");
       await en.getByRole("heading", { name: "Paramètres" }).waitFor();
     } finally {
       await en.close();
     }
+  });
+
+  step("(at) Paramètres repliables : sections fermées, sommaire qui ouvre, lien direct vers une section (bêta)", async () => {
+    await page.goto("about:blank");
+    await page.evaluate(() => {}).catch(() => {});
+    await page.goto(`${BASE}/#/parametres`);
+    await page.waitForSelector(".view");
+    const head = page.getByRole("button", { name: "Fournisseurs", exact: true }).last();
+    if (!(await page.locator(".fold-head").count())) return; // module sans sections repliables
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await page.waitForSelector(".fold-head");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /^Fournisseurs$/ }) });
+    assert.equal(await card.getByText("Nouveau fournisseur").isVisible(), false);
+    await head.click();
+    await card.getByText("Nouveau fournisseur").waitFor();
+    // pastille du sommaire : ouvre la section
+    await page.locator(".index-chip", { hasText: "Avertissements" }).click();
+    await page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) }).getByText("Nouvel avertissement").waitFor();
+    // lien direct depuis une autre page
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`${BASE}/#/parametres?ouvrir=marques`);
+    await page.locator("section.card", { has: page.locator("h2", { hasText: /^Marques$/ }) }).getByText("Nouvelle marque").waitFor();
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

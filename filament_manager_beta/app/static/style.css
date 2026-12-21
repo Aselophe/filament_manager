@@ -1153,3 +1153,28 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .parcel-line { gap: 10px; }
 .parcel-icon { font-size: 1.3rem; }
 .delivery .btn { margin-bottom: 4px; }
+
+/* Paramètres : sections repliables (titre seul ; un toucher l'ouvre) */
+.fold-card { padding-top: 4px; padding-bottom: 4px; }
+.fold-card > h2 { margin: 0; }
+.fold-card:not(.open) > :not(h2) { display: none !important; }
+.fold-card.open { padding-bottom: 14px; }
+.fold-card.open > h2 { margin-bottom: 8px; }
+.fold-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  min-height: 52px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 1.05rem; font-weight: 700; color: var(--text); text-align: left;
+}
+.fold-head::after {
+  content: ""; width: 9px; height: 9px; flex: none; margin-right: 6px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+.fold-card.open .fold-head::after { transform: rotate(-135deg); }
+.fold-card:not(.open) { margin-bottom: 8px; }
+/* Accueil, En commande : numéro de commande et boutons « Suivre » */
+.order-no { font-weight: 700; color: var(--primary); }
+.track-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px 4px; }
+.track-buttons .btn { min-height: 36px; }
+.track-carrier { font-weight: 600; opacity: 0.9; margin-left: 5px; }
+.track-buttons .btn { gap: 4px; }

@@ -209,7 +209,7 @@ def dashboard(conn: DB):
         "stock_value_by_brand": _value_rows(brand_tree),
         "stock_value_by_material": _value_rows(material_tree),
         "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
-        "ordered": _ordered(spools, costs),
+        "ordered": _with_tracking(conn, _ordered(spools, costs)),
         "mounted_nozzle": mounted,
     }
 
@@ -236,6 +236,20 @@ def _ordered(spools: list[dict], costs: dict[int, dict]) -> list[dict]:
     for o in out:
         o["lines"] = sorted(o["lines"].values(), key=lambda l: l["label"].casefold())
     return out
+
+
+def _with_tracking(conn, ordered: list[dict]) -> list[dict]:
+    """Accueil, « En commande » : numéro de la commande et ses colis (pour « Suivre »)."""
+    for o in ordered:
+        o["order_number"], o["parcels"] = None, []
+        if o["order_id"] is None:
+            continue
+        row = conn.execute("SELECT order_number FROM orders WHERE id = ?", (o["order_id"],)).fetchone()
+        o["order_number"] = row["order_number"] if row else None
+        o["parcels"] = [dict(p) for p in conn.execute(
+            "SELECT carrier, tracking_number, tracking_url FROM order_parcels WHERE order_id = ? ORDER BY id",
+            (o["order_id"],))]
+    return ordered
 
 
 # ---------- Dépenses ----------

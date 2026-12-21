@@ -221,7 +221,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
 
   const el = h("div", { class: "form-grid" },
     field("Marque", brandSel, brands.length ? null
-      : h("span", { class: "hint" }, "Aucune marque : ", h("a", { href: "#/parametres" }, "ajoutez-en dans les Paramètres"), ".")),
+      : h("span", { class: "hint" }, "Aucune marque : ", h("a", { href: "#/parametres?ouvrir=marques" }, "ajoutez-en dans les Paramètres"), ".")),
     field("Modèle", modelIn),
     field("Matière", materialSel),
     field("Diamètre", diamSel),

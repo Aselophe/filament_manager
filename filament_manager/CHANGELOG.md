@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.5.2
+
+- **Paramètres** : sections repliables (on ne voit que les titres ; un toucher l'ouvre), pastilles du haut qui
+  ouvrent la section choisie, liens directs vers la bonne section depuis les autres pages.
+- **Accueil, « En commande »** : numéro de la commande (toucher la ligne ouvre la commande) et un bouton
+  « Suivre » par colis qui a un lien de suivi.
+
 ## 0.5.1
 
 - **Français et anglais** : automatiquement selon la langue du téléphone ou du navigateur, ou au choix dans

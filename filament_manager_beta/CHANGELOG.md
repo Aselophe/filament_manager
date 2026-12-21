@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.5.2-beta.1
+
+- Paramètres : chaque section est repliable (on ne voit que les titres ; un toucher l'ouvre). Les pastilles du
+  haut ouvrent la section choisie ; les sections ouvertes sont retenues pendant la visite ; les liens « ajoutez-en
+  dans les Paramètres » ouvrent directement la bonne section.
+- Accueil, « En commande » : numéro de la commande sous le fournisseur (toucher la ligne ouvre la commande) et
+  un bouton « Suivre » par colis qui a un lien de suivi.
+
 ## 0.5.1-beta.1
 
 - Paramètres > Devise : CHF (par défaut), euro, dollar américain, livre sterling, dollar canadien ou dollar
