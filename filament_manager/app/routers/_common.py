@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime
 
 from ..errors import Conflict, NotFound
+from ..locations import ORDERED
 from ..spool_state import SpoolState, compute_state
 
 
@@ -30,7 +31,10 @@ def spool_state(conn: sqlite3.Connection, spool: sqlite3.Row) -> SpoolState:
     """État calculé d'une bobine (restant, statut…) à partir de ses relevés, dans l'ordre (at, id)."""
     evs = [(e["at"], e["remaining_g"]) for e in conn.execute(
         "SELECT at, remaining_g FROM remaining_events WHERE spool_id = ? ORDER BY at, id", (spool["id"],))]
-    return compute_state(spool["initial_net_g"], evs, spool["exit_at"])
+    st = compute_state(spool["initial_net_g"], evs, spool["exit_at"])
+    if st.status == "neuve" and spool["location"] == ORDERED:
+        st.status = "commandee"  # commandée, pas encore arrivée : hors du stock
+    return st
 
 
 # ---------- Dates ----------

@@ -117,3 +117,9 @@ ALTER TABLE stock_alerts ADD COLUMN color_name TEXT NULL CHECK (color_name IS NU
 DROP INDEX stock_alerts_one_per_material;
 CREATE UNIQUE INDEX stock_alerts_one_per_material_color
   ON stock_alerts(material_id, lower(IFNULL(color_name, ''))) WHERE material_id IS NOT NULL;
+
+-- Emplacement Commandé (version 6)
+-- Bobines commandées, pas encore arrivées (code COMMANDE) : sans limite, comme « Stock ».
+DROP INDEX spools_one_per_location;
+CREATE UNIQUE INDEX spools_one_per_location ON spools(location)
+  WHERE location <> 'STOCK' AND location NOT LIKE 'STO-%' AND location <> 'COMMANDE';

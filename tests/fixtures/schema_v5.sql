@@ -1,0 +1,119 @@
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE materials (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE nozzle_types (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE brands (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, default_tare_g INTEGER NULL);
+CREATE TABLE suppliers (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+
+CREATE TABLE nozzles (
+  id INTEGER PRIMARY KEY,
+  brand TEXT NOT NULL,
+  type_id INTEGER NOT NULL REFERENCES nozzle_types(id),
+  diameter_mm REAL NOT NULL,
+  mounted INTEGER NOT NULL DEFAULT 0,
+  note TEXT);
+
+CREATE TABLE filaments (
+  id INTEGER PRIMARY KEY,
+  brand_id INTEGER NOT NULL REFERENCES brands(id),
+  model TEXT NOT NULL,
+  material_id INTEGER NOT NULL REFERENCES materials(id),
+  color_name TEXT NOT NULL,
+  color_hex TEXT NOT NULL DEFAULT '#888888',
+  translucent INTEGER NOT NULL DEFAULT 0 CHECK (translucent IN (0,1)),
+  diameter_mm REAL NOT NULL DEFAULT 1.75,
+  nominal_net_g INTEGER NOT NULL DEFAULT 1000,
+  note TEXT);
+
+CREATE TABLE barcodes (
+  code TEXT PRIMARY KEY,
+  filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE);
+
+CREATE TABLE print_settings (
+  filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE,
+  nozzle_id INTEGER NOT NULL REFERENCES nozzles(id) ON DELETE CASCADE,
+  nozzle_temp_c INTEGER NULL,
+  bed_temp_c INTEGER NULL,
+  chamber_temp_c INTEGER NULL,
+  speed_mm_s INTEGER NULL,
+  k_factor REAL NULL,
+  note TEXT,
+  PRIMARY KEY (filament_id, nozzle_id));
+
+CREATE TABLE orders (
+  id INTEGER PRIMARY KEY,
+  supplier_id INTEGER NULL REFERENCES suppliers(id),
+  order_date TEXT NOT NULL,
+  order_number TEXT,
+  shipping_cents INTEGER NOT NULL DEFAULT 0,
+  customs_cents INTEGER NOT NULL DEFAULT 0,
+  taxes_cents INTEGER NOT NULL DEFAULT 0,
+  other_cents INTEGER NOT NULL DEFAULT 0,
+  note TEXT);
+
+CREATE TABLE spools (
+  id INTEGER PRIMARY KEY,
+  filament_id INTEGER NOT NULL REFERENCES filaments(id),
+  order_id INTEGER NULL REFERENCES orders(id) ON DELETE SET NULL,
+  purchase_date TEXT NOT NULL,
+  price_cents INTEGER NULL,
+  initial_net_g INTEGER NOT NULL,
+  support TEXT NULL CHECK (support IN ('marque','personnel')),
+  tare_g INTEGER NULL,
+  location TEXT NOT NULL DEFAULT 'STOCK',
+  note TEXT,
+  created_at TEXT NOT NULL,
+  exit_type TEXT NULL CHECK (exit_type IN ('vendue','donnee','jetee')),
+  exit_at TEXT NULL,
+  sale_price_cents INTEGER NULL);
+-- une bobine au plus par place d'AMS ou support externe ; « Stock » et emplacements de stock (STO-<id>) : illimité
+CREATE UNIQUE INDEX spools_one_per_location ON spools(location)
+  WHERE location <> 'STOCK' AND location NOT LIKE 'STO-%';
+
+CREATE TABLE remaining_events (
+  id INTEGER PRIMARY KEY,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  remaining_g INTEGER NOT NULL);
+
+CREATE TABLE photos (
+  id INTEGER PRIMARY KEY,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  created_at TEXT NOT NULL);
+
+INSERT INTO settings(key, value) VALUES ('low_threshold_g', '100'), ('group_by_color', '1');
+INSERT INTO materials(name) VALUES ('PLA'),('PETG'),('ABS'),('ASA'),('TPU'),('PA'),('PC'),('PVA'),('HIPS'),('Autre');
+INSERT INTO nozzle_types(name) VALUES ('Laiton'),('Acier trempé'),('Haut débit');
+
+-- Mon installation (version 3)
+CREATE TABLE ams_units (
+  id INTEGER PRIMARY KEY,
+  number INTEGER UNIQUE NOT NULL CHECK (number >= 1),
+  name TEXT NOT NULL,
+  slots INTEGER NOT NULL CHECK (slots IN (1, 4)));
+CREATE TABLE storage_locations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+INSERT INTO ams_units(number, name, slots) VALUES (1, 'AMS 1', 4), (2, 'AMS 2', 4);
+INSERT INTO settings(key, value) VALUES ('external_slots', '1'), ('stock_name', 'Stock');
+
+-- Alertes de stock (version 4)
+-- « À racheter » : une matière (toutes marques) ou une référence ; seuil en grammes (restant des bobines
+-- neuves et entamées) ou en bobines neuves ; déclenchée quand la valeur actuelle est inférieure au seuil.
+CREATE TABLE stock_alerts (
+  id INTEGER PRIMARY KEY,
+  material_id INTEGER NULL REFERENCES materials(id) ON DELETE CASCADE,
+  filament_id INTEGER NULL REFERENCES filaments(id) ON DELETE CASCADE,
+  unit TEXT NOT NULL CHECK (unit IN ('g','neuves')),
+  threshold INTEGER NOT NULL CHECK (threshold >= 1),
+  CHECK ((material_id IS NULL) <> (filament_id IS NULL))
+);
+CREATE UNIQUE INDEX stock_alerts_one_per_material ON stock_alerts(material_id) WHERE material_id IS NOT NULL;
+CREATE UNIQUE INDEX stock_alerts_one_per_filament ON stock_alerts(filament_id) WHERE filament_id IS NOT NULL;
+
+-- Alertes de stock par couleur (version 5)
+-- Une alerte de matière peut viser une couleur (toutes marques, sans tenir compte des majuscules) ;
+-- sans couleur, toute la matière. Une alerte par (matière, couleur).
+ALTER TABLE stock_alerts ADD COLUMN color_name TEXT NULL CHECK (color_name IS NULL OR material_id IS NOT NULL);
+DROP INDEX stock_alerts_one_per_material;
+CREATE UNIQUE INDEX stock_alerts_one_per_material_color
+  ON stock_alerts(material_id, lower(IFNULL(color_name, ''))) WHERE material_id IS NOT NULL;

@@ -11,7 +11,7 @@ from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
 from .photos import delete_spool_photo_files, photo_filenames
-from ..locations import STOCK, all_locations, is_printer, location_kind
+from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 from .settings import read_settings
@@ -106,7 +106,7 @@ class EventBody(BaseModel):
 
 SPOOL_SELECT = (
     "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.model, f.color_name, f.color_hex, f.translucent,"
-    " b.default_tare_g, su.name AS supplier"
+    " b.default_tare_g, su.name AS supplier, o.order_date"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
     " LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN suppliers su ON su.id = o.supplier_id")
@@ -170,12 +170,14 @@ def _location_kind(conn, location: str) -> str:
 
 def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
     """Une bobine sortie du stock reste dans « Stock » ; une bobine terminée (0 g) ne va pas sur une
-    place d'imprimante (AMS ou support externe)."""
+    place d'imprimante (AMS ou support externe) ; seule une bobine sans relevé va dans « Commandé »."""
     kind = _location_kind(conn, location)
     if location != STOCK:
         _refuse_if_exited(spool)
     if is_printer(kind) and _state(conn, spool).status == "terminee":
         raise Conflict("Bobine terminée")
+    if location == ORDERED and spool["location"] != ORDERED and _events(conn, spool["id"]):
+        raise Conflict("Seule une bobine pas encore entamée peut aller dans « Commandé »")
 
 
 def _place(conn, spool_id: int, location: str) -> Optional[int]:
@@ -204,6 +206,8 @@ def _last_event_at(conn, spool_id: int) -> Optional[str]:
 
 def _add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int) -> dict:
     _refuse_if_exited(spool)
+    if spool["location"] == ORDERED:
+        raise Conflict("Bobine commandée : rangez-la d'abord")
     conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
                  (spool["id"], at or now_at(), grams))
     _stock_if_empty(conn, spool["id"])

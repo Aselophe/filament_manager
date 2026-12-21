@@ -26,13 +26,13 @@ from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
 from .settings import read_settings
 from .catalog import filament_label
-from ..locations import all_locations
+from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
 from .alerts import list_alerts
 
 router = APIRouter()
 
-INACTIVE = ("terminee", "sortie")
+INACTIVE = ("terminee", "sortie", "commandee")  # commandée : pas encore arrivée, hors du stock
 NO_SUPPLIER = "(sans fournisseur)"
 FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
 BREAKDOWN_KEYS = {
@@ -78,8 +78,11 @@ def _physical_consumed(group: Group, spool: sqlite3.Row, start: Optional[str], e
     return consumed_between(spool["initial_net_g"], events, start, end)
 
 
-def _total_stock_value(groups: dict[tuple, Group], moves: dict[tuple, list]) -> int:
-    return round_cents(sum((group_stock_value(g, moves[k]) for k, g in groups.items()), Fraction(0)))
+def _total_stock_value(conn, groups: dict[tuple, Group], moves: dict[tuple, list]) -> int:
+    """Valeur du stock ; les bobines commandées (pas encore arrivées) n'en font pas partie."""
+    ordered = {r[0] for r in conn.execute("SELECT id FROM spools WHERE location = ?", (ORDERED,))}
+    return round_cents(sum((group_stock_value(g, moves[k]) for k, g in groups.items() if k[0] not in ordered),
+                           Fraction(0)))
 
 
 # ---------- Tableau de bord ----------
@@ -171,14 +174,39 @@ def dashboard(conn: DB):
         "groups": sections,
         "low": [s for s in active if s["low"]],
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
-        "stock_value_cents": _total_stock_value(groups, moves),
+        "stock_value_cents": _total_stock_value(conn, groups, moves),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
         "stock_value_started_cents": round_cents(value_by["entamee"]),
         "stock_value_by_brand": _value_rows(brand_tree),
         "stock_value_by_material": _value_rows(material_tree),
         "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
+        "ordered": _ordered(spools, costs),
         "mounted_nozzle": mounted,
     }
+
+
+def _ordered(spools: list[dict], costs: dict[int, dict]) -> list[dict]:
+    """Bobines en commande : une entrée par commande (la plus ancienne d'abord ; sans commande à la fin),
+    une ligne par référence ; prix réel (prix + quote-part des frais)."""
+    orders: dict = {}
+    for s in spools:
+        if s["status"] != "commandee":
+            continue
+        cents = costs[s["id"]]["real_cost_cents"]
+        o = orders.setdefault(s["order_id"], {"order_id": s["order_id"], "supplier": s["supplier"],
+                                              "order_date": s["order_date"], "count": 0, "cents": 0, "lines": {}})
+        o["count"] += 1
+        o["cents"] += cents
+        line = o["lines"].setdefault(s["filament_id"], {
+            "filament_id": s["filament_id"], "label": s["label"], "brand": s["brand"], "material": s["material"],
+            "color_name": s["color_name"], "color_hex": s["color_hex"], "translucent": s["translucent"],
+            "count": 0, "cents": 0})
+        line["count"] += 1
+        line["cents"] += cents
+    out = sorted(orders.values(), key=lambda o: (o["order_id"] is None, o["order_date"] or "", o["order_id"] or 0))
+    for o in out:
+        o["lines"] = sorted(o["lines"].values(), key=lambda l: l["label"].casefold())
+    return out
 
 
 # ---------- Dépenses ----------
@@ -282,7 +310,7 @@ def summary(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
     return {
         "consumed_g": consumed_g,
         "consumed_cost_cents": round_cents(by_kind["conso"]),
-        "stock_value_cents": _total_stock_value(groups, moves),
+        "stock_value_cents": _total_stock_value(conn, groups, moves),
         "spent_cents": sum(costs[sid]["real_cost_cents"] for sid, r in rows.items()
                            if in_period(r["purchase_date"], start, end)),
         "sales_cents": sales,

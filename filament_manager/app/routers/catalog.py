@@ -254,7 +254,7 @@ def create_filament(body: FilamentBody, conn: DB):
     return _get_filament(conn, cur.lastrowid)
 
 
-SUMMARY_COUNTS = ("neuve", "entamee", "terminee", "vendue", "donnee", "jetee")
+SUMMARY_COUNTS = ("commandee", "neuve", "entamee", "terminee", "vendue", "donnee", "jetee")
 
 
 @router.get("/filaments/summary")

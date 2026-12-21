@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import Invalid, NotFound
+from ..locations import ORDERED, location_kind
 from ..services.ledger import spool_costs
 from .catalog import filament_label
 from ._common import normalize_date, require_row, spool_state
@@ -109,3 +110,18 @@ def delete_order(order_id: int, conn: DB):
     conn.execute("UPDATE spools SET order_id = NULL WHERE order_id = ?", (order_id,))
     conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
     return {"ok": True}
+
+
+class ReceiveBody(BaseModel):
+    location: str
+
+
+@router.post("/orders/{order_id}/receive")
+def receive_order(order_id: int, body: ReceiveBody, conn: DB):
+    """Commande reçue : ses bobines « Commandé » vont dans « Stock » ou un emplacement de stock."""
+    require_row(conn, "orders", order_id, "Commande")
+    if location_kind(conn, body.location) not in ("stock", "storage"):
+        raise Invalid("Choisissez Stock ou un emplacement de stock")
+    moved = conn.execute("UPDATE spools SET location = ? WHERE order_id = ? AND location = ?",
+                         (body.location, order_id, ORDERED)).rowcount
+    return {"moved": moved, "order": _get_order(conn, order_id)}
