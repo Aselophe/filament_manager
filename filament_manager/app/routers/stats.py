@@ -26,11 +26,11 @@ from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
 from .settings import read_settings
 from .catalog import filament_label
-from .spools import LOCATIONS, SPOOL_SELECT, _spool_out
+from ..locations import all_locations
+from .spools import SPOOL_SELECT, _spool_out
 
 router = APIRouter()
 
-SLOTS = tuple(loc for loc in LOCATIONS if loc != "STOCK")  # AMS1-1 … AMS2-4, EXT
 INACTIVE = ("terminee", "sortie")
 NO_SUPPLIER = "(sans fournisseur)"
 FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
@@ -98,15 +98,24 @@ def dashboard(conn: DB):
                              if p["nozzle_id"] == mounted["id"]), None)
         return {**spool, "settings": settings}
 
+    # une section par unité d'AMS déclarée, puis les supports externes (aucune section s'il n'y en a pas)
     by_location = {s["location"]: s for s in active}
-    slots = [{"location": loc, "spool": with_settings(by_location[loc]) if loc in by_location else None}
-             for loc in SLOTS]
+    sections: list[dict] = []
+    for loc in all_locations(conn):
+        if loc["kind"] not in ("ams", "external"):
+            continue
+        title = loc["unit_name"] if loc["kind"] == "ams" else "Supports externes"
+        if not sections or sections[-1]["title"] != title:
+            sections.append({"title": title, "slots": []})
+        spool = by_location.get(loc["code"])
+        sections[-1]["slots"].append({"location": loc["code"], "label": loc["label"],
+                                      "spool": with_settings(spool) if spool else None})
     by_material: dict[str, int] = {}
     for s in active:
         by_material[s["material"]] = by_material.get(s["material"], 0) + s["remaining_g"]
     groups, moves = _ledger(conn)
     return {
-        "slots": slots,
+        "groups": sections,
         "low": [s for s in active if s["low"]],
         "stock_value_cents": _total_stock_value(groups, moves),
         "stock_by_material": [{"material": m, "grams": g}
@@ -276,7 +285,6 @@ def top(conn: DB, start: Optional[str] = None, end: Optional[str] = None,
 
 STATUS_FR = {"neuve": "neuve", "entamee": "entamée", "terminee": "terminée", "sortie": "sortie"}
 EXIT_FR = {"vendue": "vendue", "donnee": "donnée", "jetee": "jetée"}
-LOCATION_FR = {"EXT": "Externe", "STOCK": "Stock"}
 
 
 def _chf(cents: Optional[int]) -> str:
@@ -307,13 +315,14 @@ SPOOLS_CSV_HEADER = [
 def export_spools(conn: DB):
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
     out = [SPOOLS_CSV_HEADER]
+    labels = {l["code"]: l["label"] for l in all_locations(conn)}
     for r in _spool_rows(conn).values():
         s = _spool_out(conn, r, costs, threshold)
         out.append([
             s["label"], s["id"], s["brand"], s["material"], r["color_name"], s["supplier"] or "",
             s["purchase_date"], _chf(s["price_cents"]), _chf(s["fee_share_cents"]), _chf(s["real_cost_cents"]),
             _chf(s["cost_per_kg_cents"]), s["initial_net_g"], SUPPORT_FR.get(s["support"], ""), s["remaining_g"], STATUS_FR[s["status"]],
-            LOCATION_FR.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
+            labels.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
     return _csv_response(out, "bobines.csv")
 

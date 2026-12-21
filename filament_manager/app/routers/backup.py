@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from ..db import connect
 from ..errors import Invalid, NotFound
+from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -104,6 +105,10 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
             or payload.get("version") != VERSION or not isinstance(payload.get("tables"), dict):
         raise Invalid(UNRECOGNIZED)
     tables = payload["tables"]
+    for t, rows in DEFAULT_TABLES.items():
+        # sauvegarde d'avant « Mon installation » : configuration par défaut (celle d'alors)
+        if t in current_tables and t not in tables:
+            tables[t] = [dict(r) for r in rows]
     for t in current_tables:
         rows = tables.get(t)
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
@@ -140,6 +145,11 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> N
                 conn.execute(f'INSERT INTO "{t}" ({",".join(chr(34) + k + chr(34) for k in keys)}) '
                              f'VALUES ({",".join("?" * len(keys))})', [row[k] for k in keys])
         if conn.execute("PRAGMA foreign_key_check").fetchone():
+            raise Invalid(UNRECOGNIZED)
+        conn.executemany("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", DEFAULT_SETTINGS.items())
+        # chaque bobine doit être à un emplacement de la configuration restaurée
+        known = {l["code"] for l in all_locations(conn)}
+        if any(r[0] not in known for r in conn.execute("SELECT DISTINCT location FROM spools")):
             raise Invalid(UNRECOGNIZED)
         conn.commit()
     except sqlite3.Error:

@@ -66,7 +66,9 @@ CREATE TABLE spools (
   exit_type TEXT NULL CHECK (exit_type IN ('vendue','donnee','jetee')),
   exit_at TEXT NULL,
   sale_price_cents INTEGER NULL);
-CREATE UNIQUE INDEX spools_one_per_location ON spools(location) WHERE location <> 'STOCK';
+-- une bobine au plus par place d'AMS ou support externe ; « Stock » et emplacements de stock (STO-<id>) : illimité
+CREATE UNIQUE INDEX spools_one_per_location ON spools(location)
+  WHERE location <> 'STOCK' AND location NOT LIKE 'STO-%';
 
 CREATE TABLE remaining_events (
   id INTEGER PRIMARY KEY,
@@ -83,3 +85,13 @@ CREATE TABLE photos (
 INSERT INTO settings(key, value) VALUES ('low_threshold_g', '100'), ('group_by_color', '1');
 INSERT INTO materials(name) VALUES ('PLA'),('PETG'),('ABS'),('ASA'),('TPU'),('PA'),('PC'),('PVA'),('HIPS'),('Autre');
 INSERT INTO nozzle_types(name) VALUES ('Laiton'),('Acier trempé'),('Haut débit');
+
+-- Mon installation (version 3)
+CREATE TABLE ams_units (
+  id INTEGER PRIMARY KEY,
+  number INTEGER UNIQUE NOT NULL CHECK (number >= 1),
+  name TEXT NOT NULL,
+  slots INTEGER NOT NULL CHECK (slots IN (1, 4)));
+CREATE TABLE storage_locations (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+INSERT INTO ams_units(number, name, slots) VALUES (1, 'AMS 1', 4), (2, 'AMS 2', 4);
+INSERT INTO settings(key, value) VALUES ('external_slots', '1'), ('stock_name', 'Stock');

@@ -6,7 +6,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+
+# Dernière section de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
+# migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
+# 1 support externe, « Stock »).
+V3_MARKER = "-- Mon installation (version 3)"
+MIGRATION_V3 = SCHEMA_FILE.read_text(encoding="utf-8").split(V3_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -25,13 +31,25 @@ def connect(data_dir: Path) -> sqlite3.Connection:
             "BEGIN;\n" + SCHEMA_FILE.read_text(encoding="utf-8")
             + f"\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
         )
-    elif version == 1:
+        return conn
+    if version == 1:
         # 1 -> 2 : drapeau « translucide » sur les références ; aucune ligne modifiée.
         conn.executescript(
             "BEGIN;\n"
             "ALTER TABLE filaments ADD COLUMN translucent INTEGER NOT NULL DEFAULT 0"
             " CHECK (translucent IN (0,1));\n"
             "PRAGMA user_version = 2;\nCOMMIT;"
+        )
+        version = 2
+    if version == 2:
+        # 2 -> 3 : AMS, supports externes et emplacements de stock configurables ; aucune bobine modifiée
+        # (les codes d'emplacement existants restent valides avec la configuration par défaut).
+        conn.executescript(
+            "BEGIN;\n" + MIGRATION_V3
+            + "DROP INDEX spools_one_per_location;\n"
+            "CREATE UNIQUE INDEX spools_one_per_location ON spools(location)"
+            " WHERE location <> 'STOCK' AND location NOT LIKE 'STO-%';\n"
+            "PRAGMA user_version = 3;\nCOMMIT;"
         )
     return conn
 
