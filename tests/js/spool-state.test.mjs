@@ -23,3 +23,10 @@ test("Commandée : étiquette et résumé, en premier", () => {
   const s = (status) => ({ status, exit_type: null });
   assert.equal(stateSummary([s("neuve"), s("commandee"), s("commandee")]), "2 commandées · 1 neuve");
 });
+
+test("stateLabel : date de fin ou de sortie", () => {
+  assert.deepEqual(stateLabel({ status: "terminee", finished_at: "2026-12-12T10:00:00" }),
+    { text: "Terminée le 12.12.2026", cls: "terminee" });
+  assert.deepEqual(stateLabel({ status: "sortie", exit_type: "donnee", exit_at: "2026-10-01T09:00:00" }),
+    { text: "Donnée le 01.10.2026", cls: "sortie" });
+});

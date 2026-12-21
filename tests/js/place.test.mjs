@@ -18,3 +18,10 @@ test("spoolPlace : bobine en service → nom de l'emplacement", () => {
   assert.deepEqual(spoolPlace({ status: "entamee", location: "AMS1-2" }, label), { text: "AMS 1 · 2", out: false });
   assert.deepEqual(spoolPlace({ status: "neuve", location: "STO-1" }, label), { text: "Cave", out: false });
 });
+
+test("spoolPlace : date de fin ou de sortie quand elle est connue", () => {
+  assert.deepEqual(spoolPlace({ status: "terminee", finished_at: "2026-12-12T10:00:00", location: "STOCK" }, label),
+    { text: "Terminée le 12.12.2026", out: true });
+  assert.deepEqual(spoolPlace({ status: "sortie", exit_type: "vendue", exit_at: "2026-11-03T12:00:00", location: "STOCK" }, label),
+    { text: "Vendue le 03.11.2026", out: true });
+});
