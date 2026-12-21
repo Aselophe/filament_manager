@@ -1,0 +1,179 @@
+// Petits outils d'interface partagés par les vues : création d'éléments, messages, fenêtres.
+
+/** h("div", {class: "x", onclick: f}, "texte", enfant…) ; null/false ignorés. */
+export function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k in el && typeof v !== "string") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el, children) {
+  for (const c of children.flat(Infinity)) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+}
+
+let toastTimer = null;
+
+/** Message temporaire en bas de l'écran. kind : "error" | "ok". */
+export function toast(message, kind = "error") {
+  let box = document.getElementById("toast");
+  if (!box) {
+    box = h("div", { id: "toast", role: "status", "aria-live": "polite" });
+    document.body.append(box);
+  }
+  box.textContent = message;
+  box.className = `toast show ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.className = `toast ${kind}`; }, kind === "error" ? 6000 : 3000);
+}
+
+/** Exécute une action asynchrone ; affiche l'erreur (detail de l'API) dans un message. */
+export async function attempt(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    toast(e.message || String(e));
+    return undefined;
+  }
+}
+
+/**
+ * Fenêtre modale. `build(close)` renvoie le contenu ; close(valeur) ferme et résout la promesse.
+ * Échap ou « Fermer » résout avec null.
+ */
+export function modal(title, build) {
+  return new Promise((resolve) => {
+    const dlg = h("dialog", { class: "modal" });
+    let done = false;
+    const close = (value) => {
+      if (done) return;
+      done = true;
+      dlg.close();
+      dlg.remove();
+      resolve(value === undefined ? null : value);
+    };
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(null); });
+    dlg.append(
+      h("div", { class: "modal-head" },
+        h("h2", {}, title),
+        h("button", { type: "button", class: "btn ghost", onclick: () => close(null) }, "Fermer")),
+      build(close));
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
+
+/** Demande de confirmation ; résout true si l'utilisateur confirme. */
+export function confirmBox(message, okLabel = "Confirmer", danger = false) {
+  return modal("Confirmation", (close) => h("div", {},
+    h("p", {}, message),
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: () => close(false) }, "Annuler"),
+      h("button", { type: "button", class: danger ? "btn danger" : "btn primary", onclick: () => close(true) }, okLabel))))
+    .then((v) => v === true);
+}
+
+/**
+ * Fenêtre contenant un formulaire. `submit()` (asynchrone) enregistre et renvoie le résultat ;
+ * une erreur s'affiche dans la fenêtre sans la fermer. Résout avec le résultat (true si aucun),
+ * null si l'utilisateur annule.
+ */
+export function formModal(title, content, submit, submitLabel = "Enregistrer") {
+  return modal(title, (close) => {
+    const err = errorLine();
+    const save = h("button", { type: "submit", class: "btn primary" }, submitLabel);
+    return h("form", {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        save.disabled = true;
+        try {
+          const result = await submit();
+          close(result ?? true);
+        } catch (ex) {
+          err.show(ex.message || String(ex));
+        } finally {
+          save.disabled = false;
+        }
+      },
+    },
+    content,
+    err,
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: () => close(null) }, "Annuler"), save));
+  });
+}
+
+let fieldSeq = 0;
+
+/** Champ de formulaire : libellé relié au champ, aide facultative (texte ou élément). */
+export function field(label, input, hint) {
+  if (!input.id) input.id = `champ-${++fieldSeq}`;
+  let hintEl = null;
+  if (hint) {
+    hintEl = hint instanceof Node ? hint : h("span", { class: "hint" }, hint);
+    if (!hintEl.id) hintEl.id = `${input.id}-aide`;
+    input.setAttribute("aria-describedby", hintEl.id);
+  }
+  return h("div", { class: "field" }, h("label", { class: "field-label", for: input.id }, label), input, hintEl);
+}
+
+/** Champ de saisie numérique (clavier décimal sur téléphone ; virgule ou point acceptés). */
+export function numberInput(value, placeholder) {
+  return h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: value ?? "", placeholder });
+}
+
+/** Lit un champ numérique avec `parser` (parse.js) ; lève une erreur en français si la saisie est invalide. */
+export function readNumber(input, parser, label) {
+  const v = parser(input.value);
+  if (Number.isNaN(v)) throw new Error(`${label} : nombre invalide`);
+  return v;
+}
+
+/** Zone d'erreur à l'intérieur d'une fenêtre (les messages en bas d'écran seraient masqués). */
+export function errorLine() {
+  const el = h("p", { class: "error-box", hidden: true });
+  el.show = (msg) => { el.textContent = msg; el.hidden = !msg; };
+  return el;
+}
+
+/** Liste déroulante : options = [[valeur, libellé], …]. */
+export function select(options, value, attrs = {}) {
+  const el = h("select", attrs, options.map(([v, label]) => h("option", { value: String(v) }, label)));
+  el.value = value === null || value === undefined ? "" : String(value);
+  return el;
+}
+
+const CHECKER = "repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 0 / 8px 8px";
+
+/** Pastille de couleur ; translucide : couleur à 50 % sur fond quadrillé. */
+export function swatch(hex, size = "", translucent = false) {
+  const color = /^#[0-9a-fA-F]{6}$/.test(hex || "") ? hex : "#888888";
+  if (!translucent) {
+    return h("span", { class: `swatch ${size}`, style: { background: color }, "aria-hidden": "true" });
+  }
+  return h("span", { class: `swatch translucent ${size}`, role: "img", title: "translucide", "aria-label": "translucide",
+    style: { background: `linear-gradient(${color}80, ${color}80), ${CHECKER}` } });
+}
+
+/** Barre de restant. */
+export function bar(percent, low = false) {
+  const p = Math.max(0, Math.min(100, percent || 0));
+  return h("span", { class: `bar${low ? " low" : ""}`, role: "img", "aria-label": `Restant ${p} %` },
+    h("span", { class: "bar-fill", style: { width: `${p}%` } }));
+}
+
+/** Navigation ; recharge la page si le lien est déjà celui affiché. */
+export function go(hash) {
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = hash;
+}

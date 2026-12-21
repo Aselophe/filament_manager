@@ -1,0 +1,153 @@
+// Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
+import { api } from "../api.js";
+import { restockText } from "../alerts.js";
+import { chf, dateFr, grams, kg, settingsText } from "../format.js";
+import { locationLabel } from "../locations.js";
+import { bar, h, swatch } from "../ui.js";
+
+/** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
+function restockCard(restock) {
+  if (!restock.length) return null;
+  return h("section", { class: "card restock" },
+    h("h2", {}, "À racheter"),
+    h("ul", { class: "list" }, restock.map((a) => {
+      const main = h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, a.target_label),
+        h("span", { class: "row-sub" }, restockText(a)));
+      // matière jamais achetée : pas de lien (la liste filtrée serait vide)
+      if (a.material_id && !a.has_spools) return h("li", {}, h("div", { class: "row" }, main));
+      return h("li", {}, h("a", { class: "row",
+        href: a.material_id
+          ? `#/bobines?material_id=${a.material_id}${a.color_name ? `&color=${encodeURIComponent(a.color_name)}` : ""}`
+          : `#/reference/${a.filament_id}` }, main));
+    })));
+}
+
+/** « Neuves 20.00 CHF · Entamées 5.00 CHF » */
+const splitText = (r) => `Neuves ${chf(r.new_cents)} · Entamées ${chf(r.started_cents)}`;
+
+/** Une ligne de la répartition : nom (pastille pour une couleur), total, neuves et entamées ;
+ *  un niveau avec `children` s'ouvre d'un clic sur le niveau suivant (matières, puis couleurs). */
+function valueNode(r) {
+  const head = [
+    h("span", { class: "value-name" }, r.hex !== undefined ? swatch(r.hex, "dot", r.translucent) : null,
+      r.translucent ? `${r.name} translucide` : r.name),
+    h("span", { class: "num strong" }, chf(r.cents)),
+    h("span", { class: "value-split-line" }, splitText(r)),
+  ];
+  if (!r.children) return h("div", { class: "value-leaf" }, ...head);
+  return h("details", { class: "value-node" }, h("summary", {}, ...head),
+    h("div", { class: "value-children" }, ...r.children.map(valueNode)));
+}
+
+/** Répartition de la valeur du stock (neuves et entamées), repliée par défaut. */
+function valueFold(title, rows) {
+  if (!rows.length) return null;
+  return h("details", { class: "fold" }, h("summary", {}, title), ...rows.map(valueNode));
+}
+
+/** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */
+function materialRow(m) {
+  const base = `#/bobines?material_id=${m.material_id}`;
+  // toutes les couleurs : elles passent à la ligne quand il n'y a plus de place
+  const dots = m.colors.map((c) => {
+    const name = c.translucent ? `${c.name} translucide` : c.name;
+    return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
+      title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
+  });
+  return h("li", { class: "material-row" },
+    h("a", { class: "row", href: base },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, m.material),
+        h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
+          : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
+      h("span", { class: "num strong" }, kg(m.grams))),
+    dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
+}
+
+const spoolCount = (n) => (n === 1 ? "1 bobine" : `${n} bobines`);
+
+/** Bobines commandées, pas encore arrivées : par commande (fournisseur, date, nombre, coût réel),
+ *  puis une ligne par référence (pastille, marque · matière · couleur, nombre, coût réel). */
+function orderedCard(ordered) {
+  const count = ordered.reduce((t, o) => t + o.count, 0);
+  const cents = ordered.reduce((t, o) => t + o.cents, 0);
+  return h("section", { class: "card ordered" },
+    h("h2", {}, "En commande"),
+    h("p", { class: "muted" }, `${spoolCount(count)} · ${chf(cents)} — pas encore arrivées, hors du stock.`),
+    ordered.map((o) => {
+      const title = [o.supplier || (o.order_id ? "Sans fournisseur" : "Sans commande"),
+        o.order_date ? dateFr(o.order_date) : null].filter(Boolean).join(" · ");
+      const head = h("span", { class: "row-main" }, h("span", { class: "row-title" }, title),
+        h("span", { class: "row-sub" }, spoolCount(o.count)));
+      return h("div", { class: "ordered-order" },
+        o.order_id
+          ? h("a", { class: "row", href: `#/commande/${o.order_id}` }, head, h("span", { class: "num strong" }, chf(o.cents)))
+          : h("div", { class: "row" }, head, h("span", { class: "num strong" }, chf(o.cents))),
+        h("ul", { class: "list ordered-lines" }, o.lines.map((l) => h("li", {},
+          h("a", { class: "row", href: `#/reference/${l.filament_id}` },
+            swatch(l.color_hex, "dot", l.translucent),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, l.label)),
+            h("span", { class: "num" }, `× ${l.count}`),
+            h("span", { class: "num" }, chf(l.cents)))))));
+    }));
+}
+
+function slotCard(slot, nozzle) {
+  const s = slot.spool;
+  const title = h("div", { class: "slot-loc" }, slot.label);
+  if (!s) {
+    return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
+  }
+  let settings;
+  if (!nozzle) settings = h("div", { class: "slot-settings muted" }, "Aucune buse montée");
+  else if (s.settings && settingsText(s.settings)) settings = h("div", { class: "slot-settings" }, settingsText(s.settings));
+  else settings = h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée");
+  return h("a", { class: `slot${s.low ? " is-low" : ""}`, href: `#/bobine/${s.id}` },
+    title,
+    h("div", { class: "slot-main" }, swatch(s.color_hex, "lg", s.translucent), h("div", { class: "slot-label" }, s.label)),
+    h("div", { class: "slot-remaining" }, bar(s.percent, s.low),
+      h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    settings);
+}
+
+export async function render(root) {
+  const d = await api.get("api/dashboard");
+  // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
+  const group = (g) => h("section", { class: "slot-group" },
+    h("h2", {}, g.title), h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
+
+  root.append(
+    h("div", { class: "page-head" },
+      h("h1", {}, "Tableau de bord"),
+      h("a", { class: "chip", href: "#/buses" },
+        d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
+    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
+    ...d.groups.map(group),
+    h("section", { class: "card" },
+      h("h2", {}, "Alertes de seuil bas"),
+      d.low.length
+        ? h("ul", { class: "list" }, d.low.map((s) => h("li", {},
+          h("a", { class: "row", href: `#/bobine/${s.id}` },
+            swatch(s.color_hex, "", s.translucent),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, s.label),
+              h("span", { class: "row-sub" }, locationLabel(s.location))),
+            h("span", { class: "num strong low-text" }, grams(s.remaining_g))))))
+        : h("p", { class: "muted" }, "Aucune bobine sous le seuil.")),
+    h("div", { class: "grid-2" },
+      h("section", { class: "card" },
+        h("h2", {}, "Valeur du stock"),
+        h("p", { class: "big num" }, chf(d.stock_value_cents)),
+        h("dl", { class: "stats value-split" },
+          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
+          h("div", { class: "stat" }, h("dt", {}, "Entamées"),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents)))),
+        valueFold("Par marque", d.stock_value_by_brand),
+        valueFold("Par matière", d.stock_value_by_material)),
+      h("section", { class: "card" },
+        h("h2", {}, "Stock par matière"),
+        d.stock_by_material.length
+          ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
+          : h("p", { class: "muted" }, "Aucune bobine en stock."))),
+    ...(d.ordered.length ? [orderedCard(d.ordered)] : []));
+}

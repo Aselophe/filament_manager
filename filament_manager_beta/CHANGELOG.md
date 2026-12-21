@@ -1,0 +1,75 @@
+# Journal des modifications
+
+## 0.4.4-beta.1
+
+- Nouvel emplacement « Commandé » : une bobine ajoutée depuis une commande y va par défaut. Elle ne compte pas
+  dans le stock tant qu'elle n'est pas arrivée (valeur du stock, stock par matière, alertes de stock, cumul des
+  références).
+- Fiche commande : bouton « Commande reçue » pour ranger d'un coup toutes ses bobines commandées (Stock ou un
+  emplacement de stock) ; étiquette « Commandée ».
+- Accueil : encadré « En commande » par commande (fournisseur, date, nombre de bobines, prix) puis par référence
+  (marque, matière, couleur, nombre, prix).
+- Bobines : « Commandée » dans le menu État, « Commandé » dans le menu Lieu (hors de « Tout le stock »).
+
+## 0.4.3
+
+- Fiche commande : sous chaque bobine, une étiquette de couleur indique son état (Neuve, Entamée avec le
+  pourcentage restant, Terminée, Vendue, Donnée, Jetée) et son emplacement (AMS, Stock, Cave…) tant qu'elle est
+  chez soi ; résumé en haut (« 4 neuves · 2 entamées · 1 vendue »).
+
+## 0.4.2
+
+- Alertes de stock : une alerte de matière peut viser une couleur (facultatif), par exemple « PETG Noir
+  (toutes marques) » ; sans couleur, toute la matière comme avant.
+
+## 0.4.1
+
+- Correctif : le mot « null » ne s'affiche plus en haut du tableau de bord (aucune alerte de stock déclenchée)
+  ni sur la fiche d'une référence sans alerte.
+
+## 0.4.0
+
+- Paramètres › Mon installation : nombre d'AMS (4 places ou AMS HT à 1 place, jusqu'à 4 de chaque, ou aucun),
+  supports externes (0, 1 ou 2), nom de l'emplacement par défaut (« Stock »), et emplacements de stock libres
+  (bureau, cave…) sans limite de bobines. L'installation existante (2 AMS, 1 support externe) est reprise telle quelle.
+- Bobines : menus Marque, Matière, Couleur (qui s'adaptent entre eux), État (dont Vendue, Donnée, Jetée et les 3
+  ensemble) et Lieu (AMS entier, stock, emplacements) ; case « Tout déplier ». Une bobine sortie ou terminée affiche
+  « Vendue », « Donnée », « Jetée » ou « Terminée » au lieu de son emplacement.
+- Références : menus Marque, Matière, Couleur sous la recherche.
+- Commandes : classées par année, fournisseur et mois (ordre réglable dans Paramètres) ; commandes entièrement
+  consommées en gris, masquées ou normales (réglable) ; case « Tout déplier ».
+- Alertes de stock (« À racheter ») : par matière ou par référence, en grammes ou en bobines neuves ; réglées dans
+  Paramètres ou depuis la fiche d'une référence, affichées en tête du tableau de bord.
+- Accueil : valeur du stock neuves / entamées, détaillée par marque › matière › couleur et par matière › couleur ;
+  stock par matière cliquable, avec le nombre de bobines neuves et des pastilles de couleur cliquables.
+- Comptabilité : détail des sorties de stock replié, ouvert d'un clic.
+- Après une mise à jour, l'interface n'est plus bloquée sur « Chargement… » par d'anciens fichiers gardés en cache.
+- La base existante est mise à jour automatiquement au démarrage, sans perte de données.
+
+## 0.3.1
+
+- Liste des bobines : coût réel de chaque bobine (prix + part des frais de la commande), « sans prix » si aucun prix
+  n'est saisi ; sur la ligne de chaque référence, nombre de bobines affichées et total de leur coût réel.
+
+## 0.3.0
+
+- Comptabilité : chaque bobine est comptée à son propre prix (impressions, ventes, dons, pertes, valeur du stock).
+  Auparavant, le coût était pris sur la plus ancienne bobine de la même référence. Les chiffres passés sont recalculés.
+  Le paramètre « Regrouper par couleur pour le calcul des coûts » disparaît.
+- Nouvelle bobine : champ « Quantité » pour créer plusieurs bobines identiques en une fois, avec le prix par bobine
+  ou pour le lot (réparti à parts égales, centimes restants aux premières bobines).
+- « Support » devient « Conditionnement » : « Livrée avec sa bobine » ou « Recharge » ; affiché dans la liste des
+  bobines et dans l'export CSV.
+
+## 0.2.0
+
+- Références : case « Translucide » (pastille quadrillée, « translucide » ajouté au libellé).
+- Choix de la couleur par pastilles : couleurs déjà utilisées et palette de 15 couleurs.
+- Bouton « Dupliquer » sur la fiche d'une référence (reprend les réglages d'impression, pas les codes-barres).
+- Liste des bobines regroupée par marque, matière et couleur, avec le cumul de chaque référence.
+- Fiche référence : bloc « Cumul » (pleines, entamées, vides, vendues, données, jetées, poids restant).
+- La base existante est mise à jour automatiquement au démarrage, sans perte de données.
+
+## 0.1.0
+
+- Première version.
