@@ -1,6 +1,7 @@
 // Fiche bobine : restant, emplacement, actions rapides, sortie du stock, historique, photos, réglages, édition.
 // Aussi le formulaire de création (#/bobine/nouvelle?filament_id=…&order_id=…).
 import { api } from "../api.js";
+import { shrinkPhoto } from "../image-resize.js";
 import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
   settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
@@ -584,7 +585,7 @@ function photosCard({ spool: s, photos, reload }) {
       const file = fileIn.files[0];
       if (!file) return;
       attempt(async () => {
-        await api.upload(`api/spools/${s.id}/photos`, file);
+        await api.upload(`api/spools/${s.id}/photos`, await shrinkPhoto(file));
         toast("Photo ajoutée", "ok");
         await reload();
       });

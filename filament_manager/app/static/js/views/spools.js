@@ -128,10 +128,14 @@ export async function render(root, _params, query = {}) {
       : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
   }
 
+  // recherche : la liste est recalculée 250 ms après la dernière touche, pas à chaque lettre
+  let typing = null;
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      refresh();
+      clearTimeout(typing);
+      if (el.type === "search") typing = setTimeout(refresh, 250);
+      else refresh();
     });
     return el;
   };
