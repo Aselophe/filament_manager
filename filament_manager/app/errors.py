@@ -47,7 +47,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _handle_busy(_: Request, exc: sqlite3.OperationalError) -> JSONResponse:
         # « database is locked » : une autre action (restauration, sauvegarde) écrit en même temps
         if "locked" in str(exc) or "busy" in str(exc):
-            return JSONResponse({"detail": "Base de données occupée : réessayez dans un instant"}, status_code=409)
+            return JSONResponse({"detail": "Base de données occupée. Réessayez dans un instant"}, status_code=409)
         log.exception("Erreur SQLite")
         return JSONResponse({"detail": "Erreur de la base de données"}, status_code=500)
 
@@ -55,5 +55,5 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _handle_integrity(_: Request, exc: sqlite3.IntegrityError) -> JSONResponse:
         # deux actions simultanées (par ex. deux bobines sur la même place) : la seconde est refusée
         log.warning("Contrainte SQLite : %s", exc)
-        return JSONResponse({"detail": "Modification refusée (conflit avec une autre action) : réessayez dans un instant"},
+        return JSONResponse({"detail": "Modification refusée (conflit avec une autre action). Réessayez dans un instant"},
                             status_code=409)
