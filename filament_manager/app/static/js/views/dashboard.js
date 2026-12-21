@@ -23,22 +23,24 @@ function restockCard(restock) {
 
 const MAX_COLORS = 10;
 
-/** Une matière : lien vers ses bobines, nombre de neuves, pastilles des couleurs en stock, restant. */
+/** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */
 function materialRow(m) {
-  const shown = m.colors.slice(0, MAX_COLORS).map((c) => {
-    const dot = swatch(c.hex, "dot", c.translucent);
-    dot.title = c.translucent ? `${c.name} translucide` : c.name;
-    return dot;
+  const base = `#/bobines?material_id=${m.material_id}`;
+  const dots = m.colors.slice(0, MAX_COLORS).map((c) => {
+    const name = c.translucent ? `${c.name} translucide` : c.name;
+    return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
+      title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
   });
-  const more = m.colors.length > MAX_COLORS ? h("span", { class: "muted" }, ` +${m.colors.length - MAX_COLORS}`) : null;
-  return h("li", {}, h("a", { class: "row", href: `#/bobines?material_id=${m.material_id}` },
-    h("span", { class: "row-main" },
-      h("span", { class: "row-title" }, m.material),
-      h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
-        : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`),
-      h("span", { class: "color-dots", "aria-label": `Couleurs : ${m.colors.map((c) => c.name).join(", ")}` },
-        ...shown, more)),
-    h("span", { class: "num strong" }, kg(m.grams))));
+  const more = m.colors.length > MAX_COLORS
+    ? h("a", { class: "dot-more muted", href: base }, `+${m.colors.length - MAX_COLORS}`) : null;
+  return h("li", { class: "material-row" },
+    h("a", { class: "row", href: base },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, m.material),
+        h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
+          : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`)),
+      h("span", { class: "num strong" }, kg(m.grams))),
+    dots.length ? h("div", { class: "color-dots" }, ...dots, more) : null);
 }
 
 function slotCard(slot, nozzle) {
