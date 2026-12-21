@@ -752,7 +752,7 @@ try {
     await open("/compta");
     const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) });
     await card("Résumé").getByText("dépensés").first().waitFor();
-    await page.getByRole("button", { name: "Cette année" }).and(page.locator("[aria-pressed=true]")).waitFor();
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année", pressed: true }).waitFor();
     assert.equal(await page.getByText("Dépenses par mois").count(), 0); // ancien tableau retiré
     const months = card("Par mois");
     assert.equal(await months.locator(".period-row").count(), 12);
@@ -761,12 +761,25 @@ try {
     await filled.locator(".period-detail").getByText("Bobines").waitFor();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
     const rep = card("Répartition");
-    await rep.getByRole("tab", { name: "Matière" }).click();
-    await card("Répartition").getByRole("tab", { name: "Matière", selected: true }).waitFor();
+    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
+    const asked = [];
+    const onReq = (r) => { if (r.url().includes("/api/stats/")) asked.push(new URL(r.url()).pathname); };
+    page.on("request", onReq);
+    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
+    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    await card("Répartition").getByText("PLA").first().waitFor();
+    page.off("request", onReq);
+    assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });
     await card("Répartition").locator(".bar-name a").first().click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.locator("a.spool-row, .empty-list").first().waitFor();
+    assert.notEqual(await page.getByLabel("Matière", { exact: true }).inputValue(), "");
+    await page.locator("nav a[href='#/bobines']").first().click(); // menu Bobines : la sélection du lien s'efface
+    await page.waitForFunction(() => location.hash === "#/bobines");
+    await page.waitForFunction(() => document.querySelector("#" + [...document.querySelectorAll("label")]
+      .find((l) => l.textContent === "Matière")?.htmlFor)?.value === "");
+    assert.equal(await page.getByLabel("État", { exact: true }).inputValue(), "");
     await open("/compta");
     await page.getByRole("button", { name: "Tout" }).click();
     await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });

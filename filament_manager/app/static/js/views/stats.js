@@ -1,19 +1,30 @@
 // Comptabilité : un seul choix de période en haut, puis résumé (avec comparaison), dépenses et consommation par mois
 // (ou par année), prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
 // stock ; exports CSV de la période.
-import { barPct, pctChange, periodLabel, presetRange } from "../accounting.js";
+import { barPct, currentRange, pctChange, periodLabel, presetRange } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h } from "../ui.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
+const BY_WORDS = { brand: "par marque", material: "par matière", supplier: "par fournisseur" };
 const FEES = [["shipping_cents", "Port"], ["customs_cents", "Douane"], ["taxes_cents", "Taxes"], ["other_cents", "Autres"]];
 const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 const TOP_SHOWN = 5;
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand", topMore: false };
+let dateInputs = null; // champs Du / Au de la page affichée
+
+/** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
+function refreshRange() {
+  Object.assign(state, currentRange(state));
+  if (dateInputs) {
+    dateInputs.from.value = state.from;
+    dateInputs.to.value = state.to;
+  }
+}
 
 /** « AAAA-MM-JJ » + n jours (calcul en UTC, sans effet de fuseau). */
 function addDays(isoDate, n) {
@@ -41,6 +52,7 @@ function hbar(pct, kind = "spent") {
 function periodCard(onChange) {
   const from = h("input", { type: "date", value: state.from });
   const to = h("input", { type: "date", value: state.to });
+  dateInputs = { from, to };
   const buttons = PRESETS.map(([key, label]) => h("button", {
     type: "button", class: "btn small", "aria-pressed": String(state.preset === key),
     onclick: () => {
@@ -59,7 +71,7 @@ function periodCard(onChange) {
   from.addEventListener("change", typed);
   to.addEventListener("change", typed);
   return h("section", { class: "card period" },
-    h("div", { class: "actions wrap preset-row" }, buttons),
+    h("div", { class: "actions wrap preset-row", role: "group", "aria-label": "Période" }, buttons),
     h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
     h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite."));
 }
@@ -125,9 +137,10 @@ function periodsCard(d) {
 
 // ---------- Prix au kg et répartition ----------
 
-function byTabs(onBy) {
-  return h("div", { class: "tabs", role: "tablist" }, BREAKDOWNS.map(([key, label]) =>
-    h("button", { type: "button", class: "tab", role: "tab", "aria-selected": String(key === state.by),
+/** Choix unique pour « Prix moyen au kg » et « Répartition » (boutons à bascule). */
+function byChoice(onBy) {
+  return h("div", { class: "tabs", role: "group", "aria-label": "Regrouper par" }, BREAKDOWNS.map(([key, label]) =>
+    h("button", { type: "button", class: "tab", "aria-pressed": String(key === state.by),
       onclick: () => { if (key !== state.by) { state.by = key; onBy(); } } }, label)));
 }
 
@@ -144,7 +157,7 @@ function priceCard(rows, onBy) {
   const max = Math.max(0, ...bought.map((r) => r.price_per_kg_cents));
   return h("section", { class: "card" },
     h("h2", {}, "Prix moyen au kg"),
-    byTabs(onBy),
+    byChoice(onBy),
     bought.length
       ? h("ul", { class: "list bar-list" }, bought.map((r) => h("li", {},
         h("div", { class: "bar-row" },
@@ -157,12 +170,11 @@ function priceCard(rows, onBy) {
       + "Du moins cher au plus cher."));
 }
 
-function breakdownCard(rows, onBy) {
+function breakdownCard(rows) {
   const shown = rows.filter((r) => r.spent_cents || r.consumed_g).sort((a, b) => b.spent_cents - a.spent_cents);
   const max = Math.max(0, ...shown.map((r) => r.spent_cents));
   return h("section", { class: "card" },
-    h("h2", {}, "Répartition"),
-    byTabs(onBy),
+    h("h2", {}, `Répartition ${BY_WORDS[state.by]}`),
     shown.length
       ? h("ul", { class: "list bar-list" }, shown.map((r) => h("li", {},
         h("div", { class: "bar-row" },
@@ -176,7 +188,7 @@ function breakdownCard(rows, onBy) {
 
 // ---------- Plus consommées ----------
 
-function topCard(top, reload) {
+function topCard(top, redraw) {
   const ranking = (title, items, href) => {
     const list = state.topMore ? items : items.slice(0, TOP_SHOWN);
     return h("div", {},
@@ -194,7 +206,7 @@ function topCard(top, reload) {
       ranking("Bobines", top.spools.map((x) => ({ ...x, label: `${x.label} (n° ${x.spool_id})` })),
         (x) => `#/bobine/${x.spool_id}`)),
     more ? h("button", { type: "button", class: "btn small",
-      onclick: () => { state.topMore = !state.topMore; reload(); } }, state.topMore ? "Voir moins" : "Voir plus") : null);
+      onclick: () => { state.topMore = !state.topMore; redraw(); } }, state.topMore ? "Voir moins" : "Voir plus") : null);
 }
 
 // ---------- Sorties de stock ----------
@@ -252,8 +264,10 @@ function exportsCard() {
 export async function render(root) {
   const body = h("div", {});
   let token = 0;
+  let byToken = 0;
   async function load() {
     const t = ++token;
+    refreshRange();
     const q = periodQuery();
     let data;
     try {
@@ -270,15 +284,43 @@ export async function render(root) {
     }
     if (t !== token) return;
     const [summary, periods, breakdown, top, exits] = data;
+    let price = priceCard(breakdown, loadBreakdown);
+    let split = breakdownCard(breakdown);
+    let topEl = null;
+    const drawTop = () => {  // « Voir plus / moins » : sans rien recharger
+      const el = topCard(top, drawTop);
+      if (topEl) topEl.replaceWith(el);
+      topEl = el;
+    };
+    drawTop();
+    // autre regroupement : seule la répartition est redemandée
+    async function loadBreakdown() {
+      const bt = ++byToken;
+      let rows;
+      try {
+        rows = await api.get(`api/stats/breakdown?by=${state.by}&${periodQuery()}`);
+      } catch (e) {
+        if (bt === byToken && t === token) split.replaceWith(split = h("p", { class: "error-box" }, e.message));
+        return;
+      }
+      if (bt !== byToken || t !== token) return;
+      const p = priceCard(rows, loadBreakdown);
+      const b = breakdownCard(rows);
+      price.replaceWith(p);
+      split.replaceWith(b);
+      price = p;
+      split = b;
+    }
     body.replaceChildren(
       summaryCard(summary),
       periodsCard(periods),
-      priceCard(breakdown, load),
-      breakdownCard(breakdown, load),
-      topCard(top, load),
+      price,
+      split,
+      topEl,
       exitsCard(exits, summary),
       exportsCard());
   }
+  refreshRange();
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Comptabilité")),
     periodCard(load),

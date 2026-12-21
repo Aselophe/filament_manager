@@ -274,7 +274,7 @@ def _periods(conn, start: Optional[str], end: Optional[str]) -> dict:
     today = date.today().isoformat()
     first = (start or min(dates, default=today))[:7]
     last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
-    months = _month_keys(first, last) if first <= last else []
+    months = _month_keys(first, last) if first <= last and (dates or start or end) else []  # base vide : rien
     unit = "year" if len(months) > MAX_MONTHS else "month"
     key = (lambda d: d[:4]) if unit == "year" else (lambda d: d[:7])
     amount_cols = ("spools_cents",) + FEE_COLS

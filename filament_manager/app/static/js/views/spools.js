@@ -9,7 +9,9 @@ import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
-const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+const filters = { ...NO_FILTERS };
+let fromLink = false; // sélection posée par un lien (tableau de bord, comptabilité)
 
 /** Menu « État » : "" = commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
 const STATE_OPTIONS = [["", "Commandées, neuves et entamées"], ["@all", "Toutes"],
@@ -91,10 +93,15 @@ function placeBadge(s) {
 
 export async function render(root, _params, query = {}) {
   // liens du tableau de bord (#/bobines?material_id=…[&color=…]) et de la comptabilité (?brand_id=… ou
-  // ?material_id=…&status=@all) : cette sélection seule, autres choix effacés
+  // ?material_id=…&status=@all) : cette sélection seule, autres choix effacés ; elle s'efface en revenant
+  // ensuite sur #/bobines sans lien (menu Bobines)
   if (query.material_id || query.brand_id) {
-    Object.assign(filters, { q: "", location: "", brand_id: query.brand_id || "",
+    Object.assign(filters, NO_FILTERS, { brand_id: query.brand_id || "",
       material_id: query.material_id || "", color: query.color || "", status: query.status || "" });
+    fromLink = true;
+  } else if (fromLink) {
+    Object.assign(filters, NO_FILTERS);
+    fromLink = false;
   }
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);

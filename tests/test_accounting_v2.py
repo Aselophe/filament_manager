@@ -117,3 +117,8 @@ def test_price_per_kg_ignores_unpriced_spools(client):
     _spool(client, f, "2026-03-01", None)
     rows = {r["key"]: r for r in client.get("/api/stats/breakdown?by=material&start=2026-01-01").json()}
     assert (rows["PLA"]["spool_count"], rows["PLA"]["bought_g"], rows["PLA"]["price_per_kg_cents"]) == (1, 1000, 2000)
+
+
+def test_periods_empty_database_all(client):
+    d = client.get("/api/stats/periods").json()  # « Tout » sans aucune donnée
+    assert d["rows"] == [] and d["totals"]["total_cents"] == 0

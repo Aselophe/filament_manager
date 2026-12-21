@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barPct, pctChange, periodLabel, presetRange } from "../../filament_manager/app/static/js/accounting.js";
+import { barPct, currentRange, pctChange, periodLabel, presetRange } from "../../filament_manager/app/static/js/accounting.js";
 
 test("pctChange : évolution arrondie, signe, rien si la période d'avant est à zéro", () => {
   assert.equal(pctChange(112, 100), "+12 %");
@@ -29,4 +29,14 @@ test("presetRange : ce mois, cette année, année dernière, tout", () => {
   assert.deepEqual(presetRange("lastyear", today), { from: "2025-01-01", to: "2025-12-31" });
   assert.deepEqual(presetRange("all", today), { from: "", to: "" });
   assert.deepEqual(presetRange("month", new Date(2026, 1, 10)), { from: "2026-02-01", to: "2026-02-28" });
+});
+
+test("currentRange : les choix prédéfinis suivent la date du jour, la période libre reste", () => {
+  const ny = new Date(2027, 0, 1);
+  assert.deepEqual(currentRange({ preset: "year", from: "2026-01-01", to: "2026-12-31" }, ny),
+    { from: "2027-01-01", to: "2027-12-31" });
+  assert.deepEqual(currentRange({ preset: "month", from: "2026-12-01", to: "2026-12-31" }, ny),
+    { from: "2027-01-01", to: "2027-01-31" });
+  assert.deepEqual(currentRange({ preset: "custom", from: "2026-03-01", to: "" }, ny),
+    { from: "2026-03-01", to: "" });
 });
