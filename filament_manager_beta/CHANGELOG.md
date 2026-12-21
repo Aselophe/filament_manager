@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## 0.4.4-beta.8
+
+- Comptabilité repensée : un seul choix de période en haut (Ce mois, Cette année, Année dernière, Tout,
+  ou Du… Au…) pour toute la page.
+- Résumé : dépensé, kg utilisés et leur coût, comparaison avec la période précédente, ventes, dons,
+  pertes, valeur du stock aujourd'hui et montant en commande.
+- Par mois (par année au-delà de 24 mois) : barres du dépensé et des kg utilisés ; touchez un mois pour
+  le détail bobines, port, douane, taxes, autres.
+- Prix moyen au kg par marque, matière ou fournisseur (les bobines sans prix ne le faussent pas).
+- Répartition : touchez une marque ou une matière pour voir ses bobines. Les plus consommées : 5, puis
+  « Voir plus ».
+- Nouveaux exports CSV : commandes, sorties de la période, dépenses de la période.
+- Les étiquettes indiquent la date : « Terminée le 12.12.2026 », « Vendue le 03.11.2026 ».
+
 ## 0.4.4-beta.7
 
 - Double confirmation : toute suppression (bobine, référence, commande, photo, relevé, alerte, buse, emplacement,

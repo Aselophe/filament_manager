@@ -8,8 +8,9 @@ appartient à la période selon la partie date de son instant (`ledger.in_period
 """
 import csv
 import io
+import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from typing import Optional
 
@@ -39,6 +40,9 @@ BREAKDOWN_KEYS = {
     "material": lambda r: r["material"],
     "supplier": lambda r: r["supplier"] or NO_SUPPLIER,
 }
+# identifiant de la marque / matière / du fournisseur d'une ligne (lien vers ses bobines) ; None sans fournisseur
+BREAKDOWN_IDS = {"brand": "brand_id", "material": "material_id", "supplier": "supplier_id"}
+MAX_MONTHS = 24  # au-delà, « Par mois » regroupe par année
 
 
 # ---------- Aides ----------
@@ -248,6 +252,61 @@ def spending(conn: DB, year: Optional[int] = YearQuery):
     return _spending(conn, year or date.today().year)
 
 
+# ---------- Par mois (ou par année) sur une période ----------
+
+def _month_keys(first: str, last: str) -> list[str]:
+    """Mois « AAAA-MM » de `first` à `last` compris."""
+    y, m = int(first[:4]), int(first[5:7])
+    out = []
+    while f"{y:04d}-{m:02d}" <= last:
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def _periods(conn, start: Optional[str], end: Optional[str]) -> dict:
+    """Dépenses (prix des bobines au mois d'achat, frais au mois de commande) et grammes consommés, par mois
+    de la période ; par année au-delà de MAX_MONTHS mois. Sans début : depuis la première donnée ; sans fin :
+    jusqu'au mois en cours (ou la dernière donnée)."""
+    dates = [r[0] for r in conn.execute(
+        "SELECT purchase_date FROM spools UNION ALL SELECT order_date FROM orders"
+        " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events") if r[0]]
+    today = date.today().isoformat()
+    first = (start or min(dates, default=today))[:7]
+    last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
+    months = _month_keys(first, last) if first <= last else []
+    unit = "year" if len(months) > MAX_MONTHS else "month"
+    key = (lambda d: d[:4]) if unit == "year" else (lambda d: d[:7])
+    amount_cols = ("spools_cents",) + FEE_COLS
+    rows: dict[str, dict] = {}
+    for m in months:
+        rows.setdefault(key(m), {"key": key(m), **{c: 0 for c in amount_cols}, "consumed_g": 0})
+    for r in conn.execute("SELECT purchase_date, price_cents FROM spools"):
+        if in_period(r["purchase_date"], start, end) and key(r["purchase_date"]) in rows:
+            rows[key(r["purchase_date"])]["spools_cents"] += r["price_cents"] or 0
+    for r in conn.execute("SELECT * FROM orders"):
+        if in_period(r["order_date"], start, end) and key(r["order_date"]) in rows:
+            for c in FEE_COLS:
+                rows[key(r["order_date"])][c] += r[c]
+    _, moves = _ledger(conn)
+    for ms in moves.values():
+        for o, _c in ms:
+            if o.kind == "conso" and in_period(o.at, start, end) and key(o.at) in rows:
+                rows[key(o.at)]["consumed_g"] += o.grams
+    out = list(rows.values())
+    for row in out:
+        row["fees_cents"] = sum(row[c] for c in FEE_COLS)
+        row["total_cents"] = row["spools_cents"] + row["fees_cents"]
+    cols = amount_cols + ("fees_cents", "total_cents", "consumed_g")
+    return {"unit": unit, "rows": out, "totals": {c: sum(r[c] for r in out) for c in cols}}
+
+
+@router.get("/stats/periods")
+def periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    start, end = _period(start, end)
+    return _periods(conn, start, end)
+
+
 # ---------- Répartition par marque, matière, fournisseur ----------
 
 @router.get("/stats/breakdown")
@@ -261,10 +320,17 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
     spent: dict[str, int] = {}
     grams: dict[str, int] = {}
     cost: dict[str, Fraction] = {}
+    bought: dict[str, list[int]] = {}  # [nombre de bobines, poids initial] achetés dans la période
+    ids: dict[str, Optional[int]] = {}
     for sid, r in rows.items():
+        ids.setdefault(key_of(r), r[BREAKDOWN_IDS[by]])
         if in_period(r["purchase_date"], start, end):
             k = key_of(r)
             spent[k] = spent.get(k, 0) + costs[sid]["real_cost_cents"]
+            if r["price_cents"] is not None:  # sans prix : ne fausse pas le prix au kg
+                b = bought.setdefault(k, [0, 0])
+                b[0] += 1
+                b[1] += r["initial_net_g"]
     groups, moves = _ledger(conn)
     for gkey, group in groups.items():
         # grammes physiques de la période, par clé
@@ -289,8 +355,12 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
             cost[k] = cost.get(k, Fraction(0)) + group_cost * share
     out = []
     for k in sorted(set(spent) | set(grams) | set(cost), key=str.casefold):
-        row = {"key": k, "spent_cents": spent.get(k, 0), "consumed_g": grams.get(k, 0),
-               "consumed_cost_cents": round_cents(cost.get(k, Fraction(0)))}
+        count, bought_g = bought.get(k, (0, 0))
+        row = {"key": k, "id": ids.get(k), "spent_cents": spent.get(k, 0), "consumed_g": grams.get(k, 0),
+               "consumed_cost_cents": round_cents(cost.get(k, Fraction(0))),
+               "spool_count": count, "bought_g": bought_g,
+               # prix moyen au kg des bobines achetées dans la période (coût réel / poids initial)
+               "price_per_kg_cents": round_cents(Fraction(spent.get(k, 0) * 1000, bought_g)) if bought_g else None}
         if row["spent_cents"] or row["consumed_g"] or cost.get(k, 0):
             out.append(row)
     return out
@@ -298,9 +368,47 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
 
 # ---------- Synthèse et sorties ----------
 
+def _previous(start: Optional[str], end: Optional[str]) -> Optional[tuple[str, str]]:
+    """Période précédente de même durée, juste avant [start, end) ; None sans début ou sans fin.
+    Bornes au 1er du mois (mois, trimestre, année) : même nombre de mois du calendrier ; sinon en jours."""
+    if not start or not end:
+        return None
+    a, b = date.fromisoformat(start), date.fromisoformat(end)
+    if a.day == 1 and b.day == 1 and b > a:
+        n = (b.year - a.year) * 12 + b.month - a.month
+        y, m = divmod(a.year * 12 + a.month - 1 - n, 12)
+        return date(y, m + 1, 1).isoformat(), start
+    return (a - (b - a)).isoformat(), start
+
+
 @router.get("/stats/summary")
 def summary(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
     start, end = _period(start, end)
+    out = _summary(conn, start, end)
+    prev = _previous(start, end)
+    if prev is None:
+        out["previous"] = None
+    else:
+        p = _summary(conn, *prev)
+        out["previous"] = {"start": prev[0], "end": prev[1], "spent_cents": p["spent_cents"],
+                           "consumed_g": p["consumed_g"], "consumed_cost_cents": p["consumed_cost_cents"]}
+    costs = spool_costs(conn)
+    out["ordered_cents"] = sum(costs[r[0]]["real_cost_cents"] for r in conn.execute(
+        "SELECT id FROM spools WHERE location = ?", (ORDERED,)))
+    return out
+
+
+def _spent_cents(conn, start: Optional[str], end: Optional[str]) -> int:
+    """Dépensé : prix des bobines à leur date d'achat, frais des commandes à la date de commande
+    (même règle que « Par mois »)."""
+    prices = sum(r["price_cents"] or 0 for r in conn.execute("SELECT purchase_date, price_cents FROM spools")
+                 if in_period(r["purchase_date"], start, end))
+    fees = sum(sum(r[c] for c in FEE_COLS) for r in conn.execute("SELECT * FROM orders")
+               if in_period(r["order_date"], start, end))
+    return prices + fees
+
+
+def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
     rows = _spool_rows(conn)
     costs = spool_costs(conn)
     groups, moves = _ledger(conn)
@@ -321,8 +429,7 @@ def summary(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
         "consumed_g": consumed_g,
         "consumed_cost_cents": round_cents(by_kind["conso"]),
         "stock_value_cents": _total_stock_value(conn, groups, moves),
-        "spent_cents": sum(costs[sid]["real_cost_cents"] for sid, r in rows.items()
-                           if in_period(r["purchase_date"], start, end)),
+        "spent_cents": _spent_cents(conn, start, end),
         "sales_cents": sales,
         "sold_cost_cents": sold_cost,
         "sales_result_cents": sales - sold_cost,
@@ -390,9 +497,20 @@ def _chf(cents: Optional[int]) -> str:
     return f"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}"
 
 
+NUMBER = re.compile(r"-?\d+(\.\d+)?")
+
+
+def _cell(v):
+    """Texte qui commencerait par = + - @ (formule dans un tableur) : préfixé d'une apostrophe.
+    Les nombres, négatifs compris, restent tels quels."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") and not NUMBER.fullmatch(v):
+        return "'" + v
+    return v
+
+
 def _csv_response(rows: list[list], filename: str) -> Response:
     buf = io.StringIO()
-    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows(rows)
+    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows([[_cell(v) for v in row] for row in rows])
     return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
@@ -434,3 +552,48 @@ def export_spending(conn: DB, year: Optional[int] = YearQuery):
     out += [[m["month"]] + [_chf(m[c]) for c in SPENDING_AMOUNTS] for m in d["months"]]
     out.append(["Total"] + [_chf(d["totals"][c]) for c in SPENDING_AMOUNTS])
     return _csv_response(out, f"depenses-{d['year']}.csv")
+
+
+PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
+                      "Total (CHF)", "Consommé (g)"]
+
+
+@router.get("/export/periods.csv")
+def export_periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    start, end = _period(start, end)
+    d = _periods(conn, start, end)
+    amounts = ("spools_cents",) + FEE_COLS + ("total_cents",)
+    out = [PERIODS_CSV_HEADER]
+    out += [[r["key"]] + [_chf(r[c]) for c in amounts] + [r["consumed_g"]] for r in d["rows"]]
+    out.append(["Total"] + [_chf(d["totals"][c]) for c in amounts] + [d["totals"]["consumed_g"]])
+    return _csv_response(out, "depenses.csv")
+
+
+ORDERS_CSV_HEADER = ["Date", "N° de commande", "Fournisseur", "Bobines", "Prix des bobines (CHF)", "Port (CHF)",
+                     "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)", "Total (CHF)", "Note"]
+
+
+@router.get("/export/orders.csv")
+def export_orders(conn: DB):
+    out = [ORDERS_CSV_HEADER]
+    for o in conn.execute(
+            "SELECT o.*, su.name AS supplier, COUNT(s.id) AS n, COALESCE(SUM(s.price_cents), 0) AS spools_cents"
+            " FROM orders o LEFT JOIN suppliers su ON su.id = o.supplier_id LEFT JOIN spools s ON s.order_id = o.id"
+            " GROUP BY o.id ORDER BY o.order_date, o.id"):
+        fees = [o[c] for c in FEE_COLS]
+        out.append([o["order_date"], o["order_number"] or "", o["supplier"] or "", o["n"], _chf(o["spools_cents"]),
+                    *[_chf(c) for c in fees], _chf(o["spools_cents"] + sum(fees)), o["note"] or ""])
+    return _csv_response(out, "commandes.csv")
+
+
+EXITS_CSV_HEADER = ["Date", "N° bobine", "Référence", "Sortie", "Poids (g)", "Coût de sortie (CHF)",
+                    "Prix de vente (CHF)", "Résultat (CHF)"]
+
+
+@router.get("/export/exits.csv")
+def export_exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    out = [EXITS_CSV_HEADER]
+    for x in exits(conn, start, end):
+        out.append([x["at"], x["spool_id"], x["label"], EXIT_FR.get(x["type"], x["type"]), x["grams"],
+                    _chf(x["exit_cost_cents"]), _chf(x["sale_price_cents"]), _chf(x["result_cents"])])
+    return _csv_response(out, "sorties.csv")

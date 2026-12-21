@@ -63,6 +63,14 @@ export const STATUS_LABELS = { commandee: "Commandée", neuve: "Neuve", entamee:
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };
 
+/** Bobine terminée ou sortie : « Terminée le 12.12.2026 », « Vendue le 03.11.2026 » (sans date si inconnue). */
+export function outText(s) {
+  const exited = s.status === "sortie";
+  const label = exited ? EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie : STATUS_LABELS.terminee;
+  const at = exited ? s.exit_at : s.finished_at;
+  return at ? `${label} le ${dateFr(at)}` : label;
+}
+
 /** Réglages d'impression → « Buse 215 °C · Plateau 60 °C · 250 mm/s · K 0.025 ». */
 export function settingsText(s) {
   if (!s) return "";
@@ -79,7 +87,6 @@ export function settingsText(s) {
  *  pour une bobine qui n'est plus utilisable, sinon le nom de l'emplacement (label(code)).
  *  out = true : bobine hors service (étiquette grise). */
 export function spoolPlace(s, label) {
-  if (s.status === "sortie") return { text: EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie, out: true };
-  if (s.status === "terminee") return { text: STATUS_LABELS.terminee, out: true };
+  if (s.status === "sortie" || s.status === "terminee") return { text: outText(s), out: true };
   return { text: label(s.location), out: false };
 }

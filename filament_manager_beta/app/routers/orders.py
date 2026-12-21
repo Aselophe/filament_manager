@@ -62,7 +62,8 @@ def _get_order(conn, order_id: int) -> dict:
             "id": r["id"], "price_cents": r["price_cents"], **costs[r["id"]],
             "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"]),
             "status": st.status, "exit_type": r["exit_type"], "location": r["location"],
-            "percent": st.percent, "remaining_g": st.remaining_g})
+            "percent": st.percent, "remaining_g": st.remaining_g,
+            "finished_at": st.finished_at, "exit_at": r["exit_at"]})
     return d
 
 
