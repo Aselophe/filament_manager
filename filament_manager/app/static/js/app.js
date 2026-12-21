@@ -3,8 +3,9 @@ import { loadLocations } from "./locations.js";
 import { h, toast } from "./ui.js";
 import { icon, logo } from "./icons.js";
 import { applyTheme } from "./theme.js";
-
-applyTheme();
+import { setCurrency } from "./format.js";
+import { api } from "./api.js";
+import { startTranslation } from "./i18n.js";
 import * as dashboard from "./views/dashboard.js";
 import * as spools from "./views/spools.js";
 import * as spool from "./views/spool.js";
@@ -43,9 +44,13 @@ const NAV = [
   ["parametres", "Paramètres", "#/parametres", false],
 ];
 
+applyTheme();
+startTranslation(); // anglais : traduit l'affichage au fil des pages (rien à faire en français)
+
 const nav = document.getElementById("nav");
 const main = document.getElementById("main");
 let renderToken = 0;
+let currencyLoaded = false; // devise (Paramètres) lue au premier affichage
 
 function buildNav() {
   const more = h("div", { class: "nav-more", hidden: true },
@@ -109,6 +114,10 @@ async function route() {
   const root = h("div", { class: "view" });
   try {
     await loadLocations();
+    if (!currencyLoaded) {
+      setCurrency((await api.get("api/settings")).currency);
+      currencyLoaded = true;
+    }
     await view.render(root, m.slice(1), query);
   } catch (e) {
     if (token !== renderToken) return;

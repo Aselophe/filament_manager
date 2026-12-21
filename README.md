@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.1-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -83,7 +83,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 ### 🎨 Interface
 - Pensée **téléphone d'abord**, confortable sur PC (barre latérale).
 - Mode **clair, sombre ou automatique**, **5 couleurs d'accent** au choix.
-- **Français et anglais**, devise au choix (CHF, EUR, USD…) — d'abord dans la bêta.
+- **Français et anglais**, devise au choix (CHF, EUR, USD…).
 - Peut s'ajouter à l'écran d'accueil du téléphone, avec son icône.
 
 ### 💾 Données et sauvegardes

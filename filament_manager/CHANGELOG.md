@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.5.1
+
+- **Français et anglais** : automatiquement selon la langue du téléphone ou du navigateur, ou au choix dans
+  Paramètres > Apparence (Automatique, Français, English). Interface, messages, exports CSV et palette ; vos
+  données restent comme vous les avez écrites.
+- **Devise au choix** (Paramètres > Devise et heure) : CHF, euro, dollar américain, livre sterling, dollar
+  canadien ou australien, sans conversion des montants ; le fuseau horaire (celui de Home Assistant) y est
+  affiché.
+- **Fournisseurs** : site internet, téléphone et e-mail, en liens à toucher.
+- **Commandes** : lien de la commande chez le fournisseur et suivi d'un ou plusieurs colis (transporteur,
+  numéro et lien de suivi) ; carte « Livraison et contact » avec un bouton « Suivre » par colis.
+- Base de données version 10, mise à jour automatique au premier démarrage, sans rien modifier.
+
 ## 0.5.0
 
 Nouveau look « Filothèque »

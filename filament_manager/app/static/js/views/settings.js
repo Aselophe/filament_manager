@@ -11,6 +11,8 @@ import { parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, toast,
 } from "../ui.js";
+import { CURRENCIES, setCurrency } from "../format.js";
+import { contactLinks } from "../contact.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
 let lastSafetyCopy = null;
@@ -19,7 +21,7 @@ let lastSafetyCopy = null;
 const LISTS = [
   { path: "api/materials", title: "Matières", what: "la matière", addLabel: "Nouvelle matière" },
   { path: "api/brands", title: "Marques", what: "la marque", addLabel: "Nouvelle marque", tare: true },
-  { path: "api/suppliers", title: "Fournisseurs", what: "le fournisseur", addLabel: "Nouveau fournisseur" },
+  { path: "api/suppliers", title: "Fournisseurs", what: "le fournisseur", addLabel: "Nouveau fournisseur", contact: true },
   { path: "api/nozzle-types", title: "Types de buse", what: "le type de buse", addLabel: "Nouveau type de buse" },
   { path: "api/warnings", title: "Avertissements", what: "l'avertissement", addLabel: "Nouvel avertissement" },
 ];
@@ -35,6 +37,7 @@ export async function render(root) {
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     appearanceCard(),
     homeCard(app),
+    currencyCard(app),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
@@ -133,6 +136,25 @@ const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › 
 const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
 
 /** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
+/** Devise des montants : enregistrée dans le module (la même sur tous les appareils), sans conversion. */
+function currencyCard(app) {
+  const sel = select(CURRENCIES.map(([code, name, sym]) => [code, `${name} (${sym})`]), app.currency || "CHF");
+  sel.addEventListener("change", () => attempt(async () => {
+    await api.put("api/settings", { currency: sel.value });
+    setCurrency(sel.value);
+    toast("Devise enregistrée", "ok");
+  }));
+  return h("section", { class: "card" },
+    h("h2", {}, "Devise et heure"),
+    field("Devise des montants", sel,
+      "Les montants déjà saisis ne sont pas convertis : seul le symbole affiché change (écrans et exports CSV)."),
+    h("div", { class: "field" },
+      h("span", { class: "field-label" }, "Fuseau horaire"),
+      h("p", { class: "strong", style: "margin: 0" }, app.timezone || "—"),
+      h("span", { class: "hint" }, "Celui de Home Assistant, repris au démarrage du module. Pour le changer : Home Assistant, ",
+        "Paramètres > Système > Général, puis redémarrer le module.")));
+}
+
 const PRINT_INFO = [["tout", "Tout"], ["temperatures", "Températures"], ["rien", "Rien"]];
 
 /** Accueil : ce que chaque place d'AMS affiche des réglages d'impression ; enregistré dès le choix. */
@@ -321,7 +343,8 @@ async function listCard(def) {
     return h("li", { class: "row item-row" },
       h("span", { class: "row-main" },
         h("span", { class: "row-title" }, item.name),
-        sub ? h("span", { class: "row-sub" }, sub) : null),
+        sub ? h("span", { class: "row-sub" }, sub) : null,
+        def.contact ? contactLinks(item) : null),
       h("span", { class: "row-actions" },
         h("button", { type: "button", class: "btn small", onclick: () => edit(item) }, "Modifier"),
         h("button", { type: "button", class: "btn small danger", onclick: () => remove(item) }, "Supprimer")));
@@ -330,10 +353,12 @@ async function listCard(def) {
   async function edit(item) {
     const nameIn = h("input", { type: "text", value: item.name, required: true });
     const tareIn = def.tare ? numberInput(item.default_tare_g ?? "", "") : null;
+    const contact = def.contact ? contactInputs(item) : null;
     const saved = await formModal(`Modifier ${def.what}`, [
       field("Nom", nameIn),
       tareIn ? field(TARE_LABEL, tareIn, "Vide = non renseigné") : null,
-    ], () => api.put(`${def.path}/${item.id}`, body(nameIn, tareIn)));
+      contact ? contact.fields : null,
+    ], () => api.put(`${def.path}/${item.id}`, { ...body(nameIn, tareIn), ...(contact ? contact.read() : {}) }));
     if (saved) {
       toast("Modification enregistrée", "ok");
       await attempt(refresh);
@@ -351,14 +376,16 @@ async function listCard(def) {
 
   const nameIn = h("input", { type: "text", autocomplete: "off" });
   const tareIn = def.tare ? numberInput("", "") : null;
+  const contact = def.contact ? contactInputs(null) : null;
   const addForm = h("form", {
     class: "add-form",
     onsubmit: (e) => {
       e.preventDefault();
       attempt(async () => {
-        await api.post(def.path, body(nameIn, tareIn));
+        await api.post(def.path, { ...body(nameIn, tareIn), ...(contact ? contact.read() : {}) });
         nameIn.value = "";
         if (tareIn) tareIn.value = "";
+        if (contact) contact.clear();
         toast("Élément ajouté", "ok");
         await refresh();
       });
@@ -366,11 +393,24 @@ async function listCard(def) {
   },
   h("div", { class: "add-fields" },
     field(def.addLabel, nameIn),
-    tareIn ? field(TARE_LABEL, tareIn) : null),
+    tareIn ? field(TARE_LABEL, tareIn) : null,
+    contact ? contact.fields : null),
   h("button", { type: "submit", class: "btn" }, "Ajouter"));
 
   await refresh();
   return h("section", { class: "card" }, h("h2", {}, def.title), list, addForm);
+}
+
+/** Fournisseur : site internet, téléphone, e-mail (facultatifs). */
+function contactInputs(item) {
+  const site = h("input", { type: "text", inputmode: "url", spellcheck: false, value: item?.website ?? "", placeholder: "www.boutique.ch", autocomplete: "off" });
+  const phone = h("input", { type: "tel", value: item?.phone ?? "", placeholder: "+41 21 000 00 00", autocomplete: "off" });
+  const email = h("input", { type: "email", value: item?.email ?? "", placeholder: "info@boutique.ch", autocomplete: "off" });
+  return {
+    fields: [field("Site internet", site), field("Téléphone", phone), field("E-mail", email)],
+    read: () => ({ website: site.value.trim() || null, phone: phone.value.trim() || null, email: email.value.trim() || null }),
+    clear: () => { site.value = ""; phone.value = ""; email.value = ""; },
+  };
 }
 
 /** Corps complet attendu par POST/PUT (les PUT remplacent tout). */

@@ -546,7 +546,7 @@ EXIT_FR = {"vendue": "vendue", "donnee": "donnée", "jetee": "jetée"}
 
 
 def _chf(cents: Optional[int]) -> str:
-    """Montant en CHF, point décimal, 2 décimales (1234.50) ; vide si inconnu."""
+    """Montant (devise des Paramètres), point décimal, 2 décimales (1234.50) ; vide si inconnu."""
     if cents is None:
         return ""
     sign = "-" if cents < 0 else ""
@@ -564,7 +564,41 @@ def _cell(v):
     return v
 
 
-def _csv_response(rows: list[list], filename: str) -> Response:
+def _currency(conn) -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key = 'currency'").fetchone()
+    return row[0] if row else "CHF"
+
+
+# Exports en anglais (interface en anglais) : en-têtes et valeurs fixes (statut, sortie, conditionnement).
+CSV_EN = {
+    "Référence": "Product", "N° bobine": "Spool no.", "Marque": "Brand", "Matière": "Material", "Couleur": "Colour",
+    "Fournisseur": "Supplier", "Date d'achat": "Purchase date", "Prix (CHF)": "Price (CHF)",
+    "Quote-part des frais (CHF)": "Share of fees (CHF)", "Coût réel (CHF)": "Real cost (CHF)",
+    "Coût au kg (CHF)": "Cost per kg (CHF)", "Poids initial (g)": "Initial weight (g)", "Conditionnement": "Packaging",
+    "Restant (g)": "Remaining (g)", "Statut": "Status", "Emplacement": "Location", "Sortie": "Removal",
+    "Date de sortie": "Removal date", "Prix de vente (CHF)": "Sale price (CHF)", "Note": "Note", "Mois": "Month",
+    "Bobines (CHF)": "Spools (CHF)", "Port (CHF)": "Shipping (CHF)", "Douane (CHF)": "Customs (CHF)",
+    "Taxes (CHF)": "Taxes (CHF)", "Autres (CHF)": "Other (CHF)", "Total (CHF)": "Total (CHF)", "Période": "Period",
+    "Consommé (g)": "Used (g)", "Coût utilisé (CHF)": "Cost used (CHF)", "Date": "Date",
+    "N° de commande": "Order number", "Bobines": "Spools", "Prix des bobines (CHF)": "Spool prices (CHF)",
+    "Poids (g)": "Weight (g)", "Coût de sortie (CHF)": "Exit cost (CHF)", "Résultat (CHF)": "Result (CHF)",
+    "Total": "Total", "Commandée": "Ordered", "Neuve": "New", "Entamée": "Started", "Terminée": "Finished",
+    "Sortie du stock": "Out of stock", "Vendue": "Sold", "Donnée": "Given away", "Jetée": "Thrown away",
+    "vendue": "sold", "donnée": "given away", "jetée": "thrown away", "commandée": "ordered", "neuve": "new",
+    "entamée": "started", "terminée": "finished", "sortie": "removed",
+    "Livrée avec sa bobine": "Comes with its spool", "Recharge": "Refill", "Externe": "External", "Commandé": "Ordered",
+}
+CSV_NAMES_EN = {"bobines.csv": "spools.csv", "commandes.csv": "orders.csv", "sorties.csv": "removals.csv",
+                "depenses.csv": "spending.csv"}
+
+
+def _csv_response(rows: list[list], filename: str, currency: str = "CHF", lang: str = "fr") -> Response:
+    """CSV « ; » ; les en-têtes « (CHF) » prennent la devise choisie dans Paramètres ; lang="en" : en anglais."""
+    if lang == "en":
+        rows = [[CSV_EN.get(c, c) if isinstance(c, str) else c for c in row] for row in rows]
+        filename = CSV_NAMES_EN.get(filename, filename.replace("depenses-", "spending-"))
+    if rows and currency != "CHF":
+        rows = [[c.replace("(CHF)", f"({currency})") if isinstance(c, str) else c for c in rows[0]], *rows[1:]]
     buf = io.StringIO()
     csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows([[_cell(v) for v in row] for row in rows])
     return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
@@ -581,7 +615,7 @@ SPOOLS_CSV_HEADER = [
 
 
 @router.get("/export/spools.csv")
-def export_spools(conn: DB):
+def export_spools(conn: DB, lang: str = "fr"):
     costs = spool_costs(conn)
     out = [SPOOLS_CSV_HEADER]
     labels = {l["code"]: l["label"] for l in all_locations(conn)}
@@ -593,7 +627,7 @@ def export_spools(conn: DB):
             _chf(s["cost_per_kg_cents"]), s["initial_net_g"], SUPPORT_FR.get(s["support"], ""), s["remaining_g"], STATUS_FR[s["status"]],
             labels.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
-    return _csv_response(out, "bobines.csv")
+    return _csv_response(out, "bobines.csv", _currency(conn), lang)
 
 
 SPENDING_CSV_HEADER = ["Mois", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
@@ -602,12 +636,12 @@ SPENDING_AMOUNTS = ("spools_cents",) + FEE_COLS + ("total_cents",)
 
 
 @router.get("/export/spending.csv")
-def export_spending(conn: DB, year: Optional[int] = YearQuery):
+def export_spending(conn: DB, year: Optional[int] = YearQuery, lang: str = "fr"):
     d = _spending(conn, year or date.today().year)
     out = [SPENDING_CSV_HEADER]
     out += [[m["month"]] + [_chf(m[c]) for c in SPENDING_AMOUNTS] for m in d["months"]]
     out.append(["Total"] + [_chf(d["totals"][c]) for c in SPENDING_AMOUNTS])
-    return _csv_response(out, f"depenses-{d['year']}.csv")
+    return _csv_response(out, f"depenses-{d['year']}.csv", _currency(conn), lang)
 
 
 PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
@@ -615,7 +649,7 @@ PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)",
 
 
 @router.get("/export/periods.csv")
-def export_periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+def export_periods(conn: DB, start: Optional[str] = None, end: Optional[str] = None, lang: str = "fr"):
     start, end = _period(start, end)
     d = _periods(conn, start, end)
     amounts = ("spools_cents",) + FEE_COLS + ("total_cents",)
@@ -624,7 +658,7 @@ def export_periods(conn: DB, start: Optional[str] = None, end: Optional[str] = N
             for r in d["rows"]]
     t = d["totals"]
     out.append(["Total"] + [_chf(t[c]) for c in amounts] + [t["consumed_g"], _chf(t["consumed_cost_cents"])])
-    return _csv_response(out, "depenses.csv")
+    return _csv_response(out, "depenses.csv", _currency(conn), lang)
 
 
 ORDERS_CSV_HEADER = ["Date", "N° de commande", "Fournisseur", "Bobines", "Prix des bobines (CHF)", "Port (CHF)",
@@ -632,7 +666,7 @@ ORDERS_CSV_HEADER = ["Date", "N° de commande", "Fournisseur", "Bobines", "Prix 
 
 
 @router.get("/export/orders.csv")
-def export_orders(conn: DB):
+def export_orders(conn: DB, lang: str = "fr"):
     out = [ORDERS_CSV_HEADER]
     for o in conn.execute(
             "SELECT o.*, su.name AS supplier, COUNT(s.id) AS n, COALESCE(SUM(s.price_cents), 0) AS spools_cents"
@@ -641,7 +675,7 @@ def export_orders(conn: DB):
         fees = [o[c] for c in FEE_COLS]
         out.append([o["order_date"], o["order_number"] or "", o["supplier"] or "", o["n"], _chf(o["spools_cents"]),
                     *[_chf(c) for c in fees], _chf(o["spools_cents"] + sum(fees)), o["note"] or ""])
-    return _csv_response(out, "commandes.csv")
+    return _csv_response(out, "commandes.csv", _currency(conn), lang)
 
 
 EXITS_CSV_HEADER = ["Date", "N° bobine", "Référence", "Sortie", "Poids (g)", "Coût de sortie (CHF)",
@@ -649,9 +683,9 @@ EXITS_CSV_HEADER = ["Date", "N° bobine", "Référence", "Sortie", "Poids (g)", 
 
 
 @router.get("/export/exits.csv")
-def export_exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+def export_exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None, lang: str = "fr"):
     out = [EXITS_CSV_HEADER]
     for x in exits(conn, start, end):
         out.append([x["at"], x["spool_id"], x["label"], EXIT_FR.get(x["type"], x["type"]), x["grams"],
                     _chf(x["exit_cost_cents"]), _chf(x["sale_price_cents"]), _chf(x["result_cents"])])
-    return _csv_response(out, "sorties.csv")
+    return _csv_response(out, "sorties.csv", _currency(conn), lang)

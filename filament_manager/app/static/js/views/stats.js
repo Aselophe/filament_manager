@@ -6,6 +6,8 @@ import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h, select, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
+import { currencySymbol } from "../format.js";
+import { currentLang } from "../i18n.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -176,7 +178,7 @@ function drawChart(box, d, onPick) {
   });
   parts.push(svg("line", { class: "axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
   box.replaceChildren(svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`,
-    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : "CHF"})` }, parts));
+    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
 }
 
 function chartDetail(d) {
@@ -250,7 +252,7 @@ function fillChart(card, d, lists, reload, redraw) {
     SERIES.map((x, i) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
       onclick: () => toggle(x.key) }, h("span", { class: `key s${i + 1}`, "aria-hidden": "true" }), x.label)));
   const unitButtons = h("div", { class: "tabs unit-tabs", role: "group", "aria-label": "Unité" },
-    [["chf", "CHF"], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
+    [["chf", currencySymbol()], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
       "aria-pressed": String(c.unit === u), onclick: () => { if (c.unit !== u) { c.unit = u; redraw(); } } }, label)));
   const filter = (name, list, prop) => {
     const sel = select([["", "Toutes"], ...list.map((x) => [x.id, x.name])], c[prop]);
@@ -421,7 +423,9 @@ function exitsCard(exits, s) {
 
 function exportsCard() {
   const q = periodQuery().toString();
-  const link = (href, label) => h("a", { class: "btn", href, download: "" }, label);
+  // interface en anglais : exports en anglais aussi
+  const withLang = (href) => (currentLang() === "en" ? `${href}${href.includes("?") ? "&" : "?"}lang=en` : href);
+  const link = (href, label) => h("a", { class: "btn", href: withLang(href), download: "" }, label);
   return h("section", { class: "card" },
     h("h2", {}, "Exports"),
     h("div", { class: "actions wrap" },

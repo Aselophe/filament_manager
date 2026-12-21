@@ -9,6 +9,8 @@ import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 import { emptyState } from "../icons.js";
+import { currencySymbol } from "../format.js";
+import { contactLinks } from "../contact.js";
 
 export async function render(root, [id]) {
   if (id === undefined) await renderList(root);
@@ -130,6 +132,68 @@ async function renderList(root) {
 
 // ---------- Formulaire (création et édition) ----------
 
+const CARRIERS = ["La Poste", "DHL", "DPD", "UPS", "FedEx", "GLS", "Planzer", "Colissimo", "Chronopost", "Hermes"];
+
+/** Colis de la commande : une ligne par colis (transporteur, numéro de suivi, lien de suivi), à ajouter ou retirer. */
+function parcelsEditor(initial) {
+  const list = h("div", { class: "parcels" });
+  const listId = `transporteurs-${Math.random().toString(36).slice(2, 8)}`;
+  const carriers = h("datalist", { id: listId }, CARRIERS.map((c) => h("option", { value: c })));
+  const rows = [];
+  function addRow(p = {}) {
+    const carrier = h("input", { type: "text", value: p.carrier ?? "", list: listId, autocomplete: "off",
+      placeholder: "La Poste, DHL…", "aria-label": "Transporteur" });
+    const number = h("input", { type: "text", value: p.tracking_number ?? "", autocomplete: "off",
+      placeholder: "Numéro de suivi", "aria-label": "Numéro de suivi" });
+    const url = h("input", { type: "text", inputmode: "url", spellcheck: false, value: p.tracking_url ?? "", autocomplete: "off",
+      placeholder: "Lien de suivi (https://…)", "aria-label": "Lien de suivi" });
+    const row = { carrier, number, url };
+    const box = h("div", { class: "parcel-row" },
+      h("div", { class: "parcel-head" }, h("span", { class: "field-label" }, "Colis"),
+        h("button", { type: "button", class: "btn small ghost danger", onclick: () => {
+          rows.splice(rows.indexOf(row), 1);
+          box.remove();
+          renumber();
+        } }, "Retirer le colis")),
+      h("div", { class: "parcel-fields" }, carrier, number), url);
+    row.box = box;
+    rows.push(row);
+    list.append(box);
+    renumber();
+  }
+  function renumber() {
+    rows.forEach((r, i) => { r.box.querySelector(".field-label").textContent = rows.length > 1 ? `Colis ${i + 1}` : "Colis"; });
+  }
+  initial.forEach(addRow);
+  const el = h("div", { class: "field" },
+    h("span", { class: "field-label" }, "Suivi des colis"),
+    h("span", { class: "hint" }, "Un ou plusieurs colis, chacun avec son transporteur, son numéro et son lien de suivi."),
+    carriers, list,
+    h("div", {}, h("button", { type: "button", class: "btn small", onclick: () => addRow() }, "Ajouter un colis")));
+  return {
+    el,
+    read: () => rows.map((r) => ({ carrier: r.carrier.value.trim() || null, tracking_number: r.number.value.trim() || null,
+      tracking_url: r.url.value.trim() || null })).filter((p) => p.carrier || p.tracking_number || p.tracking_url),
+  };
+}
+
+/** Lien de la commande, contact du fournisseur et colis ; null s'il n'y a rien de tout cela. */
+function deliveryCard(o) {
+  const contact = contactLinks(o, "supplier_");
+  if (!o.order_url && !contact && !o.parcels?.length) return null;
+  return h("section", { class: "card delivery" },
+    h("h2", {}, "Livraison et contact"),
+    o.order_url ? h("p", {}, h("a", { class: "btn", href: o.order_url, target: "_blank", rel: "noopener" }, "Ouvrir la commande chez le fournisseur")) : null,
+    contact ? h("div", { class: "field" }, h("span", { class: "field-label" }, o.supplier || "Fournisseur"), contact) : null,
+    o.parcels?.length ? h("ul", { class: "list parcels-list" }, o.parcels.map((p, i) => h("li", { class: "row parcel-line" },
+      h("span", { class: "parcel-icon", "aria-hidden": "true" }, "📦"),
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, o.parcels.length > 1 ? `Colis ${i + 1}` : "Colis",
+          p.carrier ? h("span", { class: "muted", translate: "no" }, ` · ${p.carrier}`) : null),
+        p.tracking_number ? h("span", { class: "row-sub num", translate: "no" }, p.tracking_number) : null),
+      p.tracking_url ? h("a", { class: "btn small primary", href: p.tracking_url, target: "_blank", rel: "noopener" }, "Suivre") : null))) : null);
+}
+
 /** Champs de la commande ; read() renvoie le corps complet attendu par POST/PUT api/orders. */
 function orderForm(o, suppliers) {
   const supplierSel = select([["", "Sans fournisseur"], ...suppliers.map((s) => [s.id, s.name])], o?.supplier_id);
@@ -137,13 +201,18 @@ function orderForm(o, suppliers) {
   const numberIn = h("input", { type: "text", value: o?.order_number ?? "", autocomplete: "off" });
   const feeIns = FEES.map(([key, label]) => [key, label, numberInput(o ? amountInput(o[key]) : "", "0.00")]);
   const noteIn = h("textarea", { rows: 2 }, o?.note ?? "");
+  const urlIn = h("input", { type: "text", inputmode: "url", spellcheck: false, value: o?.order_url ?? "", autocomplete: "off",
+    placeholder: "https://boutique.ch/mon-compte/commandes/…" });
+  const parcels = parcelsEditor(o?.parcels ?? []);
 
   const el = h("div", { class: "form-grid" },
     field("Fournisseur", supplierSel, suppliers.length ? null
       : h("span", { class: "hint" }, "Aucun fournisseur : ", h("a", { href: "#/parametres" }, "ajoutez-en dans les Paramètres"), ".")),
     field("Date de commande", dateIn),
     field("Numéro de commande", numberIn),
-    feeIns.map(([, label, input]) => field(`${label} (CHF)`, input)),
+    h("div", { class: "span-2" }, field("Lien de la commande", urlIn, "Page de la commande chez le fournisseur (facultatif).")),
+    h("div", { class: "span-2" }, parcels.el),
+    feeIns.map(([, label, input]) => field(`${label} (${currencySymbol()})`, input)),
     h("p", { class: "hint span-2" },
       "Frais filament uniquement. Les taxes sont celles ajoutées à l'importation (TVA d'importation…). "
       + "Le total des frais est réparti sur les bobines au prorata de leur prix d'achat."),
@@ -156,6 +225,8 @@ function orderForm(o, suppliers) {
       order_date: dateIn.value,
       order_number: numberIn.value.trim() || null,
       note: noteIn.value.trim() || null,
+      order_url: urlIn.value.trim() || null,
+      parcels: parcels.read(),
     };
     for (const [key, label, input] of feeIns) {
       const cents = readNumber(input, parseAmountToCents, label);
@@ -203,9 +274,10 @@ async function renderOrder(root, id) {
         h("div", {}, h("h1", {}, orderTitle(o)),
           h("p", { class: "muted" }, [o.supplier || "Sans fournisseur", o.order_number ? `n° ${o.order_number}` : null]
             .filter(Boolean).join(" · ")))),
-      summaryCard(o),
-      spoolsCard(o, reload),
-      editCard(o, suppliers, reload));
+      ...[deliveryCard(o), // null sans lien, contact ni colis (replaceChildren écrirait « null »)
+        summaryCard(o),
+        spoolsCard(o, reload),
+        editCard(o, suppliers, reload)].filter(Boolean));
   }
   async function reload() {
     const y = window.scrollY;

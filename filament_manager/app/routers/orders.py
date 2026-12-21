@@ -9,13 +9,38 @@ from ..db import DB
 from ..errors import Invalid, NotFound
 from ..locations import ORDERED, location_kind
 from ..services.ledger import spool_costs
-from .catalog import filament_label
+from .catalog import _url, filament_label
 from ._common import normalize_date, require_row, spool_state
 
 router = APIRouter()
 
 FEE_COLS = ("shipping_cents", "customs_cents", "taxes_cents", "other_cents")
-ORDER_COLS = ("supplier_id", "order_date", "order_number") + FEE_COLS + ("note",)
+ORDER_COLS = ("supplier_id", "order_date", "order_number") + FEE_COLS + ("note", "order_url")
+
+
+class ParcelBody(BaseModel):
+    carrier: Optional[str] = Field(default=None, max_length=100)
+    tracking_number: Optional[str] = Field(default=None, max_length=200)
+    tracking_url: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("carrier", "tracking_number")
+    @classmethod
+    def _blank(cls, v):
+        return v.strip() or None if isinstance(v, str) else v
+
+    @field_validator("tracking_url")
+    @classmethod
+    def _tracking_url(cls, v):
+        return _url(v)
+
+
+def _save_parcels(conn, order_id: int, parcels: Optional[list[ParcelBody]]) -> None:
+    if parcels is None:
+        return
+    conn.execute("DELETE FROM order_parcels WHERE order_id = ?", (order_id,))
+    conn.executemany("INSERT INTO order_parcels(order_id, carrier, tracking_number, tracking_url) VALUES (?, ?, ?, ?)",
+                     [(order_id, p.carrier, p.tracking_number, p.tracking_url) for p in parcels
+                      if p.carrier or p.tracking_number or p.tracking_url])
 
 
 class OrderBody(BaseModel):
@@ -27,6 +52,14 @@ class OrderBody(BaseModel):
     taxes_cents: int = Field(default=0, ge=0)
     other_cents: int = Field(default=0, ge=0)
     note: Optional[str] = None
+    order_url: Optional[str] = Field(default=None, max_length=1000)
+    # colis : la liste complète remplace l'ancienne ; absente (None) = colis inchangés
+    parcels: Optional[list[ParcelBody]] = None
+
+    @field_validator("order_url")
+    @classmethod
+    def _order_url(cls, v):
+        return _url(v)
 
     @field_validator("order_date")
     @classmethod
@@ -34,7 +67,8 @@ class OrderBody(BaseModel):
         return normalize_date(v)
 
 
-ORDER_SELECT = ("SELECT o.*, su.name AS supplier,"
+ORDER_SELECT = ("SELECT o.*, su.name AS supplier, su.website AS supplier_website, su.phone AS supplier_phone,"
+                " su.email AS supplier_email,"
                 " (SELECT COUNT(*) FROM spools s WHERE s.order_id = o.id) AS spool_count"
                 " FROM orders o LEFT JOIN suppliers su ON su.id = o.supplier_id")
 
@@ -50,6 +84,8 @@ def _get_order(conn, order_id: int) -> dict:
     if row is None:
         raise NotFound("Commande introuvable")
     d = _order_out(row)
+    d["parcels"] = [dict(p) for p in conn.execute(
+        "SELECT id, carrier, tracking_number, tracking_url FROM order_parcels WHERE order_id = ? ORDER BY id", (order_id,))]
     costs = spool_costs(conn)
     rows = conn.execute(
         "SELECT s.*, b.name AS brand, f.model, m.name AS material, f.color_name, f.translucent"
@@ -83,6 +119,7 @@ def create_order(body: OrderBody, conn: DB):
     _check_supplier(conn, body.supplier_id)
     cur = conn.execute(f"INSERT INTO orders({', '.join(ORDER_COLS)}) VALUES ({', '.join('?' * len(ORDER_COLS))})",
                        [getattr(body, c) for c in ORDER_COLS])
+    _save_parcels(conn, cur.lastrowid, body.parcels)
     return _get_order(conn, cur.lastrowid)
 
 
@@ -97,6 +134,7 @@ def update_order(order_id: int, body: OrderBody, conn: DB):
     _check_supplier(conn, body.supplier_id)
     conn.execute(f"UPDATE orders SET {', '.join(c + ' = ?' for c in ORDER_COLS)} WHERE id = ?",
                  [getattr(body, c) for c in ORDER_COLS] + [order_id])
+    _save_parcels(conn, order_id, body.parcels)
     if body.order_date != old["order_date"]:
         # correction après coup : seules les bobines encore à l'ancienne date suivent ; une date saisie à la main est conservée
         conn.execute("UPDATE spools SET purchase_date = ? WHERE order_id = ? AND purchase_date = ?",

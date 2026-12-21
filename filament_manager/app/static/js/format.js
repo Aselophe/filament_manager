@@ -3,18 +3,34 @@ import { settingsParts } from "./specs.js";
 
 const DASH = "—";
 
-/** Centimes → « 1234.50 CHF ». */
+// Devise choisie dans Paramètres : [code, nom, symbole affiché après le montant]. Les montants ne sont pas
+// convertis, seul le symbole change.
+export const CURRENCIES = [
+  ["CHF", "Franc suisse", "CHF"], ["EUR", "Euro", "€"], ["USD", "Dollar américain", "$"],
+  ["GBP", "Livre sterling", "£"], ["CAD", "Dollar canadien", "$ CA"], ["AUD", "Dollar australien", "$ AU"],
+];
+let symbol = "CHF";
+
+/** Devise à afficher (code ISO, « CHF » si inconnu). */
+export function setCurrency(code) {
+  symbol = (CURRENCIES.find((c) => c[0] === code) || CURRENCIES[0])[2];
+}
+
+/** Symbole de la devise : « CHF », « € »… (libellés de champs, axes). */
+export const currencySymbol = () => symbol;
+
+/** Centimes → « 1234.50 CHF » (ou « 1234.50 € »… selon la devise). */
 export function chf(cents) {
   if (cents === null || cents === undefined) return DASH;
   const a = Math.abs(cents);
-  const s = `${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")} CHF`;
+  const s = `${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")} ${symbol}`;
   return cents < 0 ? `-${s}` : s;
 }
 
 /** Centimes → « 1234.50 » (pour pré-remplir un champ de saisie). */
 export function amountInput(cents) {
   if (cents === null || cents === undefined) return "";
-  return chf(cents).replace(" CHF", "");
+  return chf(cents).replace(` ${symbol}`, "");
 }
 
 function groupThousands(n) {

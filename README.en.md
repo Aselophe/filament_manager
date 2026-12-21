@@ -47,8 +47,6 @@ Everything stays at home: no external resources, no account, no data sent anywhe
   (CHF, EUR, USD, GBP, CAD, AUD), **French and English**.
 - **Data**: downloadable backup and restore, daily automatic backup, included in Home Assistant backups.
 
-The English interface and the currency choice are in the beta add-on first, then in the regular add-on.
-
 ## Installation
 
 Filothèque is a **Home Assistant add-on**: you need Home Assistant OS or Supervised. Architectures: `amd64` and

@@ -1,5 +1,7 @@
+import { currentLang } from "./i18n.js";
+
 // Palette fixe proposée dans le formulaire de référence (ordre d'affichage).
-export const PALETTE = [
+const PALETTE_FR = [
   { name: "Blanc", hex: "#FFFFFF" },
   { name: "Noir", hex: "#000000" },
   { name: "Gris", hex: "#8A8D91" },
@@ -16,3 +18,9 @@ export const PALETTE = [
   { name: "Beige", hex: "#D7C4A3" },
   { name: "Naturel", hex: "#EDE6D6" },
 ];
+
+const EN_NAMES = { Blanc: "White", Noir: "Black", Gris: "Grey", Argent: "Silver", Rouge: "Red", Orange: "Orange",
+  Jaune: "Yellow", Or: "Gold", Vert: "Green", Bleu: "Blue", Violet: "Purple", Rose: "Pink", Marron: "Brown",
+  Beige: "Beige", Naturel: "Natural" };
+/** Palette dans la langue de l'interface (le nom choisi est enregistré tel quel). */
+export const PALETTE = currentLang() === "en" ? PALETTE_FR.map((c) => ({ ...c, name: EN_NAMES[c.name] || c.name })) : PALETTE_FR;

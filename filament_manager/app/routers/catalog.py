@@ -28,6 +28,44 @@ class NameBody(BaseModel):
         return v
 
 
+def _url(v):
+    """Lien web facultatif : vide → None ; « www.x.ch » → « https://www.x.ch » ; sinon http(s):// attendu."""
+    if v is None or not str(v).strip():
+        return None
+    v = str(v).strip()
+    if not re.match(r"^https?://", v, re.IGNORECASE):
+        if re.match(r"^[\w-]+(\.[\w-]+)+(/|$)", v):
+            return "https://" + v
+        raise ValueError("adresse http:// ou https:// attendue")
+    return v
+
+
+class SupplierBody(NameBody):
+    website: Optional[str] = Field(default=None, max_length=500)
+    phone: Optional[str] = Field(default=None, max_length=50)
+    email: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("website")
+    @classmethod
+    def _website(cls, v):
+        return _url(v)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v):
+        return v.strip() or None if isinstance(v, str) else v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        if v is None or not v.strip():
+            return None
+        v = v.strip()
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", v):
+            raise ValueError("adresse e-mail attendue (nom@exemple.ch)")
+        return v
+
+
 class BrandBody(NameBody):
     default_tare_g: Optional[int] = Field(default=None, ge=0)
 
@@ -76,7 +114,8 @@ def _simple_crud(path: str, table: str, what: str, body_model, extra_cols: tuple
 _simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", "material_id", "référence(s)")])
 _simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse(s)")])
 _simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence(s)")])
-_simple_crud("suppliers", "suppliers", "Fournisseur", NameBody, (), [("orders", "supplier_id", "commande(s)")])
+_simple_crud("suppliers", "suppliers", "Fournisseur", SupplierBody, ("website", "phone", "email"),
+             [("orders", "supplier_id", "commande(s)")])
 _simple_crud("warnings", "warnings", "Avertissement", NameBody, (), [])
 
 
