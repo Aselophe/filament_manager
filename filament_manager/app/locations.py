@@ -82,6 +82,8 @@ def refuse_if_occupied(conn: sqlite3.Connection, codes: list[str], name: str) ->
 def check_storage_name(conn, name: str, own_id: int | None = None) -> None:
     """Nom unique sans casse parmi les emplacements de stock et « Stock » (own_id = 0 : c'est « Stock »)."""
     stock_name = installation_settings(conn)["stock_name"]
+    if ORDERED_LABEL.casefold() == name.casefold():
+        raise Conflict(f"L'emplacement « {ORDERED_LABEL} » existe déjà")
     if own_id != 0 and stock_name.casefold() == name.casefold():
         raise Conflict(f"L'emplacement « {stock_name} » existe déjà")
     for r in conn.execute("SELECT id, name FROM storage_locations"):

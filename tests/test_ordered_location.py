@@ -156,3 +156,8 @@ def test_backup_roundtrip_with_ordered(client):
     r = client.post("/api/backup", files={"file": ("b.zip", archive.content, "application/zip")})
     assert r.status_code == 200, r.text
     assert client.get("/api/spools?location=COMMANDE").json()[0]["status"] == "commandee"
+
+
+def test_storage_name_cannot_be_ordered_label(client):
+    r = client.post("/api/storage-locations", json={"name": "commandé"})
+    assert r.status_code == 409 and "Commandé" in r.json()["detail"]
