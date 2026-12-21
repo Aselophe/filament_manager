@@ -123,3 +123,9 @@ CREATE UNIQUE INDEX stock_alerts_one_per_material_color
 DROP INDEX spools_one_per_location;
 CREATE UNIQUE INDEX spools_one_per_location ON spools(location)
   WHERE location <> 'STOCK' AND location NOT LIKE 'STO-%' AND location <> 'COMMANDE';
+
+-- Index (version 7)
+-- Rapidité avec beaucoup de bobines : relevés d'une bobine (dans l'ordre), photos d'une bobine, bobines d'une commande.
+CREATE INDEX remaining_events_by_spool ON remaining_events(spool_id, at, id);
+CREATE INDEX photos_by_spool ON photos(spool_id);
+CREATE INDEX spools_by_order ON spools(order_id);

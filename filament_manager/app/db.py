@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -21,8 +21,11 @@ MIGRATION_V4 = _SCHEMA_TEXT.split(V4_MARKER, 1)[1].split(V5_MARKER, 1)[0]
 V6_MARKER = "-- Emplacement Commandé (version 6)"
 # Section « version 5 » : couleur facultative des alertes de matière, appliquée aussi par la migration 4 -> 5.
 MIGRATION_V5 = _SCHEMA_TEXT.split(V5_MARKER, 1)[1].split(V6_MARKER, 1)[0]
-# Dernière section : « Commandé » illimité, appliquée aussi par la migration 5 -> 6.
-MIGRATION_V6 = _SCHEMA_TEXT.split(V6_MARKER, 1)[1]
+V7_MARKER = "-- Index (version 7)"
+# Section « version 6 » : « Commandé » illimité, appliquée aussi par la migration 5 -> 6.
+MIGRATION_V6 = _SCHEMA_TEXT.split(V6_MARKER, 1)[1].split(V7_MARKER, 1)[0]
+# Dernière section : index de rapidité, appliquée aussi par la migration 6 -> 7.
+MIGRATION_V7 = _SCHEMA_TEXT.split(V7_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -73,6 +76,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 5:
         # 5 -> 6 : emplacement « Commandé » sans limite de bobines ; aucune ligne modifiée.
         conn.executescript("BEGIN;\n" + MIGRATION_V6 + "PRAGMA user_version = 6;\nCOMMIT;")
+        version = 6
+    if version == 6:
+        # 6 -> 7 : index (relevés, photos et bobines d'une commande) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V7 + "PRAGMA user_version = 7;\nCOMMIT;")
     return conn
 
 
