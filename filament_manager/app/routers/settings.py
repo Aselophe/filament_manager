@@ -13,7 +13,8 @@ router = APIRouter(prefix="/settings", tags=["paramètres"])
 
 
 class AppSettings(BaseModel):
-    low_threshold_g: int | None = Field(default=None, ge=0)  # absent : inchangé ; group_by_color ignoré
+    # seuil bas : retiré (0.4.4) ; encore accepté et enregistré pour les anciens clients, sans effet
+    low_threshold_g: int | None = Field(default=None, ge=0)
     external_slots: int | None = Field(default=None, ge=0, le=2)  # absent : inchangé (anciens clients)
     stock_name: str | None = None
     # liste des commandes : ordre des regroupements, commandes dont toutes les bobines sont consommées

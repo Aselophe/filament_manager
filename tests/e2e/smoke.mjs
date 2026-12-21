@@ -674,6 +674,16 @@ try {
     if (SHOTS) await card.screenshot({ path: join(SHOTS, "sauvegarde-auto-390.png") });
   });
 
+  step("(aj) seuil bas retiré : ni encadré sur l'accueil, ni carte « Règles » dans Paramètres", async () => {
+    await open("/");
+    await page.getByRole("heading", { name: "Tableau de bord" }).waitFor();
+    assert.equal(await page.getByText("Alertes de seuil bas").count(), 0);
+    await open("/parametres");
+    await page.getByRole("heading", { name: "Alertes de stock" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Règles" }).count(), 0);
+    assert.equal(await page.getByText("Seuil bas").count(), 0);
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

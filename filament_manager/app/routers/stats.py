@@ -24,7 +24,6 @@ from ..services.ledger import (Group, group_movements, group_stock_value, in_per
 from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
-from .settings import read_settings
 from .catalog import filament_label
 from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
@@ -118,8 +117,8 @@ def _value_rows(tree: dict) -> list[dict]:
 
 @router.get("/dashboard")
 def dashboard(conn: DB):
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
-    spools = [_spool_out(conn, r, costs, threshold) for r in _spool_rows(conn).values()]
+    costs = spool_costs(conn)
+    spools = [_spool_out(conn, r, costs) for r in _spool_rows(conn).values()]
     active = [s for s in spools if s["status"] not in INACTIVE]
     mounted_row = conn.execute(NOZZLE_SELECT + " WHERE n.mounted = 1 ORDER BY n.id").fetchone()
     mounted = _nozzle_out(mounted_row) if mounted_row else None
@@ -172,7 +171,6 @@ def dashboard(conn: DB):
 
     return {
         "groups": sections,
-        "low": [s for s in active if s["low"]],
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
         "stock_value_cents": _total_stock_value(conn, groups, moves),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
@@ -398,11 +396,11 @@ SPOOLS_CSV_HEADER = [
 
 @router.get("/export/spools.csv")
 def export_spools(conn: DB):
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    costs = spool_costs(conn)
     out = [SPOOLS_CSV_HEADER]
     labels = {l["code"]: l["label"] for l in all_locations(conn)}
     for r in _spool_rows(conn).values():
-        s = _spool_out(conn, r, costs, threshold)
+        s = _spool_out(conn, r, costs)
         out.append([
             s["label"], s["id"], s["brand"], s["material"], r["color_name"], s["supplier"] or "",
             s["purchase_date"], _chf(s["price_cents"]), _chf(s["fee_share_cents"]), _chf(s["real_cost_cents"]),

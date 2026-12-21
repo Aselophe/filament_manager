@@ -173,7 +173,7 @@ def test_csv_export_with_ordered_spool(client):
 def test_ordered_small_spool_not_low(client):
     f = make_filament(client, nominal_net_g=100)  # sous le seuil bas par défaut
     s = _spool(client, f)
-    assert s["low"] is False
+    assert "low" not in s
 
 
 def test_duplicate_of_ordered_stays_ordered(client):
