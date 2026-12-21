@@ -1109,6 +1109,8 @@ try {
     await dlg.getByText("Léa Rossi").waitFor();
     await dlg.getByRole("button", { name: "Sortir du stock" }).click();
     await page.locator(".exit-card").getByRole("link", { name: "Léa Rossi" }).waitFor();
+    await page.locator(".spool-head .sold-to").getByRole("link", { name: "Léa Rossi" }).waitFor();
+    assert.equal((await api("GET", `api/spools?status=vendue`)).find((x) => x.id === sp.id).sale_customer_name, "Léa Rossi");
     // vente sans client : « inconnu »
     const sp2 = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000 });
     await api("POST", `api/spools/${sp2.id}/exit`, { type: "vendue", sale_price_cents: 1000 });

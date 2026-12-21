@@ -335,7 +335,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--primary); color: var(--primary-text);
 }
 .loc-badge.stock { background: var(--bar-bg); color: var(--text); }
-.loc-badge.out { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.loc-badge.out { flex: 0 1 auto; max-width: 40%; background: transparent; color: var(--muted); border: 1px solid var(--border); }
 
 /* Liste regroupée : marque > matière > couleur > référence */
 .spool-groups { display: flex; flex-direction: column; gap: 8px; }
@@ -1196,3 +1196,7 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .customer-result.add { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
 .customer-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px;
   border-radius: 12px; background: var(--primary-soft); font-weight: 700; }
+.loc-badge .buyer { display: block; font-weight: 600; }
+.loc-badge .buyer span { font-weight: 800; }
+.spool-head .sold-to { margin: 2px 0 0; font-weight: 600; }
+.spool-head .sold-to a { font-weight: 800; }

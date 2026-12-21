@@ -103,7 +103,9 @@ function spoolRow(s) {
 function placeBadge(s) {
   const place = spoolPlace(s, locationLabel);
   const cls = place.out ? " out" : isPrinterLocation(s.location) ? "" : " stock";
-  return h("span", { class: `loc-badge${cls}` }, place.text);
+  const buyer = s.status === "sortie" && s.exit_type === "vendue" && s.sale_customer_name;
+  return h("span", { class: `loc-badge${cls}` }, place.text,
+    buyer ? h("span", { class: "buyer" }, "Client : ", h("span", { translate: "no" }, buyer)) : null);
 }
 
 export async function render(root, _params, query = {}) {
