@@ -23,21 +23,21 @@ def test_migrates_v1_to_v2(tmp_path):
     raw.close()
 
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     row = conn.execute("SELECT * FROM filaments").fetchone()
     assert row["color_name"] == "Rouge" and row["model"] == "PLA Basic"
     assert row["translucent"] == 0
     conn.close()
     # deuxième ouverture : rien à refaire
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert conn.execute("SELECT COUNT(*) FROM filaments").fetchone()[0] == 1
     conn.close()
 
 
-def test_new_database_is_v3(tmp_path):
+def test_new_database_is_v4(tmp_path):
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     cols = [r[1] for r in conn.execute("PRAGMA table_info(filaments)")]
     assert "translucent" in cols
     conn.close()
@@ -54,11 +54,28 @@ def test_migrates_v2_to_v3(tmp_path):
     raw.close()
 
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert [tuple(r) for r in conn.execute("SELECT number, name, slots FROM ams_units ORDER BY number")] == [
         (1, "AMS 1", 4), (2, "AMS 2", 4)]
     assert conn.execute("SELECT COUNT(*) FROM storage_locations").fetchone()[0] == 0
     kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
     assert kv["external_slots"] == "1" and kv["stock_name"] == "Stock"
     assert [r[0] for r in conn.execute("SELECT location FROM spools ORDER BY id")] == ["AMS2-3", "EXT", "STOCK", "STOCK"]
+    conn.close()
+
+
+def test_migrates_v3_to_v4(tmp_path):
+    raw = _old_db(tmp_path, 3)
+    raw.execute("INSERT INTO brands(name) VALUES ('Bambu Lab')")
+    raw.execute("INSERT INTO filaments(brand_id, model, material_id, color_name) VALUES (1, 'PLA', 1, 'Noir')")
+    raw.execute("INSERT INTO spools(filament_id, purchase_date, initial_net_g, location, created_at)"
+                " VALUES (1, '2026-01-01', 1000, 'AMS1-1', '2026-01-01T12:00:00')")
+    raw.commit()
+    raw.close()
+
+    conn = connect(tmp_path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("SELECT COUNT(*) FROM stock_alerts").fetchone()[0] == 0
+    assert [r[0] for r in conn.execute("SELECT location FROM spools")] == ["AMS1-1"]
+    assert conn.execute("SELECT COUNT(*) FROM ams_units").fetchone()[0] == 2
     conn.close()
