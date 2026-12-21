@@ -1,4 +1,4 @@
-> **Version d'essai (0.4.4-beta.5).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.4.4-beta.6).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
@@ -45,7 +45,8 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 
 Le module fait seul une sauvegarde par jour (même archive que « Télécharger une sauvegarde »), au démarrage puis
 dans l'heure qui suit le changement de jour. Toutes celles du dernier mois sont gardées ; au-delà, une par mois
-(la dernière du mois), toutes ou les 12 dernières selon le réglage.
+(la dernière du mois) : les 12 dernières (par défaut) ou toutes, selon le réglage. La place totale utilisée est
+affichée avec la liste.
 
 Dans **Paramètres > Sauvegarde automatique**, choisissez où les ranger :
 

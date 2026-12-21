@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.4.4-beta.6
+
+- Bobine terminée : elle n'est plus rangée nulle part (plus de « Stock » ni d'étagère affichés à côté de
+  « Terminée ») ; son étagère ou sa place se libère. Le filtre Lieu ne montre que les bobines présentes.
+- Plus rapide avec beaucoup de bobines (accueil environ 3 fois plus rapide).
+- Retour à la liste des bobines à l'endroit où on l'avait quittée ; recherche plus fluide.
+- Photo réduite sur le téléphone avant l'envoi.
+- Sauvegarde automatique : 12 sauvegardes mensuelles par défaut ; place totale affichée.
+- Mots « neuves / terminées » partout (plus « pleines / vides »).
+- Supprimer une commande : la confirmation indique les frais retirés du coût des bobines.
+- Message clair si deux actions se croisent (« Réessayez dans un instant »).
+- Module : versions des bibliothèques figées, journal allégé, redémarrage automatique s'il ne répond plus.
+
 ## 0.4.4-beta.5
 
 - Accueil, Valeur du stock : en petit sous chaque prix, le nombre de bobines et le poids restant (« 10 bobines ·

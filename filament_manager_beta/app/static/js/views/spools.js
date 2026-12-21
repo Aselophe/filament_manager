@@ -125,13 +125,21 @@ export async function render(root, _params, query = {}) {
     const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
-      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
+      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond."),
+        // un lieu ne contient que des bobines présentes : terminées et sorties n'y sont plus
+        filters.location && filters.status && !["", "neuve", "entamee", "commandee"].includes(filters.status)
+          ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : choisissez « Tous » dans Lieu.")
+          : null].filter(Boolean)));
   }
 
+  // recherche : la liste est recalculée 250 ms après la dernière touche, pas à chaque lettre
+  let typing = null;
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      refresh();
+      clearTimeout(typing);
+      if (el.type === "search") typing = setTimeout(refresh, 250);
+      else refresh();
     });
     return el;
   };

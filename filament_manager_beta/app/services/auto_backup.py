@@ -94,7 +94,7 @@ def run_auto_backup(data_dir: Path, share_dir: Path | None, today: date) -> dict
     try:
         kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
         target = kv.get("auto_backup_target", "module")
-        monthly = kv.get("auto_backup_monthly", "all")
+        monthly = kv.get("auto_backup_monthly", "12")
         result = {}
         for place in TARGETS.get(target, ()):
             folder = folders(data_dir, share_dir)[place]

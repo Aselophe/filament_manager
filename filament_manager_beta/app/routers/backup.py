@@ -273,7 +273,8 @@ def list_auto_backups(request: Request):
         rows += [{"name": path.name, "date": day.isoformat(), "size": path.stat().st_size, "place": place}
                  for path, day in auto_backup.auto_files(folder)]
     rows.sort(key=lambda r: (r["date"], r["place"] == "module"), reverse=True)
-    return {"backups": rows, "share_available": auto_backup.share_available(share_dir),
+    return {"backups": rows, "total_size": sum(r["size"] for r in rows),
+            "share_available": auto_backup.share_available(share_dir),
             "share_path": f"/share/{share_dir.name}" if share_dir is not None else None}
 
 

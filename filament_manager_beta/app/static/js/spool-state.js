@@ -9,10 +9,18 @@ export function stateLabel(s) {
   return { text: STATUS_LABELS[s.status] || s.status, cls: s.status };
 }
 
-const ORDER = [
-  ["commandee", "commandée", "commandées"], ["neuve", "neuve", "neuves"], ["entamee", "entamée", "entamées"], ["terminee", "terminée", "terminées"],
-  ["vendue", "vendue", "vendues"], ["donnee", "donnée", "données"], ["jetee", "jetée", "jetées"],
+/** États dans l'ordre de vie d'une bobine : [clé, singulier, pluriel] ; seule liste de ces mots côté interface. */
+export const STATE_WORDS = [
+  ["commandee", "commandée", "commandées"], ["neuve", "neuve", "neuves"], ["entamee", "entamée", "entamées"],
+  ["terminee", "terminée", "terminées"], ["vendue", "vendue", "vendues"], ["donnee", "donnée", "données"],
+  ["jetee", "jetée", "jetées"],
 ];
+
+/** « 2 neuves · 1 entamée » à partir de { clé: nombre } ; zéros omis ; "" si tout est à zéro. */
+export function countsText(counts) {
+  return STATE_WORDS.filter(([k]) => counts?.[k])
+    .map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`).join(" · ");
+}
 
 export function stateSummary(spools) {
   const counts = {};
@@ -20,6 +28,5 @@ export function stateSummary(spools) {
     const key = s.status === "sortie" ? s.exit_type : s.status;
     counts[key] = (counts[key] || 0) + 1;
   }
-  return ORDER.filter(([k]) => counts[k]).map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`)
-    .join(" · ");
+  return countsText(counts);
 }

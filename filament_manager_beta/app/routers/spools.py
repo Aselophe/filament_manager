@@ -167,13 +167,13 @@ def _location_kind(conn, location: str) -> str:
 
 
 def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
-    """Une bobine sortie du stock reste dans « Stock » ; une bobine terminée (0 g) ne va pas sur une
-    place d'imprimante (AMS ou support externe) ; seule une bobine sans relevé va dans « Commandé »."""
+    """Une bobine sortie du stock ou terminée (0 g) n'est plus rangée nulle part (reste en « Stock ») ;
+    seule une bobine sans relevé va dans « Commandé »."""
     kind = _location_kind(conn, location)
     if location != STOCK:
         _refuse_if_exited(spool)
-    if is_printer(kind) and _state(conn, spool).status == "terminee":
-        raise Conflict("Bobine terminée")
+    if location != STOCK and _state(conn, spool).status == "terminee":
+        raise Conflict("Bobine terminée : elle n'est plus rangée nulle part")
     if location == ORDERED and spool["location"] != ORDERED and _events(conn, spool["id"]):
         raise Conflict("Seule une bobine pas encore entamée peut aller dans « Commandé »")
 
@@ -191,10 +191,10 @@ def _place(conn, spool_id: int, location: str) -> Optional[int]:
 
 
 def _stock_if_empty(conn, spool_id: int) -> None:
-    """Une bobine qui arrive à 0 g sur une place d'imprimante repasse en STOCK ; dans un emplacement de
-    stock, elle y reste."""
+    """Une bobine qui arrive à 0 g n'est plus rangée nulle part : elle repasse en STOCK (emplacement neutre,
+    jamais affiché pour une terminée), quel que soit son emplacement ; la place ou l'étagère se libère."""
     spool = _require_spool(conn, spool_id)
-    if is_printer(location_kind(conn, spool["location"])) and _state(conn, spool).remaining_g == 0:
+    if spool["location"] != STOCK and _state(conn, spool).remaining_g == 0:
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
@@ -267,6 +267,8 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
     elif status and status != "@all":
         out = [s for s in out if s["status"] == status]
     elif not status and not include_finished:
+        out = [s for s in out if s["status"] not in ("terminee", "sortie")]
+    if location:  # un lieu : seulement les bobines qui y sont vraiment (ni terminées ni sorties du stock)
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     needle = q.strip().casefold()
     if needle:
