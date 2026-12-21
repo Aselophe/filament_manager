@@ -104,7 +104,7 @@ class EventBody(BaseModel):
 # ---------- Lecture ----------
 
 SPOOL_SELECT = (
-    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.model, f.color_name, f.color_hex, f.translucent,"
+    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.brand_id, o.supplier_id, f.model, f.color_name, f.color_hex, f.translucent,"
     " b.default_tare_g, su.name AS supplier, o.order_date"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"

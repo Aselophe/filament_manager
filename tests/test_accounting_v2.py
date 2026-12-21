@@ -1,0 +1,75 @@
+"""Comptabilité repensée : par mois (ou par année), comparaison, en commande, prix au kg, exports."""
+from conftest import make_filament
+
+
+def _spool(client, f, date, price, order=None, location="STOCK", remaining=None, at=None):
+    body = {"filament_id": f["id"], "purchase_date": date, "price_cents": price, "location": location}
+    if order:
+        body["order_id"] = order["id"]
+    sid = client.post("/api/spools", json=body).json()["id"]
+    if remaining is not None:
+        client.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": remaining, "at": at})
+    return sid
+
+
+def test_periods_by_month_with_fees_and_consumption(client):
+    f = make_filament(client, nominal_net_g=1000)
+    order = client.post("/api/orders", json={"order_date": "2026-02-10", "shipping_cents": 500}).json()
+    _spool(client, f, "2026-02-10", 2000, order=order, remaining=600, at="2026-03-05T12:00:00")
+    _spool(client, f, "2026-03-01", 1000)
+    d = client.get("/api/stats/periods?start=2026-01-01&end=2026-05-01").json()
+    assert d["unit"] == "month"
+    assert [r["key"] for r in d["rows"]] == ["2026-01", "2026-02", "2026-03", "2026-04"]
+    feb, mar = d["rows"][1], d["rows"][2]
+    assert (feb["spools_cents"], feb["shipping_cents"], feb["fees_cents"], feb["total_cents"]) == (2000, 500, 500, 2500)
+    assert (mar["spools_cents"], mar["total_cents"], mar["consumed_g"]) == (1000, 1000, 400)
+    assert d["totals"]["total_cents"] == 3500 and d["totals"]["consumed_g"] == 400
+
+
+def test_periods_by_year_when_long(client):
+    f = make_filament(client, nominal_net_g=1000)
+    _spool(client, f, "2023-05-01", 1000)
+    _spool(client, f, "2026-05-01", 3000)
+    d = client.get("/api/stats/periods").json()  # « Tout » : depuis la première donnée, plus de 24 mois
+    assert d["unit"] == "year"
+    assert [r["key"] for r in d["rows"]][:1] == ["2023"]
+    assert {r["key"]: r["total_cents"] for r in d["rows"]}["2026"] == 3000
+
+
+def test_summary_previous_period_and_ordered(client):
+    f = make_filament(client, nominal_net_g=1000)
+    _spool(client, f, "2025-06-01", 1000)
+    _spool(client, f, "2026-06-01", 1500)
+    _spool(client, f, "2026-07-01", 999, location="COMMANDE")
+    s = client.get("/api/stats/summary?start=2026-01-01&end=2027-01-01").json()
+    assert s["spent_cents"] == 2499
+    assert s["previous"]["spent_cents"] == 1000  # 2025 : même durée, juste avant
+    assert s["ordered_cents"] == 999
+    assert client.get("/api/stats/summary").json()["previous"] is None  # « Tout » : pas de comparaison
+
+
+def test_breakdown_price_per_kg_and_ids(client):
+    pla = make_filament(client, nominal_net_g=1000)
+    petg = make_filament(client, material="PETG", color_name="Bleu", nominal_net_g=500)
+    _spool(client, pla, "2026-03-01", 2000)
+    _spool(client, pla, "2026-03-01", 3000)
+    _spool(client, petg, "2026-03-01", 1500)
+    rows = {r["key"]: r for r in client.get("/api/stats/breakdown?by=material&start=2026-01-01").json()}
+    assert (rows["PLA"]["spool_count"], rows["PLA"]["bought_g"], rows["PLA"]["price_per_kg_cents"]) == (2, 2000, 2500)
+    assert rows["PETG"]["price_per_kg_cents"] == 3000
+    assert isinstance(rows["PLA"]["id"], int)
+    sup = client.get("/api/stats/breakdown?by=supplier&start=2026-01-01").json()
+    assert sup[0]["id"] is None  # « (sans fournisseur) »
+
+
+def test_exports_orders_exits_periods(client):
+    f = make_filament(client, nominal_net_g=1000)
+    order = client.post("/api/orders", json={"order_date": "2026-02-10", "shipping_cents": 500}).json()
+    sid = _spool(client, f, "2026-02-10", 2000, order=order)
+    client.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500, "at": "2026-04-01T12:00:00"})
+    r = client.get("/api/export/orders.csv")
+    assert r.status_code == 200 and "2026-02-10" in r.text and "5.00" in r.text
+    r = client.get("/api/export/exits.csv?start=2026-01-01&end=2027-01-01")
+    assert r.status_code == 200 and "vendue" in r.text and "15.00" in r.text
+    r = client.get("/api/export/periods.csv?start=2026-01-01&end=2026-05-01")
+    assert r.status_code == 200 and "2026-02" in r.text and "25.00" in r.text
