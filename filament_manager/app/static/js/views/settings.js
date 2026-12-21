@@ -1,9 +1,9 @@
-// Paramètres : seuil bas, alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
-// listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration.
+// Paramètres : alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
+// listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration, sauvegarde automatique.
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { api } from "../api.js";
-import { dateTimeFr, grams } from "../format.js";
+import { dateFr, dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
 import { parseGrams } from "../parse.js";
 import {
@@ -26,37 +26,16 @@ const TARE_LABEL = "Support vide par défaut (g)";
 export async function render(root) {
   const app = await api.get("api/settings");
   const cards = await Promise.all(LISTS.map(listCard));
-  const safetyCopies = await api.get("api/backup/safety-copies");
+  const [safetyCopies, autoBackups] = await Promise.all([
+    api.get("api/backup/safety-copies"), api.get("api/backup/auto")]);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
-    rulesCard(app),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
     ...cards,
-    backupCard(safetyCopies));
-}
-
-// ---------- Règles ----------
-
-function rulesCard(app) {
-  const thresholdIn = numberInput(String(app.low_threshold_g), "100");
-  return h("section", { class: "card" },
-    h("h2", {}, "Règles"),
-    h("form", {
-      onsubmit: (e) => {
-        e.preventDefault();
-        attempt(async () => {
-          const g = readNumber(thresholdIn, parseGrams, "Seuil bas");
-          if (g === null || g < 0) throw new Error("Seuil bas : nombre de grammes positif attendu");
-          const saved = await api.put("api/settings", { low_threshold_g: g });
-          thresholdIn.value = String(saved.low_threshold_g);
-          toast("Paramètres enregistrés", "ok");
-        });
-      },
-    },
-    field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
+    backupCard(safetyCopies),
+    autoBackupCard(app, autoBackups));
 }
 
 // ---------- Alertes de stock ----------
@@ -231,8 +210,7 @@ async function installationCard(app) {
     onsubmit: (e) => {
       e.preventDefault();
       attempt(async () => {
-        const current = await api.get("api/settings");
-        const saved = await api.put("api/settings", { low_threshold_g: current.low_threshold_g,
+        const saved = await api.put("api/settings", {
           external_slots: Number(externalSel.value), stock_name: stockIn.value.trim() });
         externalSel.value = String(saved.external_slots);
         stockIn.value = saved.stock_name;
@@ -374,7 +352,7 @@ function backupCard(safetyCopies) {
       if (!file) return;
       const ok = await confirmBox(
         "Toutes les données actuelles seront remplacées. Une copie de sécurité est conservée.",
-        "Restaurer", true);
+        "Restaurer", true, "Êtes-vous sûr ? Toutes les données actuelles seront remplacées par celles du fichier.");
       if (!ok) return;
       await attempt(async () => {
         const r = await api.upload("api/backup", file);
@@ -393,4 +371,49 @@ function backupCard(safetyCopies) {
       h("a", { class: "btn primary", href: "api/backup", download: "" }, "Télécharger une sauvegarde"),
       h("label", { class: "btn" }, fileIn, "Restaurer une sauvegarde")),
     safetyCopiesBlock(safetyCopies));
+}
+
+// ---------- Sauvegarde automatique ----------
+
+const AUTO_TARGETS = [["module", "Dans le module"], ["share", "Dans le dossier partagé de Home Assistant"],
+  ["both", "Les deux"], ["off", "Désactivée"]];
+const AUTO_MONTHLY = [["12", "Les 12 dernières"], ["all", "Toutes"]];
+const PLACE_LABELS = { module: "Module", share: "Dossier partagé" };
+
+/** Une sauvegarde par jour, gardée 31 jours, puis une par mois ; où, combien de mensuelles, liste à télécharger. */
+function autoBackupCard(app, auto) {
+  const targetSel = select(AUTO_TARGETS, app.auto_backup_target);
+  const monthlySel = select(AUTO_MONTHLY, app.auto_backup_monthly);
+  const shareNote = auto.share_available
+    ? `Dossier partagé : ${auto.share_path} (visible avec Samba ou l'éditeur de fichiers).`
+    : "Dossier partagé inaccessible : mettez à jour ou redémarrez le module.";
+  const list = auto.backups.length
+    ? h("details", { class: "fold" },
+      h("summary", {}, `Voir les sauvegardes (${auto.backups.length} · ${fileSize(auto.total_size)} au total)`),
+      h("ul", { class: "list" }, auto.backups.map((b) => h("li", { class: "row item-row" },
+        h("span", { class: "row-main" },
+          h("span", { class: "row-title" }, `Sauvegarde du ${dateFr(b.date)}`),
+          h("span", { class: "row-sub" }, `${PLACE_LABELS[b.place]} · ${fileSize(b.size)}`)),
+        h("span", { class: "row-actions" },
+          h("a", { class: "btn small", download: "",
+            href: `api/backup/auto/${b.place}/${encodeURIComponent(b.name)}` }, "Télécharger"))))))
+    : h("p", { class: "muted" }, "Aucune sauvegarde automatique pour l'instant.");
+  return h("section", { class: "card" },
+    h("h2", {}, "Sauvegarde automatique"),
+    h("p", {}, "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). "
+      + "Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde »."),
+    h("form", {
+      onsubmit: (e) => {
+        e.preventDefault();
+        attempt(async () => {
+          await api.put("api/settings", {
+            auto_backup_target: targetSel.value, auto_backup_monthly: monthlySel.value });
+          toast("Paramètres enregistrés", "ok");
+        });
+      },
+    },
+    field("Où", targetSel, shareNote),
+    field("Sauvegardes mensuelles gardées", monthlySel),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))),
+    list);
 }

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import Invalid, NotFound
+from ..locations import ORDERED, location_kind
 from ..services.ledger import spool_costs
 from .catalog import filament_label
 from ._common import normalize_date, require_row, spool_state
@@ -61,7 +62,8 @@ def _get_order(conn, order_id: int) -> dict:
             "id": r["id"], "price_cents": r["price_cents"], **costs[r["id"]],
             "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"]),
             "status": st.status, "exit_type": r["exit_type"], "location": r["location"],
-            "percent": st.percent, "remaining_g": st.remaining_g})
+            "percent": st.percent, "remaining_g": st.remaining_g,
+            "finished_at": st.finished_at, "exit_at": r["exit_at"]})
     return d
 
 
@@ -109,3 +111,48 @@ def delete_order(order_id: int, conn: DB):
     conn.execute("UPDATE spools SET order_id = NULL WHERE order_id = ?", (order_id,))
     conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
     return {"ok": True}
+
+
+class ReceiveBody(BaseModel):
+    location: str
+
+
+class ReceiveSpoolsBody(BaseModel):
+    order_id: Optional[int] = None  # None : bobines commandées sans commande
+    filament_id: Optional[int] = None  # None : toutes les références
+    count: Optional[int] = Field(default=None, ge=1)  # None : toutes
+    location: str
+
+
+def _receive(conn, order_id: Optional[int], filament_id: Optional[int], count: Optional[int], location: str) -> int:
+    """Range dans « Stock » ou un emplacement de stock les bobines « Commandé » visées, les plus anciennes
+    d'abord ; renvoie leur nombre."""
+    if location_kind(conn, location) not in ("stock", "storage"):
+        raise Invalid("Choisissez Stock ou un emplacement de stock")
+    sql = "SELECT id FROM spools WHERE location = ? AND order_id IS ?"
+    params: list = [ORDERED, order_id]
+    if filament_id is not None:
+        sql += " AND filament_id = ?"
+        params.append(filament_id)
+    ids = [r[0] for r in conn.execute(sql + " ORDER BY id", params)]
+    if count is not None and count > len(ids):
+        n = len(ids)
+        raise Invalid(f"Seulement {n} bobine{'s' if n > 1 else ''} commandée{'s' if n > 1 else ''}")
+    ids = ids[:count] if count is not None else ids
+    conn.executemany("UPDATE spools SET location = ? WHERE id = ?", [(location, i) for i in ids])
+    return len(ids)
+
+
+@router.post("/orders/{order_id}/receive")
+def receive_order(order_id: int, body: ReceiveBody, conn: DB):
+    """Commande reçue : ses bobines « Commandé » vont dans « Stock » ou un emplacement de stock."""
+    require_row(conn, "orders", order_id, "Commande")
+    return {"moved": _receive(conn, order_id, None, None, body.location), "order": _get_order(conn, order_id)}
+
+
+@router.post("/spools/receive")
+def receive_spools(body: ReceiveSpoolsBody, conn: DB):
+    """Réception partielle : `count` bobines commandées d'une référence (d'une commande, ou sans commande)."""
+    if body.order_id is not None:
+        require_row(conn, "orders", body.order_id, "Commande")
+    return {"moved": _receive(conn, body.order_id, body.filament_id, body.count, body.location)}

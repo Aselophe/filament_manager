@@ -18,3 +18,12 @@ def test_order_spools_state(client):
     assert (rows[neuve]["status"], rows[neuve]["location"], rows[neuve]["percent"]) == ("neuve", "AMS1-2", 100)
     assert (rows[entamee]["status"], rows[entamee]["percent"], rows[entamee]["remaining_g"]) == ("entamee", 45, 450)
     assert (rows[vendue]["status"], rows[vendue]["exit_type"]) == ("sortie", "vendue")
+
+
+def test_order_spools_dates(client):
+    f = make_filament(client, nominal_net_g=1000)
+    order = client.post("/api/orders", json={"order_date": "2026-12-01"}).json()
+    sid = client.post("/api/spools", json={"filament_id": f["id"], "order_id": order["id"]}).json()["id"]
+    client.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": 0, "at": "2026-12-12T10:00:00"})
+    (s,) = client.get(f"/api/orders/{order['id']}").json()["spools"]
+    assert (s["finished_at"], s["exit_at"]) == ("2026-12-12T10:00:00", None)

@@ -6,6 +6,7 @@ import * as spools from "./views/spools.js";
 import * as spool from "./views/spool.js";
 import * as filaments from "./views/filaments.js";
 import * as nozzles from "./views/nozzles.js";
+import * as lines from "./views/lines.js";
 import * as orders from "./views/orders.js";
 import * as settings from "./views/settings.js";
 import * as stats from "./views/stats.js";
@@ -18,6 +19,8 @@ const ROUTES = [
   [/^\/references$/, filaments, "references"],
   [/^\/reference\/(nouvelle|\d+)$/, filaments, "references"],
   [/^\/buses$/, nozzles, "buses"],
+  [/^\/reglages$/, lines, "reglages"],
+  [/^\/gamme$/, lines, "reglages"],
   [/^\/commandes$/, orders, "commandes"],
   [/^\/commande\/(nouvelle|\d+)$/, orders, "commandes"],
   [/^\/compta$/, stats, "compta"],
@@ -31,6 +34,7 @@ const NAV = [
   ["references", "Références", "#/references", true],
   ["commandes", "Commandes", "#/commandes", false],
   ["buses", "Buses", "#/buses", false],
+  ["reglages", "Réglages filament", "#/reglages", false],
   ["compta", "Comptabilité", "#/compta", false],
   ["parametres", "Paramètres", "#/parametres", false],
 ];
@@ -79,8 +83,14 @@ function parseHash() {
   return { path: path || "/", query: Object.fromEntries(new URLSearchParams(qs)) };
 }
 
+// Position de défilement de chaque page : retour sur une liste à l'endroit où on l'avait quittée.
+const scrollByHash = new Map();
+let shownHash = null;
+
 async function route() {
   const token = ++renderToken;
+  if (shownHash !== null) scrollByHash.set(shownHash, window.scrollY);
+  const hash = location.hash;
   // une fenêtre restée ouverte (retour arrière du navigateur) se ferme comme sur « Annuler »
   for (const dlg of document.querySelectorAll("dialog.modal[open]")) dlg.dispatchEvent(new Event("cancel"));
   const { path, query } = parseHash();
@@ -102,7 +112,8 @@ async function route() {
   }
   if (token !== renderToken) return; // une autre page a été demandée entre-temps
   main.replaceChildren(root);
-  window.scrollTo(0, 0);
+  shownHash = hash;
+  window.scrollTo(0, scrollByHash.get(hash) ?? 0);
 }
 
 window.appStarted = true; // index.html : plus de message « n'a pas pu démarrer » après ce point

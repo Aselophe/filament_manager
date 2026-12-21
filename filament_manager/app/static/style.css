@@ -17,6 +17,9 @@
   --nav-text: #e8ebf0;
   --radius: 10px;
   --tap: 44px;
+  /* graphique : couleurs fixes par série (palette validée daltonisme, clair et sombre) */
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.4;
@@ -39,6 +42,8 @@
     --bar-bg: #333b46;
     --bar-fill: #4fb07a;
     --nav-bg: #0b0e12;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   }
 }
 
@@ -213,7 +218,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--bar-bg);
 }
 .bar-fill { display: block; height: 100%; background: var(--bar-fill); }
-.bar.low .bar-fill { background: var(--low); }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .row {
@@ -272,7 +276,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--surface); color: var(--text); text-decoration: none;
   border: 1px solid var(--border); border-radius: var(--radius);
 }
-.slot.is-low { border-color: var(--low); border-width: 2px; }
 .slot.empty { border-style: dashed; background: transparent; }
 .slot-loc { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .slot-empty { color: var(--muted); margin: auto 0; }
@@ -281,6 +284,9 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .slot-remaining { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 0.9rem; }
 .slot-remaining .bar { flex-basis: 100%; }
 .slot-settings { font-size: 0.85rem; }
+.slot-temps { font-size: 0.85rem; font-weight: 600; }
+.slot-reserve { font-size: 0.8rem; color: var(--muted); }
+.slot-reserve.none { color: var(--low); font-weight: 600; }
 
 /* ---------- Liste des bobines ---------- */
 
@@ -348,7 +354,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   font: inherit; font-weight: 600; cursor: pointer;
 }
 .tab:last-child { border-right: 0; }
-.tab[aria-selected="true"] { background: var(--primary); color: var(--primary-text); }
+.tab[aria-selected="true"], .tab[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
 .input-row { display: flex; gap: 8px; }
 .input-unit { flex: 1; display: flex; align-items: center; gap: 6px; }
 .big-input { font-size: 1.3rem; min-height: 52px; }
@@ -537,3 +543,109 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .state-pill.terminee { background: var(--bar-bg); color: var(--text); }
 .state-pill.sortie { background: transparent; color: var(--muted); border-color: var(--border); }
 .state-line .loc-badge { padding: 2px 8px; }
+
+/* Emplacement « Commandé » : bobines pas encore arrivées */
+.state-pill.commandee { background: transparent; color: var(--text); border: 1px dashed var(--muted); }
+.receive-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; }
+.receive-box p { margin: 0 0 8px; }
+.receive-box .actions { align-items: flex-end; }
+.ordered-order + .ordered-order { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+.ordered-lines { margin-left: 12px; }
+.ordered-lines .row { gap: 10px; }
+.row-button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); font: inherit;
+  text-align: left; cursor: pointer; }
+.row-button:hover, .row-button:focus-visible { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+
+/* Valeur du stock : nombre de bobines et poids, en petit sous les prix */
+.value-count { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
+p.value-count { margin-top: -4px; }
+.stats dd.value-count { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+
+/* Comptabilité : barres horizontales, lignes par mois, prix au kg et répartition */
+.hbar { display: inline-block; flex: 1; min-width: 40px; height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; vertical-align: middle; }
+.legend .hbar { flex: none; width: 18px; }
+.hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.hbar.used .hbar-fill { background: #2e7d32; }
+.preset-row .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.summary-line { margin: 2px 0; }
+.summary-line .big { font-size: 1.6rem; }
+.compare { margin: 6px 0 10px; font-size: 0.9rem; }
+.period-row { border-bottom: 1px solid var(--border); }
+.period-row > summary, .period-row.empty { display: grid; grid-template-columns: 1fr; gap: 4px; align-items: center; padding: 8px 0; list-style: none; cursor: pointer; }
+.period-row.empty { cursor: default; opacity: 0.6; }
+.period-row > summary::-webkit-details-marker { display: none; }
+.period-name { font-weight: 600; }
+.period-bars { display: grid; grid-template-columns: minmax(40px, 1fr) auto; gap: 4px 8px; align-items: center; min-width: 0; }
+.period-bars .bar-line { display: contents; } /* barres de même longueur, montants alignés à droite */
+.bar-line { display: flex; align-items: center; gap: 8px; }
+.bar-line .num { min-width: 6.5em; text-align: right; font-size: 0.9rem; }
+.period-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(7em, 1fr)); gap: 6px 12px; margin: 0 0 10px; font-size: 0.9rem; }
+.period-detail dt { color: var(--muted); }
+.period-detail dd { margin: 0; }
+.total-line { font-weight: 600; margin: 10px 0 0; }
+.bar-row { display: grid; grid-template-columns: minmax(7em, 1.2fr) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bar-list li:last-child .bar-row { border-bottom: 0; }
+.bar-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* Graphique de la comptabilité */
+.chart-series { margin-bottom: 8px; }
+.chart-series .btn { gap: 6px; }
+.chart-series .btn[aria-pressed="false"] { opacity: 0.65; }
+.chart-series .btn[aria-pressed="false"] .key { background: transparent !important; border: 2px solid currentColor; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; vertical-align: -1px; margin-right: 6px; }
+.key.s1, .bar.s1 { background: var(--s1); fill: var(--s1); }
+.key.s2, .bar.s2 { background: var(--s2); fill: var(--s2); }
+.key.s3, .bar.s3 { background: var(--s3); fill: var(--s3); }
+.key.s4, .bar.s4 { background: var(--s4); fill: var(--s4); }
+.chart-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 12px; align-items: end; }
+.chart-controls .field { margin: 0; }
+.unit-tabs { margin: 0; align-self: end; }
+.unit-tabs .tab { min-width: 3.5em; }
+@media (max-width: 480px) { .chart-controls { grid-template-columns: 1fr 1fr; } .unit-tabs { grid-column: 1 / -1; justify-self: start; } }
+.chart-box { width: 100%; min-height: 220px; margin-top: 10px; }
+.chart { display: block; }
+.chart .grid { stroke: var(--border); stroke-width: 1; opacity: 0.6; }
+.chart .axis { stroke: var(--muted); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .bar { stroke: var(--surface); stroke-width: 0; }
+.chart .picked { fill: var(--bar-bg); opacity: 0.6; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart-detail { margin: 8px 0; }
+.chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
+.chart-filter-note { margin: 6px 0 0; }
+
+/* Commandes à recevoir : orange = pas livrée, jaune = partielle (texte foncé ou blanc lisible) */
+.receipt-pill { white-space: nowrap; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-left: 8px; }
+.receipt-pill.none { background: #b45309; color: #fff; }
+.receipt-pill.partial { background: #f2c94c; color: #1d1a10; }
+.row.due { border-left: 4px solid #b45309; padding-left: 8px; }
+.row.due.partial { border-left-color: #f2c94c; }
+.card.to-receive { border-left: 4px solid #b45309; }
+.card.to-receive .row { border-left: 0; }
+
+/* Les plus consommées : fromage + légende à droite (sous le fromage si l'écran est trop étroit) */
+.key.s5, .slice.s5 { background: var(--s5); fill: var(--s5); }
+.key.s6, .slice.s6 { background: var(--s6); fill: var(--s6); }
+.key.s7, .slice.s7 { background: var(--s7); fill: var(--s7); }
+.key.s8, .slice.s8 { background: var(--s8); fill: var(--s8); }
+.slice.s1 { fill: var(--s1); } .slice.s2 { fill: var(--s2); } .slice.s3 { fill: var(--s3); } .slice.s4 { fill: var(--s4); }
+.pie .slice { stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+.pie a .slice:hover { opacity: 0.85; }
+.pie-wrap { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.pie { flex: none; }
+.pie-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 170px; display: grid; gap: 6px; }
+.pie-legend li { display: flex; align-items: flex-start; gap: 0; }
+.pie-legend .key { margin-top: 3px; }
+.pie-name { display: flex; flex-direction: column; min-width: 0; }
+
+/* Fiche fabricant et réglages : source de chaque valeur (« gamme » en gris, « couleur » mise en avant) */
+.source { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; vertical-align: 1px; }
+.source.gamme { color: var(--muted); border: 1px solid var(--border); }
+.source.couleur { background: var(--primary); color: var(--primary-text); }
+.spec-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 0 0 10px; }
+.spec-item dt { color: var(--muted); font-size: 0.85rem; }
+.spec-item dd { margin: 0; font-weight: 600; }
+.setting-text { display: flex; flex-wrap: wrap; gap: 2px 12px; font-weight: 600; }
+.setting-part { white-space: nowrap; }
+.line-swatches { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+.line-color { gap: 10px; }

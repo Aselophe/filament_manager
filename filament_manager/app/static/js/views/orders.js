@@ -2,9 +2,10 @@
 // coût au kg ; « Ajouter une bobine à cette commande »), création, modification, suppression.
 import { api } from "../api.js";
 import { amountInput, chf, dateFr, todayInput } from "../format.js";
-import { isPrinterLocation, locationLabel } from "../locations.js";
+import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { groupOrders } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
+import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 
@@ -26,6 +27,27 @@ function orderTitle(o) {
 }
 
 // ---------- Liste ----------
+
+// Commandes pas (entièrement) livrées : id -> état de réception (voir order-receipt.js).
+let receipts = new Map();
+
+function receiptPill(st) {
+  return h("span", { class: `receipt-pill ${st.kind}` }, st.text);
+}
+
+/** Carte « À recevoir » en haut de la liste : visible même si l'année de la commande est repliée. */
+function toReceiveCard(due) {
+  return h("section", { class: "card to-receive" },
+    h("h2", {}, `À recevoir (${due.length})`),
+    h("ul", { class: "list" }, due.map(({ order: o, state: st }) => h("li", {},
+      h("a", { class: "row", href: `#/commande/${o.id}` },
+        h("span", { class: "row-main" },
+          h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
+          h("span", { class: "row-sub" }, `${st.received} sur ${st.total} bobine${st.total > 1 ? "s" : ""} reçue${st.received > 1 ? "s" : ""}`)),
+        receiptPill(st))))),
+    h("p", { class: "hint" }, "Ouvrez la commande pour la réceptionner (« Commande reçue ») ou rangez les bobines "
+      + "depuis l'encadré « En commande » de l'accueil."));
+}
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
@@ -54,11 +76,17 @@ function orderRow(o) {
   const sub = [o.order_number ? `n° ${o.order_number}` : null,
     o.spool_count === 1 ? "1 bobine" : `${o.spool_count} bobines`,
     o.consumed ? "consommée" : null].filter(Boolean).join(" · ");
-  return h("li", {}, h("a", { class: `row${o.consumed ? " consumed" : ""}`, href: `#/commande/${o.id}` },
+  const st = receipts.get(o.id);
+  return h("li", {}, h("a", { class: `row${o.consumed ? " consumed" : ""}${st ? ` due ${st.kind}` : ""}`,
+    href: `#/commande/${o.id}` },
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
-      h("span", { class: "row-sub" }, sub)),
+      h("span", { class: "row-sub" }, sub, st ? receiptPill(st) : null)),
     h("span", { class: "num strong" }, chf(o.total_cents))));
+}
+
+function hasDue(node) {
+  return node.children ? node.children.some(hasDue) : node.orders.some((o) => receipts.has(o.id));
 }
 
 function renderTree(nodes, parentKey = "", depth = 0) {
@@ -69,7 +97,8 @@ function renderTree(nodes, parentKey = "", depth = 0) {
     const content = node.children
       ? h("div", { class: "group-body" }, ...renderTree(node.children, key, depth + 1))
       : h("ul", { class: "list spool-list" }, node.orders.map(orderRow));
-    return orderGroup(key, LEVELS[depth], depth === 0 && node.key === thisYear, node, content);
+    // ouverts par défaut : l'année en cours, et tout groupe qui contient une commande à recevoir
+    return orderGroup(key, LEVELS[depth], (depth === 0 && node.key === thisYear) || hasDue(node), node, content);
   });
 }
 
@@ -79,6 +108,8 @@ async function renderList(root) {
     [api.get("api/orders"), api.get("api/spools?status=@all"), api.get("api/settings")]);
   const tree = groupOrders(orders, spools,
     { grouping: settings.orders_grouping, consumed: settings.consumed_orders });
+  const due = toReceive(orders, spools);
+  receipts = new Map(due.map((x) => [x.order.id, x.state]));
   const groups = h("div", { class: "spool-groups" }, ...renderTree(tree));
   const box = h("input", { type: "checkbox", checked: expandAll, onchange: () => {
     expandAll = box.checked;
@@ -90,6 +121,7 @@ async function renderList(root) {
     h("div", { class: "page-head" },
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
+    ...(due.length ? [toReceiveCard(due)] : []),
     ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, h("p", { class: "muted" },
         orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
           : "Aucune commande pour l'instant."))]));
@@ -171,7 +203,7 @@ async function renderOrder(root, id) {
           h("p", { class: "muted" }, [o.supplier || "Sans fournisseur", o.order_number ? `n° ${o.order_number}` : null]
             .filter(Boolean).join(" · ")))),
       summaryCard(o),
-      spoolsCard(o),
+      spoolsCard(o, reload),
       editCard(o, suppliers, reload));
   }
   async function reload() {
@@ -198,16 +230,16 @@ function summaryCard(o) {
     o.note ? h("p", { class: "order-note" }, o.note) : null);
 }
 
-/** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est chez soi. */
+/** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est rangée chez soi. */
 function spoolStateLine(s) {
   const st = stateLabel(s);
   return h("div", { class: "state-line" },
     h("span", { class: `state-pill ${st.cls}` }, st.text),
-    s.status === "sortie" ? null
+    ["sortie", "terminee", "commandee"].includes(s.status) ? null // plus (ou pas encore) chez soi : l'étiquette suffit
       : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)));
 }
 
-function spoolsCard(o) {
+function spoolsCard(o, reload) {
   const add = h("a", { class: "btn primary", href: `#/bobine/nouvelle?order_id=${o.id}` },
     "Ajouter une bobine à cette commande");
   if (!o.spools.length) {
@@ -220,6 +252,7 @@ function spoolsCard(o) {
   return h("section", { class: "card" },
     h("h2", {}, "Bobines"),
     h("p", { class: "state-summary" }, stateSummary(o.spools)),
+    receiveBox(o, reload),
     h("p", { class: "hint" }, o.spools.every((s) => !s.price_cents)
       ? "Tous les prix sont nuls : les frais sont répartis à parts égales."
       : "Frais répartis au prorata du prix d'achat. Coût réel = prix + quote-part des frais."),
@@ -243,6 +276,23 @@ function spoolsCard(o) {
     h("div", { class: "actions wrap" }, add));
 }
 
+/** Bobines encore « Commandé » : les ranger toutes en une fois (Stock ou un emplacement de stock). */
+function receiveBox(o, reload) {
+  const waiting = o.spools.filter((s) => s.status === "commandee").length;
+  if (!waiting) return null;
+  const places = locationOptions({ printer: false }).filter(([code]) => code !== "COMMANDE");
+  const placeSel = select(places, "STOCK", { "aria-label": "Ranger dans" });
+  const receive = h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
+    const r = await api.post(`api/orders/${o.id}/receive`, { location: placeSel.value });
+    toast(`${r.moved === 1 ? "1 bobine rangée" : `${r.moved} bobines rangées`} : ${locationLabel(placeSel.value)}`, "ok");
+    await reload();
+  }) }, "Commande reçue");
+  return h("div", { class: "receive-box" },
+    h("p", {}, waiting === 1 ? "1 bobine pas encore arrivée." : `${waiting} bobines pas encore arrivées.`,
+      " Elles ne comptent pas dans le stock."),
+    h("div", { class: "actions wrap" }, field("Ranger dans", placeSel), receive));
+}
+
 function editCard(o, suppliers, reload) {
   const form = orderForm(o, suppliers);
   return h("details", { class: "card edit-card" },
@@ -261,9 +311,11 @@ function editCard(o, suppliers, reload) {
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {
         const n = o.spools.length;
+        // les frais répartis sur les bobines disparaissent : leur coût (et la valeur du stock) baisse d'autant
+        const fees = o.fees_total_cents ? ` Les frais (${chf(o.fees_total_cents)}) ne seront plus comptés dans leur coût.` : "";
         let detail = "";
-        if (n === 1) detail = " Sa bobine reste dans le stock, sans frais de commande.";
-        else if (n > 1) detail = ` Ses ${n} bobines restent dans le stock, sans frais de commande.`;
+        if (n === 1) detail = ` Sa bobine est conservée, détachée de la commande.${fees}`;
+        else if (n > 1) detail = ` Ses ${n} bobines sont conservées, détachées de la commande.${fees}`;
         if (!(await confirmBox(`Supprimer cette commande ?${detail}`, "Supprimer", true))) return;
         await attempt(async () => {
           await api.del(`api/orders/${o.id}`);

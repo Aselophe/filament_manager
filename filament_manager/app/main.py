@@ -1,7 +1,10 @@
 """Point d'entrée : create_app(data_dir) assemble l'API et l'interface."""
+import asyncio
+import logging
 import os
 import re
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
@@ -10,7 +13,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import connect
 from .errors import register_error_handlers
-from .routers import alerts, backup, catalog, installation, orders, photos, settings, spools, stats
+from .services.auto_backup import run_auto_backup
+from .routers import alerts, backup, catalog, installation, lines, orders, photos, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -22,14 +26,41 @@ def read_version() -> str:
     return m.group(1) if m else "inconnue"
 
 
-def create_app(data_dir: Path) -> FastAPI:
+def read_slug() -> str:
+    m = re.search(r'^slug:\s*"?([^"\s]+)"?\s*$', CONFIG_FILE.read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else "filament_manager"
+
+
+AUTO_BACKUP_EVERY_S = 3600
+log = logging.getLogger(__name__)
+
+
+async def _auto_backup_loop(app: FastAPI) -> None:
+    """Au démarrage puis toutes les heures : sauvegarde du jour là où elle manque (voir services/auto_backup)."""
+    while True:
+        try:
+            await asyncio.to_thread(run_auto_backup, app.state.data_dir, app.state.share_dir, date.today())
+        except Exception:  # la tâche ne doit jamais s'arrêter
+            log.exception("Sauvegarde automatique : échec")
+        await asyncio.sleep(AUTO_BACKUP_EVERY_S)
+
+
+def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = False) -> FastAPI:
+    """`share_dir` : dossier de l'add-on dans le dossier partagé de Home Assistant (None : aucun) ;
+    `schedule` : lance la sauvegarde automatique (désactivée dans les tests)."""
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         connect(app.state.data_dir).close()  # crée le schéma avant la première requête
+        task = asyncio.create_task(_auto_backup_loop(app)) if schedule else None
         yield
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
     app = FastAPI(title="Gestion filaments", lifespan=lifespan)
     app.state.data_dir = Path(data_dir)
+    app.state.share_dir = Path(share_dir) if share_dir is not None else None
     register_error_handlers(app)
 
     api = APIRouter(prefix="/api")
@@ -39,6 +70,7 @@ def create_app(data_dir: Path) -> FastAPI:
         return {"ok": True, "version": read_version()}
 
     api.include_router(catalog.router)
+    api.include_router(lines.router)
     api.include_router(settings.router)
     api.include_router(installation.router)
     api.include_router(alerts.router)
@@ -68,4 +100,6 @@ def create_app(data_dir: Path) -> FastAPI:
     return app
 
 
-app = create_app(Path(os.environ.get("DATA_DIR", "/data")))
+# dossier partagé : un sous-dossier par add-on (le module et sa bêta ne se mélangent jamais)
+app = create_app(Path(os.environ.get("DATA_DIR", "/data")),
+                 share_dir=Path(os.environ.get("SHARE_DIR", "/share")) / read_slug(), schedule=True)

@@ -23,3 +23,9 @@ test("placeFilterOptions : sans AMS ni support externe, pas de « Sur l'impriman
   assert.deepEqual(placeFilterOptions(list.slice(4)), [
     ["", "Tous"], ["@stock", "Tout le stock"], ["STOCK", "Stock"], ["STO-4", "Cave"]]);
 });
+
+test("placeFilterOptions : « Commandé » à la fin, hors de « Tout le stock »", () => {
+  const withOrdered = [...list, { code: "COMMANDE", label: "Commandé", kind: "ordered", unit_name: null }];
+  assert.deepEqual(placeFilterOptions(withOrdered).slice(-4), [
+    ["@stock", "Tout le stock"], ["STOCK", "Stock"], ["STO-4", "Cave"], ["COMMANDE", "Commandé"]]);
+});

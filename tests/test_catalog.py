@@ -46,7 +46,7 @@ def test_filament_summary_counts(client):
         assert r.status_code == 200, r.text
     summary = {x["filament_id"]: x for x in client.get("/api/filaments/summary").json()}
     a = summary[f["id"]]
-    assert a["counts"] == {"neuve": 1, "entamee": 1, "terminee": 1, "vendue": 1, "donnee": 1, "jetee": 1}
+    assert a["counts"] == {"commandee": 0, "neuve": 1, "entamee": 1, "terminee": 1, "vendue": 1, "donnee": 1, "jetee": 1}
     assert a["remaining_g"] == 1400
     assert a["brand"] == "Bambu Lab" and a["material"] == "PLA" and a["model"] == "PLA Basic"
     assert a["color_name"] == "Rouge" and a["translucent"] is False

@@ -5,7 +5,7 @@ import { cumulText, groupSpools, refCostText } from "../../filament_manager/app/
 const spool = (id, filament_id, brand, material, color_name, color_hex, translucent, model,
   price_cents = null, real_cost_cents = 0) =>
   ({ id, filament_id, brand, material, color_name, color_hex, translucent, model, price_cents, real_cost_cents });
-const zero = { neuve: 0, entamee: 0, terminee: 0, vendue: 0, donnee: 0, jetee: 0 };
+const zero = { commandee: 0, neuve: 0, entamee: 0, terminee: 0, vendue: 0, donnee: 0, jetee: 0 };
 const summary = (filament_id, model, counts, remaining_g) =>
   ({ filament_id, model, label: `ref ${filament_id}`, counts: { ...zero, ...counts }, remaining_g });
 
@@ -59,8 +59,8 @@ test("référence absente des résumés : cumul à zéro sans erreur", () => {
 
 test("texte du cumul : zéros omis, accords", () => {
   assert.equal(cumulText({ neuve: 2, entamee: 1, terminee: 3, vendue: 1, donnee: 1, jetee: 1 }),
-    "2 pleines · 1 entamée · 3 vides · 1 vendue · 1 donnée · 1 jetée");
-  assert.equal(cumulText({ ...zero, neuve: 1, donnee: 2 }), "1 pleine · 2 données");
+    "2 neuves · 1 entamée · 3 terminées · 1 vendue · 1 donnée · 1 jetée");
+  assert.equal(cumulText({ ...zero, neuve: 1, donnee: 2 }), "1 neuve · 2 données");
   assert.equal(cumulText(zero), "Aucune bobine");
 });
 
@@ -80,4 +80,8 @@ test("texte du total de la référence", () => {
   assert.equal(refCostText({ spools: [{}], cost_cents: 864, unpriced: 0 }), "1 bobine · 8.64 CHF");
   assert.equal(refCostText({ spools: [{}, {}, {}], cost_cents: 1834, unpriced: 1 }),
     "3 bobines · 18.34 CHF, dont 1 sans prix");
+});
+
+test("cumulText : bobines commandées en premier", () => {
+  assert.equal(cumulText({ commandee: 2, neuve: 1 }), "2 commandées · 1 neuve");
 });

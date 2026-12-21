@@ -1,9 +1,11 @@
 // Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
-import { chf, grams, kg, settingsText } from "../format.js";
-import { locationLabel } from "../locations.js";
-import { bar, h, swatch } from "../ui.js";
+import { chf, dateFr, grams, kg } from "../format.js";
+import { reserveText, slotLines } from "../specs.js";
+import { openReceiveDialog } from "../receive-dialog.js";
+import { countKgText, splitCountText } from "../stock-text.js";
+import { bar, h, swatch, toast } from "../ui.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -34,6 +36,7 @@ function valueNode(r) {
       r.translucent ? `${r.name} translucide` : r.name),
     h("span", { class: "num strong" }, chf(r.cents)),
     h("span", { class: "value-split-line" }, splitText(r)),
+    h("span", { class: "value-split-line value-count" }, splitCountText(r)),
   ];
   if (!r.children) return h("div", { class: "value-leaf" }, ...head);
   return h("details", { class: "value-node" }, h("summary", {}, ...head),
@@ -65,22 +68,63 @@ function materialRow(m) {
     dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
 }
 
+const spoolCount = (n) => (n === 1 ? "1 bobine" : `${n} bobines`);
+
+/** Bobines commandées, pas encore arrivées : par commande (fournisseur, date, nombre, coût réel),
+ *  puis une ligne par référence (pastille, marque · matière · couleur, nombre, coût réel). */
+function orderedCard(ordered, refresh) {
+  const count = ordered.reduce((t, o) => t + o.count, 0);
+  const cents = ordered.reduce((t, o) => t + o.cents, 0);
+  return h("section", { class: "card ordered" },
+    h("h2", {}, "En commande"),
+    h("p", { class: "muted" }, `${spoolCount(count)} · ${chf(cents)} — pas encore arrivées, hors du stock.`),
+    h("p", { class: "hint" }, "Touchez une ligne pour indiquer combien de bobines sont arrivées."),
+    ordered.map((o) => {
+      const title = [o.supplier || (o.order_id ? "Sans fournisseur" : "Sans commande"),
+        o.order_date ? dateFr(o.order_date) : null].filter(Boolean).join(" · ");
+      const head = h("span", { class: "row-main" }, h("span", { class: "row-title" }, title),
+        h("span", { class: "row-sub" }, spoolCount(o.count)));
+      return h("div", { class: "ordered-order" },
+        o.order_id
+          ? h("a", { class: "row", href: `#/commande/${o.order_id}` }, head, h("span", { class: "num strong" }, chf(o.cents)))
+          : h("div", { class: "row" }, head, h("span", { class: "num strong" }, chf(o.cents))),
+        h("ul", { class: "list ordered-lines" }, o.lines.map((l) => h("li", {},
+          h("button", { type: "button", class: "row row-button", "aria-label": `Réception : ${l.label}`,
+            onclick: async () => {
+              const moved = await openReceiveDialog(l, { order_id: o.order_id, title });
+              if (!moved) return;
+              toast(moved === 1 ? "1 bobine rangée" : `${moved} bobines rangées`, "ok");
+              await refresh();
+            } },
+            swatch(l.color_hex, "dot", l.translucent),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, l.label)),
+            h("span", { class: "num" }, `× ${l.count}`),
+            h("span", { class: "num" }, chf(l.cents)))))));
+    }));
+}
+
 function slotCard(slot, nozzle) {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
     return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
   }
-  let settings;
-  if (!nozzle) settings = h("div", { class: "slot-settings muted" }, "Aucune buse montée");
-  else if (s.settings && settingsText(s.settings)) settings = h("div", { class: "slot-settings" }, settingsText(s.settings));
-  else settings = h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée");
-  return h("a", { class: `slot${s.low ? " is-low" : ""}`, href: `#/bobine/${s.id}` },
+  // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
+  const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
+  const lines = [
+    temps.length ? h("div", { class: "slot-temps" }, temps.join(" · ")) : null,
+    tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
+  ].filter(Boolean);
+  if (!nozzle) lines.push(h("div", { class: "slot-settings muted" }, "Aucune buse montée"));
+  else if (!tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
+  const reserve = s.reserve || { new: 0, ordered: 0 };
+  return h("a", { class: "slot", href: `#/bobine/${s.id}` },
     title,
     h("div", { class: "slot-main" }, swatch(s.color_hex, "lg", s.translucent), h("div", { class: "slot-label" }, s.label)),
-    h("div", { class: "slot-remaining" }, bar(s.percent, s.low),
+    h("div", { class: "slot-remaining" }, bar(s.percent),
       h("span", { class: "num" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
-    settings);
+    h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
+    lines);
 }
 
 export async function render(root) {
@@ -96,29 +140,29 @@ export async function render(root) {
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
-    h("section", { class: "card" },
-      h("h2", {}, "Alertes de seuil bas"),
-      d.low.length
-        ? h("ul", { class: "list" }, d.low.map((s) => h("li", {},
-          h("a", { class: "row", href: `#/bobine/${s.id}` },
-            swatch(s.color_hex, "", s.translucent),
-            h("span", { class: "row-main" }, h("span", { class: "row-title" }, s.label),
-              h("span", { class: "row-sub" }, locationLabel(s.location))),
-            h("span", { class: "num strong low-text" }, grams(s.remaining_g))))))
-        : h("p", { class: "muted" }, "Aucune bobine sous le seuil.")),
     h("div", { class: "grid-2" },
       h("section", { class: "card" },
         h("h2", {}, "Valeur du stock"),
         h("p", { class: "big num" }, chf(d.stock_value_cents)),
+        h("p", { class: "value-count" }, countKgText(d.stock_count_new + d.stock_count_started,
+          d.stock_grams_new + d.stock_grams_started)),
         h("dl", { class: "stats value-split" },
-          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
+          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents)),
+            h("dd", { class: "value-count" }, countKgText(d.stock_count_new, d.stock_grams_new))),
           h("div", { class: "stat" }, h("dt", {}, "Entamées"),
-            h("dd", { class: "num" }, chf(d.stock_value_started_cents)))),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents)),
+            h("dd", { class: "value-count" }, countKgText(d.stock_count_started, d.stock_grams_started)))),
         valueFold("Par marque", d.stock_value_by_brand),
         valueFold("Par matière", d.stock_value_by_material)),
       h("section", { class: "card" },
         h("h2", {}, "Stock par matière"),
         d.stock_by_material.length
           ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
-          : h("p", { class: "muted" }, "Aucune bobine en stock."))));
+          : h("p", { class: "muted" }, "Aucune bobine en stock."))),
+    ...(d.ordered.length ? [orderedCard(d.ordered, async () => {
+      const y = window.scrollY;
+      root.replaceChildren();
+      await render(root);
+      window.scrollTo(0, y);
+    })] : []));
 }

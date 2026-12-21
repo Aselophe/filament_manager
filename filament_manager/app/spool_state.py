@@ -7,7 +7,7 @@ from .costing import Outflow
 @dataclass
 class SpoolState:
     remaining_g: int
-    status: str  # neuve | entamee | terminee | sortie
+    status: str  # neuve | entamee | terminee | sortie (+ commandee : voir routers._common.spool_state)
     opened_at: str | None
     finished_at: str | None
     percent: int

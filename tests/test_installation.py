@@ -15,7 +15,7 @@ def _spool(client, location="STOCK"):
 def test_default_locations(client):
     locs = client.get("/api/locations").json()
     assert [l["code"] for l in locs] == ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4",
-                                        "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK"]
+                                        "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK", "COMMANDE"]
     by = {l["code"]: l for l in locs}
     assert by["AMS1-2"]["label"] == "AMS 1 · 2" and by["AMS1-2"]["kind"] == "ams"
     assert by["EXT"]["label"] == "Externe" and by["EXT"]["kind"] == "external"
@@ -35,10 +35,10 @@ def test_storage_crud_and_rename(client):
     label = {l["code"]: l["label"] for l in client.get("/api/locations").json()}[code]
     assert label == "Cave — boîte sèche"
     assert client.get(f"/api/spools/{sid}").json()["location"] == code
-    # ordre : Stock puis emplacements par nom
+    # ordre : Stock, emplacements par nom, puis Commandé
     client.post("/api/storage-locations", json={"name": "Bureau"})
-    tail = [l["label"] for l in client.get("/api/locations").json()][-3:]
-    assert tail == ["Stock", "Bureau", "Cave — boîte sèche"]
+    tail = [l["label"] for l in client.get("/api/locations").json()][-4:]
+    assert tail == ["Stock", "Bureau", "Cave — boîte sèche", "Commandé"]
 
 
 def test_remove_refused_when_used(client):

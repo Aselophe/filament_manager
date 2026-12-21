@@ -11,5 +11,13 @@ panel_icon: mdi:printer-3d-nozzle
 panel_title: Filaments
 init: false
 startup: application
+# Home Assistant redémarre le module s'il ne répond plus
+watchdog: "http://[HOST]:[PORT:8099]/api/health"
 boot: auto
 backup: cold
+# les sauvegardes automatiques ne sont pas recopiées dans celles de Home Assistant
+backup_exclude:
+  - backups/auto
+  - backups/auto/*
+map:
+  - share:rw

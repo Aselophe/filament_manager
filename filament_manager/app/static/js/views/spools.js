@@ -9,11 +9,13 @@ import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
-const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+const filters = { ...NO_FILTERS };
+let fromLink = false; // sélection posée par un lien (tableau de bord, comptabilité)
 
-/** Menu « État » : "" = neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
-const STATE_OPTIONS = [["", "Neuves et entamées"], ["@all", "Toutes"],
-  ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
+/** Menu « État » : "" = commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Commandées, neuves et entamées"], ["@all", "Toutes"],
+  ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
   ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
@@ -77,9 +79,9 @@ function spoolRow(s) {
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, s.label),
       h("span", { class: "row-sub" }, sub),
-      h("span", { class: "row-remaining" }, bar(s.percent, s.low),
+      h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),
-        h("span", { class: `num${s.low ? " low-text" : " muted"}` }, grams(s.remaining_g)))),
+        h("span", { class: "num muted" }, grams(s.remaining_g)))),
     placeBadge(s)));
 }
 
@@ -90,11 +92,16 @@ function placeBadge(s) {
 }
 
 export async function render(root, _params, query = {}) {
-  // liens du tableau de bord (#/bobines?material_id=…[&color=…]) : cette matière (et couleur) seule,
-  // autres choix effacés
-  if (query.material_id) {
-    Object.assign(filters, { q: "", brand_id: "", status: "", location: "",
-      material_id: query.material_id, color: query.color || "" });
+  // liens du tableau de bord (#/bobines?material_id=…[&color=…]) et de la comptabilité (?brand_id=… ou
+  // ?material_id=…&status=@all) : cette sélection seule, autres choix effacés ; elle s'efface en revenant
+  // ensuite sur #/bobines sans lien (menu Bobines)
+  if (query.material_id || query.brand_id) {
+    Object.assign(filters, NO_FILTERS, { brand_id: query.brand_id || "",
+      material_id: query.material_id || "", color: query.color || "", status: query.status || "" });
+    fromLink = true;
+  } else if (fromLink) {
+    Object.assign(filters, NO_FILTERS);
+    fromLink = false;
   }
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
@@ -125,13 +132,21 @@ export async function render(root, _params, query = {}) {
     const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
-      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
+      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond."),
+        // un lieu ne contient que des bobines présentes : terminées et sorties n'y sont plus
+        filters.location && filters.status && !["", "neuve", "entamee", "commandee"].includes(filters.status)
+          ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : choisissez « Tous » dans Lieu.")
+          : null].filter(Boolean)));
   }
 
+  // recherche : la liste est recalculée 250 ms après la dernière touche, pas à chaque lettre
+  let typing = null;
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      refresh();
+      clearTimeout(typing);
+      if (el.type === "search") typing = setTimeout(refresh, 250);
+      else refresh();
     });
     return el;
   };

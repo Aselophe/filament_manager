@@ -1,3 +1,4 @@
+import { settingsParts } from "./specs.js";
 // Affichage : montants en CHF, poids, dates, libellés.
 
 const DASH = "—";
@@ -58,28 +59,28 @@ export function todayInput() {
   return nowLocalInput().slice(0, 10);
 }
 
-export const STATUS_LABELS = { neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
+export const STATUS_LABELS = { commandee: "Commandée", neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
 /** Conditionnement (champ « support » en base). */
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };
 
-/** Réglages d'impression → « Buse 215 °C · Plateau 60 °C · 250 mm/s · K 0.025 ». */
+/** Bobine terminée ou sortie : « Terminée le 12.12.2026 », « Vendue le 03.11.2026 » (sans date si inconnue). */
+export function outText(s) {
+  const exited = s.status === "sortie";
+  const label = exited ? EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie : STATUS_LABELS.terminee;
+  const at = exited ? s.exit_at : s.finished_at;
+  return at ? `${label} le ${dateFr(at)}` : label;
+}
+
+/** Réglages d'impression → « Buse 215 °C · Plateau 60 °C · 250 mm/s · K 0.025 · Débit 0.98 ». */
 export function settingsText(s) {
-  if (!s) return "";
-  const parts = [];
-  if (s.nozzle_temp_c !== null && s.nozzle_temp_c !== undefined) parts.push(`Buse ${s.nozzle_temp_c} °C`);
-  if (s.bed_temp_c !== null && s.bed_temp_c !== undefined) parts.push(`Plateau ${s.bed_temp_c} °C`);
-  if (s.chamber_temp_c !== null && s.chamber_temp_c !== undefined) parts.push(`Caisson ${s.chamber_temp_c} °C`);
-  if (s.speed_mm_s !== null && s.speed_mm_s !== undefined) parts.push(`${s.speed_mm_s} mm/s`);
-  if (s.k_factor !== null && s.k_factor !== undefined) parts.push(`K ${s.k_factor}`);
-  return parts.join(" · ");
+  return settingsParts(s).map((p) => p.text).join(" · ");
 }
 
 /** Ce qu'on affiche à la place de l'emplacement : le type de sortie (« Vendue »…) ou « Terminée »
  *  pour une bobine qui n'est plus utilisable, sinon le nom de l'emplacement (label(code)).
  *  out = true : bobine hors service (étiquette grise). */
 export function spoolPlace(s, label) {
-  if (s.status === "sortie") return { text: EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie, out: true };
-  if (s.status === "terminee") return { text: STATUS_LABELS.terminee, out: true };
+  if (s.status === "sortie" || s.status === "terminee") return { text: outText(s), out: true };
   return { text: label(s.location), out: false };
 }

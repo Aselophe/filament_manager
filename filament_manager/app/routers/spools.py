@@ -11,10 +11,9 @@ from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
 from .photos import delete_spool_photo_files, photo_filenames
-from ..locations import STOCK, all_locations, is_printer, location_kind
+from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
-from .settings import read_settings
 
 router = APIRouter()
 
@@ -105,8 +104,8 @@ class EventBody(BaseModel):
 # ---------- Lecture ----------
 
 SPOOL_SELECT = (
-    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.model, f.color_name, f.color_hex, f.translucent,"
-    " b.default_tare_g, su.name AS supplier"
+    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.brand_id, o.supplier_id, f.model, f.color_name, f.color_hex, f.translucent,"
+    " b.default_tare_g, su.name AS supplier, o.order_date"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
     " LEFT JOIN orders o ON o.id = s.order_id LEFT JOIN suppliers su ON su.id = o.supplier_id")
@@ -122,7 +121,7 @@ def _state(conn, spool: sqlite3.Row):
     return spool_state(conn, spool)
 
 
-def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -> dict:
+def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict]) -> dict:
     d = dict(row)
     model, color_name, default_tare = d.pop("model"), d.pop("color_name"), d.pop("default_tare_g")
     d["label"] = filament_label(d["brand"], model, d["material"], color_name, d["translucent"])
@@ -137,7 +136,6 @@ def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -
         d["effective_tare_g"] = default_tare
     else:
         d["effective_tare_g"] = None
-    d["low"] = st.remaining_g <= threshold and st.status not in ("terminee", "sortie")
     d.update(costs[d["id"]])
     return d
 
@@ -146,7 +144,7 @@ def _get_spool(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
-    return _spool_out(conn, row, spool_costs(conn), read_settings(conn)["low_threshold_g"])
+    return _spool_out(conn, row, spool_costs(conn))
 
 
 # ---------- Règles partagées ----------
@@ -169,13 +167,15 @@ def _location_kind(conn, location: str) -> str:
 
 
 def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
-    """Une bobine sortie du stock reste dans « Stock » ; une bobine terminée (0 g) ne va pas sur une
-    place d'imprimante (AMS ou support externe)."""
+    """Une bobine sortie du stock ou terminée (0 g) n'est plus rangée nulle part (reste en « Stock ») ;
+    seule une bobine sans relevé va dans « Commandé »."""
     kind = _location_kind(conn, location)
     if location != STOCK:
         _refuse_if_exited(spool)
-    if is_printer(kind) and _state(conn, spool).status == "terminee":
-        raise Conflict("Bobine terminée")
+    if location != STOCK and _state(conn, spool).status == "terminee":
+        raise Conflict("Bobine terminée : elle n'est plus rangée nulle part")
+    if location == ORDERED and spool["location"] != ORDERED and _events(conn, spool["id"]):
+        raise Conflict("Seule une bobine pas encore entamée peut aller dans « Commandé »")
 
 
 def _place(conn, spool_id: int, location: str) -> Optional[int]:
@@ -191,10 +191,10 @@ def _place(conn, spool_id: int, location: str) -> Optional[int]:
 
 
 def _stock_if_empty(conn, spool_id: int) -> None:
-    """Une bobine qui arrive à 0 g sur une place d'imprimante repasse en STOCK ; dans un emplacement de
-    stock, elle y reste."""
+    """Une bobine qui arrive à 0 g n'est plus rangée nulle part : elle repasse en STOCK (emplacement neutre,
+    jamais affiché pour une terminée), quel que soit son emplacement ; la place ou l'étagère se libère."""
     spool = _require_spool(conn, spool_id)
-    if is_printer(location_kind(conn, spool["location"])) and _state(conn, spool).remaining_g == 0:
+    if spool["location"] != STOCK and _state(conn, spool).remaining_g == 0:
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
@@ -204,6 +204,8 @@ def _last_event_at(conn, spool_id: int) -> Optional[str]:
 
 def _add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int) -> dict:
     _refuse_if_exited(spool)
+    if spool["location"] == ORDERED:
+        raise Conflict("Bobine commandée : rangez-la d'abord")
     conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
                  (spool["id"], at or now_at(), grams))
     _stock_if_empty(conn, spool["id"])
@@ -257,14 +259,16 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
         where.append("s.location = ?")
         params.append(location)
     sql = SPOOL_SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.id"
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
-    out = [_spool_out(conn, r, costs, threshold) for r in conn.execute(sql, params).fetchall()]
+    costs = spool_costs(conn)
+    out = [_spool_out(conn, r, costs) for r in conn.execute(sql, params).fetchall()]
     # état : « @all » (toutes), un statut, ou un type de sortie (vendue, donnee, jetee)
     if status in EXIT_TYPES:
         out = [s for s in out if s["status"] == "sortie" and s["exit_type"] == status]
     elif status and status != "@all":
         out = [s for s in out if s["status"] == status]
     elif not status and not include_finished:
+        out = [s for s in out if s["status"] not in ("terminee", "sortie")]
+    if location:  # un lieu : seulement les bobines qui y sont vraiment (ni terminées ni sorties du stock)
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     needle = q.strip().casefold()
     if needle:
@@ -312,9 +316,9 @@ def create_spools_batch(body: BatchBody, conn: DB):
     ids = [_insert_spool(conn, {**v, "price_cents": p}) for p in prices]
     for i in ids:  # quantité > 1 : jamais une place d'imprimante, donc personne n'est délogé
         _place(conn, i, body.spool.location)
-    costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
+    costs = spool_costs(conn)
     rows = [conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (i,)).fetchone() for i in ids]
-    return {"spools": [_spool_out(conn, r, costs, threshold) for r in rows]}
+    return {"spools": [_spool_out(conn, r, costs) for r in rows]}
 
 
 @router.get("/spools/{spool_id}")
@@ -350,11 +354,12 @@ def delete_spool(spool_id: int, request: Request, conn: DB):
 @router.post("/spools/{spool_id}/duplicate")
 def duplicate_spool(spool_id: int, conn: DB):
     src = _require_spool(conn, spool_id)
-    # ni relevés, ni photos, ni sortie de stock ; emplacement STOCK
+    # ni relevés, ni photos, ni sortie de stock ; emplacement STOCK (« Commandé » pour une bobine commandée)
+    location = ORDERED if src["location"] == ORDERED else STOCK
     cur = conn.execute(
         f"INSERT INTO spools({', '.join(SPOOL_COLS)}, location, created_at)"
-        f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, 'STOCK', ?)",
-        [src[c] for c in SPOOL_COLS] + [now_at()])
+        f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, ?, ?)",
+        [src[c] for c in SPOOL_COLS] + [location, now_at()])
     return _get_spool(conn, cur.lastrowid)
 
 

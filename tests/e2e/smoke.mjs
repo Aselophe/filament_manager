@@ -1,7 +1,7 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures)
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,9 +16,11 @@ const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromi
 const SHOTS = process.env.SHOTS;
 
 const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
+const shareDir = join(dataDir, "share"); // dossier partagé de Home Assistant simulé
+mkdirSync(shareDir);
 const server = spawn(join(ROOT, ".venv", "bin", "python"),
   ["-m", "uvicorn", "app.main:app", "--port", String(PORT), "--log-level", "warning"],
-  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: dataDir }, stdio: "inherit" });
+  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: join(dataDir, "data"), SHARE_DIR: shareDir }, stdio: "inherit" });
 
 async function api(method, path, body) {
   const r = await fetch(`${BASE}/${path}`, { method, headers: { "content-type": "application/json" },
@@ -149,7 +151,7 @@ try {
     await brandGroup.locator(":scope > summary").click();
     const ref = brandGroup.locator(".ref-head", { hasText: "PLA Galaxy" });
     await ref.waitFor();
-    assert.match(await ref.innerText(), /1 pleine/);
+    assert.match(await ref.innerText(), /1 neuve/);
     assert.match(await ref.innerText(), /750 g restants/);
     assert.equal(await brandGroup.locator(".spool-row").count(), 1);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-390.png"), fullPage: true });
@@ -187,7 +189,7 @@ try {
     await open(`/reference/${galaxy.id}`);
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Cumul" }) });
     await card.waitFor();
-    assert.match(await card.innerText(), /1 pleine/);
+    assert.match(await card.innerText(), /1 neuve/);
     assert.match(await card.innerText(), /750 g/);
   });
 
@@ -299,6 +301,7 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
     await card.locator("li", { hasText: "Cave" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
     await page.getByText(/Impossible : \d+ bobine\(s\) dans Cave/).waitFor();
   });
 
@@ -349,12 +352,12 @@ try {
   step("(u) bobines : menus État et Lieu", async () => {
     await open("/bobines");
     const etat = page.getByLabel("État", { exact: true });
-    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Neuves et entamées", "Toutes", "Neuve", "Entamée",
+    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Commandées, neuves et entamées", "Toutes", "Commandée", "Neuve", "Entamée",
       "Terminée", "Sorties (les 3)", "Vendue", "Donnée", "Jetée"]);
     assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
     const lieu = page.getByLabel("Lieu", { exact: true });
     const lieux = await lieu.locator("option").allInnerTexts();
-    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock"]) assert.ok(lieux.includes(l), l);
+    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock", "Commandé"]) assert.ok(lieux.includes(l), l);
     assert.ok(!lieux.some((l) => l.startsWith("AMS 1 ·")), "pas de place par place");
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01", location: "AMS1-3" });
     await lieu.selectOption({ label: "AMS 1" });
@@ -363,7 +366,7 @@ try {
     await etat.selectOption({ label: "Sorties (les 3)" });
     await page.getByText("Aucune bobine ne correspond.").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
-    await etat.selectOption({ label: "Neuves et entamées" });
+    await etat.selectOption({ label: "Commandées, neuves et entamées" });
     await lieu.selectOption({ label: "Tous" });
   });
 
@@ -425,7 +428,7 @@ try {
     const y2026 = page.locator("details.group-year").first();
     assert.equal(await y2026.getAttribute("open"), ""); // année en cours ouverte
     assert.match(await y2026.locator("details > summary").first().innerText(), /Décembre/);
-    await api("PUT", "api/settings", { low_threshold_g: 100, orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
+    await api("PUT", "api/settings", { orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
   });
 
   step("(y) commandes : case « Tout déplier »", async () => {
@@ -501,6 +504,7 @@ try {
     for (const name of [galaxy.label, "PLA (toutes marques)"]) {
       await card.locator("li", { hasText: name }).getByRole("button", { name: "Supprimer" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
       await card.locator("li", { hasText: name }).waitFor({ state: "detached" });
     }
     await card.getByText("Aucune alerte.").waitFor();
@@ -560,7 +564,13 @@ try {
     const vert = pla.locator(".value-leaf", { hasText: "Vert" });
     await vert.waitFor();
     assert.match(await vert.innerText(), /Neuves .* · Entamées /);
+    assert.match(await vert.locator(".value-count").innerText(), /\d+ (neuve|entamée)s? .*\d+\.\d{2} kg$/);
     assert.equal(await vert.locator(".swatch").count(), 1);
+    // en petit sous les prix : total, neuves, entamées
+    assert.equal(await value.locator(":scope > .value-count").count(), 1);
+    assert.match(await value.locator(":scope > .value-count").innerText(), /^\d+ bobines? · \d+\.\d{2} kg$/);
+    assert.equal(await value.locator(".value-split .value-count").count(), 2);
+    assert.match(await bambu.locator("summary .value-count").first().innerText(), /kg$/);
     const byMat = value.locator("details.fold", { has: page.locator("summary", { hasText: "Par matière" }) });
     await byMat.locator("summary").first().click();
     const matPla = byMat.locator("details.value-node", { has: page.locator("summary", { hasText: "PLA" }) }).first();
@@ -595,6 +605,7 @@ try {
     await open("/parametres");
     await card.locator("li", { hasText: "PLA Vert" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
     await card.getByText("Aucune alerte.").waitFor();
   });
 
@@ -618,6 +629,312 @@ try {
     if (SHOTS) await card.screenshot({ path: join(SHOTS, "commande-etats-390.png") });
   });
 
+  step("(ah) commande : bobines « Commandé » par défaut, encadré « En commande », « Commande reçue »", async () => {
+    const sup = await api("POST", "api/suppliers", { name: "Fournisseur test" });
+    const order = await api("POST", "api/orders", { order_date: "2026-12-20", supplier_id: sup.id });
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}&order_id=${order.id}`);
+    assert.equal(await page.getByLabel("Emplacement", { exact: true }).inputValue(), "COMMANDE");
+    for (let i = 0; i < 2; i++) {
+      await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, location: "COMMANDE", price_cents: 2000 });
+    }
+    // page Commandes : la commande non livrée se voit tout de suite, en haut et dans la liste
+    await open("/commandes");
+    const due = page.locator("section.card.to-receive");
+    await due.locator("h2", { hasText: "À recevoir" }).waitFor();
+    await due.locator("a", { hasText: "Fournisseur test" }).locator(".receipt-pill.none", { hasText: "Pas livrée" }).waitFor();
+    await page.locator(`.spool-groups a[href='#/commande/${order.id}'] .receipt-pill.none`).waitFor();
+    await open("/");
+    const card = page.locator("section.card.ordered");
+    await card.getByText("Fournisseur test").waitFor();
+    await card.locator(".ordered-lines", { hasText: "× 2" }).waitFor();
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "accueil-en-commande-390.png") });
+    // réception partielle depuis l'accueil : 1 des 2 bobines est arrivée
+    await card.locator(".ordered-order", { hasText: "Fournisseur test" }).getByRole("button", { name: /Réception/ }).click();
+    const dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Nombre reçu").fill("3");
+    await dlg.getByRole("button", { name: "Reçues" }).click();
+    await dlg.getByText("Nombre reçu : de 1 à 2").waitFor();
+    if (SHOTS) await dlg.screenshot({ path: join(SHOTS, "reception-390.png") });
+    await dlg.getByLabel("Nombre reçu").fill("1");
+    await dlg.getByRole("button", { name: "Reçues" }).click();
+    await page.getByText("1 bobine rangée").waitFor();
+    await page.locator("section.card.ordered .ordered-order", { hasText: "Fournisseur test" })
+      .locator(".ordered-lines", { hasText: "× 1" }).waitFor();
+    await open("/commandes");
+    await page.locator("section.card.to-receive a", { hasText: "Fournisseur test" })
+      .locator(".receipt-pill.partial", { hasText: "Partielle 1/2" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "commandes-a-recevoir-390.png") });
+    await open(`/commande/${order.id}`);
+    const spools = page.locator("section.card", { has: page.locator("h2", { hasText: "Bobines" }) });
+    await spools.getByText("1 commandée · 1 neuve").waitFor();
+    await spools.locator(".state-pill.commandee", { hasText: "Commandée" }).first().waitFor();
+    if (SHOTS) await spools.screenshot({ path: join(SHOTS, "commande-a-recevoir-390.png") });
+    await page.getByRole("button", { name: "Commande reçue" }).click();
+    await spools.getByText("2 neuves").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Commande reçue" }).count(), 0, "bouton encore là");
+    await open("/commandes");
+    await page.locator("h1", { hasText: "Commandes" }).waitFor();
+    assert.equal(await page.locator("section.card.to-receive a", { hasText: "Fournisseur test" }).count(), 0);
+    await open("/");
+    // les bobines du lot de (h), ajoutées depuis une commande, sont encore « Commandé » : seule celle-ci a disparu
+    await page.locator(".page-head").waitFor();
+    assert.equal(await page.locator("section.card.ordered", { hasText: "Fournisseur test" }).count(), 0, "commande encore là");
+  });
+
+  step("(ai) sauvegarde automatique : sauvegarde du jour listée, choix de l'endroit enregistré", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sauvegarde automatique" }) });
+    await card.getByText("Dossier partagé : /share/filament_manager").waitFor();
+    await card.getByText(/^Voir les sauvegardes \(1 · .* au total\)$/).click();
+    await card.getByText(/Module · /).waitFor();
+    await card.getByLabel("Où").selectOption("both");
+    await card.getByLabel("Sauvegardes mensuelles gardées").selectOption("12");
+    await card.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Paramètres enregistrés").waitFor();
+    const s = await api("GET", "api/settings");
+    assert.deepEqual([s.auto_backup_target, s.auto_backup_monthly], ["both", "12"]);
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "sauvegarde-auto-390.png") });
+  });
+
+  step("(aj) seuil bas retiré : ni encadré sur l'accueil, ni carte « Règles » dans Paramètres", async () => {
+    await open("/");
+    await page.getByRole("heading", { name: "Tableau de bord" }).waitFor();
+    assert.equal(await page.getByText("Alertes de seuil bas").count(), 0);
+    await open("/parametres");
+    await page.getByRole("heading", { name: "Alertes de stock" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Règles" }).count(), 0);
+    assert.equal(await page.getByText("Seuil bas").count(), 0);
+  });
+
+  step("(ak) bobine terminée : plus d'emplacement ; retour à la liste à la même position ; photo réduite", async () => {
+    const order = await api("POST", "api/orders", { order_date: "2026-12-10" });
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, location: "STOCK" });
+    await api("POST", `api/spools/${sp.id}/finish`, {});
+    await open(`/commande/${order.id}`);
+    const row = page.locator("tbody tr", { has: page.locator(`a[href="#/bobine/${sp.id}"]`) });
+    await row.locator(".state-pill.terminee").waitFor();
+    assert.equal(await row.locator(".loc-badge").count(), 0, "pas d'emplacement pour une terminée");
+    await open(`/bobine/${sp.id}`);
+    await page.getByText("Bobine terminée : elle n'est plus rangée nulle part.").waitFor();
+    // retour à la liste : même position
+    await open("/bobines");
+    await page.getByLabel("Tout déplier").check();
+    await page.waitForFunction(() => !document.querySelector("details.group:not([open])"));
+    await page.waitForTimeout(200); // rendu terminé
+    const link = page.locator("a.spool-row").nth(5);
+    await link.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    assert.ok(y > 100, `liste assez longue pour défiler (${y})`);
+    await link.click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobine/"));
+    await page.goBack();
+    await page.locator("a.spool-row").first().waitFor();
+    await page.waitForFunction((want) => Math.abs(window.scrollY - want) < 5, y, { timeout: 3000 })
+      .catch(async () => assert.fail(`position ${await page.evaluate(() => window.scrollY)} au lieu de ${y}`));
+    await page.getByLabel("Tout déplier").uncheck();
+    // photo de 4000 × 3000 réduite à 1600 × 1200 avant l'envoi
+    const size = await page.evaluate(async () => {
+      const { shrinkPhoto } = await import("./static/js/image-resize.js");
+      const c = document.createElement("canvas"); c.width = 4000; c.height = 3000;
+      c.getContext("2d").fillRect(0, 0, 10, 10);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const out = await shrinkPhoto(new File([blob], "x.png", { type: "image/png" }));
+      const bmp = await createImageBitmap(out);
+      return [out.type, bmp.width, bmp.height];
+    });
+    assert.deepEqual(size, ["image/jpeg", 1600, 1200]);
+  });
+
+  step("(al) double confirmation : Annuler à la seconde fenêtre ne supprime rien", async () => {
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
+    await open(`/bobine/${sp.id}`);
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    const last = page.getByRole("dialog");
+    await last.getByText("Dernière vérification").waitFor();
+    if (SHOTS) await last.screenshot({ path: join(SHOTS, "double-confirmation-390.png") });
+    await last.getByRole("button", { name: "Annuler" }).click();
+    assert.equal((await api("GET", `api/spools/${sp.id}`)).id, sp.id); // toujours là
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click();
+    await page.getByText("Bobine supprimée").waitFor();
+  });
+
+  step("(am) comptabilité repensée : période unique, résumé, par mois, prix au kg, répartition, exports", async () => {
+    await open("/compta");
+    const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) });
+    await card("Résumé").getByText("dépensés").first().waitFor();
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année", pressed: true }).waitFor();
+    assert.equal(await page.getByText("Dépenses par mois").count(), 0); // ancien tableau retiré
+    // coût utilisé en avant : « X CHF utilisés (Y kg) », comme « dépensés »
+    assert.match(await card("Résumé").locator(".summary-line", { hasText: "utilisés" }).locator("strong.big").innerText(), /CHF/);
+    // graphique : séries à cocher (achats + consommation au départ), CHF ou kg, matière, détail, chiffres
+    const chart = card("Graphique");
+    await chart.locator("svg.chart").waitFor();
+    assert.equal(await card("Par mois").count(), 0);
+    const series = chart.getByRole("group", { name: "Séries" });
+    await series.getByRole("button", { name: "Achats", pressed: true }).waitFor();
+    await series.getByRole("button", { name: "Ventes", pressed: false }).waitFor();
+    await chart.locator("svg .bar.s1").first().waitFor();
+    assert.equal(await chart.locator("svg .bar.s3").count(), 0);
+    await series.getByRole("button", { name: "Ventes" }).click();
+    await chart.locator("svg .bar.s3").first().waitFor();
+    await chart.locator("svg .hit").last().click(); // décembre
+    await chart.locator(".chart-detail").getByText(/Déc\. 2026/).waitFor();
+    await chart.locator(".chart-detail").getByText(/Achats.*CHF/).waitFor();
+    await chart.getByRole("group", { name: "Unité" }).getByRole("button", { name: "kg" }).click();
+    await chart.locator(".chart-detail").getByText(/Achats.*kg/).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "graphique-390.png"), fullPage: false,
+      clip: await chart.boundingBox() });
+    const chartReq = [];
+    const onChartReq = (r) => { if (r.url().includes("/api/stats/")) chartReq.push(new URL(r.url()).pathname); };
+    page.on("request", onChartReq);
+    await chart.getByLabel("Matière").selectOption({ label: "PETG" });
+    await card("Graphique").locator(".chart-filter-note").getByText("PETG").waitFor();
+    page.off("request", onChartReq);
+    assert.deepEqual(chartReq, ["/api/stats/periods"]); // seul le graphique est rechargé
+    await card("Graphique").getByLabel("Matière").selectOption({ label: "Toutes" });
+    await card("Graphique").locator(".chart-filter-note").waitFor({ state: "detached" });
+    await card("Graphique").getByText("Voir les chiffres").click();
+    assert.equal(await card("Graphique").locator("table tbody tr").count(), 12);
+    await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
+    await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
+    // les plus consommées : fromage des références, légende à droite (couleur, nom, grammes, part)
+    const top = card("Les plus consommées");
+    await top.locator("svg.pie .slice").first().waitFor();
+    const legend = top.locator(".pie-legend li");
+    assert.equal(await legend.count(), await top.locator("svg.pie .slice").count());
+    assert.match(await legend.first().innerText(), /Galaxy[\s\S]*\d g[\s\S]*%/);
+    assert.match(await legend.first().locator("a").getAttribute("href"), /^#\/reference\/\d+$/);
+    assert.equal(await top.getByRole("heading", { name: "Bobines" }).count(), 0); // classement des bobines retiré
+    if (SHOTS) await top.screenshot({ path: join(SHOTS, "fromage-390.png") });
+    const rep = card("Répartition");
+    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
+    const asked = [];
+    const onReq = (r) => { if (r.url().includes("/api/stats/")) asked.push(new URL(r.url()).pathname); };
+    page.on("request", onReq);
+    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
+    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    await card("Répartition").getByText("PLA").first().waitFor();
+    assert.match(await card("Répartition").locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
+    page.off("request", onReq);
+    assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });
+    await card("Répartition").locator(".bar-name a").first().click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
+    await page.locator("a.spool-row, .empty-list").first().waitFor();
+    assert.notEqual(await page.getByLabel("Matière", { exact: true }).inputValue(), "");
+    await page.locator("nav a[href='#/bobines']").first().click(); // menu Bobines : la sélection du lien s'efface
+    await page.waitForFunction(() => location.hash === "#/bobines");
+    await page.waitForFunction(() => document.querySelector("#" + [...document.querySelectorAll("label")]
+      .find((l) => l.textContent === "Matière")?.htmlFor)?.value === "");
+    assert.equal(await page.getByLabel("État", { exact: true }).inputValue(), "");
+    await open("/compta");
+    await page.getByRole("button", { name: "Tout" }).click();
+    await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });
+    const href = await card("Exports").getByRole("link", { name: "Commandes" }).getAttribute("href");
+    assert.equal((await fetch(`${BASE}/${href}`)).status, 200);
+    await page.getByRole("button", { name: "Cette année" }).click();
+  });
+
+  step("(an) graphique : un filtre choisi pendant le rechargement de la période est bien appliqué", async () => {
+    await open("/compta");
+    const chart = page.locator("section.card", { has: page.locator("h2", { hasText: "Graphique" }) });
+    await chart.locator("svg.chart").waitFor();
+    // la période sans filtre répond lentement ; la matière est choisie pendant ce temps
+    await page.route("**/api/stats/periods?*", async (route) => {
+      if (!route.request().url().includes("material_id")) await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    const filtered = page.waitForResponse((r) => r.url().includes("/api/stats/periods") && r.url().includes("material_id"));
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Tout" }).click();
+    await chart.getByLabel("Matière").selectOption({ label: "PETG" });
+    const data = await (await filtered).json();
+    await page.waitForTimeout(1600); // la réponse lente est arrivée
+    await page.unroute("**/api/stats/periods?*");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Graphique" }) });
+    await card.locator(".chart-filter-note").getByText("PETG").waitFor();
+    await card.getByText("Voir les chiffres").click();
+    const total = await card.locator("tfoot th").nth(1).innerText();
+    const last = await page.evaluate(async () => {
+      const r = await fetch(`api/stats/periods?${new URLSearchParams({ material_id: document.querySelector(".chart-card select").value })}`);
+      return (await r.json()).totals.total_cents;
+    });
+    assert.equal(total.replace(/[^0-9.]/g, ""), (last / 100).toFixed(2)); // chiffres filtrés, pas ceux sans filtre
+    assert.ok(data.rows.length >= 1);
+    await card.getByLabel("Matière").selectOption({ label: "Toutes" });
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année" }).click();
+  });
+
+  step("(ao) réglages par gamme : fiche fabricant et buse saisies une fois, reprises par chaque couleur, modifiables", async () => {
+    const white = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id: petg.material_id,
+      color_name: "Blanc", color_hex: "#FFFFFF" });
+    await open("/reglages");
+    await page.locator("h1", { hasText: "Réglages filament" }).waitFor();
+    await page.locator("a.line-row", { hasText: "PolyLite" }).click();
+    await page.locator("h1", { hasText: "Polymaker PolyLite" }).waitFor();
+    const spec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
+    await spec.getByRole("button", { name: "Modifier" }).click();
+    let dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Buse min (°C)").fill("230");
+    await dlg.getByLabel("Buse max (°C)").fill("220");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await dlg.getByText("Buse : le minimum dépasse le maximum").waitFor();
+    await dlg.getByLabel("Buse max (°C)").fill("260");
+    await dlg.getByLabel("Caisson max (°C)").fill("40");
+    await dlg.getByLabel("Lien de la fiche technique").fill("https://exemple.ch/polylite.pdf");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await spec.locator(".spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
+    await spec.locator(".spec-item", { hasText: "Caisson" }).getByText("40 °C max").waitFor();
+    const set = page.locator("section.card", { has: page.locator("h2", { hasText: "Réglages par buse" }) });
+    await set.getByRole("button", { name: "Saisir" }).first().click();
+    dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Température buse (°C)").fill("245");
+    await dlg.getByLabel("Facteur K").fill("0,021");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await set.getByText("Buse 245 °C").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "gamme-390.png"), fullPage: true });
+    // couleur Blanc : tout vient de la gamme ; la buse max est changée pour cette couleur seulement
+    await open(`/reference/${white.id}`);
+    const fspec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
+    await fspec.locator(".spec-item", { hasText: "Buse" }).locator(".source.gamme").waitFor();
+    await fspec.getByRole("button", { name: "Modifier pour cette couleur" }).click();
+    dlg = page.locator("dialog.modal");
+    assert.equal(await dlg.getByLabel("Buse max (°C)").getAttribute("placeholder"), "260");
+    await dlg.getByLabel("Buse max (°C)").fill("250");
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await fspec.locator(".spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
+    await fspec.locator(".spec-item", { hasText: "Buse" }).locator(".source.couleur").waitFor();
+    const fset = page.locator("section.card", { has: page.locator("h2", { hasText: "Réglages d'impression" }) });
+    await fset.locator(".setting-part", { hasText: "Buse 245 °C" }).locator(".source.gamme").waitFor();
+    await fset.locator(".setting-part", { hasText: "K 0.021" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-gamme-390.png"), fullPage: true });
+    // dupliquer la couleur : ses propres valeurs de fiche suivent
+    await open(`/reference/nouvelle?from=${white.id}`);
+    await page.getByLabel("Nom de la couleur").fill("Gris");
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.locator("h1", { hasText: "PolyLite PETG Gris" }).waitFor();
+    await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
+    // la couleur Noir ne change pas
+    await open(`/reference/${petg.id}`);
+    await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
+    // retour : la gamme liste la couleur Blanc avec ses propres valeurs
+    await page.locator("a", { hasText: "Gamme Polymaker PolyLite" }).first().click();
+    await page.locator(".line-color", { hasText: "Blanc" }).getByText(/propres valeurs/).waitFor();
+    await page.locator(".line-color", { hasText: "Gris" }).getByText(/propres valeurs/).waitFor();
+    // accueil : la bobine dans l'AMS montre buse / plateau / caisson (réglage ou fiche), K et sa réserve
+    const free = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).find((x) => !x.spool && x.location.startsWith("AMS"));
+    const inAms = await api("POST", "api/spools", { filament_id: white.id, purchase_date: "2026-12-01", location: free.location });
+    await api("POST", "api/spools", { filament_id: white.id, purchase_date: "2026-12-01", location: "STOCK" });
+    await open("/");
+    const slot = page.locator(`a.slot[href='#/bobine/${inAms.id}']`);
+    await slot.locator(".slot-temps").getByText("Buse 245 °C · Caisson 40 °C max").waitFor();
+    await slot.locator(".slot-settings").getByText("K 0.021").waitFor();
+    await slot.locator(".slot-reserve").getByText("Réserve : 1 neuve").waitFor();
+    if (SHOTS) await slot.screenshot({ path: join(SHOTS, "ams-place-390.png") });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
@@ -626,6 +943,7 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
     await card.locator("li", { hasText: "AMS 2" }).getByRole("button", { name: "Retirer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, retirer" }).click(); // double confirmation
     await page.getByText("AMS retiré").waitFor();
     await card.getByLabel("Supports externes").selectOption("0");
     await card.getByRole("button", { name: "Enregistrer l'installation" }).click();

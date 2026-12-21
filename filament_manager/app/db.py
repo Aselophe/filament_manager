@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 8
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -18,8 +18,17 @@ MIGRATION_V3 = _SCHEMA_TEXT.split(V3_MARKER, 1)[1].split(V4_MARKER, 1)[0]
 V5_MARKER = "-- Alertes de stock par couleur (version 5)"
 # Section « version 4 » : alertes de stock, appliquées aussi par la migration 3 -> 4.
 MIGRATION_V4 = _SCHEMA_TEXT.split(V4_MARKER, 1)[1].split(V5_MARKER, 1)[0]
-# Dernière section : couleur facultative des alertes de matière, appliquée aussi par la migration 4 -> 5.
-MIGRATION_V5 = _SCHEMA_TEXT.split(V5_MARKER, 1)[1]
+V6_MARKER = "-- Emplacement Commandé (version 6)"
+# Section « version 5 » : couleur facultative des alertes de matière, appliquée aussi par la migration 4 -> 5.
+MIGRATION_V5 = _SCHEMA_TEXT.split(V5_MARKER, 1)[1].split(V6_MARKER, 1)[0]
+V7_MARKER = "-- Index (version 7)"
+# Section « version 6 » : « Commandé » illimité, appliquée aussi par la migration 5 -> 6.
+MIGRATION_V6 = _SCHEMA_TEXT.split(V6_MARKER, 1)[1].split(V7_MARKER, 1)[0]
+V8_MARKER = "-- Réglages par gamme (version 8)"
+# Section « version 7 » : index de rapidité, appliquée aussi par la migration 6 -> 7.
+MIGRATION_V7 = _SCHEMA_TEXT.split(V7_MARKER, 1)[1].split(V8_MARKER, 1)[0]
+# Dernière section : fiche fabricant et réglages par gamme, appliquée aussi par la migration 7 -> 8.
+MIGRATION_V8 = _SCHEMA_TEXT.split(V8_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -66,6 +75,19 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 4:
         # 4 -> 5 : couleur facultative des alertes de matière (vide pour les alertes existantes).
         conn.executescript("BEGIN;\n" + MIGRATION_V5 + "PRAGMA user_version = 5;\nCOMMIT;")
+        version = 5
+    if version == 5:
+        # 5 -> 6 : emplacement « Commandé » sans limite de bobines ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V6 + "PRAGMA user_version = 6;\nCOMMIT;")
+        version = 6
+    if version == 6:
+        # 6 -> 7 : index (relevés, photos et bobines d'une commande) ; bobines terminées remises en STOCK.
+        conn.executescript("BEGIN;\n" + MIGRATION_V7 + "PRAGMA user_version = 7;\nCOMMIT;")
+        version = 7
+    if version == 7:
+        # 7 -> 8 : fiche fabricant et réglages par gamme (tables vides) ; réglages existants gardés comme
+        # valeurs de la couleur, deux colonnes ajoutées (ratio de débit, débit volumétrique max).
+        conn.executescript("BEGIN;\n" + MIGRATION_V8 + "PRAGMA user_version = 8;\nCOMMIT;")
     return conn
 
 

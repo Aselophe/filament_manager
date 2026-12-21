@@ -15,8 +15,10 @@ from starlette.background import BackgroundTask
 from ..db import connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
+from ..services import auto_backup
 
-OPTIONAL_TABLES = ("stock_alerts",)
+# tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides
+OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -112,7 +114,7 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
     for t in OPTIONAL_TABLES:
-        # sauvegarde d'avant les alertes de stock : aucune alerte
+        # sauvegarde d'avant les alertes de stock ou les réglages par gamme : rien de saisi
         if t in current_tables and t not in tables:
             tables[t] = []
     for t in current_tables:
@@ -257,3 +259,30 @@ def download_safety_copy(name: str, request: Request):
     if not SAFETY_NAME.fullmatch(name) or not path.is_file():
         raise NotFound("Copie de sécurité introuvable")
     return FileResponse(path, media_type="application/zip", filename=name)
+
+
+# ---------- Sauvegardes automatiques ----------
+
+@router.get("/auto")
+def list_auto_backups(request: Request):
+    """Sauvegardes automatiques des deux endroits, de la plus récente à la plus ancienne."""
+    share_dir = request.app.state.share_dir
+    rows = []
+    for place, folder in auto_backup.folders(request.app.state.data_dir, share_dir).items():
+        if folder is None or (place == "share" and not auto_backup.share_available(share_dir)):
+            continue
+        rows += [{"name": path.name, "date": day.isoformat(), "size": path.stat().st_size, "place": place}
+                 for path, day in auto_backup.auto_files(folder)]
+    rows.sort(key=lambda r: (r["date"], r["place"] == "module"), reverse=True)
+    return {"backups": rows, "total_size": sum(r["size"] for r in rows),
+            "share_available": auto_backup.share_available(share_dir),
+            "share_path": f"/share/{share_dir.name}" if share_dir is not None else None}
+
+
+@router.get("/auto/{place}/{name}")
+def download_auto_backup(place: str, name: str, request: Request):
+    folder = auto_backup.folders(request.app.state.data_dir, request.app.state.share_dir).get(place)
+    # nom strictement contrôlé : aucun séparateur ni « .. » possible
+    if folder is None or not auto_backup.AUTO_NAME.fullmatch(name) or not (folder / name).is_file():
+        raise NotFound("Sauvegarde introuvable")
+    return FileResponse(folder / name, media_type="application/zip", filename=name)
