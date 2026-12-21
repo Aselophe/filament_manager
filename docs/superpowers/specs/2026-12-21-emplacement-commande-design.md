@@ -15,6 +15,11 @@ le stock** tant qu'elle n'est pas arrivée (décision de l'utilisateur).
 - Une bobine commandée ne peut pas recevoir de relevé de restant (409 « Bobine commandée : rangez-la d'abord ») ;
   elle peut être déplacée partout (dont un AMS : c'est sa réception).
 - Filtre Lieu : « Commandé » ; « Tout le stock » ne l'inclut pas.
+- Une bobine à « Commandé » a l'état calculé « commandee » (« Commandée ») tant qu'elle n'a aucun relevé ; seule
+  une bobine sans relevé ni sortie peut y être placée (409 sinon).
+- Tableau de bord : encadré « En commande » (si au moins une bobine commandée) : une ligne par commande
+  (fournisseur, date, nombre de bobines, prix réel total) et, dessous, une ligne par référence (pastille de couleur,
+  marque / matière / couleur, nombre, prix réel) ; lien vers la commande.
 - Migration 5 → 6 : l'index « une bobine par place » exclut aussi `COMMANDE`.
 
 ## Approches
