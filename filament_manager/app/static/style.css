@@ -19,6 +19,7 @@
   --tap: 44px;
   /* graphique : couleurs fixes par série (palette validée daltonisme, clair et sombre) */
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.4;
@@ -42,6 +43,7 @@
     --bar-fill: #4fb07a;
     --nav-bg: #0b0e12;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   }
 }
 
@@ -617,3 +619,18 @@ p.value-count { margin-top: -4px; }
 .row.due.partial { border-left-color: #f2c94c; }
 .card.to-receive { border-left: 4px solid #b45309; }
 .card.to-receive .row { border-left: 0; }
+
+/* Les plus consommées : fromage + légende à droite (sous le fromage si l'écran est trop étroit) */
+.key.s5, .slice.s5 { background: var(--s5); fill: var(--s5); }
+.key.s6, .slice.s6 { background: var(--s6); fill: var(--s6); }
+.key.s7, .slice.s7 { background: var(--s7); fill: var(--s7); }
+.key.s8, .slice.s8 { background: var(--s8); fill: var(--s8); }
+.slice.s1 { fill: var(--s1); } .slice.s2 { fill: var(--s2); } .slice.s3 { fill: var(--s3); } .slice.s4 { fill: var(--s4); }
+.pie .slice { stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+.pie a .slice:hover { opacity: 0.85; }
+.pie-wrap { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.pie { flex: none; }
+.pie-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 170px; display: grid; gap: 6px; }
+.pie-legend li { display: flex; align-items: flex-start; gap: 0; }
+.pie-legend .key { margin-top: 3px; }
+.pie-name { display: flex; flex-direction: column; min-width: 0; }

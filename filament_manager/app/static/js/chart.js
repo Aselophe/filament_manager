@@ -37,3 +37,25 @@ export function tickText(v) {
 export function labelStep(count, width) {
   return Math.max(1, Math.ceil(44 / (width / count)));
 }
+
+const PIE_MAX = 7; // au-delà : « Autres » (8 couleurs au plus, jamais générées)
+
+/** Parts du fromage : les références les plus consommées, le reste regroupé dans « Autres ». */
+export function pieSlices(items, max = PIE_MAX) {
+  const kept = items.filter((x) => x.consumed_g > 0).sort((a, b) => b.consumed_g - a.consumed_g);
+  const total = kept.reduce((n, x) => n + x.consumed_g, 0);
+  if (!total) return [];
+  const head = kept.length <= max + 1 ? kept : kept.slice(0, max);
+  const rest = kept.slice(head.length);
+  const slices = head.map((x, i) => ({ id: x.filament_id, label: x.label, grams: x.consumed_g, slot: i + 1 }));
+  if (rest.length) {
+    slices.push({ id: null, label: `Autres (${rest.length} références)`, count: rest.length,
+      grams: rest.reduce((n, x) => n + x.consumed_g, 0), slot: slices.length + 1 });
+  }
+  return slices.map((x) => ({ ...x, pct: (x.grams / total) * 100 }));
+}
+
+/** Part en pourcentage : « 18 % », « < 1 % ». */
+export function pctText(pct) {
+  return pct < 1 ? "< 1 %" : `${Math.round(pct)} %`;
+}

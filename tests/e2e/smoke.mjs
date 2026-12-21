@@ -800,6 +800,15 @@ try {
     assert.equal(await card("Graphique").locator("table tbody tr").count(), 12);
     await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
+    // les plus consommées : fromage des références, légende à droite (couleur, nom, grammes, part)
+    const top = card("Les plus consommées");
+    await top.locator("svg.pie .slice").first().waitFor();
+    const legend = top.locator(".pie-legend li");
+    assert.equal(await legend.count(), await top.locator("svg.pie .slice").count());
+    assert.match(await legend.first().innerText(), /Galaxy[\s\S]*\d g[\s\S]*%/);
+    assert.match(await legend.first().locator("a").getAttribute("href"), /^#\/reference\/\d+$/);
+    assert.equal(await top.getByRole("heading", { name: "Bobines" }).count(), 0); // classement des bobines retiré
+    if (SHOTS) await top.screenshot({ path: join(SHOTS, "fromage-390.png") });
     const rep = card("Répartition");
     assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
     const asked = [];
