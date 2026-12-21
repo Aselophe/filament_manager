@@ -937,6 +937,29 @@ try {
     if (SHOTS) await slot.screenshot({ path: join(SHOTS, "ams-place-390.png") });
   });
 
+  step("(ap) accueil : place vide → mettre une bobine ; ⇄ → ranger (bêta)", async () => {
+    await open("/");
+    const empty = page.locator("button.slot.empty").first();
+    if (!(await empty.count())) return; // module sans fenêtres rapides
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
+    const slotName = (await empty.getAttribute("aria-label")).split(" : ")[0];
+    await empty.click();
+    const sheet = page.getByRole("dialog");
+    const search = sheet.getByRole("searchbox", { name: "Rechercher une bobine" });
+    if (await search.count()) await search.fill("Galaxy");
+    await sheet.locator(".pick-row", { hasText: `n° ${sp.id}` }).click();
+    await page.getByText(`: ${slotName}`).first().waitFor();
+    const placed = (await api("GET", `api/spools/${sp.id}`)).location;
+    assert.notEqual(placed, "STOCK");
+    // ⇄ de cette place → Ranger → (si demandé) Stock
+    await page.getByRole("button", { name: `Changer ou retirer : ${slotName}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Ranger" }).click();
+    const ask = page.getByRole("dialog", { name: /Où ranger/ });
+    if (await ask.count()) await ask.getByRole("button", { name: "Stock", exact: true }).click();
+    await page.getByText(`${slotName} libéré`).waitFor();
+    assert.equal((await api("GET", `api/spools/${sp.id}`)).location, "STOCK");
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

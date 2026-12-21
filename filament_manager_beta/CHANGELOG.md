@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.4.4-beta.19
+
+Accueil : changer de bobine sans quitter la page
+- Place d'AMS ou support externe vide : un toucher ouvre « Mettre une bobine » (recherche ; bobines rangées
+  d'abord, entamées avant neuves) ; un toucher sur une bobine la place.
+- Place occupée : la carte ouvre toujours la fiche ; le bouton ⇄ ouvre une fenêtre rapide — imprimé −50 /
+  −100 / −250 g, « Changer de bobine », « Ranger », « Terminée », « Voir la fiche ».
+- « Ranger » et « Changer de bobine » demandent où ranger la bobine qui sort quand il en reste et qu'il y a
+  d'autres emplacements que Stock (Paramètres > Mon installation) ; une bobine vide va au Stock sans question.
+- Fenêtres : nommées par leur titre (lecteurs d'écran).
+
 ## 0.4.4-beta.18
 
 - Référence, code couleur : fini le grand sélecteur du système. Aperçu, code (#D32F2F) modifiable à la main

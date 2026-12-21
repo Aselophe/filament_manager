@@ -51,9 +51,12 @@ export async function attempt(fn) {
  * Fenêtre modale. `build(close)` renvoie le contenu ; close(valeur) ferme et résout la promesse.
  * Échap ou « Fermer » résout avec null.
  */
+let modalSeq = 0;
+
 export function modal(title, build) {
   return new Promise((resolve) => {
-    const dlg = h("dialog", { class: "modal" });
+    const titleId = `fenetre-${++modalSeq}`;
+    const dlg = h("dialog", { class: "modal", "aria-labelledby": titleId });
     let done = false;
     const close = (value) => {
       if (done) return;
@@ -65,7 +68,7 @@ export function modal(title, build) {
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(null); });
     dlg.append(
       h("div", { class: "modal-head" },
-        h("h2", {}, title),
+        h("h2", { id: titleId }, title),
         h("button", { type: "button", class: "btn ghost", onclick: () => close(null) }, "Fermer")),
       build(close));
     document.body.append(dlg);

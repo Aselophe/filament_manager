@@ -8,6 +8,7 @@ import { countKgText, splitCountText } from "../stock-text.js";
 import { h, swatch, toast } from "../ui.js";
 import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
+import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -107,12 +108,18 @@ function orderedCard(ordered, refresh) {
     }));
 }
 
+/** Accueil redessiné après un changement fait dans une fenêtre rapide (défini par render). */
+let refreshHome = async () => {};
+
 function slotCard(slot, nozzle, printInfo = "tout") {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
-    return h("div", { class: "slot empty" }, h("span", { class: "slot-hole", "aria-hidden": "true" }), title,
-      h("div", { class: "slot-empty" }, "Vide"));
+    // place vide : un toucher propose d'y mettre une bobine
+    return h("button", { type: "button", class: "slot empty", "aria-label": `${slot.label} : vide, mettre une bobine`,
+      onclick: async () => { if (await openLoadSheet(slot)) await refreshHome(); } },
+    h("span", { class: "slot-hole", "aria-hidden": "true" }, icon("ajouter")), title,
+    h("div", { class: "slot-empty" }, "Vide"));
   }
   // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
   const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
@@ -124,6 +131,14 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   // sans buse montée : dit une seule fois, en haut de la page
   if (printInfo === "tout" && nozzle && !tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
   const reserve = s.reserve || { new: 0, ordered: 0 };
+  // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
+  const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
+    title: "Changer, retirer, terminée…", onclick: async () => { if (await openSlotSheet(slot)) await refreshHome(); } },
+  h("span", { "aria-hidden": "true" }, "⇄"));
+  return h("div", { class: "slot-wrap" }, quick, slotLink(s, title, lines, reserve));
+}
+
+function slotLink(s, title, lines, reserve) {
   return h("a", { class: "slot", href: `#/bobine/${s.id}` },
     title,
     h("div", { class: "slot-main" },
@@ -152,6 +167,12 @@ function quickScan() {
 }
 
 export async function render(root) {
+  refreshHome = async () => {
+    const y = window.scrollY;
+    root.replaceChildren();
+    await render(root);
+    window.scrollTo(0, y);
+  };
   const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
