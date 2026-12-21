@@ -756,11 +756,36 @@ try {
     assert.equal(await page.getByText("Dépenses par mois").count(), 0); // ancien tableau retiré
     // coût utilisé en avant : « X CHF utilisés (Y kg) », comme « dépensés »
     assert.match(await card("Résumé").locator(".summary-line", { hasText: "utilisés" }).locator("strong.big").innerText(), /CHF/);
-    const months = card("Par mois");
-    assert.equal(await months.locator(".period-row").count(), 12);
-    const filled = months.locator("details.period-row").first();
-    await filled.locator("summary").click();
-    await filled.locator(".period-detail").getByText("Bobines").waitFor();
+    // graphique : séries à cocher (achats + consommation au départ), CHF ou kg, matière, détail, chiffres
+    const chart = card("Graphique");
+    await chart.locator("svg.chart").waitFor();
+    assert.equal(await card("Par mois").count(), 0);
+    const series = chart.getByRole("group", { name: "Séries" });
+    await series.getByRole("button", { name: "Achats", pressed: true }).waitFor();
+    await series.getByRole("button", { name: "Ventes", pressed: false }).waitFor();
+    await chart.locator("svg .bar.s1").first().waitFor();
+    assert.equal(await chart.locator("svg .bar.s3").count(), 0);
+    await series.getByRole("button", { name: "Ventes" }).click();
+    await chart.locator("svg .bar.s3").first().waitFor();
+    await chart.locator("svg .hit").last().click(); // décembre
+    await chart.locator(".chart-detail").getByText(/Déc\. 2026/).waitFor();
+    await chart.locator(".chart-detail").getByText(/Achats.*CHF/).waitFor();
+    await chart.getByRole("group", { name: "Unité" }).getByRole("button", { name: "kg" }).click();
+    await chart.locator(".chart-detail").getByText(/Achats.*kg/).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "graphique-390.png"), fullPage: false,
+      clip: await chart.boundingBox() });
+    const chartReq = [];
+    const onChartReq = (r) => { if (r.url().includes("/api/stats/")) chartReq.push(new URL(r.url()).pathname); };
+    page.on("request", onChartReq);
+    await chart.getByLabel("Matière").selectOption({ label: "PETG" });
+    await card("Graphique").locator(".chart-filter-note").getByText("PETG").waitFor();
+    page.off("request", onChartReq);
+    assert.deepEqual(chartReq, ["/api/stats/periods"]); // seul le graphique est rechargé
+    await card("Graphique").getByLabel("Matière").selectOption({ label: "Toutes" });
+    await card("Graphique").locator(".chart-filter-note").waitFor({ state: "detached" });
+    await card("Graphique").getByText("Voir les chiffres").click();
+    assert.equal(await card("Graphique").locator("table tbody tr").count(), 12);
+    await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
     const rep = card("Répartition");
     assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
@@ -771,7 +796,6 @@ try {
     await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
     await card("Répartition").getByText("PLA").first().waitFor();
     assert.match(await card("Répartition").locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
-    assert.match(await months.locator(".bar-line.used").last().innerText(), /CHF utilisé · .* kg/);
     page.off("request", onReq);
     assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });

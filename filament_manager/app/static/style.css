@@ -17,6 +17,8 @@
   --nav-text: #e8ebf0;
   --radius: 10px;
   --tap: 44px;
+  /* graphique : couleurs fixes par série (palette validée daltonisme, clair et sombre) */
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.4;
@@ -39,6 +41,7 @@
     --bar-bg: #333b46;
     --bar-fill: #4fb07a;
     --nav-bg: #0b0e12;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
   }
 }
 
@@ -578,3 +581,30 @@ p.value-count { margin-top: -4px; }
 .bar-row { display: grid; grid-template-columns: minmax(7em, 1.2fr) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .bar-list li:last-child .bar-row { border-bottom: 0; }
 .bar-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* Graphique de la comptabilité */
+.chart-series { margin-bottom: 8px; }
+.chart-series .btn { gap: 6px; }
+.chart-series .btn[aria-pressed="false"] { opacity: 0.65; }
+.chart-series .btn[aria-pressed="false"] .key { background: transparent !important; border: 2px solid currentColor; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; vertical-align: -1px; margin-right: 6px; }
+.key.s1, .bar.s1 { background: var(--s1); fill: var(--s1); }
+.key.s2, .bar.s2 { background: var(--s2); fill: var(--s2); }
+.key.s3, .bar.s3 { background: var(--s3); fill: var(--s3); }
+.key.s4, .bar.s4 { background: var(--s4); fill: var(--s4); }
+.chart-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 12px; align-items: end; }
+.chart-controls .field { margin: 0; }
+.unit-tabs { margin: 0; align-self: end; }
+.unit-tabs .tab { min-width: 3.5em; }
+@media (max-width: 480px) { .chart-controls { grid-template-columns: 1fr 1fr; } .unit-tabs { grid-column: 1 / -1; justify-self: start; } }
+.chart-box { width: 100%; min-height: 220px; margin-top: 10px; }
+.chart { display: block; }
+.chart .grid { stroke: var(--border); stroke-width: 1; opacity: 0.6; }
+.chart .axis { stroke: var(--muted); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .bar { stroke: var(--surface); stroke-width: 0; }
+.chart .picked { fill: var(--bar-bg); opacity: 0.6; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart-detail { margin: 8px 0; }
+.chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
+.chart-filter-note { margin: 6px 0 0; }

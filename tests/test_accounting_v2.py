@@ -135,3 +135,26 @@ def test_periods_consumed_cost(client):
     assert d["totals"]["consumed_cost_cents"] == 800
     csv = client.get("/api/export/periods.csv?start=2026-01-01&end=2026-05-01").text
     assert "Coût utilisé (CHF)" in csv and "8.00" in csv
+
+
+def test_periods_series_and_filters(client):
+    pla = make_filament(client, nominal_net_g=1000)
+    petg = make_filament(client, material="PETG", color_name="Bleu", nominal_net_g=500)
+    order = client.post("/api/orders", json={"order_date": "2026-03-01", "shipping_cents": 600}).json()
+    _spool(client, pla, "2026-03-01", 2000, order=order, remaining=800, at="2026-03-10T12:00:00")
+    sold = _spool(client, petg, "2026-03-01", 1000, order=order)
+    client.post(f"/api/spools/{sold}/exit", json={"type": "vendue", "sale_price_cents": 1500, "at": "2026-03-20T12:00:00"})
+    given = _spool(client, pla, "2026-03-01", 2000)
+    client.post(f"/api/spools/{given}/exit", json={"type": "donnee", "at": "2026-03-21T12:00:00"})
+    q = "start=2026-03-01&end=2026-04-01"
+    mar = client.get(f"/api/stats/periods?{q}").json()["rows"][0]
+    assert (mar["bought_g"], mar["sales_cents"], mar["sold_g"]) == (2500, 1500, 500)
+    assert (mar["given_lost_cents"], mar["given_lost_g"]) == (2000, 1000)
+    pid = client.get("/api/materials").json()
+    pla_id = next(m["id"] for m in pid if m["name"] == "PLA")
+    f = client.get(f"/api/stats/periods?{q}&material_id={pla_id}").json()["rows"][0]
+    # PLA seul : 2 bobines (20 + 20 CHF) + quote-part du port (2/3 de 6 CHF), pas de vente
+    assert (f["spools_cents"], f["fees_cents"], f["total_cents"]) == (4000, 400, 4400)
+    assert (f["bought_g"], f["sales_cents"], f["consumed_g"], f["given_lost_g"]) == (2000, 0, 200, 1000)
+    brand = client.get("/api/brands").json()[0]["id"]
+    assert client.get(f"/api/stats/periods?{q}&brand_id={brand}").json()["rows"][0]["bought_g"] == 2500
