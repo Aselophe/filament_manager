@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.4.4-beta.14
+
+- Accueil, bobines dans l'AMS : températures buse, plateau et caisson. Celles des réglages de la buse
+  montée, sinon la plage de la fiche fabricant (« Plateau 70–80 °C »). Puis facteur K, ratio de débit,
+  débit max et vitesse.
+- Sous le pourcentage et les grammes : la réserve de la même référence, « Réserve : 2 neuves · 1 en
+  commande », ou « Pas de neuve en réserve » en rouge.
+
 ## 0.4.4-beta.13
 
 - Nouvelle page « Réglages filament » (menu) : les gammes (marque + modèle + matière) avec leur fiche
