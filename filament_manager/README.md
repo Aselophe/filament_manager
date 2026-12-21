@@ -11,4 +11,4 @@ Module complémentaire pour Home Assistant pour gérer son stock de bobines de f
 
 Architectures prises en charge : `amd64` et `aarch64`.
 
-Le guide pas à pas se trouve dans l'onglet **Documentation** du module. Présentation complète et captures : https://github.com/Aselophe/filament_manager
+Le guide pas à pas se trouve dans l'onglet **Documentation** du module. Présentation complète et captures : https://github.com/Aselophe/filotheque

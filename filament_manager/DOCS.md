@@ -5,7 +5,7 @@ Ce module (l'application Filothèque) suit votre stock de bobines de filament : 
 ## Installation
 
 1. Dans Home Assistant, ouvrez **Paramètres > Modules complémentaires > Boutique des modules complémentaires**.
-2. Menu **⋮** (en haut à droite) > **Dépôts** : ajoutez `https://github.com/Aselophe/filament_manager`, puis fermez.
+2. Menu **⋮** (en haut à droite) > **Dépôts** : ajoutez `https://github.com/Aselophe/filotheque`, puis fermez.
 3. Rechargez la page : la section du dépôt « Filothèque » apparaît. Ouvrez « Gestion filaments » et cliquez sur **Installer**.
 4. Une fois l'installation terminée, cliquez sur **Démarrer**.
 5. Activez **Afficher dans la barre latérale**. Le module apparaît alors sous le nom « Filaments » dans le menu de gauche.

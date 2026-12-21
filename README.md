@@ -112,14 +112,14 @@ Supervised (la boutique des modules complémentaires). Architectures : `amd64` e
 
 ### En un clic
 
-[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilament_manager)
+[![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque)
 
 ### À la main
 
 1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**.
 2. Menu **⋮** (en haut à droite) → **Dépôts**, ajoutez :
    ```
-   https://github.com/Aselophe/filament_manager
+   https://github.com/Aselophe/filotheque
    ```
 3. Rechargez la boutique : le module **Gestion filaments** apparaît (l'application s'appelle Filothèque).
    Cliquez sur **Installer**, puis **Démarrer**.
@@ -204,7 +204,7 @@ Les tests propres à une nouveauté de la bêta sont ignorés sur le module norm
 ## Contribuer
 
 Les idées et les retours sont les bienvenus : ouvrez une
-[issue](https://github.com/Aselophe/filament_manager/issues) en décrivant ce que vous voulez faire, ou ce qui ne
+[issue](https://github.com/Aselophe/filotheque/issues) en décrivant ce que vous voulez faire, ou ce qui ne
 marche pas (version du module, téléphone ou PC, étapes pour reproduire).
 
 ---
