@@ -1,0 +1,49 @@
+"""Clients : liste, recherche, fiche avec ses ventes ; client d'une vente (sortie du stock « vendue »)."""
+import pytest
+
+from conftest import make_filament
+
+
+@pytest.fixture
+def customers_api(client):
+    if client.get("/api/customers").status_code == 404:
+        pytest.skip("clients absents de ce module")
+    return client
+
+
+def test_customer_crud_and_search(customers_api):
+    c = customers_api
+    a = c.post("/api/customers", json={"first_name": " Jean ", "last_name": "Dupont", "email": "jean@exemple.ch",
+                                        "phone": "+41 79 000 00 00", "address": "Rue du Lac 1\n1000 Lausanne"}).json()
+    assert a["name"] == "Jean Dupont" and a["first_name"] == "Jean"
+    c.post("/api/customers", json={"last_name": "Martin"})
+    assert c.post("/api/customers", json={"email": "x@y.ch"}).status_code == 400  # ni nom ni prénom
+    assert c.post("/api/customers", json={"last_name": "X", "email": "pas-un-mail"}).status_code == 400
+    assert [x["name"] for x in c.get("/api/customers").json()] == ["Jean Dupont", "Martin"]
+    assert [x["name"] for x in c.get("/api/customers?q=lausanne").json()] == ["Jean Dupont"]
+    assert [x["name"] for x in c.get("/api/customers?q=mar").json()] == ["Martin"]
+    assert c.put(f"/api/customers/{a['id']}", json={"first_name": "Jeanne", "last_name": "Dupont"}).json()["email"] is None
+
+
+def test_sale_with_customer(customers_api):
+    c = customers_api
+    f = make_filament(c)
+    cust = c.post("/api/customers", json={"first_name": "Léa", "last_name": "Rossi"}).json()
+    sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": 2000}).json()["id"]
+    assert c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500,
+                                                    "customer_id": 999}).status_code == 404
+    s = c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500, "customer_id": cust["id"]}).json()
+    assert s["sale_customer"]["name"] == "Léa Rossi"
+    d = c.get(f"/api/customers/{cust['id']}").json()
+    assert (d["sales_count"], d["sales_cents"], d["sales"][0]["spool_id"]) == (1, 1500, sid)
+    assert c.get("/api/stats/exits").json()[-1]["customer"] == "Léa Rossi"
+    assert c.get("/api/export/exits.csv").content.decode("utf-8-sig").splitlines()[1].endswith(";Léa Rossi")
+    # supprimer le client garde la vente, sans client
+    assert c.delete(f"/api/customers/{cust['id']}").status_code == 200
+    s = c.get(f"/api/spools/{sid}").json()
+    assert (s["exit_type"], s["sale_price_cents"], s["sale_customer"]) == ("vendue", 1500, None)
+    # annuler la sortie efface aussi le client
+    cust2 = c.post("/api/customers", json={"last_name": "B"}).json()
+    c.put(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500, "customer_id": cust2["id"]})
+    c.delete(f"/api/spools/{sid}/exit")
+    assert c.get(f"/api/customers/{cust2['id']}").json()["sales_count"] == 0

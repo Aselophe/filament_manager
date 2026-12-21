@@ -19,7 +19,7 @@ from ..services import auto_backup
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
-                   "warnings", "line_warnings", "filament_warnings", "order_parcels")
+                   "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 

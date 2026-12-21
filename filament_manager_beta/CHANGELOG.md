@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.5.5-beta.1
+
+- Clients : nouvelle page « Clients » (menu Plus) avec recherche (nom, e-mail, téléphone, adresse). Fiche client :
+  prénom, nom, adresse, e-mail, téléphone, note ; tout est facultatif sauf un nom ou un prénom.
+- Sortir du stock → Vendue : champ « Client (facultatif) » avec recherche. Si le client n'existe pas, « Ajouter
+  « … » comme nouveau client » ouvre sa fiche pré-remplie. Sans client, la vente est notée « client inconnu ».
+- La fiche d'un client montre ses achats (bobine, date, prix) et leur total ; la bobine vendue indique son client.
+- Compta : colonne « Client » dans le détail des sorties et dans l'export CSV.
+- Supprimer un client garde ses ventes (sans client). Les clients sont compris dans la sauvegarde.
+
 ## 0.5.4-beta.1
 
 - Commande pas encore livrée : chaque bobine « Commandée » a son bouton « Reçue → ranger… » pour la recevoir

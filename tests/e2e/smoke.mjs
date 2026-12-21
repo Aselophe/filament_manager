@@ -1092,6 +1092,35 @@ try {
     assert.equal((await api("GET", `api/spools/${b.id}`)).location, "COMMANDE");
   });
 
+  step("(av) vente avec client : recherche, nouveau client créé depuis la vente, page Clients (bêta)", async () => {
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000 });
+    await open(`/bobine/${sp.id}`);
+    await page.getByRole("button", { name: "Sortir du stock" }).click();
+    const dlg = page.getByRole("dialog", { name: "Sortir du stock" });
+    const search = dlg.getByRole("searchbox", { name: "Rechercher un client" });
+    if (!(await search.count())) { await dlg.getByRole("button", { name: "Annuler" }).click(); return; } // module sans clients
+    await search.fill("Léa Rossi");
+    await dlg.getByRole("button", { name: /Ajouter « Léa Rossi »/ }).click();
+    const nc = page.getByRole("dialog", { name: "Nouveau client" });
+    assert.equal(await nc.getByLabel("Prénom").inputValue(), "Léa");
+    assert.equal(await nc.getByLabel("Nom", { exact: true }).inputValue(), "Rossi");
+    await nc.getByLabel("E-mail").fill("lea@exemple.ch");
+    await nc.getByRole("button", { name: "Ajouter le client" }).click();
+    await dlg.getByText("Léa Rossi").waitFor();
+    await dlg.getByRole("button", { name: "Sortir du stock" }).click();
+    await page.locator(".exit-card").getByRole("link", { name: "Léa Rossi" }).waitFor();
+    // vente sans client : « inconnu »
+    const sp2 = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000 });
+    await api("POST", `api/spools/${sp2.id}/exit`, { type: "vendue", sale_price_cents: 1000 });
+    await open(`/bobine/${sp2.id}`);
+    await page.locator(".exit-card").getByText("Client : inconnu").waitFor();
+    // page Clients : recherche puis fiche avec l'achat
+    await open("/clients");
+    await page.getByRole("searchbox", { name: "Rechercher un client" }).fill("rossi");
+    await page.locator("a.row", { hasText: "Léa Rossi" }).click();
+    await page.getByText(`n° ${sp.id}`).waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

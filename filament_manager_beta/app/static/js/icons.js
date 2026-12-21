@@ -14,6 +14,7 @@ const PATHS = {
   plus: "M5 12h.01M12 12h.01M19 12h.01",
   filtres: "M3 5h18l-7 8.5V19l-4 2v-7.5z",
   ajouter: "M12 5v14M5 12h14",
+  clients: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7.5M19 14a5 5 0 0 1 3 4.6V21",
   modifier: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4",
   supprimer: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
   retirer: "M5 12h14",

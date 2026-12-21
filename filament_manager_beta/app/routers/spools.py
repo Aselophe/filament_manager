@@ -14,6 +14,7 @@ from .photos import delete_spool_photo_files, photo_filenames
 from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
 from .lines import warning_names
+from .customers import customer_out
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 
 router = APIRouter()
@@ -83,6 +84,7 @@ class RemainingBody(AtBody):
 class ExitBody(AtBody):
     type: str
     sale_price_cents: Optional[int] = Field(default=None, ge=0)
+    customer_id: Optional[int] = None  # vente : client (facultatif)
 
     @field_validator("type")
     @classmethod
@@ -145,7 +147,11 @@ def _get_spool(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
-    return {**_spool_out(conn, row, spool_costs(conn)), "warnings": warning_names(conn, row["filament_id"])}
+    out = {**_spool_out(conn, row, spool_costs(conn)), "warnings": warning_names(conn, row["filament_id"])}
+    c = conn.execute("SELECT * FROM customers WHERE id = ?", (row["sale_customer_id"],)).fetchone() \
+        if row["sale_customer_id"] else None
+    out["sale_customer"] = customer_out(c) if c else None
+    return out
 
 
 # ---------- Règles partagées ----------
@@ -457,8 +463,11 @@ def _save_exit(conn, spool_id: int, body: ExitBody) -> dict:
         raise Invalid("Prix de vente requis")
     at = _exit_at(conn, spool_id, body.at)
     price = body.sale_price_cents if body.type == "vendue" else None
-    conn.execute("UPDATE spools SET exit_type = ?, exit_at = ?, sale_price_cents = ? WHERE id = ?",
-                 (body.type, at, price, spool_id))
+    customer = body.customer_id if body.type == "vendue" else None
+    if customer is not None:
+        require_row(conn, "customers", customer, "Client")
+    conn.execute("UPDATE spools SET exit_type = ?, exit_at = ?, sale_price_cents = ?, sale_customer_id = ? WHERE id = ?",
+                 (body.type, at, price, customer, spool_id))
     _place(conn, spool_id, "STOCK")
     return _get_spool(conn, spool_id)
 
@@ -482,8 +491,8 @@ def correct_exit(spool_id: int, body: ExitBody, conn: DB):
 def cancel_exit(spool_id: int, conn: DB):
     if not _require_spool(conn, spool_id)["exit_at"]:
         raise Conflict("Bobine non sortie du stock")
-    conn.execute("UPDATE spools SET exit_type = NULL, exit_at = NULL, sale_price_cents = NULL WHERE id = ?",
-                 (spool_id,))
+    conn.execute("UPDATE spools SET exit_type = NULL, exit_at = NULL, sale_price_cents = NULL, sale_customer_id = NULL"
+                 " WHERE id = ?", (spool_id,))
     return _get_spool(conn, spool_id)
 
 

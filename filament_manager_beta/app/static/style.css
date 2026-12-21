@@ -1181,3 +1181,18 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 /* Commande : réception bobine par bobine, ou tout (avec récapitulatif) */
 .receive-one { margin-top: 4px; min-height: 36px; border-color: var(--primary); color: var(--primary); }
 .receive-recap { font-weight: 700; padding: 12px 14px; border-radius: 12px; background: var(--primary-soft); color: var(--text); }
+
+/* Clients */
+.customer-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 800; text-transform: uppercase; }
+.customer-avatar.lg { width: 60px; height: 60px; font-size: 1.3rem; }
+.customer-head { display: flex; align-items: center; gap: 14px; }
+.customer-head h1 { margin: 0; }
+.contact-links .address { flex-basis: 100%; }
+.customer-picker input[type="search"] { margin-top: 4px; }
+.customer-results { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.customer-result { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: var(--bar-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.customer-result.add { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.customer-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px;
+  border-radius: 12px; background: var(--primary-soft); font-weight: 700; }
