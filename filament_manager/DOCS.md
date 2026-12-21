@@ -34,6 +34,23 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
 - **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et peuvent être téléchargées puis restaurées comme une sauvegarde ordinaire.
 
+## Sauvegarde automatique
+
+Le module fait seul une sauvegarde par jour (même archive que « Télécharger une sauvegarde »), au démarrage puis
+dans l'heure qui suit le changement de jour. Toutes celles du dernier mois sont gardées ; au-delà, une par mois
+(la dernière du mois), toutes ou les 12 dernières selon le réglage.
+
+Dans **Paramètres > Sauvegarde automatique**, choisissez où les ranger :
+
+- **Dans le module** : dans le dossier de données du module (inclus dans les sauvegardes de Home Assistant ;
+  effacé si le module est désinstallé).
+- **Dans le dossier partagé de Home Assistant** : `/share/filament_manager`, visible avec Samba ou l'éditeur de
+  fichiers ; conservé si le module est désinstallé.
+- **Les deux**, ou **Désactivée**.
+
+Les sauvegardes sont listées sous ce réglage et se téléchargent ; pour revenir en arrière, utilisez
+« Restaurer une sauvegarde » avec le fichier téléchargé.
+
 ## Caméra et codes-barres
 
 Le scan de code-barres en direct utilise la caméra du téléphone ou de l'ordinateur. Les navigateurs ne l'autorisent que sur une page en HTTPS : si votre Home Assistant est ouvert en HTTP simple (par exemple `http://adresse-locale:8123`), le scan en direct n'est pas disponible. Dans ce cas, l'application propose de prendre une photo du code-barres, ou vous pouvez utiliser une douchette USB (le code est alors saisi dans le champ de recherche).

@@ -1,7 +1,7 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures)
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,9 +16,11 @@ const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromi
 const SHOTS = process.env.SHOTS;
 
 const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
+const shareDir = join(dataDir, "share"); // dossier partagé de Home Assistant simulé
+mkdirSync(shareDir);
 const server = spawn(join(ROOT, ".venv", "bin", "python"),
   ["-m", "uvicorn", "app.main:app", "--port", String(PORT), "--log-level", "warning"],
-  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: dataDir }, stdio: "inherit" });
+  { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: join(dataDir, "data"), SHARE_DIR: shareDir }, stdio: "inherit" });
 
 async function api(method, path, body) {
   const r = await fetch(`${BASE}/${path}`, { method, headers: { "content-type": "application/json" },
@@ -655,6 +657,21 @@ try {
     // les bobines du lot de (h), ajoutées depuis une commande, sont encore « Commandé » : seule celle-ci a disparu
     await page.locator(".page-head").waitFor();
     assert.equal(await page.locator("section.card.ordered", { hasText: "Fournisseur test" }).count(), 0, "commande encore là");
+  });
+
+  step("(ai) sauvegarde automatique : sauvegarde du jour listée, choix de l'endroit enregistré", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sauvegarde automatique" }) });
+    await card.getByText("Dossier partagé : /share/filament_manager").waitFor();
+    await card.getByText("Voir les sauvegardes (1)").click();
+    await card.getByText(/Module · /).waitFor();
+    await card.getByLabel("Où").selectOption("both");
+    await card.getByLabel("Sauvegardes mensuelles gardées").selectOption("12");
+    await card.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Paramètres enregistrés").waitFor();
+    const s = await api("GET", "api/settings");
+    assert.deepEqual([s.auto_backup_target, s.auto_backup_monthly], ["both", "12"]);
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "sauvegarde-auto-390.png") });
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

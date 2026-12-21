@@ -13,3 +13,5 @@ init: false
 startup: application
 boot: auto
 backup: cold
+map:
+  - share:rw

@@ -1,4 +1,5 @@
-"""Paramètres de l'application : seuil bas, supports externes, nom de « Stock », affichage des commandes."""
+"""Paramètres de l'application : seuil bas, supports externes, nom de « Stock », affichage des commandes,
+sauvegarde automatique."""
 import sqlite3
 from typing import Literal
 
@@ -18,6 +19,9 @@ class AppSettings(BaseModel):
     # liste des commandes : ordre des regroupements, commandes dont toutes les bobines sont consommées
     orders_grouping: Literal["annee-fournisseur-mois", "annee-mois-fournisseur"] | None = None
     consumed_orders: Literal["gris", "masquer", "normal"] | None = None
+    # sauvegarde automatique : où (module, dossier partagé, les deux, désactivée), sauvegardes mensuelles gardées
+    auto_backup_target: Literal["module", "share", "both", "off"] | None = None
+    auto_backup_monthly: Literal["all", "12"] | None = None
 
     @field_validator("stock_name")
     @classmethod
@@ -31,12 +35,14 @@ class AppSettings(BaseModel):
 
 
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
+AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "all"}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS}
 
 
 def read_settings(conn: sqlite3.Connection) -> dict:
     kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
     return {"low_threshold_g": int(kv.get("low_threshold_g", 100)), **installation_settings(conn),
-            **{k: kv.get(k, default) for k, default in ORDER_DISPLAY_DEFAULTS.items()}}
+            **{k: kv.get(k, default) for k, default in CHOICE_DEFAULTS.items()}}
 
 
 def _set(conn, key: str, value: str) -> None:
@@ -59,7 +65,7 @@ def put_settings(body: AppSettings, conn: DB):
     if body.stock_name is not None:
         check_storage_name(conn, body.stock_name, own_id=0)
         _set(conn, "stock_name", body.stock_name)
-    for key in ORDER_DISPLAY_DEFAULTS:
+    for key in CHOICE_DEFAULTS:
         if getattr(body, key) is not None:
             _set(conn, key, getattr(body, key))
     if body.low_threshold_g is not None:
