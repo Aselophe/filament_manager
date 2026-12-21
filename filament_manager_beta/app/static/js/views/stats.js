@@ -183,7 +183,9 @@ function exitsCard(exits, s) {
       h("div", { class: "stat" }, h("dt", {}, "Dons"), h("dd", { class: "num" }, chf(s.given_cost_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Pertes"), h("dd", { class: "num" }, chf(s.discarded_cost_cents)))),
     exits.length
-      ? h("table", { class: "table stack-table" },
+      ? h("details", { class: "fold" },
+        h("summary", {}, `Voir le détail (${exits.length} bobine${exits.length > 1 ? "s" : ""})`),
+        h("table", { class: "table stack-table" },
         h("thead", {}, h("tr", {}, h("th", {}, "Bobine"), h("th", {}, "Date"), h("th", {}, "Sortie"),
           h("th", { class: "right" }, "Poids"), h("th", { class: "right" }, "Coût de sortie"),
           h("th", { class: "right" }, "Prix de vente"), h("th", { class: "right" }, "Résultat"))),
@@ -194,7 +196,7 @@ function exitsCard(exits, s) {
           td("Poids", grams(x.grams), "num right"),
           moneyTd("Coût de sortie", x.exit_cost_cents),
           moneyTd("Prix de vente", x.sale_price_cents),
-          moneyTd("Résultat", x.result_cents)))))
+          moneyTd("Résultat", x.result_cents))))))
       : h("p", { class: "muted" }, "Aucune sortie de stock dans la période."),
     h("p", { class: "hint" }, "Coût de sortie : restant de la bobine, au coût réel de chaque bobine. Dons et pertes sont comptés à ce coût."));
 }

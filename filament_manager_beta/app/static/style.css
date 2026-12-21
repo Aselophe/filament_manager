@@ -476,3 +476,13 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .facet-grid .field { margin-bottom: 4px; }
 .facet-grid select { min-width: 0; width: 100%; }
 .facet-grid.two { grid-template-columns: 1fr 1fr; }
+
+/* Bloc repliable (détail des sorties de stock) */
+.fold > summary {
+  display: flex; align-items: center; min-height: var(--tap);
+  cursor: pointer; font-weight: 600; color: var(--primary);
+}
+.fold[open] > summary { margin-bottom: 6px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "▸"; width: 1.2em; }
+.fold[open] > summary::before { content: "▾"; }
