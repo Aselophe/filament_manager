@@ -124,11 +124,23 @@ def dashboard(conn: DB):
         m["colors"] = sorted(m["colors"].values(), key=lambda c: (c["name"].casefold(), c["translucent"]))
     groups, moves = _ledger(conn)
     # valeur du stock : par bobine (clé (spool_id,)), séparée entre neuves et entamées
-    status = {s["id"]: s["status"] for s in spools}
+    by_id = {s["id"]: s for s in spools}
     value_by = {"neuve": Fraction(0), "entamee": Fraction(0)}
+    by_brand: dict[str, Fraction] = {}
+    by_mat: dict[str, Fraction] = {}
     for key, g in groups.items():
-        if status.get(key[0]) in value_by:
-            value_by[status[key[0]]] += group_stock_value(g, moves[key])
+        s = by_id.get(key[0])
+        if s is None or s["status"] not in value_by:
+            continue
+        v = group_stock_value(g, moves[key])
+        value_by[s["status"]] += v
+        by_brand[s["brand"]] = by_brand.get(s["brand"], Fraction(0)) + v
+        by_mat[s["material"]] = by_mat.get(s["material"], Fraction(0)) + v
+
+    def ranked(values: dict[str, Fraction]) -> list[dict]:
+        """Du plus gros au plus petit montant, puis par nom."""
+        rows = [{"name": k, "cents": round_cents(v)} for k, v in values.items()]
+        return sorted(rows, key=lambda r: (-r["cents"], r["name"].casefold()))
     return {
         "groups": sections,
         "low": [s for s in active if s["low"]],
@@ -136,6 +148,8 @@ def dashboard(conn: DB):
         "stock_value_cents": _total_stock_value(groups, moves),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
         "stock_value_started_cents": round_cents(value_by["entamee"]),
+        "stock_value_by_brand": ranked(by_brand),
+        "stock_value_by_material": ranked(by_mat),
         "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
         "mounted_nozzle": mounted,
     }

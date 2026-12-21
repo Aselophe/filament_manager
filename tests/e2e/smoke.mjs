@@ -534,6 +534,21 @@ try {
     assert.ok(titles.length > 0 && titles.every((t) => t.startsWith("Vert")), titles.join(", "));
   });
 
+  step("(ae) valeur du stock : par marque et par matière, repliés en dessous", async () => {
+    await open("/");
+    const value = page.locator("section.card", { has: page.locator("h2", { hasText: "Valeur du stock" }) });
+    await value.getByText("Neuves", { exact: true }).waitFor(); // l'existant ne bouge pas
+    const brand = value.locator("details", { has: page.locator("summary", { hasText: "Par marque" }) });
+    const material = value.locator("details", { has: page.locator("summary", { hasText: "Par matière" }) });
+    assert.equal(await brand.getAttribute("open"), null);
+    await brand.locator("summary").click();
+    await brand.getByText("Bambu Lab").waitFor();
+    await material.locator("summary").click();
+    await material.getByText("PLA", { exact: true }).waitFor();
+    assert.match(await material.innerText(), /\d+\.\d{2} CHF/);
+    if (SHOTS) await value.screenshot({ path: join(SHOTS, "valeur-par-marque-390.png") });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
