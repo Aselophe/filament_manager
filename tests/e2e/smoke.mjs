@@ -506,6 +506,15 @@ try {
     await pla.waitFor();
     const plaRow = mat.locator("li.material-row").filter({ has: page.locator(".row-title", { hasText: /^PLA$/ }) });
     assert.ok(await plaRow.locator(".color-dots .swatch").count() >= 1);
+    // beaucoup de couleurs : toutes affichées (pas de « +N »), sur plusieurs lignes
+    const many = await page.evaluate(() => {
+      const row = document.querySelector(".material-row .color-dots");
+      for (let i = 0; i < 14; i++) row.append(row.firstElementChild.cloneNode(true));
+      const tops = new Set([...row.children].map((c) => c.getBoundingClientRect().top));
+      return { lines: tops.size, overflow: row.scrollWidth > row.clientWidth };
+    });
+    assert.ok(many.lines >= 2 && !many.overflow, JSON.stringify(many));
+    assert.equal(await mat.getByText(/^\+\d+$/).count(), 0);
     if (SHOTS) await page.locator(".grid-2").last().screenshot({ path: join(SHOTS, "accueil-stock-390.png") });
     await pla.click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
