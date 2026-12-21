@@ -301,8 +301,9 @@ function remainingCard({ spool: s, reload }) {
 function actionsCard(ctx) {
   const { spool: s, reload } = ctx;
   const exited = Boolean(s.exit_at);
+  const finished = s.status === "terminee";
   const locSel = select(locationOptions(), s.location,
-    { disabled: exited, "aria-label": "Emplacement" });
+    { disabled: exited || finished, "aria-label": "Emplacement" });
   locSel.addEventListener("change", () => attempt(async () => {
     const r = await api.put(`api/spools/${s.id}/location`, { location: locSel.value });
     toast(`Bobine placée : ${locationLabel(r.spool.location)}`, "ok");
@@ -341,8 +342,11 @@ function actionsCard(ctx) {
 
   return h("section", { class: "card" },
     h("h2", {}, "Actions"),
-    field("Emplacement", locSel, exited ? "Une bobine sortie du stock reste en stock."
-      : s.status === "commandee" ? "Commandée, pas encore arrivée : choisissez où la ranger quand elle arrive." : null),
+    exited || finished
+      ? h("div", { class: "field" }, h("span", { class: "field-label" }, "Emplacement"),
+        h("p", { class: "muted" }, `${exited ? "Bobine sortie du stock" : "Bobine terminée"} : elle n'est plus rangée nulle part.`))
+      : field("Emplacement", locSel,
+        s.status === "commandee" ? "Commandée, pas encore arrivée : choisissez où la ranger quand elle arrive." : null),
     h("div", { class: "actions wrap" }, buttons));
 }
 

@@ -198,12 +198,12 @@ function summaryCard(o) {
     o.note ? h("p", { class: "order-note" }, o.note) : null);
 }
 
-/** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est chez soi. */
+/** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est rangée chez soi. */
 function spoolStateLine(s) {
   const st = stateLabel(s);
   return h("div", { class: "state-line" },
     h("span", { class: `state-pill ${st.cls}` }, st.text),
-    s.status === "sortie" || s.status === "commandee" ? null // pas chez soi : l'étiquette suffit
+    ["sortie", "terminee", "commandee"].includes(s.status) ? null // plus (ou pas encore) chez soi : l'étiquette suffit
       : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)));
 }
 

@@ -268,6 +268,8 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
         out = [s for s in out if s["status"] == status]
     elif not status and not include_finished:
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
+    if location:  # un lieu : seulement les bobines qui y sont vraiment (ni terminées ni sorties du stock)
+        out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     needle = q.strip().casefold()
     if needle:
         out = [s for s in out if needle in f"{s['label']} {s['note'] or ''}".casefold()]
