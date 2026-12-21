@@ -546,3 +546,6 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .ordered-order + .ordered-order { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
 .ordered-lines { margin-left: 12px; }
 .ordered-lines .row { gap: 10px; }
+.row-button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); font: inherit;
+  text-align: left; cursor: pointer; }
+.row-button:hover, .row-button:focus-visible { background: var(--hover, rgba(127, 127, 127, 0.12)); }

@@ -631,9 +631,21 @@ try {
     await card.getByText("Fournisseur test").waitFor();
     await card.locator(".ordered-lines", { hasText: "× 2" }).waitFor();
     if (SHOTS) await card.screenshot({ path: join(SHOTS, "accueil-en-commande-390.png") });
+    // réception partielle depuis l'accueil : 1 des 2 bobines est arrivée
+    await card.locator(".ordered-order", { hasText: "Fournisseur test" }).getByRole("button", { name: /Réception/ }).click();
+    const dlg = page.locator("dialog.modal");
+    await dlg.getByLabel("Nombre reçu").fill("3");
+    await dlg.getByRole("button", { name: "Reçues" }).click();
+    await dlg.getByText("Nombre reçu : de 1 à 2").waitFor();
+    if (SHOTS) await dlg.screenshot({ path: join(SHOTS, "reception-390.png") });
+    await dlg.getByLabel("Nombre reçu").fill("1");
+    await dlg.getByRole("button", { name: "Reçues" }).click();
+    await page.getByText("1 bobine rangée").waitFor();
+    await page.locator("section.card.ordered .ordered-order", { hasText: "Fournisseur test" })
+      .locator(".ordered-lines", { hasText: "× 1" }).waitFor();
     await open(`/commande/${order.id}`);
     const spools = page.locator("section.card", { has: page.locator("h2", { hasText: "Bobines" }) });
-    await spools.getByText("2 commandées").waitFor();
+    await spools.getByText("1 commandée · 1 neuve").waitFor();
     await spools.locator(".state-pill.commandee", { hasText: "Commandée" }).first().waitFor();
     if (SHOTS) await spools.screenshot({ path: join(SHOTS, "commande-a-recevoir-390.png") });
     await page.getByRole("button", { name: "Commande reçue" }).click();
