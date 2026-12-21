@@ -28,6 +28,7 @@ export async function render(root) {
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     rulesCard(app),
+    ordersCard(app),
     await installationCard(app),
     ...cards,
     backupCard(safetyCopies));
@@ -52,6 +53,34 @@ function rulesCard(app) {
       },
     },
     field("Seuil bas (g)", thresholdIn, "Les bobines dont le restant est inférieur ou égal sont signalées."),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
+}
+
+// ---------- Commandes ----------
+
+const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › Mois"],
+  ["annee-mois-fournisseur", "Année › Mois › Fournisseur"]];
+const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
+
+/** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
+function ordersCard(app) {
+  const groupingSel = select(ORDER_GROUPINGS, app.orders_grouping);
+  const consumedSel = select(CONSUMED_ORDERS, app.consumed_orders);
+  return h("section", { class: "card" },
+    h("h2", {}, "Commandes"),
+    h("form", {
+      onsubmit: (e) => {
+        e.preventDefault();
+        attempt(async () => {
+          await api.put("api/settings", {
+            orders_grouping: groupingSel.value, consumed_orders: consumedSel.value });
+          toast("Paramètres enregistrés", "ok");
+        });
+      },
+    },
+    field("Classement", groupingSel),
+    field("Commandes consommées", consumedSel,
+      "Commandes dont toutes les bobines sont terminées, vendues, données ou jetées."),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
 }
 

@@ -1,7 +1,8 @@
-// Commandes : liste (date, fournisseur, total), fiche (frais, bobines avec quote-part, coût réel,
+// Commandes : liste regroupée (année, fournisseur, mois ; réglable dans Paramètres), fiche (frais, bobines avec quote-part, coût réel,
 // coût au kg ; « Ajouter une bobine à cette commande »), création, modification, suppression.
 import { api } from "../api.js";
 import { amountInput, chf, dateFr, todayInput } from "../format.js";
+import { groupOrders } from "../orders-grouping.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 
@@ -24,28 +25,60 @@ function orderTitle(o) {
 
 // ---------- Liste ----------
 
+// Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
+const openGroups = new Map();
+
+/** Groupe repliable ; par défaut seule l'année en cours est ouverte. */
+function orderGroup(key, level, defaultOpen, node, content) {
+  const n = node.count;
+  const details = h("details", { class: `group group-${level}`,
+    open: openGroups.has(key) ? openGroups.get(key) : defaultOpen },
+  h("summary", {},
+    h("span", { class: "group-title" }, node.title),
+    h("span", { class: "group-total num" }, `${n} commande${n > 1 ? "s" : ""} · ${chf(node.total_cents)}`)),
+  content);
+  details.addEventListener("toggle", () => openGroups.set(key, details.open));
+  return details;
+}
+
+function orderRow(o) {
+  const sub = [o.order_number ? `n° ${o.order_number}` : null,
+    o.spool_count === 1 ? "1 bobine" : `${o.spool_count} bobines`,
+    o.consumed ? "consommée" : null].filter(Boolean).join(" · ");
+  return h("li", {}, h("a", { class: `row${o.consumed ? " consumed" : ""}`, href: `#/commande/${o.id}` },
+    h("span", { class: "row-main" },
+      h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
+      h("span", { class: "row-sub" }, sub)),
+    h("span", { class: "num strong" }, chf(o.total_cents))));
+}
+
+function renderTree(nodes, parentKey = "", depth = 0) {
+  const LEVELS = ["year", "second", "third"];
+  const thisYear = String(new Date().getFullYear());
+  return nodes.map((node) => {
+    const key = `${parentKey}|${node.key}`;
+    const content = node.children
+      ? h("div", { class: "group-body" }, ...renderTree(node.children, key, depth + 1))
+      : h("ul", { class: "list spool-list" }, node.orders.map(orderRow));
+    return orderGroup(key, LEVELS[depth], depth === 0 && node.key === thisYear, node, content);
+  });
+}
+
 async function renderList(root) {
-  // toutes les bobines (terminées et sorties comprises) pour le total des prix de chaque commande
-  const [orders, spools] = await Promise.all([api.get("api/orders"), api.get("api/spools?include_finished=1")]);
-  const prices = new Map();
-  for (const s of spools) {
-    if (s.order_id !== null) prices.set(s.order_id, (prices.get(s.order_id) || 0) + (s.price_cents || 0));
-  }
+  // toutes les bobines (terminées et sorties comprises) : total des prix et commandes consommées
+  const [orders, spools, settings] = await Promise.all(
+    [api.get("api/orders"), api.get("api/spools?status=@all"), api.get("api/settings")]);
+  const tree = groupOrders(orders, spools,
+    { grouping: settings.orders_grouping, consumed: settings.consumed_orders });
   root.append(
     h("div", { class: "page-head" },
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
-    orders.length
-      ? h("ul", { class: "list spool-list" }, orders.map((o) => {
-        const sub = [o.order_number ? `n° ${o.order_number}` : null,
-          o.spool_count === 1 ? "1 bobine" : `${o.spool_count} bobines`].filter(Boolean).join(" · ");
-        return h("li", {}, h("a", { class: "row", href: `#/commande/${o.id}` },
-          h("span", { class: "row-main" },
-            h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
-            h("span", { class: "row-sub" }, sub)),
-          h("span", { class: "num strong" }, chf((prices.get(o.id) || 0) + o.fees_total_cents))));
-      }))
-      : h("section", { class: "card" }, h("p", { class: "muted" }, "Aucune commande pour l'instant.")));
+    tree.length
+      ? h("div", { class: "spool-groups" }, ...renderTree(tree))
+      : h("section", { class: "card" }, h("p", { class: "muted" },
+        orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
+          : "Aucune commande pour l'instant.")));
 }
 
 // ---------- Formulaire (création et édition) ----------

@@ -305,6 +305,14 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 }
 .group-brand { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .group-brand > summary { font-size: 1.05rem; }
+/* Commandes : année > (fournisseur ou mois) > (mois ou fournisseur) */
+.group-year { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.group-year > summary { font-size: 1.05rem; }
+.group-second { margin: 0 6px 6px 14px; }
+.group-third { margin: 0 0 6px 14px; }
+.group-second > summary, .group-third > summary { font-weight: 600; }
+.group-total { flex: none; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.row.consumed .row-title, .row.consumed .num { color: var(--muted); }
 .group-material { margin: 0 6px 6px 14px; }
 .group-color { margin: 0 0 6px 14px; }
 .group-material > summary, .group-color > summary { font-weight: 600; }
