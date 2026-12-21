@@ -1,5 +1,24 @@
 # Journal des modifications
 
+## 0.4.0
+
+- Paramètres › Mon installation : nombre d'AMS (4 places ou AMS HT à 1 place, jusqu'à 4 de chaque, ou aucun),
+  supports externes (0, 1 ou 2), nom de l'emplacement par défaut (« Stock »), et emplacements de stock libres
+  (bureau, cave…) sans limite de bobines. L'installation existante (2 AMS, 1 support externe) est reprise telle quelle.
+- Bobines : menus Marque, Matière, Couleur (qui s'adaptent entre eux), État (dont Vendue, Donnée, Jetée et les 3
+  ensemble) et Lieu (AMS entier, stock, emplacements) ; case « Tout déplier ». Une bobine sortie ou terminée affiche
+  « Vendue », « Donnée », « Jetée » ou « Terminée » au lieu de son emplacement.
+- Références : menus Marque, Matière, Couleur sous la recherche.
+- Commandes : classées par année, fournisseur et mois (ordre réglable dans Paramètres) ; commandes entièrement
+  consommées en gris, masquées ou normales (réglable) ; case « Tout déplier ».
+- Alertes de stock (« À racheter ») : par matière ou par référence, en grammes ou en bobines neuves ; réglées dans
+  Paramètres ou depuis la fiche d'une référence, affichées en tête du tableau de bord.
+- Accueil : valeur du stock neuves / entamées, détaillée par marque › matière › couleur et par matière › couleur ;
+  stock par matière cliquable, avec le nombre de bobines neuves et des pastilles de couleur cliquables.
+- Comptabilité : détail des sorties de stock replié, ouvert d'un clic.
+- Après une mise à jour, l'interface n'est plus bloquée sur « Chargement… » par d'anciens fichiers gardés en cache.
+- La base existante est mise à jour automatiquement au démarrage, sans perte de données.
+
 ## 0.3.1
 
 - Liste des bobines : coût réel de chaque bobine (prix + part des frais de la commande), « sans prix » si aucun prix
