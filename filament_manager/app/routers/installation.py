@@ -31,6 +31,17 @@ def _check_unit_name(conn, name: str, own_id: int | None = None) -> None:
             raise Conflict(f"L'AMS « {r['name']} » existe déjà")
 
 
+MAX_UNITS = 4
+LIMIT_MESSAGES = {4: "4 AMS à 4 places au maximum", 1: "4 AMS HT (1 place) au maximum"}
+
+
+def _check_unit_limit(conn, slots: int, own_id: int | None = None) -> None:
+    count = conn.execute("SELECT COUNT(*) FROM ams_units WHERE slots = ? AND id IS NOT ?",
+                         (slots, own_id)).fetchone()[0]
+    if count >= MAX_UNITS:
+        raise Conflict(LIMIT_MESSAGES[slots])
+
+
 @router.get("/ams-units")
 def list_ams_units(conn: DB):
     return [dict(r) for r in conn.execute("SELECT * FROM ams_units ORDER BY slots DESC, id")]
@@ -39,6 +50,7 @@ def list_ams_units(conn: DB):
 @router.post("/ams-units")
 def create_ams_unit(body: AmsUnitBody, conn: DB):
     _check_unit_name(conn, body.name)
+    _check_unit_limit(conn, body.slots)
     used = {r[0] for r in conn.execute("SELECT number FROM ams_units")}
     number = next(n for n in range(1, len(used) + 2) if n not in used)  # plus petit numéro libre
     cur = conn.execute("INSERT INTO ams_units(number, name, slots) VALUES (?, ?, ?)", (number, body.name, body.slots))
@@ -49,6 +61,7 @@ def create_ams_unit(body: AmsUnitBody, conn: DB):
 def update_ams_unit(unit_id: int, body: AmsUnitBody, conn: DB):
     unit = require_row(conn, "ams_units", unit_id, "AMS")
     _check_unit_name(conn, body.name, own_id=unit_id)
+    _check_unit_limit(conn, body.slots, own_id=unit_id)
     removed = unit_codes(unit["number"], unit["slots"])[body.slots:]
     refuse_if_occupied(conn, removed, unit["name"])
     conn.execute("UPDATE ams_units SET name = ?, slots = ? WHERE id = ?", (body.name, body.slots, unit_id))

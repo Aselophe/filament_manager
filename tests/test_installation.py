@@ -112,3 +112,19 @@ def test_occupied_by(client):
     a = _spool(client, "AMS1-1")
     locs = {l["code"]: l for l in client.get("/api/locations").json()}
     assert locs["AMS1-1"]["occupied_by"] == a and locs["AMS1-2"]["occupied_by"] is None
+
+
+def test_at_most_four_units_per_type(client):
+    # 2 AMS à 4 places par défaut : 2 de plus, puis refus
+    for name in ("AMS 3", "AMS 4"):
+        assert client.post("/api/ams-units", json={"name": name, "slots": 4}).status_code == 200
+    r = client.post("/api/ams-units", json={"name": "AMS 5", "slots": 4})
+    assert r.status_code == 409 and r.json()["detail"] == "4 AMS à 4 places au maximum"
+    # 4 AMS HT : acceptés, le 5e refusé
+    ht = [client.post("/api/ams-units", json={"name": f"HT {i}", "slots": 1}).json() for i in range(4)]
+    r = client.post("/api/ams-units", json={"name": "HT 5", "slots": 1})
+    assert r.status_code == 409 and r.json()["detail"] == "4 AMS HT (1 place) au maximum"
+    # passer un AMS HT à 4 places alors qu'il y en a déjà 4 : refusé ; garder 1 place : accepté
+    r = client.put(f"/api/ams-units/{ht[0]['id']}", json={"name": "HT 0", "slots": 4})
+    assert r.status_code == 409 and r.json()["detail"] == "4 AMS à 4 places au maximum"
+    assert client.put(f"/api/ams-units/{ht[0]['id']}", json={"name": "HT zéro", "slots": 1}).status_code == 200
