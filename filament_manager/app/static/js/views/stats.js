@@ -1,35 +1,28 @@
-// Comptabilité et statistiques : dépenses par mois d'une année, puis, sur une période, résumé,
-// répartition par marque / matière / fournisseur, classements, sorties de stock ; exports CSV.
+// Comptabilité : un seul choix de période en haut, puis résumé (avec comparaison), dépenses et consommation par mois
+// (ou par année), prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
+// stock ; exports CSV de la période.
+import { barPct, pctChange, periodLabel, presetRange } from "../accounting.js";
 import { api } from "../api.js";
-import { chf, dateFr, EXIT_LABELS, grams } from "../format.js";
-import { field, h, select } from "../ui.js";
+import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
+import { field, h } from "../ui.js";
 
-const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre",
-  "Novembre", "Décembre"];
-// [champ de l'API, libellé, classe de la cellule]
-const SPENDING_COLS = [
-  ["spools_cents", "Bobines", "spools"],
-  ["shipping_cents", "Port", "shipping"],
-  ["customs_cents", "Douane", "customs"],
-  ["taxes_cents", "Taxes", "taxes"],
-  ["other_cents", "Autres", "other"],
-  ["total_cents", "Total", "total"],
-];
+const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
+const FEES = [["shipping_cents", "Port"], ["customs_cents", "Douane"], ["taxes_cents", "Taxes"], ["other_cents", "Autres"]];
 const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
+const TOP_SHOWN = 5;
 
 // Choix conservés le temps de la session (retour depuis une fiche).
-const thisYear = new Date().getFullYear();
-const state = { year: thisYear, from: `${thisYear}-01-01`, to: `${thisYear}-12-31`, by: "brand" };
+const state = { preset: "year", ...presetRange("year"), by: "brand", topMore: false };
 
 /** « AAAA-MM-JJ » + n jours (calcul en UTC, sans effet de fuseau). */
-function addDays(iso, n) {
-  const d = new Date(`${iso}T00:00:00Z`);
+function addDays(isoDate, n) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 
-/** Paramètres de période pour l'API : `end` exclu, donc le lendemain de la date « au » saisie. */
+/** Paramètres de période pour l'API : `end` exclu, donc le lendemain de la date « Au » saisie. */
 function periodQuery() {
   const p = new URLSearchParams();
   if (state.from) p.set("start", state.from);
@@ -37,138 +30,174 @@ function periodQuery() {
   return p;
 }
 
-function money(cents, cls = "") {
-  return h("td", { class: `num right ${cls}${cents === 0 ? " muted" : ""}`.trim() }, chf(cents));
-}
-
-/** Tableau qui défile horizontalement sur téléphone. */
-function scrollTable(table) {
-  return h("div", { class: "table-scroll" }, table);
-}
-
-// ---------- Dépenses par mois ----------
-
-function spendingTable(d) {
-  return scrollTable(h("table", { class: "table spending" },
-    h("thead", {}, h("tr", {}, h("th", {}, "Mois"), SPENDING_COLS.map(([, label]) => h("th", { class: "right" }, label)))),
-    h("tbody", {},
-      d.months.map((m, i) => h("tr", { "data-month": m.month },
-        h("td", {}, MONTHS[i]),
-        SPENDING_COLS.map(([k, , cls]) => money(m[k], cls)))),
-      h("tr", { class: "total" }, h("td", {}, `Total ${d.year}`),
-        SPENDING_COLS.map(([k, , cls]) => money(d.totals[k], cls))))));
-}
-
-function spendingCard() {
-  const body = h("div", {}, h("p", { class: "muted" }, "Chargement…"));
-  const csv = h("a", { class: "btn small", download: "" }, "Exporter en CSV");
-  const years = [];
-  for (let y = thisYear + 1; y >= thisYear - 10; y--) years.push([y, String(y)]);
-  if (!years.some(([y]) => y === state.year)) years.push([state.year, String(state.year)]);
-  const yearSel = select(years, state.year, { id: "annee-depenses" });
-  let token = 0;
-
-  async function load() {
-    const t = ++token;
-    csv.href = `api/export/spending.csv?year=${state.year}`;
-    try {
-      const d = await api.get(`api/stats/spending?year=${state.year}`);
-      if (t === token) body.replaceChildren(spendingTable(d));
-    } catch (e) {
-      if (t === token) body.replaceChildren(h("p", { class: "error-box" }, e.message));
-    }
-  }
-  yearSel.addEventListener("change", () => { state.year = Number(yearSel.value); load(); });
-
-  const el = h("section", { class: "card" },
-    h("div", { class: "card-head" }, h("h2", {}, "Dépenses par mois"), csv),
-    h("div", { class: "inline-field" }, field("Année", yearSel)),
-    body,
-    h("p", { class: "hint" }, "Prix des bobines au mois de leur date d'achat ; frais au mois de la date de commande."));
-  return { el, load };
+/** Barre horizontale (largeur en %) ; `kind` : spent (dépenses) ou used (consommation). */
+function hbar(pct, kind = "spent") {
+  return h("span", { class: `hbar ${kind}`, "aria-hidden": "true" },
+    h("span", { class: "hbar-fill", style: { width: `${pct}%` } }));
 }
 
 // ---------- Période ----------
 
-function periodControls(onChange) {
+function periodCard(onChange) {
   const from = h("input", { type: "date", value: state.from });
   const to = h("input", { type: "date", value: state.to });
-  const apply = () => {
-    state.from = from.value;
-    state.to = to.value;
+  const buttons = PRESETS.map(([key, label]) => h("button", {
+    type: "button", class: "btn small", "aria-pressed": String(state.preset === key),
+    onclick: () => {
+      Object.assign(state, { preset: key, ...presetRange(key) });
+      from.value = state.from;
+      to.value = state.to;
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(PRESETS[i][0] === key)));
+      onChange();
+    },
+  }, label));
+  const typed = () => {
+    Object.assign(state, { preset: "custom", from: from.value, to: to.value });
+    buttons.forEach((b) => b.setAttribute("aria-pressed", "false"));
     onChange();
   };
-  from.addEventListener("change", apply);
-  to.addEventListener("change", apply);
-  const preset = (label, a, b) => h("button", { type: "button", class: "btn small", onclick: () => {
-    from.value = a;
-    to.value = b;
-    apply();
-  } }, label);
-  const now = new Date();
-  const p = (n) => String(n).padStart(2, "0");
-  const monthStart = `${now.getFullYear()}-${p(now.getMonth() + 1)}-01`;
-  const nextMonth = now.getMonth() === 11 ? `${now.getFullYear() + 1}-01-01` : `${now.getFullYear()}-${p(now.getMonth() + 2)}-01`;
+  from.addEventListener("change", typed);
+  to.addEventListener("change", typed);
   return h("section", { class: "card period" },
-    h("h2", {}, "Période"),
+    h("div", { class: "actions wrap preset-row" }, buttons),
     h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
-    h("div", { class: "actions wrap" },
-      preset("Ce mois", monthStart, addDays(nextMonth, -1)),
-      preset("Cette année", `${thisYear}-01-01`, `${thisYear}-12-31`),
-      preset("Année dernière", `${thisYear - 1}-01-01`, `${thisYear - 1}-12-31`),
-      preset("Tout", "", "")),
-    h("p", { class: "hint" }, "Date vide = sans limite."));
+    h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite."));
 }
+
+// ---------- Résumé ----------
 
 function summaryCard(s) {
-  const item = (label, value, cls = "") => h("div", { class: "stat" },
+  const prev = s.previous;
+  const compare = (now, before, fmt) => {
+    const pct = pctChange(now, before);
+    return pct ? `${fmt(before)} (${pct === "=" ? "identique" : pct})` : fmt(before);
+  };
+  const stat = (label, value, cls = "") => h("div", { class: "stat" },
     h("dt", {}, label), h("dd", { class: `num ${cls}`.trim() }, value));
   return h("section", { class: "card" },
-    h("h2", {}, "Résumé de la période"),
+    h("h2", {}, "Résumé"),
+    h("p", { class: "summary-line" }, h("strong", { class: "big num" }, chf(s.spent_cents)), " dépensés"),
+    h("p", { class: "summary-line" }, h("strong", { class: "num" }, kg(s.consumed_g)), " utilisés",
+      h("span", { class: "muted" }, ` (${chf(s.consumed_cost_cents)})`)),
+    prev ? h("p", { class: "muted compare" }, "Période précédente : ",
+      compare(s.spent_cents, prev.spent_cents, chf), " dépensés · ",
+      compare(s.consumed_g, prev.consumed_g, kg), " utilisés") : null,
     h("dl", { class: "stats" },
-      item("Dépensé", chf(s.spent_cents)),
-      item("Consommé", grams(s.consumed_g)),
-      item("Coût consommé", chf(s.consumed_cost_cents)),
-      item("Valeur du stock (aujourd'hui)", chf(s.stock_value_cents))),
-    h("p", { class: "hint" }, "Dépensé : coût réel (prix et quote-part des frais) des bobines achetées dans la période. "
-      + "Coût consommé : au coût réel de chaque bobine utilisée, hors sorties de stock."));
+      stat("Ventes", chf(s.sales_cents)),
+      stat("Dons", chf(s.given_cost_cents)),
+      stat("Pertes", chf(s.discarded_cost_cents)),
+      stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
+      stat("En commande", chf(s.ordered_cents))),
+    h("p", { class: "hint" }, "Dépensés : prix et frais des bobines achetées dans la période (commandées comprises). "
+      + "Utilisés : filament consommé, à son coût réel."));
 }
 
-function breakdownCard(rows, summary, onBy) {
-  const tabs = h("div", { class: "tabs", role: "tablist" }, BREAKDOWNS.map(([key, label]) =>
+// ---------- Par mois / par année ----------
+
+function periodsCard(d) {
+  const title = d.unit === "year" ? "Par année" : "Par mois";
+  const maxSpent = Math.max(0, ...d.rows.map((r) => r.total_cents));
+  const maxUsed = Math.max(0, ...d.rows.map((r) => r.consumed_g));
+  const row = (r) => {
+    const head = [
+      h("span", { class: "period-name" }, periodLabel(r.key, d.unit)),
+      h("span", { class: "period-bars" },
+        h("span", { class: "bar-line" }, hbar(barPct(r.total_cents, maxSpent), "spent"),
+          h("span", { class: "num" }, chf(r.total_cents))),
+        h("span", { class: "bar-line" }, hbar(barPct(r.consumed_g, maxUsed), "used"),
+          h("span", { class: "num muted" }, kg(r.consumed_g)))),
+    ];
+    if (!r.total_cents) return h("div", { class: "period-row empty" }, ...head);
+    return h("details", { class: "period-row" }, h("summary", {}, ...head),
+      h("dl", { class: "period-detail" },
+        [["spools_cents", "Bobines"], ...FEES].filter(([k]) => r[k]).map(([k, label]) =>
+          h("div", {}, h("dt", {}, label), h("dd", { class: "num" }, chf(r[k]))))));
+  };
+  return h("section", { class: "card" },
+    h("h2", {}, title),
+    d.rows.length
+      ? [h("p", { class: "legend muted" }, hbar(100, "spent"), " dépensé ", hbar(100, "used"), " utilisé"),
+        ...d.rows.map(row),
+        h("p", { class: "total-line" }, `Total : ${chf(d.totals.total_cents)} · ${kg(d.totals.consumed_g)} utilisés`)]
+      : h("p", { class: "muted" }, "Aucune donnée dans la période."),
+    h("p", { class: "hint" }, "Touchez une ligne pour le détail : bobines, port, douane, taxes, autres."));
+}
+
+// ---------- Prix au kg et répartition ----------
+
+function byTabs(onBy) {
+  return h("div", { class: "tabs", role: "tablist" }, BREAKDOWNS.map(([key, label]) =>
     h("button", { type: "button", class: "tab", role: "tab", "aria-selected": String(key === state.by),
       onclick: () => { if (key !== state.by) { state.by = key; onBy(); } } }, label)));
-  const label = BREAKDOWNS.find(([k]) => k === state.by)[1];
-  const content = rows.length
-    ? [scrollTable(h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, h("th", {}, label), h("th", { class: "right" }, "Dépensé"),
-        h("th", { class: "right" }, "Consommé"), h("th", { class: "right" }, "Coût consommé"))),
-      h("tbody", {},
-        rows.map((r) => h("tr", {}, h("td", {}, r.key), money(r.spent_cents),
-          h("td", { class: "num right" }, grams(r.consumed_g)), money(r.consumed_cost_cents))),
-        h("tr", { class: "total" }, h("td", {}, "Total"),
-          money(rows.reduce((a, r) => a + r.spent_cents, 0)),
-          h("td", { class: "num right" }, grams(rows.reduce((a, r) => a + r.consumed_g, 0))),
-          money(summary.consumed_cost_cents))))),
-    h("p", { class: "hint" }, "Les lignes sont arrondies au centime ; leur somme peut différer du total de quelques centimes.")]
-    : [h("p", { class: "muted" }, "Aucun achat ni consommation dans la période.")];
-  return h("section", { class: "card" }, h("h2", {}, "Répartition"), tabs, content);
 }
 
-function topCard(top) {
-  const ranking = (title, items, href) => h("div", {},
-    h("h3", {}, title),
-    items.length
-      ? h("ol", { class: "ranking" }, items.map((x) => h("li", {},
-        h("a", { href: href(x) }, x.label), " ", h("span", { class: "num strong" }, grams(x.consumed_g)))))
-      : h("p", { class: "muted" }, "Aucune consommation dans la période."));
+/** Lien vers les bobines d'une marque ou d'une matière (pas de filtre par fournisseur dans la liste). */
+function rowName(r) {
+  if (r.id === null || r.id === undefined || state.by === "supplier") return h("span", {}, r.key);
+  const q = state.by === "brand" ? `brand_id=${r.id}` : `material_id=${r.id}`;
+  return h("a", { href: `#/bobines?${q}&status=@all` }, r.key);
+}
+
+function priceCard(rows, onBy) {
+  const bought = rows.filter((r) => r.price_per_kg_cents !== null)
+    .sort((a, b) => a.price_per_kg_cents - b.price_per_kg_cents);
+  const max = Math.max(0, ...bought.map((r) => r.price_per_kg_cents));
+  return h("section", { class: "card" },
+    h("h2", {}, "Prix moyen au kg"),
+    byTabs(onBy),
+    bought.length
+      ? h("ul", { class: "list bar-list" }, bought.map((r) => h("li", {},
+        h("div", { class: "bar-row" },
+          h("span", { class: "bar-name" }, rowName(r),
+            h("span", { class: "row-sub" }, `${r.spool_count} bobine${r.spool_count > 1 ? "s" : ""} · ${kg(r.bought_g)}`)),
+          hbar(barPct(r.price_per_kg_cents, max), "spent"),
+          h("span", { class: "num strong" }, `${chf(r.price_per_kg_cents)}/kg`)))))
+      : h("p", { class: "muted" }, "Aucun achat dans la période."),
+    h("p", { class: "hint" }, "Bobines achetées dans la période : coût réel (prix et frais) divisé par leur poids. "
+      + "Du moins cher au plus cher."));
+}
+
+function breakdownCard(rows, onBy) {
+  const shown = rows.filter((r) => r.spent_cents || r.consumed_g).sort((a, b) => b.spent_cents - a.spent_cents);
+  const max = Math.max(0, ...shown.map((r) => r.spent_cents));
+  return h("section", { class: "card" },
+    h("h2", {}, "Répartition"),
+    byTabs(onBy),
+    shown.length
+      ? h("ul", { class: "list bar-list" }, shown.map((r) => h("li", {},
+        h("div", { class: "bar-row" },
+          h("span", { class: "bar-name" }, rowName(r),
+            h("span", { class: "row-sub" }, `${kg(r.consumed_g)} utilisés (${chf(r.consumed_cost_cents)})`)),
+          hbar(barPct(r.spent_cents, max), "spent"),
+          h("span", { class: "num strong" }, chf(r.spent_cents))))))
+      : h("p", { class: "muted" }, "Aucun achat ni consommation dans la période."),
+    h("p", { class: "hint" }, "Montant : dépensé dans la période. Touchez une marque ou une matière pour ses bobines."));
+}
+
+// ---------- Plus consommées ----------
+
+function topCard(top, reload) {
+  const ranking = (title, items, href) => {
+    const list = state.topMore ? items : items.slice(0, TOP_SHOWN);
+    return h("div", {},
+      h("h3", {}, title),
+      items.length
+        ? h("ol", { class: "ranking" }, list.map((x) => h("li", {},
+          h("a", { href: href(x) }, x.label), " ", h("span", { class: "num strong" }, grams(x.consumed_g)))))
+        : h("p", { class: "muted" }, "Aucune consommation dans la période."));
+  };
+  const more = top.filaments.length > TOP_SHOWN || top.spools.length > TOP_SHOWN;
   return h("section", { class: "card" },
     h("h2", {}, "Les plus consommées"),
     h("div", { class: "grid-2" },
       ranking("Références", top.filaments, (x) => `#/reference/${x.filament_id}`),
       ranking("Bobines", top.spools.map((x) => ({ ...x, label: `${x.label} (n° ${x.spool_id})` })),
-        (x) => `#/bobine/${x.spool_id}`)));
+        (x) => `#/bobine/${x.spool_id}`)),
+    more ? h("button", { type: "button", class: "btn small",
+      onclick: () => { state.topMore = !state.topMore; reload(); } }, state.topMore ? "Voir moins" : "Voir plus") : null);
 }
+
+// ---------- Sorties de stock ----------
 
 function exitsCard(exits, s) {
   const td = (label, value, cls = "") => h("td", { class: cls, "data-label": label }, value);
@@ -186,62 +215,73 @@ function exitsCard(exits, s) {
       ? h("details", { class: "fold" },
         h("summary", {}, `Voir le détail (${exits.length} bobine${exits.length > 1 ? "s" : ""})`),
         h("table", { class: "table stack-table" },
-        h("thead", {}, h("tr", {}, h("th", {}, "Bobine"), h("th", {}, "Date"), h("th", {}, "Sortie"),
-          h("th", { class: "right" }, "Poids"), h("th", { class: "right" }, "Coût de sortie"),
-          h("th", { class: "right" }, "Prix de vente"), h("th", { class: "right" }, "Résultat"))),
-        h("tbody", {}, exits.map((x) => h("tr", {},
-          td("Bobine", h("a", { href: `#/bobine/${x.spool_id}` }, `${x.label} (n° ${x.spool_id})`)),
-          td("Date", dateFr(x.at)),
-          td("Sortie", EXIT_KIND[x.type] || EXIT_LABELS[x.type] || x.type),
-          td("Poids", grams(x.grams), "num right"),
-          moneyTd("Coût de sortie", x.exit_cost_cents),
-          moneyTd("Prix de vente", x.sale_price_cents),
-          moneyTd("Résultat", x.result_cents))))))
+          h("thead", {}, h("tr", {}, h("th", {}, "Bobine"), h("th", {}, "Date"), h("th", {}, "Sortie"),
+            h("th", { class: "right" }, "Poids"), h("th", { class: "right" }, "Coût de sortie"),
+            h("th", { class: "right" }, "Prix de vente"), h("th", { class: "right" }, "Résultat"))),
+          h("tbody", {}, exits.map((x) => h("tr", {},
+            td("Bobine", h("a", { href: `#/bobine/${x.spool_id}` }, `${x.label} (n° ${x.spool_id})`)),
+            td("Date", dateFr(x.at)),
+            td("Sortie", EXIT_KIND[x.type] || EXIT_LABELS[x.type] || x.type),
+            td("Poids", grams(x.grams), "num right"),
+            moneyTd("Coût de sortie", x.exit_cost_cents),
+            moneyTd("Prix de vente", x.sale_price_cents),
+            moneyTd("Résultat", x.result_cents))))))
       : h("p", { class: "muted" }, "Aucune sortie de stock dans la période."),
-    h("p", { class: "hint" }, "Coût de sortie : restant de la bobine, au coût réel de chaque bobine. Dons et pertes sont comptés à ce coût."));
+    h("p", { class: "hint" }, "Coût de sortie : restant de la bobine, au coût réel de chaque bobine. "
+      + "Dons et pertes sont comptés à ce coût."));
+}
+
+// ---------- Exports ----------
+
+function exportsCard() {
+  const q = periodQuery().toString();
+  const link = (href, label) => h("a", { class: "btn", href, download: "" }, label);
+  return h("section", { class: "card" },
+    h("h2", {}, "Exports"),
+    h("div", { class: "actions wrap" },
+      link("api/export/spools.csv", "Bobines"),
+      link("api/export/orders.csv", "Commandes"),
+      link(`api/export/exits.csv?${q}`, "Sorties de la période"),
+      link(`api/export/periods.csv?${q}`, "Dépenses de la période")),
+    h("p", { class: "hint" }, "Fichiers CSV (séparateur point-virgule) pour un tableur. "
+      + "Bobines et commandes : tout l'historique."));
 }
 
 // ---------- Page ----------
 
 export async function render(root) {
-  const spending = spendingCard();
-  const periodBody = h("div", {});
+  const body = h("div", {});
   let token = 0;
-
-  async function loadPeriod() {
+  async function load() {
     const t = ++token;
     const q = periodQuery();
     let data;
     try {
       data = await Promise.all([
         api.get(`api/stats/summary?${q}`),
+        api.get(`api/stats/periods?${q}`),
         api.get(`api/stats/breakdown?by=${state.by}&${q}`),
         api.get(`api/stats/top?${q}&limit=10`),
         api.get(`api/stats/exits?${q}`),
       ]);
     } catch (e) {
-      if (t === token) periodBody.replaceChildren(h("p", { class: "error-box" }, e.message));
+      if (t === token) body.replaceChildren(h("p", { class: "error-box" }, e.message));
       return;
     }
     if (t !== token) return;
-    const [summary, breakdown, top, exits] = data;
-    periodBody.replaceChildren(
+    const [summary, periods, breakdown, top, exits] = data;
+    body.replaceChildren(
       summaryCard(summary),
-      breakdownCard(breakdown, summary, loadPeriod),
-      topCard(top),
-      exitsCard(exits, summary));
+      periodsCard(periods),
+      priceCard(breakdown, load),
+      breakdownCard(breakdown, load),
+      topCard(top, load),
+      exitsCard(exits, summary),
+      exportsCard());
   }
-
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Comptabilité et statistiques")),
-    spending.el,
-    periodControls(loadPeriod),
-    periodBody,
-    h("section", { class: "card" },
-      h("h2", {}, "Exports"),
-      h("div", { class: "actions wrap" },
-        h("a", { class: "btn", href: "api/export/spools.csv", download: "" }, "Bobines (CSV)")),
-      h("p", { class: "hint" }, "Fichiers CSV (séparateur point-virgule) pour un tableur. "
-        + "Les dépenses par mois s'exportent depuis leur tableau.")));
-  await Promise.all([spending.load(), loadPeriod()]);
+    h("div", { class: "page-head" }, h("h1", {}, "Comptabilité")),
+    periodCard(load),
+    body);
+  await load();
 }

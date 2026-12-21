@@ -90,11 +90,11 @@ function placeBadge(s) {
 }
 
 export async function render(root, _params, query = {}) {
-  // liens du tableau de bord (#/bobines?material_id=…[&color=…]) : cette matière (et couleur) seule,
-  // autres choix effacés
-  if (query.material_id) {
-    Object.assign(filters, { q: "", brand_id: "", status: "", location: "",
-      material_id: query.material_id, color: query.color || "" });
+  // liens du tableau de bord (#/bobines?material_id=…[&color=…]) et de la comptabilité (?brand_id=… ou
+  // ?material_id=…&status=@all) : cette sélection seule, autres choix effacés
+  if (query.material_id || query.brand_id) {
+    Object.assign(filters, { q: "", location: "", brand_id: query.brand_id || "",
+      material_id: query.material_id || "", color: query.color || "", status: query.status || "" });
   }
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);

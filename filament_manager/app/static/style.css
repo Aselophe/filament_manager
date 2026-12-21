@@ -552,3 +552,28 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .value-count { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
 p.value-count { margin-top: -4px; }
 .stats dd.value-count { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+
+/* Comptabilité : barres horizontales, lignes par mois, prix au kg et répartition */
+.hbar { display: inline-block; flex: 1; min-width: 40px; height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; vertical-align: middle; }
+.legend .hbar { flex: none; width: 18px; }
+.hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.hbar.used .hbar-fill { background: #2e7d32; }
+.preset-row .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.summary-line { margin: 2px 0; }
+.summary-line .big { font-size: 1.6rem; }
+.compare { margin: 6px 0 10px; font-size: 0.9rem; }
+.period-row { border-bottom: 1px solid var(--border); }
+.period-row > summary, .period-row.empty { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; align-items: center; padding: 8px 0; list-style: none; cursor: pointer; }
+.period-row.empty { cursor: default; opacity: 0.6; }
+.period-row > summary::-webkit-details-marker { display: none; }
+.period-name { font-weight: 600; }
+.period-bars { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bar-line { display: flex; align-items: center; gap: 8px; }
+.bar-line .num { min-width: 6.5em; text-align: right; font-size: 0.9rem; }
+.period-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(7em, 1fr)); gap: 6px 12px; margin: 0 0 10px 6.5em; font-size: 0.9rem; }
+.period-detail dt { color: var(--muted); }
+.period-detail dd { margin: 0; }
+.total-line { font-weight: 600; margin: 10px 0 0; }
+.bar-row { display: grid; grid-template-columns: minmax(7em, 1.2fr) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bar-list li:last-child .bar-row { border-bottom: 0; }
+.bar-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }

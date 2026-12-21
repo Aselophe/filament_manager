@@ -748,6 +748,33 @@ try {
     await page.getByText("Bobine supprimée").waitFor();
   });
 
+  step("(am) comptabilité repensée : période unique, résumé, par mois, prix au kg, répartition, exports", async () => {
+    await open("/compta");
+    const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) });
+    await card("Résumé").getByText("dépensés").first().waitFor();
+    await page.getByRole("button", { name: "Cette année" }).and(page.locator("[aria-pressed=true]")).waitFor();
+    assert.equal(await page.getByText("Dépenses par mois").count(), 0); // ancien tableau retiré
+    const months = card("Par mois");
+    assert.equal(await months.locator(".period-row").count(), 12);
+    const filled = months.locator("details.period-row").first();
+    await filled.locator("summary").click();
+    await filled.locator(".period-detail").getByText("Bobines").waitFor();
+    await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
+    const rep = card("Répartition");
+    await rep.getByRole("tab", { name: "Matière" }).click();
+    await card("Répartition").getByRole("tab", { name: "Matière", selected: true }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });
+    await card("Répartition").locator(".bar-name a").first().click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
+    await page.locator("a.spool-row, .empty-list").first().waitFor();
+    await open("/compta");
+    await page.getByRole("button", { name: "Tout" }).click();
+    await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });
+    const href = await card("Exports").getByRole("link", { name: "Commandes" }).getAttribute("href");
+    assert.equal((await fetch(`${BASE}/${href}`)).status, 200);
+    await page.getByRole("button", { name: "Cette année" }).click();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
