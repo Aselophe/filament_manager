@@ -135,3 +135,18 @@ def test_validation_messages_in_french(client):
     assert r["detail"] == "Champ « fan_max_pct » invalide : 100 au plus"
     r = client.put(f"/api/filaments/{f['id']}/spec", json={"density_g_cm3": 0}).json()
     assert r["detail"] == "Champ « density_g_cm3 » invalide : plus que 0 attendu"
+
+
+def test_dashboard_slot_spec_and_reserve(client):
+    f = make_filament(client, color_name="Blanc", model="PETG HF", material="PETG")
+    other = make_filament(client, color_name="Noir", model="PETG HF", material="PETG")
+    _nozzle(client, mounted=True)
+    client.put("/api/lines/spec", json={**_line(f), "bed_min_c": 70, "bed_max_c": 80, "chamber_max_c": 40})
+    client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "location": "AMS1-1"})
+    for loc in ("STOCK", "STOCK", "COMMANDE"):
+        client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "location": loc})
+    client.post("/api/spools", json={"filament_id": other["id"], "purchase_date": "2026-01-01", "location": "STOCK"})
+    slot = next(x for sec in client.get("/api/dashboard").json()["groups"] for x in sec["slots"] if x.get("spool"))
+    s = slot["spool"]
+    assert (s["spec"]["bed_min_c"], s["spec"]["bed_max_c"], s["spec"]["chamber_max_c"]) == (70, 80, 40)
+    assert s["reserve"] == {"new": 2, "ordered": 1}

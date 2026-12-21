@@ -284,6 +284,9 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .slot-remaining { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 0.9rem; }
 .slot-remaining .bar { flex-basis: 100%; }
 .slot-settings { font-size: 0.85rem; }
+.slot-temps { font-size: 0.85rem; font-weight: 600; }
+.slot-reserve { font-size: 0.8rem; color: var(--muted); }
+.slot-reserve.none { color: var(--low); font-weight: 600; }
 
 /* ---------- Liste des bobines ---------- */
 

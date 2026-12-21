@@ -74,3 +74,29 @@ export function settingsParts(st) {
   ];
   return parts.filter(([c]) => known(st[c])).map(([c, f]) => ({ text: f(st[c]), source: s[c] || null }));
 }
+
+/** Carte d'une place d'AMS : températures (réglage de la buse montée, sinon plage de la fiche fabricant),
+ *  puis réglages fins (K, débit, débit max, vitesse). */
+export function slotLines(settings, spec) {
+  const st = settings || {};
+  const e = spec || {};
+  const temps = [["Buse", "nozzle_temp_c", "nozzle_min_c", "nozzle_max_c"], ["Plateau", "bed_temp_c", "bed_min_c", "bed_max_c"],
+    ["Caisson", "chamber_temp_c", "chamber_min_c", "chamber_max_c"]]
+    .map(([label, set, lo, hi]) => {
+      if (known(st[set])) return `${label} ${st[set]} °C`;
+      const r = range(e, {}, lo, hi, "°C");
+      return r ? `${label} ${r.text}` : null;
+    }).filter(Boolean);
+  const tuning = [["k_factor", (v) => `K ${v}`], ["flow_ratio", (v) => `Débit ${v}`],
+    ["max_volumetric_mm3_s", (v) => `Max ${v} mm³/s`], ["speed_mm_s", (v) => `${v} mm/s`]]
+    .filter(([c]) => known(st[c])).map(([c, f]) => f(st[c]));
+  return { temps, tuning };
+}
+
+/** Réserve d'une référence : « Réserve : 2 neuves · 1 en commande ». */
+export function reserveText(r) {
+  const n = r?.new || 0;
+  const o = r?.ordered || 0;
+  const head = n ? `Réserve : ${n} neuve${n > 1 ? "s" : ""}` : "Pas de neuve en réserve";
+  return o ? `${head} · ${o} en commande` : head;
+}

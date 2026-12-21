@@ -923,6 +923,16 @@ try {
     await page.locator("a", { hasText: "Gamme Polymaker PolyLite" }).first().click();
     await page.locator(".line-color", { hasText: "Blanc" }).getByText(/propres valeurs/).waitFor();
     await page.locator(".line-color", { hasText: "Gris" }).getByText(/propres valeurs/).waitFor();
+    // accueil : la bobine dans l'AMS montre buse / plateau / caisson (réglage ou fiche), K et sa réserve
+    const free = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).find((x) => !x.spool && x.location.startsWith("AMS"));
+    const inAms = await api("POST", "api/spools", { filament_id: white.id, purchase_date: "2026-12-01", location: free.location });
+    await api("POST", "api/spools", { filament_id: white.id, purchase_date: "2026-12-01", location: "STOCK" });
+    await open("/");
+    const slot = page.locator(`a.slot[href='#/bobine/${inAms.id}']`);
+    await slot.locator(".slot-temps").getByText("Buse 245 °C · Caisson 40 °C max").waitFor();
+    await slot.locator(".slot-settings").getByText("K 0.021").waitFor();
+    await slot.locator(".slot-reserve").getByText("Réserve : 1 neuve").waitFor();
+    if (SHOTS) await slot.screenshot({ path: join(SHOTS, "ams-place-390.png") });
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

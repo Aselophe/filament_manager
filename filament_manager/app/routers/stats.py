@@ -25,7 +25,7 @@ from ..services.ledger import (Group, group_movements, group_stock_value, in_per
 from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out
-from .lines import settings_list
+from .lines import get_filament_spec, settings_list
 from .catalog import filament_label
 from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
@@ -133,12 +133,26 @@ def dashboard(conn: DB):
     mounted_row = conn.execute(NOZZLE_SELECT + " WHERE n.mounted = 1 ORDER BY n.id").fetchone()
     mounted = _nozzle_out(mounted_row) if mounted_row else None
 
+    # réserve de chaque référence : bobines neuves (hors celle de la place) et commandées
+    reserve: dict[int, dict] = {}
+    for s in spools:
+        r = reserve.setdefault(s["filament_id"], {"new": 0, "ordered": 0})
+        if s["status"] == "neuve":
+            r["new"] += 1
+        elif s["status"] == "commandee":
+            r["ordered"] += 1
+
     def with_settings(spool: dict) -> dict:
         settings = None
         if mounted is not None:
             settings = next((p for p in settings_list(conn, spool["filament_id"])
                              if p["nozzle_id"] == mounted["id"]), None)
-        return {**spool, "settings": settings}
+        r = reserve.get(spool["filament_id"], {"new": 0, "ordered": 0})
+        own_new = 1 if spool["status"] == "neuve" else 0
+        return {**spool, "settings": settings,
+                # fiche fabricant (gamme comprise) : plages de température quand le réglage de la buse manque
+                "spec": get_filament_spec(spool["filament_id"], conn)["effective"],
+                "reserve": {"new": r["new"] - own_new, "ordered": r["ordered"]}}
 
     # une section par unité d'AMS déclarée, puis les supports externes (aucune section s'il n'y en a pas)
     by_location = {s["location"]: s for s in active}

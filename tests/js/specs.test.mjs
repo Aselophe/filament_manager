@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { settingsParts, specItems } from "../../filament_manager/app/static/js/specs.js";
+import { reserveText, settingsParts, slotLines, specItems } from "../../filament_manager/app/static/js/specs.js";
 
 test("specItems : plages, unités et source (couleur si une des deux valeurs l'est)", () => {
   const eff = { nozzle_min_c: 230, nozzle_max_c: 260, bed_min_c: 70, bed_max_c: null, chamber_min_c: null,
@@ -28,4 +28,23 @@ test("settingsParts : chaque valeur avec sa source", () => {
     { text: "Buse 255 °C", source: "couleur" }, { text: "Caisson 35 °C", source: "gamme" },
     { text: "K 0.024", source: "gamme" }, { text: "Débit 0.98", source: "gamme" },
     { text: "Max 18 mm³/s", source: "gamme" }]);
+});
+
+test("slotLines : températures du réglage, sinon plage de la fiche ; puis K, débit, vitesse", () => {
+  const settings = { nozzle_temp_c: 250, bed_temp_c: null, chamber_temp_c: null, speed_mm_s: 200, k_factor: 0.024,
+    flow_ratio: null, max_volumetric_mm3_s: 18 };
+  const spec = { nozzle_min_c: 230, nozzle_max_c: 260, bed_min_c: 70, bed_max_c: 80, chamber_min_c: null, chamber_max_c: 40 };
+  assert.deepEqual(slotLines(settings, spec), {
+    temps: ["Buse 250 °C", "Plateau 70–80 °C", "Caisson 40 °C max"],
+    tuning: ["K 0.024", "Max 18 mm³/s", "200 mm/s"],
+  });
+  assert.deepEqual(slotLines(null, { bed_min_c: 60, bed_max_c: 60 }), { temps: ["Plateau 60 °C"], tuning: [] });
+  assert.deepEqual(slotLines(null, null), { temps: [], tuning: [] });
+});
+
+test("reserveText : neuves en réserve et en commande", () => {
+  assert.equal(reserveText({ new: 2, ordered: 1 }), "Réserve : 2 neuves · 1 en commande");
+  assert.equal(reserveText({ new: 1, ordered: 0 }), "Réserve : 1 neuve");
+  assert.equal(reserveText({ new: 0, ordered: 2 }), "Pas de neuve en réserve · 2 en commande");
+  assert.equal(reserveText({ new: 0, ordered: 0 }), "Pas de neuve en réserve");
 });
