@@ -158,3 +158,11 @@ def test_periods_series_and_filters(client):
     assert (f["bought_g"], f["sales_cents"], f["consumed_g"], f["given_lost_g"]) == (2000, 0, 200, 1000)
     brand = client.get("/api/brands").json()[0]["id"]
     assert client.get(f"/api/stats/periods?{q}&brand_id={brand}").json()["rows"][0]["bought_g"] == 2500
+
+
+def test_periods_all_includes_exit_months(client):
+    f = make_filament(client, nominal_net_g=1000)
+    sid = _spool(client, f, "2026-01-10", 1000)
+    client.post(f"/api/spools/{sid}/exit", json={"type": "donnee", "at": "2027-02-01T12:00:00"})
+    d = client.get("/api/stats/periods").json()  # « Tout »
+    assert d["rows"][-1]["key"] == "2027-02" and d["rows"][-1]["given_lost_g"] == 1000

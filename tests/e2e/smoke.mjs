@@ -829,6 +829,35 @@ try {
     await page.getByRole("button", { name: "Cette année" }).click();
   });
 
+  step("(an) graphique : un filtre choisi pendant le rechargement de la période est bien appliqué", async () => {
+    await open("/compta");
+    const chart = page.locator("section.card", { has: page.locator("h2", { hasText: "Graphique" }) });
+    await chart.locator("svg.chart").waitFor();
+    // la période sans filtre répond lentement ; la matière est choisie pendant ce temps
+    await page.route("**/api/stats/periods?*", async (route) => {
+      if (!route.request().url().includes("material_id")) await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    const filtered = page.waitForResponse((r) => r.url().includes("/api/stats/periods") && r.url().includes("material_id"));
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Tout" }).click();
+    await chart.getByLabel("Matière").selectOption({ label: "PETG" });
+    const data = await (await filtered).json();
+    await page.waitForTimeout(1600); // la réponse lente est arrivée
+    await page.unroute("**/api/stats/periods?*");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Graphique" }) });
+    await card.locator(".chart-filter-note").getByText("PETG").waitFor();
+    await card.getByText("Voir les chiffres").click();
+    const total = await card.locator("tfoot th").nth(1).innerText();
+    const last = await page.evaluate(async () => {
+      const r = await fetch(`api/stats/periods?${new URLSearchParams({ material_id: document.querySelector(".chart-card select").value })}`);
+      return (await r.json()).totals.total_cents;
+    });
+    assert.equal(total.replace(/[^0-9.]/g, ""), (last / 100).toFixed(2)); // chiffres filtrés, pas ceux sans filtre
+    assert.ok(data.rows.length >= 1);
+    await card.getByLabel("Matière").selectOption({ label: "Toutes" });
+    await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année" }).click();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

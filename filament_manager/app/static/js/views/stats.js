@@ -149,6 +149,8 @@ function drawChart(box, d, onPick) {
   const gap = 2;
   const barW = Math.max(2, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
   const step = labelStep(n, plotW);
+  // mois sur plusieurs années : année courte gardée (« Déc. 25 », « Janv. 26 »)
+  const multiYear = d.unit === "month" && d.rows[0].key.slice(0, 4) !== d.rows[n - 1].key.slice(0, 4);
   const parts = [];
   for (const t of scale.ticks) {
     parts.push(svg("line", { class: "grid", x1: pad.left, x2: width - pad.right, y1: y(t), y2: y(t) }),
@@ -166,7 +168,7 @@ function drawChart(box, d, onPick) {
     });
     if ((n - 1 - i) % step === 0) { // étiquettes comptées depuis la dernière période (la plus récente)
       parts.push(svg("text", { class: "tick", x: x0 + groupW / 2, y: height - 8, "text-anchor": "middle" },
-        periodLabel(r.key, d.unit).replace(/ \d{4}$/, d.unit === "month" && n > 12 ? ` ${r.key.slice(2, 4)}` : "")));
+        periodLabel(r.key, d.unit).replace(/ \d{4}$/, multiYear ? ` ${r.key.slice(2, 4)}` : "")));
     }
     // zone de toucher : toute la colonne, plus large que les barres
     parts.push(svg("rect", { class: "hit", x: x0, y: pad.top, width: groupW, height: plotH + pad.bottom,
@@ -217,6 +219,7 @@ function chartCard(d, lists, reload) {
     observer = fillChart(card, d, lists, reload, fill);
   };
   fill();
+  card.stop = () => observer?.disconnect(); // carte remplacée : plus de redessin
   return card;
 }
 
@@ -419,16 +422,68 @@ export async function render(root) {
   let chartToken = 0;
   const [materials, brands] = await Promise.all([api.get("api/materials"), api.get("api/brands")]);
   const lists = { materials, brands };
+  // filtre gardé en session sur une matière ou une marque supprimée depuis : retiré
+  if (!materials.some((x) => String(x.id) === state.chart.material_id)) state.chart.material_id = "";
+  if (!brands.some((x) => String(x.id) === state.chart.brand_id)) state.chart.brand_id = "";
+  // cartes rechargées seules (graphique, prix au kg + répartition) : au niveau de la page, pour qu'un choix
+  // fait pendant le rechargement de toute la page ne se perde pas
+  let chart = null;
+  let price = null;
+  let split = null;
+
+  function setChart(next) {
+    chart?.stop();
+    if (chart?.isConnected) chart.replaceWith(next);
+    chart = next;
+  }
+
+  async function loadChart() {
+    const ct = ++chartToken;
+    let d;
+    try {
+      d = await api.get(`api/stats/periods?${chartQuery()}`);
+    } catch (e) {
+      if (ct === chartToken) toast(e.message);
+      return;
+    }
+    if (ct === chartToken && chart) setChart(chartCard(d, lists, loadChart));
+  }
+
+  function setBreakdown(rows) {
+    const p = priceCard(rows, loadBreakdown);
+    const b = breakdownCard(rows);
+    if (price?.isConnected) price.replaceWith(p);
+    if (split?.isConnected) split.replaceWith(b);
+    price = p;
+    split = b;
+  }
+
+  async function loadBreakdown() {
+    const bt = ++byToken;
+    let rows;
+    try {
+      rows = await api.get(`api/stats/breakdown?by=${state.by}&${periodQuery()}`);
+    } catch (e) {
+      if (bt === byToken) toast(e.message);
+      return;
+    }
+    if (bt === byToken && split) setBreakdown(rows);
+  }
+
   async function load() {
     const t = ++token;
     refreshRange();
     const q = periodQuery();
+    const chartQ = chartQuery().toString();
+    const by = state.by;
+    ++chartToken; // les rechargements partiels en cours sont remplacés par celui-ci
+    ++byToken;
     let data;
     try {
       data = await Promise.all([
         api.get(`api/stats/summary?${q}`),
-        api.get(`api/stats/periods?${chartQuery()}`),
-        api.get(`api/stats/breakdown?by=${state.by}&${q}`),
+        api.get(`api/stats/periods?${chartQ}`),
+        api.get(`api/stats/breakdown?by=${by}&${q}`),
         api.get(`api/stats/top?${q}&limit=10`),
         api.get(`api/stats/exits?${q}`),
       ]);
@@ -438,24 +493,11 @@ export async function render(root) {
     }
     if (t !== token) return;
     const [summary, periods, breakdown, top, exits] = data;
-    // filtre du graphique : seules ses données sont redemandées
-    async function loadChart() {
-      const ct = ++chartToken;
-      let d;
-      try {
-        d = await api.get(`api/stats/periods?${chartQuery()}`);
-      } catch (e) {
-        if (ct === chartToken && t === token) toast(e.message);
-        return;
-      }
-      if (ct !== chartToken || t !== token) return;
-      const next = chartCard(d, lists, loadChart);
-      chart.replaceWith(next);
-      chart = next;
-    }
-    let chart = chartCard(periods, lists, loadChart);
-    let price = priceCard(breakdown, loadBreakdown);
-    let split = breakdownCard(breakdown);
+    chart?.stop();
+    chart = chartCard(periods, lists, loadChart);
+    price = null;
+    split = null;
+    setBreakdown(breakdown);
     let topEl = null;
     const drawTop = () => {  // « Voir plus / moins » : sans rien recharger
       const el = topCard(top, drawTop);
@@ -463,24 +505,6 @@ export async function render(root) {
       topEl = el;
     };
     drawTop();
-    // autre regroupement : seule la répartition est redemandée
-    async function loadBreakdown() {
-      const bt = ++byToken;
-      let rows;
-      try {
-        rows = await api.get(`api/stats/breakdown?by=${state.by}&${periodQuery()}`);
-      } catch (e) {
-        if (bt === byToken && t === token) split.replaceWith(split = h("p", { class: "error-box" }, e.message));
-        return;
-      }
-      if (bt !== byToken || t !== token) return;
-      const p = priceCard(rows, loadBreakdown);
-      const b = breakdownCard(rows);
-      price.replaceWith(p);
-      split.replaceWith(b);
-      price = p;
-      split = b;
-    }
     body.replaceChildren(
       summaryCard(summary),
       chart,
@@ -489,6 +513,9 @@ export async function render(root) {
       topEl,
       exitsCard(exits, summary),
       exportsCard());
+    // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
+    if (chartQuery().toString() !== chartQ) loadChart();
+    if (state.by !== by) loadBreakdown();
   }
   refreshRange();
   root.append(

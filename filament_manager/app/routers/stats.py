@@ -275,7 +275,8 @@ def _periods(conn, start: Optional[str], end: Optional[str],
     chaque bobine, à sa date d'achat (« fees_cents », sans détail port / douane…)."""
     dates = [r[0] for r in conn.execute(
         "SELECT purchase_date FROM spools UNION ALL SELECT order_date FROM orders"
-        " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events") if r[0]]
+        " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events"
+        " UNION ALL SELECT substr(exit_at, 1, 10) FROM spools") if r[0]]
     today = date.today().isoformat()
     first = (start or min(dates, default=today))[:7]
     last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
