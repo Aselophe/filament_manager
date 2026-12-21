@@ -349,12 +349,12 @@ try {
   step("(u) bobines : menus État et Lieu", async () => {
     await open("/bobines");
     const etat = page.getByLabel("État", { exact: true });
-    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Neuves et entamées", "Toutes", "Neuve", "Entamée",
+    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Commandées, neuves et entamées", "Toutes", "Commandée", "Neuve", "Entamée",
       "Terminée", "Sorties (les 3)", "Vendue", "Donnée", "Jetée"]);
     assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
     const lieu = page.getByLabel("Lieu", { exact: true });
     const lieux = await lieu.locator("option").allInnerTexts();
-    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock"]) assert.ok(lieux.includes(l), l);
+    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock", "Commandé"]) assert.ok(lieux.includes(l), l);
     assert.ok(!lieux.some((l) => l.startsWith("AMS 1 ·")), "pas de place par place");
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01", location: "AMS1-3" });
     await lieu.selectOption({ label: "AMS 1" });
@@ -363,7 +363,7 @@ try {
     await etat.selectOption({ label: "Sorties (les 3)" });
     await page.getByText("Aucune bobine ne correspond.").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
-    await etat.selectOption({ label: "Neuves et entamées" });
+    await etat.selectOption({ label: "Commandées, neuves et entamées" });
     await lieu.selectOption({ label: "Tous" });
   });
 
@@ -616,6 +616,33 @@ try {
     await row(vendue.id).locator(".state-pill.sortie", { hasText: "Vendue" }).waitFor();
     assert.equal(await row(vendue.id).locator(".loc-badge").count(), 0); // plus chez soi : pas d'emplacement
     if (SHOTS) await card.screenshot({ path: join(SHOTS, "commande-etats-390.png") });
+  });
+
+  step("(ah) commande : bobines « Commandé » par défaut, encadré « En commande », « Commande reçue »", async () => {
+    const sup = await api("POST", "api/suppliers", { name: "Fournisseur test" });
+    const order = await api("POST", "api/orders", { order_date: "2026-12-20", supplier_id: sup.id });
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}&order_id=${order.id}`);
+    assert.equal(await page.getByLabel("Emplacement", { exact: true }).inputValue(), "COMMANDE");
+    for (let i = 0; i < 2; i++) {
+      await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, location: "COMMANDE", price_cents: 2000 });
+    }
+    await open("/");
+    const card = page.locator("section.card.ordered");
+    await card.getByText("Fournisseur test").waitFor();
+    await card.locator(".ordered-lines", { hasText: "× 2" }).waitFor();
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "accueil-en-commande-390.png") });
+    await open(`/commande/${order.id}`);
+    const spools = page.locator("section.card", { has: page.locator("h2", { hasText: "Bobines" }) });
+    await spools.getByText("2 commandées").waitFor();
+    await spools.locator(".state-pill.commandee", { hasText: "Commandée" }).first().waitFor();
+    if (SHOTS) await spools.screenshot({ path: join(SHOTS, "commande-a-recevoir-390.png") });
+    await page.getByRole("button", { name: "Commande reçue" }).click();
+    await spools.getByText("2 neuves").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Commande reçue" }).count(), 0, "bouton encore là");
+    await open("/");
+    // les bobines du lot de (h), ajoutées depuis une commande, sont encore « Commandé » : seule celle-ci a disparu
+    await page.locator(".page-head").waitFor();
+    assert.equal(await page.locator("section.card.ordered", { hasText: "Fournisseur test" }).count(), 0, "commande encore là");
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

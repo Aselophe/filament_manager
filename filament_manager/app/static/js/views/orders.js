@@ -2,7 +2,7 @@
 // coût au kg ; « Ajouter une bobine à cette commande »), création, modification, suppression.
 import { api } from "../api.js";
 import { amountInput, chf, dateFr, todayInput } from "../format.js";
-import { isPrinterLocation, locationLabel } from "../locations.js";
+import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { groupOrders } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
 import { parseAmountToCents } from "../parse.js";
@@ -171,7 +171,7 @@ async function renderOrder(root, id) {
           h("p", { class: "muted" }, [o.supplier || "Sans fournisseur", o.order_number ? `n° ${o.order_number}` : null]
             .filter(Boolean).join(" · ")))),
       summaryCard(o),
-      spoolsCard(o),
+      spoolsCard(o, reload),
       editCard(o, suppliers, reload));
   }
   async function reload() {
@@ -203,11 +203,11 @@ function spoolStateLine(s) {
   const st = stateLabel(s);
   return h("div", { class: "state-line" },
     h("span", { class: `state-pill ${st.cls}` }, st.text),
-    s.status === "sortie" ? null
+    s.status === "sortie" || s.status === "commandee" ? null // pas chez soi : l'étiquette suffit
       : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)));
 }
 
-function spoolsCard(o) {
+function spoolsCard(o, reload) {
   const add = h("a", { class: "btn primary", href: `#/bobine/nouvelle?order_id=${o.id}` },
     "Ajouter une bobine à cette commande");
   if (!o.spools.length) {
@@ -220,6 +220,7 @@ function spoolsCard(o) {
   return h("section", { class: "card" },
     h("h2", {}, "Bobines"),
     h("p", { class: "state-summary" }, stateSummary(o.spools)),
+    receiveBox(o, reload),
     h("p", { class: "hint" }, o.spools.every((s) => !s.price_cents)
       ? "Tous les prix sont nuls : les frais sont répartis à parts égales."
       : "Frais répartis au prorata du prix d'achat. Coût réel = prix + quote-part des frais."),
@@ -241,6 +242,23 @@ function spoolsCard(o) {
         h("td", { class: "num right", "data-label": "Coût réel" }, chf(sum("real_cost_cents"))),
         h("td", {}))))),
     h("div", { class: "actions wrap" }, add));
+}
+
+/** Bobines encore « Commandé » : les ranger toutes en une fois (Stock ou un emplacement de stock). */
+function receiveBox(o, reload) {
+  const waiting = o.spools.filter((s) => s.status === "commandee").length;
+  if (!waiting) return null;
+  const places = locationOptions({ printer: false }).filter(([code]) => code !== "COMMANDE");
+  const placeSel = select(places, "STOCK", { "aria-label": "Ranger dans" });
+  const receive = h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
+    const r = await api.post(`api/orders/${o.id}/receive`, { location: placeSel.value });
+    toast(`${r.moved === 1 ? "1 bobine rangée" : `${r.moved} bobines rangées`} : ${locationLabel(placeSel.value)}`, "ok");
+    await reload();
+  }) }, "Commande reçue");
+  return h("div", { class: "receive-box" },
+    h("p", {}, waiting === 1 ? "1 bobine pas encore arrivée." : `${waiting} bobines pas encore arrivées.`,
+      " Elles ne comptent pas dans le stock."),
+    h("div", { class: "actions wrap" }, field("Ranger dans", placeSel), receive));
 }
 
 function editCard(o, suppliers, reload) {

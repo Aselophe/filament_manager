@@ -537,3 +537,12 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .state-pill.terminee { background: var(--bar-bg); color: var(--text); }
 .state-pill.sortie { background: transparent; color: var(--muted); border-color: var(--border); }
 .state-line .loc-badge { padding: 2px 8px; }
+
+/* Emplacement « Commandé » : bobines pas encore arrivées */
+.state-pill.commandee { background: transparent; color: var(--text); border: 1px dashed var(--muted); }
+.receive-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; }
+.receive-box p { margin: 0 0 8px; }
+.receive-box .actions { align-items: flex-end; }
+.ordered-order + .ordered-order { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+.ordered-lines { margin-left: 12px; }
+.ordered-lines .row { gap: 10px; }

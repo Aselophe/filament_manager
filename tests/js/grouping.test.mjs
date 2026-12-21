@@ -5,7 +5,7 @@ import { cumulText, groupSpools, refCostText } from "../../filament_manager/app/
 const spool = (id, filament_id, brand, material, color_name, color_hex, translucent, model,
   price_cents = null, real_cost_cents = 0) =>
   ({ id, filament_id, brand, material, color_name, color_hex, translucent, model, price_cents, real_cost_cents });
-const zero = { neuve: 0, entamee: 0, terminee: 0, vendue: 0, donnee: 0, jetee: 0 };
+const zero = { commandee: 0, neuve: 0, entamee: 0, terminee: 0, vendue: 0, donnee: 0, jetee: 0 };
 const summary = (filament_id, model, counts, remaining_g) =>
   ({ filament_id, model, label: `ref ${filament_id}`, counts: { ...zero, ...counts }, remaining_g });
 
@@ -80,4 +80,8 @@ test("texte du total de la référence", () => {
   assert.equal(refCostText({ spools: [{}], cost_cents: 864, unpriced: 0 }), "1 bobine · 8.64 CHF");
   assert.equal(refCostText({ spools: [{}, {}, {}], cost_cents: 1834, unpriced: 1 }),
     "3 bobines · 18.34 CHF, dont 1 sans prix");
+});
+
+test("cumulText : bobines commandées en premier", () => {
+  assert.equal(cumulText({ commandee: 2, neuve: 1 }), "2 commandées · 1 pleine");
 });

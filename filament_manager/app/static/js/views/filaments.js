@@ -276,7 +276,7 @@ async function renderFilament(root, id) {
   await draw();
 }
 
-const CUMUL_ROWS = [["neuve", "Pleines"], ["entamee", "Entamées"], ["terminee", "Vides"],
+const CUMUL_ROWS = [["commandee", "Commandées"], ["neuve", "Pleines"], ["entamee", "Entamées"], ["terminee", "Vides"],
   ["vendue", "Vendues"], ["donnee", "Données"], ["jetee", "Jetées"]];
 
 function cumulCard(sum) {

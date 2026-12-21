@@ -1,9 +1,10 @@
 // Regroupement des bobines : marque > matière > couleur > référence. Pur, sans DOM.
 import { chf } from "./format.js";
 
-const COUNT_KEYS = ["neuve", "entamee", "terminee", "vendue", "donnee", "jetee"];
+const COUNT_KEYS = ["commandee", "neuve", "entamee", "terminee", "vendue", "donnee", "jetee"];
 // [singulier, pluriel] pour le texte du cumul
 const COUNT_WORDS = {
+  commandee: ["commandée", "commandées"],
   neuve: ["pleine", "pleines"],
   entamee: ["entamée", "entamées"],
   terminee: ["vide", "vides"],

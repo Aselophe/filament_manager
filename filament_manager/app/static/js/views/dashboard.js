@@ -1,7 +1,7 @@
 // Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
-import { chf, grams, kg, settingsText } from "../format.js";
+import { chf, dateFr, grams, kg, settingsText } from "../format.js";
 import { locationLabel } from "../locations.js";
 import { bar, h, swatch } from "../ui.js";
 
@@ -65,6 +65,34 @@ function materialRow(m) {
     dots.length ? h("div", { class: "color-dots" }, ...dots) : null);
 }
 
+const spoolCount = (n) => (n === 1 ? "1 bobine" : `${n} bobines`);
+
+/** Bobines commandées, pas encore arrivées : par commande (fournisseur, date, nombre, coût réel),
+ *  puis une ligne par référence (pastille, marque · matière · couleur, nombre, coût réel). */
+function orderedCard(ordered) {
+  const count = ordered.reduce((t, o) => t + o.count, 0);
+  const cents = ordered.reduce((t, o) => t + o.cents, 0);
+  return h("section", { class: "card ordered" },
+    h("h2", {}, "En commande"),
+    h("p", { class: "muted" }, `${spoolCount(count)} · ${chf(cents)} — pas encore arrivées, hors du stock.`),
+    ordered.map((o) => {
+      const title = [o.supplier || (o.order_id ? "Sans fournisseur" : "Sans commande"),
+        o.order_date ? dateFr(o.order_date) : null].filter(Boolean).join(" · ");
+      const head = h("span", { class: "row-main" }, h("span", { class: "row-title" }, title),
+        h("span", { class: "row-sub" }, spoolCount(o.count)));
+      return h("div", { class: "ordered-order" },
+        o.order_id
+          ? h("a", { class: "row", href: `#/commande/${o.order_id}` }, head, h("span", { class: "num strong" }, chf(o.cents)))
+          : h("div", { class: "row" }, head, h("span", { class: "num strong" }, chf(o.cents))),
+        h("ul", { class: "list ordered-lines" }, o.lines.map((l) => h("li", {},
+          h("a", { class: "row", href: `#/reference/${l.filament_id}` },
+            swatch(l.color_hex, "dot", l.translucent),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, l.label)),
+            h("span", { class: "num" }, `× ${l.count}`),
+            h("span", { class: "num" }, chf(l.cents)))))));
+    }));
+}
+
 function slotCard(slot, nozzle) {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
@@ -120,5 +148,6 @@ export async function render(root) {
         h("h2", {}, "Stock par matière"),
         d.stock_by_material.length
           ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
-          : h("p", { class: "muted" }, "Aucune bobine en stock."))));
+          : h("p", { class: "muted" }, "Aucune bobine en stock."))),
+    ...(d.ordered.length ? [orderedCard(d.ordered)] : []));
 }

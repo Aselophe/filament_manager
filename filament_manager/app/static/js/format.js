@@ -58,7 +58,7 @@ export function todayInput() {
   return nowLocalInput().slice(0, 10);
 }
 
-export const STATUS_LABELS = { neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
+export const STATUS_LABELS = { commandee: "Commandée", neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
 /** Conditionnement (champ « support » en base). */
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };

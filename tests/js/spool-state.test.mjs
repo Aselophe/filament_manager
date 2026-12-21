@@ -17,3 +17,9 @@ test("stateSummary : compte par état, dans l'ordre de vie d'une bobine, sans le
   assert.equal(stateSummary([s("sortie", "donnee"), s("sortie", "donnee")]), "2 données");
   assert.equal(stateSummary([]), "");
 });
+
+test("Commandée : étiquette et résumé, en premier", () => {
+  assert.deepEqual(stateLabel({ status: "commandee" }), { text: "Commandée", cls: "commandee" });
+  const s = (status) => ({ status, exit_type: null });
+  assert.equal(stateSummary([s("neuve"), s("commandee"), s("commandee")]), "2 commandées · 1 neuve");
+});

@@ -2,7 +2,7 @@
 // et résumé d'une liste (« 2 neuves · 1 entamée · 1 vendue »).
 import { EXIT_LABELS, STATUS_LABELS } from "./format.js";
 
-/** { text, cls } ; cls : neuve | entamee | terminee | sortie (couleur de l'étiquette). */
+/** { text, cls } ; cls : commandee | neuve | entamee | terminee | sortie (couleur de l'étiquette). */
 export function stateLabel(s) {
   if (s.status === "sortie") return { text: EXIT_LABELS[s.exit_type] || STATUS_LABELS.sortie, cls: "sortie" };
   if (s.status === "entamee") return { text: `${STATUS_LABELS.entamee} · ${s.percent} %`, cls: "entamee" };
@@ -10,7 +10,7 @@ export function stateLabel(s) {
 }
 
 const ORDER = [
-  ["neuve", "neuve", "neuves"], ["entamee", "entamée", "entamées"], ["terminee", "terminée", "terminées"],
+  ["commandee", "commandée", "commandées"], ["neuve", "neuve", "neuves"], ["entamee", "entamée", "entamées"], ["terminee", "terminée", "terminées"],
   ["vendue", "vendue", "vendues"], ["donnee", "donnée", "données"], ["jetee", "jetée", "jetées"],
 ];
 

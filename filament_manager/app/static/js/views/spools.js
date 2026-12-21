@@ -11,9 +11,9 @@ import { bar, field, h, select, swatch } from "../ui.js";
 // Filtres conservés le temps de la session (retour depuis une fiche).
 const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
 
-/** Menu « État » : "" = neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
-const STATE_OPTIONS = [["", "Neuves et entamées"], ["@all", "Toutes"],
-  ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
+/** Menu « État » : "" = commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Commandées, neuves et entamées"], ["@all", "Toutes"],
+  ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
   ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.

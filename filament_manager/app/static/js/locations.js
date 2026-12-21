@@ -1,4 +1,4 @@
-// Emplacements de l'installation (AMS, supports externes, Stock, emplacements de stock), lus une fois
+// Emplacements de l'installation (AMS, supports externes, Stock, emplacements de stock, « Commandé »), lus une fois
 // depuis api/locations puis gardés en mémoire ; à recharger après une modification dans Paramètres.
 import { api } from "./api.js";
 
@@ -27,7 +27,7 @@ export function locationOptions({ printer = true } = {}) {
 }
 
 /** Options du menu « Lieu » de la liste des bobines : chaque AMS en entier (« @ams-<n> »), les supports
- *  externes, puis Stock et les emplacements de stock. `list` : la liste des emplacements (le cache par défaut). */
+ *  externes, Stock et les emplacements de stock, puis « Commandé » (hors du stock). `list` : la liste des emplacements (le cache par défaut). */
 export function placeFilterOptions(list = cache) {
   const printer = [];
   for (const l of list) {
@@ -38,5 +38,6 @@ export function placeFilterOptions(list = cache) {
   }
   const stock = list.filter((l) => l.kind === "stock" || l.kind === "storage").map((l) => [l.code, l.label]);
   return [["", "Tous"], ...(printer.length ? [["@printer", "Sur l'imprimante"], ...printer] : []),
-    ["@stock", "Tout le stock"], ...stock];
+    ["@stock", "Tout le stock"], ...stock,
+    ...list.filter((l) => l.kind === "ordered").map((l) => [l.code, l.label])];
 }

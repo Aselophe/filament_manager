@@ -44,7 +44,7 @@ function spoolForm(spool, refs, prefill = {}) {
   const supportSel = select([["", "Non renseigné"], ["marque", SUPPORT_LABELS.marque], ["personnel", SUPPORT_LABELS.personnel]],
     spool ? spool.support : "");
   const tareIn = numberInput(spool ? spool.tare_g ?? "" : "", "");
-  const locationSel = select(locationOptions(), spool ? spool.location : "STOCK");
+  const locationSel = select(locationOptions(), spool ? spool.location : (prefill.order_id ? "COMMANDE" : "STOCK"));
   /** Plusieurs bobines : seulement « Stock » et les emplacements de stock (une place d'AMS ne prend qu'une bobine). */
   function setLocationChoices(several) {
     const keep = locationSel.value;
@@ -292,7 +292,10 @@ function remainingCard({ spool: s, reload }) {
     h("div", { class: "remaining-big" }, bar(s.percent, s.low),
       h("span", { class: "num strong" }, `${s.percent} %`),
       h("span", { class: `num${s.low ? " low-text" : ""}` }, `${grams(s.remaining_g)} / ${grams(s.initial_net_g)}`)),
-    exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.") : form);
+    exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.")
+      : s.status === "commandee"
+        ? h("p", { class: "muted" }, "Bobine commandée : quand elle arrive, rangez-la (Emplacement, ci-dessous) pour noter son restant.")
+        : form);
 }
 
 function actionsCard(ctx) {
@@ -309,7 +312,7 @@ function actionsCard(ctx) {
   }).then((ok) => { if (!ok) locSel.value = s.location; }));
 
   const buttons = [];
-  if (!exited && s.status !== "terminee") {
+  if (!exited && s.status !== "terminee" && s.status !== "commandee") {
     buttons.push(h("button", { type: "button", class: "btn", onclick: async () => {
       if (!(await confirmBox("Marquer la bobine comme terminée ? Le restant passe à 0 g.", "Terminer"))) return;
       await attempt(async () => {
@@ -338,7 +341,8 @@ function actionsCard(ctx) {
 
   return h("section", { class: "card" },
     h("h2", {}, "Actions"),
-    field("Emplacement", locSel, exited ? "Une bobine sortie du stock reste en stock." : null),
+    field("Emplacement", locSel, exited ? "Une bobine sortie du stock reste en stock."
+      : s.status === "commandee" ? "Commandée, pas encore arrivée : choisissez où la ranger quand elle arrive." : null),
     h("div", { class: "actions wrap" }, buttons));
 }
 
