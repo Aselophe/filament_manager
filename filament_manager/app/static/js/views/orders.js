@@ -279,9 +279,11 @@ function editCard(o, suppliers, reload) {
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {
         const n = o.spools.length;
+        // les frais répartis sur les bobines disparaissent : leur coût (et la valeur du stock) baisse d'autant
+        const fees = o.fees_total_cents ? ` Les frais (${chf(o.fees_total_cents)}) ne seront plus comptés dans leur coût.` : "";
         let detail = "";
-        if (n === 1) detail = " Sa bobine reste dans le stock, sans frais de commande.";
-        else if (n > 1) detail = ` Ses ${n} bobines restent dans le stock, sans frais de commande.`;
+        if (n === 1) detail = ` Sa bobine est conservée, détachée de la commande.${fees}`;
+        else if (n > 1) detail = ` Ses ${n} bobines sont conservées, détachées de la commande.${fees}`;
         if (!(await confirmBox(`Supprimer cette commande ?${detail}`, "Supprimer", true))) return;
         await attempt(async () => {
           await api.del(`api/orders/${o.id}`);
