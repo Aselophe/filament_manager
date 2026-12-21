@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.4.4-beta.3
+
+- Sauvegarde automatique : une par jour, gardée un mois, puis une par mois (la dernière du mois). Dans
+  Paramètres > Sauvegarde automatique : où les ranger (dans le module, dans le dossier partagé de Home Assistant
+  `/share/filament_manager_beta`, les deux, ou désactivée) et combien de sauvegardes mensuelles garder (toutes ou
+  les 12 dernières) ; liste des sauvegardes à télécharger.
+- Le module demande l'accès au dossier partagé de Home Assistant (`share`).
+
 ## 0.4.4-beta.2
 
 - Accueil, encadré « En commande » : toucher une ligne (par ex. « Bambu Lab Basic PETG Blanc × 7 ») ouvre la

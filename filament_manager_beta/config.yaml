@@ -1,7 +1,7 @@
 name: Gestion filaments (bêta)
 description: Stock, restant, réglages et comptabilité des bobines de filament
 slug: filament_manager_beta
-version: "0.4.4-beta.2"
+version: "0.4.4-beta.3"
 arch:
   - aarch64
   - amd64
@@ -13,3 +13,9 @@ init: false
 startup: application
 boot: auto
 backup: cold
+# les sauvegardes automatiques ne sont pas recopiées dans celles de Home Assistant
+backup_exclude:
+  - backups/auto
+  - backups/auto/*
+map:
+  - share:rw

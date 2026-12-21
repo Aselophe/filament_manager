@@ -1,4 +1,4 @@
-> **Version d'essai (0.4.4-beta.2).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.4.4-beta.3).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
@@ -40,6 +40,23 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 - **Télécharger une sauvegarde** produit une archive (fichier zip) contenant les données et les photos. Conservez-la ailleurs que sur Home Assistant.
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
 - **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et peuvent être téléchargées puis restaurées comme une sauvegarde ordinaire.
+
+## Sauvegarde automatique
+
+Le module fait seul une sauvegarde par jour (même archive que « Télécharger une sauvegarde »), au démarrage puis
+dans l'heure qui suit le changement de jour. Toutes celles du dernier mois sont gardées ; au-delà, une par mois
+(la dernière du mois), toutes ou les 12 dernières selon le réglage.
+
+Dans **Paramètres > Sauvegarde automatique**, choisissez où les ranger :
+
+- **Dans le module** : dans le dossier de données du module (effacé si le module est désinstallé ; pas recopié
+  dans les sauvegardes de Home Assistant, qui contiennent déjà les données elles-mêmes).
+- **Dans le dossier partagé de Home Assistant** : `/share/filament_manager_beta`, visible avec Samba ou l'éditeur de
+  fichiers ; conservé si le module est désinstallé.
+- **Les deux**, ou **Désactivée**.
+
+Les sauvegardes sont listées sous ce réglage et se téléchargent ; pour revenir en arrière, utilisez
+« Restaurer une sauvegarde » avec le fichier téléchargé.
 
 ## Caméra et codes-barres
 
