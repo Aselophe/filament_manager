@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.4.4-beta.2
+
+- Accueil, encadré « En commande » : toucher une ligne (par ex. « Bambu Lab Basic PETG Blanc × 7 ») ouvre la
+  fenêtre « Réception » : nombre de bobines arrivées (les autres restent en commande) et où les ranger.
+
 ## 0.4.4-beta.1
 
 - Nouvel emplacement « Commandé » : une bobine ajoutée depuis une commande y va par défaut. Elle ne compte pas

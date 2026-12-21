@@ -3,7 +3,8 @@ import { api } from "../api.js";
 import { restockText } from "../alerts.js";
 import { chf, dateFr, grams, kg, settingsText } from "../format.js";
 import { locationLabel } from "../locations.js";
-import { bar, h, swatch } from "../ui.js";
+import { openReceiveDialog } from "../receive-dialog.js";
+import { bar, h, swatch, toast } from "../ui.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -69,12 +70,13 @@ const spoolCount = (n) => (n === 1 ? "1 bobine" : `${n} bobines`);
 
 /** Bobines commandées, pas encore arrivées : par commande (fournisseur, date, nombre, coût réel),
  *  puis une ligne par référence (pastille, marque · matière · couleur, nombre, coût réel). */
-function orderedCard(ordered) {
+function orderedCard(ordered, refresh) {
   const count = ordered.reduce((t, o) => t + o.count, 0);
   const cents = ordered.reduce((t, o) => t + o.cents, 0);
   return h("section", { class: "card ordered" },
     h("h2", {}, "En commande"),
     h("p", { class: "muted" }, `${spoolCount(count)} · ${chf(cents)} — pas encore arrivées, hors du stock.`),
+    h("p", { class: "hint" }, "Touchez une ligne pour indiquer combien de bobines sont arrivées."),
     ordered.map((o) => {
       const title = [o.supplier || (o.order_id ? "Sans fournisseur" : "Sans commande"),
         o.order_date ? dateFr(o.order_date) : null].filter(Boolean).join(" · ");
@@ -85,7 +87,13 @@ function orderedCard(ordered) {
           ? h("a", { class: "row", href: `#/commande/${o.order_id}` }, head, h("span", { class: "num strong" }, chf(o.cents)))
           : h("div", { class: "row" }, head, h("span", { class: "num strong" }, chf(o.cents))),
         h("ul", { class: "list ordered-lines" }, o.lines.map((l) => h("li", {},
-          h("a", { class: "row", href: `#/reference/${l.filament_id}` },
+          h("button", { type: "button", class: "row row-button", "aria-label": `Réception : ${l.label}`,
+            onclick: async () => {
+              const moved = await openReceiveDialog(l, { order_id: o.order_id, title });
+              if (!moved) return;
+              toast(moved === 1 ? "1 bobine rangée" : `${moved} bobines rangées`, "ok");
+              await refresh();
+            } },
             swatch(l.color_hex, "dot", l.translucent),
             h("span", { class: "row-main" }, h("span", { class: "row-title" }, l.label)),
             h("span", { class: "num" }, `× ${l.count}`),
@@ -149,5 +157,10 @@ export async function render(root) {
         d.stock_by_material.length
           ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
           : h("p", { class: "muted" }, "Aucune bobine en stock."))),
-    ...(d.ordered.length ? [orderedCard(d.ordered)] : []));
+    ...(d.ordered.length ? [orderedCard(d.ordered, async () => {
+      const y = window.scrollY;
+      root.replaceChildren();
+      await render(root);
+      window.scrollTo(0, y);
+    })] : []));
 }
