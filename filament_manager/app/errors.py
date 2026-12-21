@@ -29,6 +29,27 @@ class Invalid(AppError):
     status_code = 400
 
 
+def _french(err: dict) -> str:
+    """Message de validation en français pour les cas courants (bornes, entier attendu)."""
+    ctx = {k: (f"{v:g}" if isinstance(v, float) else v) for k, v in (err.get("ctx") or {}).items()}
+    kind = err.get("type", "")
+    if kind == "less_than_equal":
+        return f"{ctx.get('le')} au plus"
+    if kind == "greater_than_equal":
+        return f"{ctx.get('ge')} au moins"
+    if kind == "greater_than":
+        return f"plus que {ctx.get('gt')} attendu"
+    if kind == "less_than":
+        return f"moins que {ctx.get('lt')} attendu"
+    if kind in ("int_parsing", "int_from_float"):
+        return "nombre entier attendu"
+    if kind in ("float_parsing",):
+        return "nombre attendu"
+    if kind == "string_too_long":
+        return f"{ctx.get('max_length')} caractères au plus"
+    return err["msg"].removeprefix("Value error, ")
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _handle(_: Request, exc: AppError) -> JSONResponse:
@@ -39,8 +60,9 @@ def register_error_handlers(app: FastAPI) -> None:
         parts = []
         for err in exc.errors():
             loc = [str(p) for p in err["loc"] if p not in ("body", "query", "path")]
-            msg = err["msg"].removeprefix("Value error, ")
-            parts.append(f"Champ « {'.'.join(loc) or 'corps'} » invalide : {msg}")
+            msg = _french(err)
+            # erreur sur l'ensemble (par ex. minimum > maximum) : le message se suffit
+            parts.append(f"Champ « {'.'.join(loc)} » invalide : {msg}" if loc else msg)
         return JSONResponse({"detail": " ; ".join(parts)}, status_code=400)
 
     @app.exception_handler(sqlite3.OperationalError)

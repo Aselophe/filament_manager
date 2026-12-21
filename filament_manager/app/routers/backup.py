@@ -17,7 +17,8 @@ from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
 from ..services import auto_backup
 
-OPTIONAL_TABLES = ("stock_alerts",)
+# tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides
+OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -113,7 +114,7 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
     for t in OPTIONAL_TABLES:
-        # sauvegarde d'avant les alertes de stock : aucune alerte
+        # sauvegarde d'avant les alertes de stock ou les réglages par gamme : rien de saisi
         if t in current_tables and t not in tables:
             tables[t] = []
     for t in current_tables:

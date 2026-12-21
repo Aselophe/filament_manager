@@ -194,9 +194,10 @@ const SETTING_KEYS = SETTING_FIELDS.map(([k]) => k);
 
 async function renderNew(root, query) {
   const fromId = query.from ? Number(query.from) : null;
-  const [lists, source, sourceSettings] = await Promise.all([loadLists(),
+  const [lists, source, sourceSettings, sourceSpec] = await Promise.all([loadLists(),
     fromId ? api.get(`api/filaments/${fromId}`) : null,
-    fromId ? api.get(`api/filaments/${fromId}/settings`) : []]);
+    fromId ? api.get(`api/filaments/${fromId}/settings`) : [],
+    fromId ? api.get(`api/filaments/${fromId}/spec`) : null]);
   // Copie : mêmes marque, modèle, matière, diamètre, poids nominal et note ; couleur et codes-barres à saisir.
   const base = source && { brand_id: source.brand_id, model: source.model, material_id: source.material_id,
     diameter_mm: source.diameter_mm, nominal_net_g: source.nominal_net_g, note: source.note,
@@ -226,8 +227,17 @@ async function renderNew(root, query) {
                 failedCopies += 1;
               }
             }
+            // fiche fabricant : valeurs propres à la couleur copiée (celles de la gamme suivent d'elles-mêmes)
+            const ownSpec = sourceSpec?.own || {};
+            if (Object.values(ownSpec).some((v) => v !== null && v !== undefined)) {
+              try {
+                await api.put(`api/filaments/${created.id}/spec`, ownSpec);
+              } catch {
+                failedCopies += 1;
+              }
+            }
             if (failedCopies) {
-              toast(`Référence créée, mais ${failedCopies} réglage(s) d'impression n'ont pas pu être copiés`);
+              toast(`Référence créée, mais ${failedCopies} réglage(s) ou valeur(s) de fiche n'ont pas pu être copiés`);
               go(`#/reference/${created.id}`);
               return;
             }

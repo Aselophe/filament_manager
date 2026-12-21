@@ -27,6 +27,12 @@ SETTING_COLS = ("nozzle_temp_c", "bed_temp_c", "chamber_temp_c", "speed_mm_s", "
 URL = re.compile(r"^https?://\S+$", re.IGNORECASE)
 
 
+def model_key(model: str) -> str:
+    """Clé de gamme d'un modèle, comme SQLite la compare (TRIM, COLLATE NOCASE) : espaces de bord retirés,
+    majuscules ASCII seules confondues (« Élite » et « élite » restent deux gammes)."""
+    return "".join(c.lower() if c.isascii() else c for c in model.strip(" "))
+
+
 def _blank_to_none(v):
     if isinstance(v, str):
         v = v.strip()
@@ -91,7 +97,7 @@ class LineKey(BaseModel):
     @field_validator("model")
     @classmethod
     def _model(cls, v):
-        return v.strip()
+        return v.strip(" ")
 
 
 class LineSpecBody(SpecBody, LineKey):
@@ -106,7 +112,7 @@ class LineSettingsBody(SettingsBody, LineKey):
 
 def line_of(conn: sqlite3.Connection, filament_id: int) -> tuple[int, int, str]:
     f = require_row(conn, "filaments", filament_id, "Référence")
-    return f["brand_id"], f["material_id"], f["model"].strip()
+    return f["brand_id"], f["material_id"], f["model"].strip(" ")
 
 
 def _require_line(conn, brand_id: int, material_id: int, model: str) -> list[sqlite3.Row]:
@@ -115,7 +121,7 @@ def _require_line(conn, brand_id: int, material_id: int, model: str) -> list[sql
         "SELECT f.*, b.name AS brand, m.name AS material FROM filaments f JOIN brands b ON b.id = f.brand_id"
         " JOIN materials m ON m.id = f.material_id"
         " WHERE f.brand_id = ? AND f.material_id = ? AND TRIM(f.model) = ? COLLATE NOCASE ORDER BY f.id",
-        (brand_id, material_id, model.strip())).fetchall()
+        (brand_id, material_id, model.strip(" "))).fetchall()
     if not rows:
         raise NotFound("Gamme introuvable (aucune référence de cette marque, de ce modèle et de cette matière)")
     return rows
@@ -246,10 +252,10 @@ def copy_print_settings(filament_id: int, nozzle_id: int, other_nozzle_id: int, 
 
 @router.get("/lines")
 def list_lines(conn: DB):
-    spec_rows = {(r["brand_id"], r["material_id"], r["model"].casefold()): r for r in conn.execute("SELECT * FROM line_specs")}
+    spec_rows = {(r["brand_id"], r["material_id"], model_key(r["model"])): r for r in conn.execute("SELECT * FROM line_specs")}
     settings_count: dict[tuple, int] = {}
     for r in conn.execute("SELECT brand_id, material_id, model FROM line_print_settings"):
-        k = (r["brand_id"], r["material_id"], r["model"].casefold())
+        k = (r["brand_id"], r["material_id"], model_key(r["model"]))
         settings_count[k] = settings_count.get(k, 0) + 1
     own_spec = {r["filament_id"]: sum(r[c] is not None for c in SPEC_COLS) for r in conn.execute("SELECT * FROM filament_specs")}
     own_settings: dict[int, int] = {}
@@ -259,10 +265,10 @@ def list_lines(conn: DB):
     for f in conn.execute(
             "SELECT f.*, b.name AS brand, m.name AS material FROM filaments f JOIN brands b ON b.id = f.brand_id"
             " JOIN materials m ON m.id = f.material_id ORDER BY f.id"):
-        k = (f["brand_id"], f["material_id"], f["model"].strip().casefold())
+        k = (f["brand_id"], f["material_id"], model_key(f["model"]))
         line = lines.setdefault(k, {
             "brand_id": f["brand_id"], "brand": f["brand"], "material_id": f["material_id"], "material": f["material"],
-            "model": f["model"].strip(),
+            "model": f["model"].strip(" "),
             "spec_count": sum(spec_rows[k][c] is not None for c in SPEC_COLS) if k in spec_rows else 0,
             "settings_count": settings_count.get(k, 0), "colors": []})
         line["colors"].append({"id": f["id"], "color_name": f["color_name"], "color_hex": f["color_hex"],
@@ -277,16 +283,17 @@ def list_lines(conn: DB):
 @router.get("/lines/detail")
 def line_detail(conn: DB, brand_id: int = Query(), material_id: int = Query(), model: str = Query()):
     rows = _require_line(conn, brand_id, material_id, model)
-    key = (brand_id, material_id, model.strip())
+    key = (brand_id, material_id, model.strip(" "))
     spec = _values(conn.execute(f"SELECT * FROM line_specs WHERE {LINE_WHERE}", key).fetchone(), SPEC_COLS)
     nozzles = _nozzles(conn)
     settings = [{"nozzle_id": r["nozzle_id"], "nozzle_label": _nozzle_label(nozzles[r["nozzle_id"]]),
                  **_values(r, SETTING_COLS)}
                 for r in conn.execute(f"SELECT * FROM line_print_settings WHERE {LINE_WHERE}", key)]
-    line = next(x for x in list_lines(conn) if (x["brand_id"], x["material_id"], x["model"].casefold())
-                == (brand_id, material_id, model.strip().casefold()))
+    settings.sort(key=lambda x: (x["nozzle_label"].casefold(), x["nozzle_id"]))
+    line = next(x for x in list_lines(conn) if (x["brand_id"], x["material_id"], model_key(x["model"]))
+                == (brand_id, material_id, model_key(model)))
     return {"brand_id": brand_id, "material_id": material_id, "brand": rows[0]["brand"], "material": rows[0]["material"],
-            "model": rows[0]["model"].strip(), "spec": spec, "settings": settings, "colors": line["colors"]}
+            "model": rows[0]["model"].strip(" "), "spec": spec, "settings": settings, "colors": line["colors"]}
 
 
 @router.put("/lines/spec")
@@ -311,7 +318,7 @@ def put_line_settings(nozzle_id: int, body: LineSettingsBody, conn: DB):
 def delete_line_settings(nozzle_id: int, conn: DB, brand_id: int = Query(), material_id: int = Query(),
                          model: str = Query()):
     cur = conn.execute(f"DELETE FROM line_print_settings WHERE {LINE_WHERE} AND nozzle_id = ?",
-                       (brand_id, material_id, model.strip(), nozzle_id))
+                       (brand_id, material_id, model.strip(" "), nozzle_id))
     if cur.rowcount == 0:
         raise NotFound("Réglage introuvable")
     return {"ok": True}

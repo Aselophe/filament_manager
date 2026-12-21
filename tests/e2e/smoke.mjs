@@ -910,12 +910,19 @@ try {
     await fset.locator(".setting-part", { hasText: "Buse 245 °C" }).locator(".source.gamme").waitFor();
     await fset.locator(".setting-part", { hasText: "K 0.021" }).waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-gamme-390.png"), fullPage: true });
+    // dupliquer la couleur : ses propres valeurs de fiche suivent
+    await open(`/reference/nouvelle?from=${white.id}`);
+    await page.getByLabel("Nom de la couleur").fill("Gris");
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.locator("h1", { hasText: "PolyLite PETG Gris" }).waitFor();
+    await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
     // la couleur Noir ne change pas
     await open(`/reference/${petg.id}`);
     await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
     // retour : la gamme liste la couleur Blanc avec ses propres valeurs
     await page.locator("a", { hasText: "Gamme Polymaker PolyLite" }).first().click();
     await page.locator(".line-color", { hasText: "Blanc" }).getByText(/propres valeurs/).waitFor();
+    await page.locator(".line-color", { hasText: "Gris" }).getByText(/propres valeurs/).waitFor();
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

@@ -113,3 +113,25 @@ def test_migrates_v7_to_v8_keeps_settings(tmp_path):
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"line_specs", "filament_specs", "line_print_settings"} <= names
     conn.close()
+
+
+def test_line_grouping_matches_saved_values(client):
+    """La liste groupe comme les valeurs enregistrées : majuscules sans accent confondues, accentuées non."""
+    a = make_filament(client, color_name="Blanc", model="Élite", material="PETG")
+    b = make_filament(client, color_name="Noir", model="élite", material="PETG")
+    c = make_filament(client, color_name="Vert", model="ÉLITE", material="PETG")
+    client.put("/api/lines/spec", json={**_line(a), "bed_min_c": 70})
+    for f in (a, b, c):
+        line = next(x for x in client.get("/api/lines").json() if any(col["id"] == f["id"] for col in x["colors"]))
+        got = client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["bed_min_c"]
+        assert (line["spec_count"] == 1) == (got == 70), (f["model"], line, got)
+
+
+def test_validation_messages_in_french(client):
+    f = make_filament(client)
+    r = client.put(f"/api/filaments/{f['id']}/spec", json={"nozzle_min_c": 260, "nozzle_max_c": 230}).json()
+    assert r["detail"] == "Température buse : le minimum dépasse le maximum"
+    r = client.put(f"/api/filaments/{f['id']}/spec", json={"fan_max_pct": 120}).json()
+    assert r["detail"] == "Champ « fan_max_pct » invalide : 100 au plus"
+    r = client.put(f"/api/filaments/{f['id']}/spec", json={"density_g_cm3": 0}).json()
+    assert r["detail"] == "Champ « density_g_cm3 » invalide : plus que 0 attendu"
