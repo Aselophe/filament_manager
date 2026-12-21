@@ -2,7 +2,9 @@
 // coût au kg ; « Ajouter une bobine à cette commande »), création, modification, suppression.
 import { api } from "../api.js";
 import { amountInput, chf, dateFr, todayInput } from "../format.js";
+import { isPrinterLocation, locationLabel } from "../locations.js";
 import { groupOrders } from "../orders-grouping.js";
+import { stateLabel, stateSummary } from "../spool-state.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 
@@ -196,6 +198,15 @@ function summaryCard(o) {
     o.note ? h("p", { class: "order-note" }, o.note) : null);
 }
 
+/** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est chez soi. */
+function spoolStateLine(s) {
+  const st = stateLabel(s);
+  return h("div", { class: "state-line" },
+    h("span", { class: `state-pill ${st.cls}` }, st.text),
+    s.status === "sortie" ? null
+      : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)));
+}
+
 function spoolsCard(o) {
   const add = h("a", { class: "btn primary", href: `#/bobine/nouvelle?order_id=${o.id}` },
     "Ajouter une bobine à cette commande");
@@ -208,6 +219,7 @@ function spoolsCard(o) {
   const sum = (k) => o.spools.reduce((t, s) => t + (s[k] || 0), 0);
   return h("section", { class: "card" },
     h("h2", {}, "Bobines"),
+    h("p", { class: "state-summary" }, stateSummary(o.spools)),
     h("p", { class: "hint" }, o.spools.every((s) => !s.price_cents)
       ? "Tous les prix sont nuls : les frais sont répartis à parts égales."
       : "Frais répartis au prorata du prix d'achat. Coût réel = prix + quote-part des frais."),
@@ -216,7 +228,8 @@ function spoolsCard(o) {
         h("th", {}, "Bobine"), h("th", { class: "right" }, "Prix"), h("th", { class: "right" }, "Quote-part des frais"),
         h("th", { class: "right" }, "Coût réel"), h("th", { class: "right" }, "Coût au kg"))),
       h("tbody", {}, o.spools.map((s) => h("tr", {},
-        h("td", { "data-label": "Bobine" }, h("a", { href: `#/bobine/${s.id}` }, `n° ${s.id} — ${s.label}`)),
+        h("td", { "data-label": "Bobine" }, h("div", { class: "spool-cell" },
+          h("a", { href: `#/bobine/${s.id}` }, `n° ${s.id} — ${s.label}`), spoolStateLine(s))),
         h("td", { class: "num right", "data-label": "Prix" }, chf(s.price_cents)),
         h("td", { class: "num right fee-share", "data-label": "Quote-part des frais" }, chf(s.fee_share_cents)),
         h("td", { class: "num right", "data-label": "Coût réel" }, chf(s.real_cost_cents)),

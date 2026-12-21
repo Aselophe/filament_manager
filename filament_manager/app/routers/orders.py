@@ -9,7 +9,7 @@ from ..db import DB
 from ..errors import Invalid, NotFound
 from ..services.ledger import spool_costs
 from .catalog import filament_label
-from ._common import normalize_date, require_row
+from ._common import normalize_date, require_row, spool_state
 
 router = APIRouter()
 
@@ -51,11 +51,17 @@ def _get_order(conn, order_id: int) -> dict:
     d = _order_out(row)
     costs = spool_costs(conn)
     rows = conn.execute(
-        "SELECT s.id, s.price_cents, b.name AS brand, f.model, m.name AS material, f.color_name, f.translucent"
+        "SELECT s.*, b.name AS brand, f.model, m.name AS material, f.color_name, f.translucent"
         " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
         " JOIN materials m ON m.id = f.material_id WHERE s.order_id = ? ORDER BY s.id", (order_id,)).fetchall()
-    d["spools"] = [{"id": r["id"], "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"]),
-                    "price_cents": r["price_cents"], **costs[r["id"]]} for r in rows]
+    d["spools"] = []
+    for r in rows:
+        st = spool_state(conn, r)  # état visible sur la fiche commande : statut, sortie, emplacement, restant
+        d["spools"].append({
+            "id": r["id"], "price_cents": r["price_cents"], **costs[r["id"]],
+            "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"]),
+            "status": st.status, "exit_type": r["exit_type"], "location": r["location"],
+            "percent": st.percent, "remaining_g": st.remaining_g})
     return d
 
 

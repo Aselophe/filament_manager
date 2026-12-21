@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.4.3
+
+- Fiche commande : sous chaque bobine, une étiquette de couleur indique son état (Neuve, Entamée avec le
+  pourcentage restant, Terminée, Vendue, Donnée, Jetée) et son emplacement (AMS, Stock, Cave…) tant qu'elle est
+  chez soi ; résumé en haut (« 4 neuves · 2 entamées · 1 vendue »).
+
 ## 0.4.2
 
 - Alertes de stock : une alerte de matière peut viser une couleur (facultatif), par exemple « PETG Noir

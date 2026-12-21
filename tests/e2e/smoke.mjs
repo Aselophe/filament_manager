@@ -598,6 +598,26 @@ try {
     await card.getByText("Aucune alerte.").waitFor();
   });
 
+  step("(ag) fiche commande : état et emplacement de chaque bobine, résumé en haut", async () => {
+    const order = await api("POST", "api/orders", { order_date: "2026-12-05" });
+    const mk = () => api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-05", order_id: order.id });
+    const neuve = await mk();
+    const entamee = await mk();
+    await api("POST", `api/spools/${entamee.id}/remaining`, { mode: "net", value: 300 });
+    const vendue = await mk();
+    await api("POST", `api/spools/${vendue.id}/exit`, { type: "vendue", sale_price_cents: 900 });
+    await open(`/commande/${order.id}`);
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Bobines" }) });
+    await card.getByText("1 neuve · 1 entamée · 1 vendue").waitFor();
+    const row = (id) => card.locator("tbody tr", { has: page.locator(`a[href="#/bobine/${id}"]`) });
+    await row(neuve.id).locator(".state-pill.neuve", { hasText: "Neuve" }).waitFor();
+    await row(neuve.id).locator(".loc-badge", { hasText: "Stock" }).waitFor();
+    await row(entamee.id).locator(".state-pill.entamee", { hasText: "Entamée · 40 %" }).waitFor();
+    await row(vendue.id).locator(".state-pill.sortie", { hasText: "Vendue" }).waitFor();
+    assert.equal(await row(vendue.id).locator(".loc-badge").count(), 0); // plus chez soi : pas d'emplacement
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "commande-etats-390.png") });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
