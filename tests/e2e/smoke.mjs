@@ -690,6 +690,45 @@ try {
     assert.equal(await page.getByText("Seuil bas").count(), 0);
   });
 
+  step("(ak) bobine terminée : plus d'emplacement ; retour à la liste à la même position ; photo réduite", async () => {
+    const order = await api("POST", "api/orders", { order_date: "2026-12-10" });
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, location: "STOCK" });
+    await api("POST", `api/spools/${sp.id}/finish`, {});
+    await open(`/commande/${order.id}`);
+    const row = page.locator("tbody tr", { has: page.locator(`a[href="#/bobine/${sp.id}"]`) });
+    await row.locator(".state-pill.terminee").waitFor();
+    assert.equal(await row.locator(".loc-badge").count(), 0, "pas d'emplacement pour une terminée");
+    await open(`/bobine/${sp.id}`);
+    await page.getByText("Bobine terminée : elle n'est plus rangée nulle part.").waitFor();
+    // retour à la liste : même position
+    await open("/bobines");
+    await page.getByLabel("Tout déplier").check();
+    await page.waitForFunction(() => !document.querySelector("details.group:not([open])"));
+    await page.waitForTimeout(200); // rendu terminé
+    const link = page.locator("a.spool-row").nth(5);
+    await link.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    assert.ok(y > 100, `liste assez longue pour défiler (${y})`);
+    await link.click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobine/"));
+    await page.goBack();
+    await page.locator("a.spool-row").first().waitFor();
+    await page.waitForFunction((want) => Math.abs(window.scrollY - want) < 5, y, { timeout: 3000 })
+      .catch(async () => assert.fail(`position ${await page.evaluate(() => window.scrollY)} au lieu de ${y}`));
+    await page.getByLabel("Tout déplier").uncheck();
+    // photo de 4000 × 3000 réduite à 1600 × 1200 avant l'envoi
+    const size = await page.evaluate(async () => {
+      const { shrinkPhoto } = await import("./static/js/image-resize.js");
+      const c = document.createElement("canvas"); c.width = 4000; c.height = 3000;
+      c.getContext("2d").fillRect(0, 0, 10, 10);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const out = await shrinkPhoto(new File([blob], "x.png", { type: "image/png" }));
+      const bmp = await createImageBitmap(out);
+      return [out.type, bmp.width, bmp.height];
+    });
+    assert.deepEqual(size, ["image/jpeg", 1600, 1200]);
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
