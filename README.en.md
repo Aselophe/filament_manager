@@ -63,6 +63,15 @@ Or by hand:
 First steps: **Settings → My setup** (your AMS units, external holders, storage places), then brands and
 materials, your nozzles, a first product and a first spool. On the home page, tap an empty AMS slot to load it.
 
+## Regular and beta add-ons
+
+The repository holds two add-ons, **Gestion filaments** (everyday use) and **Gestion filaments (bêta)** (new
+features first). They can run side by side and **keep separate data**: nothing you do in the beta moves to the
+regular add-on on its own, even when the feature is released there. To copy your data, download a backup
+(**Settings > Backup**) in one add-on and restore it in the other. A restore replaces all data of the add-on
+that receives it (a safety copy is kept) and works when that add-on is the **same version or newer**; a backup
+from a newer version is refused without changing anything.
+
 ## Development
 
 FastAPI (Python) and SQLite on the server, plain JavaScript (ES modules, no framework, no external resource) in

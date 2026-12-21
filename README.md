@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.5.2-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.3-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -159,9 +159,17 @@ Le dépôt contient deux modules :
 | **Gestion filaments** | [`filament_manager/`](filament_manager) | l'usage de tous les jours |
 | **Gestion filaments (bêta)** | [`filament_manager_beta/`](filament_manager_beta) | essayer les nouveautés avant tout le monde |
 
-Les deux peuvent tourner en même temps : leurs données sont séparées. Pour essayer la bêta avec vos bobines,
-téléchargez une sauvegarde dans le module normal et restaurez-la dans la bêta. Ne restaurez pas une sauvegarde de
-la bêta dans le module normal.
+Les deux peuvent tourner en même temps : **leurs données sont séparées**. Ce que vous faites dans la bêta
+(bobines, réglages, avis…) ne passe **pas** tout seul dans le module normal, même quand la nouveauté y devient
+définitive. Pour copier vos données d'un module à l'autre, faites une sauvegarde puis une restauration :
+
+1. dans le module qui a les bonnes données : **Paramètres > Sauvegarde > Télécharger une sauvegarde** ;
+2. dans l'autre : **Paramètres > Sauvegarde > Restaurer une sauvegarde** avec ce fichier.
+
+La restauration remplace toutes les données du module qui la reçoit (une copie de sécurité est gardée). Elle
+fonctionne si ce module est **à la même version ou plus récent** que celui de la sauvegarde ; sinon elle est
+refusée sans rien toucher. Donc : du module normal vers la bêta, toujours ; de la bêta vers le module normal,
+une fois la version définitive installée.
 
 ## Développement
 

@@ -1,9 +1,9 @@
-> **Version d'essai (0.5.2-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.5.3-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
-> Rien de ce que vous faites dans la bêta ne touche le module normal. En revanche, ne restaurez
-> pas une sauvegarde de la bêta dans le module normal : ses emplacements de stock y sont inconnus.
+> Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
+> voir « Passer ses données d'un module à l'autre » plus bas.
 
 # Gestion filaments — Filothèque
 
@@ -42,6 +42,20 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 - **Télécharger une sauvegarde** produit une archive (fichier zip) contenant les données et les photos. Conservez-la ailleurs que sur Home Assistant.
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
 - **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et peuvent être téléchargées puis restaurées comme une sauvegarde ordinaire.
+
+### Passer ses données d'un module à l'autre (normal ↔ bêta)
+
+Le module normal et la bêta ont **chacun leurs données** : rien ne passe de l'un à l'autre tout seul, ni pendant
+les essais, ni quand une nouveauté de la bêta devient définitive. Pour copier ses données :
+
+1. dans le module qui a les bonnes données : **Paramètres > Sauvegarde > Télécharger une sauvegarde** ;
+2. dans l'autre : **Paramètres > Sauvegarde > Restaurer une sauvegarde**, avec ce fichier.
+
+La restauration **remplace toutes les données** du module qui la reçoit (une copie de sécurité est gardée).
+Elle marche quand ce module est **à la même version ou plus récent** que celui qui a fait la sauvegarde ; une
+sauvegarde d'une version plus récente est refusée (« Archive non reconnue ») sans rien toucher. En pratique :
+du module normal vers la bêta, toujours ; de la bêta vers le module normal, une fois la version définitive
+installée.
 
 ## Sauvegarde automatique
 

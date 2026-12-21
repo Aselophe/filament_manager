@@ -44,3 +44,48 @@ def test_import_archive_from_before_line_settings(client):
     r = client.post("/api/backup", files={"file": ("a.zip", out.getvalue(), "application/zip")})
     assert r.status_code == 200, r.text
     assert client.get(f"/api/filaments/{f['id']}/settings").json()[0]["nozzle_temp_c"] == 215
+
+
+def _rewrite(data: bytes, change) -> bytes:
+    src = zipfile.ZipFile(io.BytesIO(data))
+    payload = json.loads(src.read("backup.json"))
+    change(payload["tables"])
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for name in src.namelist():
+            if name != "backup.json":
+                zf.writestr(name, src.read(name))
+        zf.writestr("backup.json", json.dumps(payload))
+    return out.getvalue()
+
+
+def test_import_archive_from_0_4_4(client):
+    """Sauvegarde d'une version 0.4.x (avant avis, avertissements, contacts et colis) : acceptée, rien de saisi."""
+    f = make_filament(client)
+    sid = client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01"}).json()["id"]
+
+    def old(tables):
+        for t in ("warnings", "line_warnings", "filament_warnings", "order_parcels"):
+            tables.pop(t, None)
+        for row in tables["filaments"]:
+            for c in ("rating", "review", "usage_status"):
+                row.pop(c, None)
+        for row in tables["suppliers"]:
+            for c in ("website", "phone", "email"):
+                row.pop(c, None)
+        for row in tables["orders"]:
+            row.pop("order_url", None)
+    r = client.post("/api/backup", files={"file": ("a.zip", _rewrite(client.get("/api/backup").content, old),
+                                                   "application/zip")})
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/spools/{sid}").json()["filament_id"] == f["id"]
+
+
+def test_import_archive_from_newer_version_refused(client):
+    """Sauvegarde d'une version plus récente (champ inconnu ici) : refusée, données en place intactes."""
+    f = make_filament(client)
+    data = _rewrite(client.get("/api/backup").content,
+                    lambda tables: [row.update({"champ_du_futur": 1}) for row in tables["filaments"]])
+    r = client.post("/api/backup", files={"file": ("a.zip", data, "application/zip")})
+    assert r.status_code == 400
+    assert client.get(f"/api/filaments/{f['id']}").status_code == 200

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.5.3
+
+- Restauration : une sauvegarde faite avec une version 0.4.x est de nouveau acceptée (refusée depuis la 0.5.0 :
+  « Archive non reconnue », sans toucher aux données). Une sauvegarde d'une version plus récente reste refusée.
+- Documentation : comment passer ses données entre le module normal et la bêta (sauvegarde puis restauration).
+
 ## 0.5.2
 
 - **Paramètres** : sections repliables (on ne voit que les titres ; un toucher l'ouvre), pastilles du haut qui
