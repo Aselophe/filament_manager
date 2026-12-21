@@ -88,7 +88,7 @@ function summaryCard(s) {
       stat("Pertes", chf(s.discarded_cost_cents)),
       stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
       stat("En commande", chf(s.ordered_cents))),
-    h("p", { class: "hint" }, "Dépensés : prix et frais des bobines achetées dans la période (commandées comprises). "
+    h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
       + "Utilisés : filament consommé, à son coût réel."));
 }
 

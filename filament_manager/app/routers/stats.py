@@ -8,6 +8,7 @@ appartient à la période selon la partie date de son instant (`ledger.in_period
 """
 import csv
 import io
+import re
 import sqlite3
 from datetime import date, timedelta
 from fractions import Fraction
@@ -326,9 +327,10 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
         if in_period(r["purchase_date"], start, end):
             k = key_of(r)
             spent[k] = spent.get(k, 0) + costs[sid]["real_cost_cents"]
-            b = bought.setdefault(k, [0, 0])
-            b[0] += 1
-            b[1] += r["initial_net_g"]
+            if r["price_cents"] is not None:  # sans prix : ne fausse pas le prix au kg
+                b = bought.setdefault(k, [0, 0])
+                b[0] += 1
+                b[1] += r["initial_net_g"]
     groups, moves = _ledger(conn)
     for gkey, group in groups.items():
         # grammes physiques de la période, par clé
@@ -367,10 +369,15 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
 # ---------- Synthèse et sorties ----------
 
 def _previous(start: Optional[str], end: Optional[str]) -> Optional[tuple[str, str]]:
-    """Période précédente de même durée, juste avant [start, end) ; None sans début ou sans fin."""
+    """Période précédente de même durée, juste avant [start, end) ; None sans début ou sans fin.
+    Bornes au 1er du mois (mois, trimestre, année) : même nombre de mois du calendrier ; sinon en jours."""
     if not start or not end:
         return None
     a, b = date.fromisoformat(start), date.fromisoformat(end)
+    if a.day == 1 and b.day == 1 and b > a:
+        n = (b.year - a.year) * 12 + b.month - a.month
+        y, m = divmod(a.year * 12 + a.month - 1 - n, 12)
+        return date(y, m + 1, 1).isoformat(), start
     return (a - (b - a)).isoformat(), start
 
 
@@ -389,6 +396,16 @@ def summary(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
     out["ordered_cents"] = sum(costs[r[0]]["real_cost_cents"] for r in conn.execute(
         "SELECT id FROM spools WHERE location = ?", (ORDERED,)))
     return out
+
+
+def _spent_cents(conn, start: Optional[str], end: Optional[str]) -> int:
+    """Dépensé : prix des bobines à leur date d'achat, frais des commandes à la date de commande
+    (même règle que « Par mois »)."""
+    prices = sum(r["price_cents"] or 0 for r in conn.execute("SELECT purchase_date, price_cents FROM spools")
+                 if in_period(r["purchase_date"], start, end))
+    fees = sum(sum(r[c] for c in FEE_COLS) for r in conn.execute("SELECT * FROM orders")
+               if in_period(r["order_date"], start, end))
+    return prices + fees
 
 
 def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
@@ -412,8 +429,7 @@ def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
         "consumed_g": consumed_g,
         "consumed_cost_cents": round_cents(by_kind["conso"]),
         "stock_value_cents": _total_stock_value(conn, groups, moves),
-        "spent_cents": sum(costs[sid]["real_cost_cents"] for sid, r in rows.items()
-                           if in_period(r["purchase_date"], start, end)),
+        "spent_cents": _spent_cents(conn, start, end),
         "sales_cents": sales,
         "sold_cost_cents": sold_cost,
         "sales_result_cents": sales - sold_cost,
@@ -481,9 +497,20 @@ def _chf(cents: Optional[int]) -> str:
     return f"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}"
 
 
+NUMBER = re.compile(r"-?\d+(\.\d+)?")
+
+
+def _cell(v):
+    """Texte qui commencerait par = + - @ (formule dans un tableur) : préfixé d'une apostrophe.
+    Les nombres, négatifs compris, restent tels quels."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") and not NUMBER.fullmatch(v):
+        return "'" + v
+    return v
+
+
 def _csv_response(rows: list[list], filename: str) -> Response:
     buf = io.StringIO()
-    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows(rows)
+    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows([[_cell(v) for v in row] for row in rows])
     return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 

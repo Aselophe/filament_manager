@@ -73,3 +73,47 @@ def test_exports_orders_exits_periods(client):
     assert r.status_code == 200 and "vendue" in r.text and "15.00" in r.text
     r = client.get("/api/export/periods.csv?start=2026-01-01&end=2026-05-01")
     assert r.status_code == 200 and "2026-02" in r.text and "25.00" in r.text
+
+
+def test_previous_period_uses_calendar_units(client):
+    def prev(start, end):
+        p = client.get(f"/api/stats/summary?start={start}&end={end}").json()["previous"]
+        return p["start"], p["end"]
+    assert prev("2025-01-01", "2026-01-01") == ("2024-01-01", "2025-01-01")  # année avec 29 février avant
+    assert prev("2024-01-01", "2025-01-01") == ("2023-01-01", "2024-01-01")
+    assert prev("2026-12-01", "2027-01-01") == ("2026-11-01", "2026-12-01")  # mois de 30 jours avant
+    assert prev("2026-03-01", "2026-04-01") == ("2026-02-01", "2026-03-01")
+    assert prev("2026-01-01", "2026-04-01") == ("2025-10-01", "2026-01-01")  # trimestre
+    assert prev("2026-03-10", "2026-03-20") == ("2026-02-28", "2026-03-10")  # libre : en jours
+
+
+def test_spent_same_rule_in_summary_and_months(client):
+    f = make_filament(client, nominal_net_g=1000)
+    order = client.post("/api/orders", json={"order_date": "2026-02-10", "shipping_cents": 500}).json()
+    _spool(client, f, "2026-03-05", 2000, order=order)  # date d'achat explicite, autre mois que la commande
+    client.post("/api/orders", json={"order_date": "2026-02-20", "customs_cents": 300})  # frais sans bobine
+    q = "start=2026-01-01&end=2027-01-01"
+    s = client.get(f"/api/stats/summary?{q}").json()
+    p = client.get(f"/api/stats/periods?{q}").json()
+    assert s["spent_cents"] == p["totals"]["total_cents"] == 2800
+    feb = client.get("/api/stats/summary?start=2026-02-01&end=2026-03-01").json()
+    assert feb["spent_cents"] == 800  # frais au mois de la commande
+
+
+def test_csv_neutralises_formulas(client):
+    f = make_filament(client, nominal_net_g=1000)
+    order = client.post("/api/orders", json={"order_date": "2026-02-10", "order_number": "=HYPERLINK(\"x\")"}).json()
+    client.post("/api/spools", json={"filament_id": f["id"], "order_id": order["id"], "price_cents": 2000,
+                                     "location": "STOCK", "note": "@SUM(A1)"})
+    orders = client.get("/api/export/orders.csv").text
+    assert "'=HYPERLINK" in orders and ";=HYPERLINK" not in orders
+    spools = client.get("/api/export/spools.csv").text
+    assert "'@SUM(A1)" in spools
+
+
+def test_price_per_kg_ignores_unpriced_spools(client):
+    f = make_filament(client, nominal_net_g=1000)
+    _spool(client, f, "2026-03-01", 2000)
+    _spool(client, f, "2026-03-01", None)
+    rows = {r["key"]: r for r in client.get("/api/stats/breakdown?by=material&start=2026-01-01").json()}
+    assert (rows["PLA"]["spool_count"], rows["PLA"]["bought_g"], rows["PLA"]["price_per_kg_cents"]) == (1, 1000, 2000)
