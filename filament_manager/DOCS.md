@@ -42,8 +42,8 @@ dans l'heure qui suit le changement de jour. Toutes celles du dernier mois sont 
 
 Dans **Paramètres > Sauvegarde automatique**, choisissez où les ranger :
 
-- **Dans le module** : dans le dossier de données du module (inclus dans les sauvegardes de Home Assistant ;
-  effacé si le module est désinstallé).
+- **Dans le module** : dans le dossier de données du module (effacé si le module est désinstallé ; pas recopié
+  dans les sauvegardes de Home Assistant, qui contiennent déjà les données elles-mêmes).
 - **Dans le dossier partagé de Home Assistant** : `/share/filament_manager`, visible avec Samba ou l'éditeur de
   fichiers ; conservé si le module est désinstallé.
 - **Les deux**, ou **Désactivée**.

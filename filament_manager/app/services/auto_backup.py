@@ -3,7 +3,8 @@ puis la plus récente de chaque mois (toutes, ou les 12 dernières).
 
 Endroits : le module (`<data>/backups/auto`) et/ou le dossier partagé de Home Assistant (`/share/<slug>`),
 selon le paramètre `auto_backup_target` (module, share, both, off). Seuls les fichiers `auto-AAAA-MM-JJ.zip`
-sont touchés par le tri.
+sont touchés par le tri. Elles sont exclues des sauvegardes de Home Assistant (config.yaml, backup_exclude),
+qui contiennent déjà les données elles-mêmes.
 """
 import logging
 import re
@@ -102,10 +103,11 @@ def run_auto_backup(data_dir: Path, share_dir: Path | None, today: date) -> dict
                 log.warning("Sauvegarde automatique : dossier partagé inaccessible (%s)", share_dir)
                 continue
             try:
-                _write(conn, data_dir, folder, today)
+                # tri d'abord : libère la place même si l'écriture échoue ensuite (disque plein)
                 _prune(folder, today, monthly)
+                _write(conn, data_dir, folder, today)
                 result[place] = "ok"
-            except OSError:
+            except Exception:  # un endroit en échec n'empêche pas l'autre
                 log.exception("Sauvegarde automatique impossible dans %s", folder)
                 result[place] = "erreur"
         return result

@@ -13,5 +13,9 @@ init: false
 startup: application
 boot: auto
 backup: cold
+# les sauvegardes automatiques ne sont pas recopiées dans celles de Home Assistant
+backup_exclude:
+  - backups/auto
+  - backups/auto/*
 map:
   - share:rw

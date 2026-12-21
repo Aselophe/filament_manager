@@ -135,3 +135,34 @@ def test_restore_auto_backup(env):
     r = client.post("/api/backup", files={"file": ("a.zip", archive, "application/zip")})
     assert r.status_code == 200, r.text
     assert any(b["name"] == "Marque sauvegardée" for b in client.get("/api/brands").json())
+
+
+def test_failed_write_still_prunes_and_other_place_continues(env, monkeypatch):
+    client, data, share = env
+    _set(client, auto_backup_target="both")
+    folder = data / "backups" / "auto"
+    folder.mkdir(parents=True)
+    old = folder / "auto-2026-01-05.zip"
+    newer = folder / "auto-2026-01-20.zip"
+    old.write_bytes(b"x")
+    newer.write_bytes(b"x")
+    import app.routers.backup as backup_router
+    calls = []
+
+    def failing(conn, data_dir, target):
+        calls.append(target)
+        if len(calls) == 1:
+            raise RuntimeError("disque plein")
+        return original(conn, data_dir, target)
+    original = backup_router.write_archive
+    monkeypatch.setattr(backup_router, "write_archive", failing)
+    result = run_auto_backup(data, share, date(2026, 12, 21))
+    assert result == {"module": "erreur", "share": "ok"}
+    assert not old.exists() and newer.exists()  # tri fait malgré l'échec : place libérée
+    assert (share / "auto-2026-12-21.zip").is_file()
+
+
+def test_auto_backups_excluded_from_home_assistant_backups():
+    from pathlib import Path
+    config = (Path(__file__).resolve().parent.parent / "filament_manager" / "config.yaml").read_text()
+    assert "backup_exclude:\n  - backups/auto" in config
