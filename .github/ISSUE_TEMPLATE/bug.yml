@@ -1,0 +1,56 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas comme prévu
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Merci de prendre le temps de signaler ce problème. Plus c'est précis, plus c'est rapide à corriger.
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que vous voyez, et ce que vous attendiez à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Ouvrir l'accueil
+        2. Toucher une place vide de l'AMS
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - Gestion filaments (normal)
+        - Gestion filaments (bêta)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version du module
+      description: Visible dans Home Assistant, page du module (par exemple 0.5.0).
+      placeholder: "0.5.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: appareil
+    attributes:
+      label: Appareil
+      multiple: true
+      options:
+        - Téléphone (application Home Assistant)
+        - Téléphone (navigateur)
+        - Tablette
+        - Ordinateur
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures d'écran
+      description: Glissez une image ici si possible (sans données personnelles).

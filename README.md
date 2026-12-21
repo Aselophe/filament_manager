@@ -14,6 +14,7 @@
   <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
+  <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
 </p>
 
 <p align="center">
@@ -203,9 +204,17 @@ Les tests propres à une nouveauté de la bêta sont ignorés sur le module norm
 
 ## Contribuer
 
-Les idées et les retours sont les bienvenus : ouvrez une
-[issue](https://github.com/Aselophe/filotheque/issues) en décrivant ce que vous voulez faire, ou ce qui ne
-marche pas (version du module, téléphone ou PC, étapes pour reproduire).
+Les idées, les retours et les améliorations sont les bienvenus :
+
+- **un bug ou une idée** : ouvrez une [issue](https://github.com/Aselophe/filotheque/issues/new/choose) avec le
+  formulaire « Signaler un bug » ou « Proposer une idée » ;
+- **du code** : lisez le [guide pour contribuer](CONTRIBUTING.md) (règles du projet, lancer en local, tests), puis
+  proposez une pull request.
+
+## Licence
+
+Filothèque est publié sous [licence MIT](LICENSE) : vous pouvez l'utiliser, le modifier et le partager librement,
+en gardant la mention de l'auteur.
 
 ---
 

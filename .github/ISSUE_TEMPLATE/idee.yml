@@ -1,0 +1,36 @@
+name: Proposer une idée
+description: Une nouveauté ou une amélioration pour Filothèque
+labels: ["idée"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Quel est le besoin ?
+      description: La situation de tous les jours qui pose problème, par exemple « quand je change de bobine dans l'AMS… ».
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Ce que vous proposez
+      description: Comment vous imaginez la solution (une capture ou un croquis aide beaucoup).
+  - type: dropdown
+    id: partie
+    attributes:
+      label: Partie de l'application
+      multiple: true
+      options:
+        - Accueil / places d'AMS
+        - Bobines
+        - Références / gammes / réglages
+        - Commandes
+        - Comptabilité
+        - Paramètres
+        - Sauvegardes
+        - Autre
+  - type: checkboxes
+    id: aide
+    attributes:
+      label: Participation
+      options:
+        - label: Je peux aider à la réaliser (code, tests ou essais).
