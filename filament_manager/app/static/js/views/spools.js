@@ -18,6 +18,7 @@ const STATE_OPTIONS = [["", "Neuves et entamées"], ["@all", "Toutes"],
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
+let expandAllBox = false; // case « Tout déplier », conservée le temps de la session
 
 /** Groupe repliable ; par défaut, marques repliées et niveaux inférieurs dépliés ; tout déplié si `expandAll`. */
 function group(key, level, expandAll, summaryContent, content) {
@@ -115,7 +116,7 @@ export async function render(root) {
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
     count.textContent = rows.length === 1 ? "1 bobine" : `${rows.length} bobines`;
-    const expandAll = Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
+    const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
       : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond.")]));
@@ -132,6 +133,11 @@ export async function render(root) {
   // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
   const search = acceptScanner(bind("q", h("input", { type: "search", placeholder: "Rechercher (marque, couleur, note…)",
     value: filters.q, "aria-label": "Rechercher" })));
+  const expandBox = h("input", { type: "checkbox", checked: expandAllBox, onchange: () => {
+    expandAllBox = expandBox.checked;
+    if (!expandAllBox) openGroups.clear(); // retour à l'affichage habituel
+    refresh();
+  } });
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
@@ -146,6 +152,7 @@ export async function render(root) {
     h("div", { class: "facet-grid two" },
       field("État", bind("status", select(STATE_OPTIONS, filters.status))),
       field("Lieu", bind("location", select(places, filters.location)))),
+    h("label", { class: "check" }, expandBox, "Tout déplier"),
     count,
     list);
   await refresh();

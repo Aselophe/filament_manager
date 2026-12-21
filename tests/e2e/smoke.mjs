@@ -429,6 +429,16 @@ try {
     assert.equal(await page.locator("details.group-year").first().getAttribute("open"), ""); // année en cours
   });
 
+  step("(z) bobines : case « Tout déplier »", async () => {
+    await open("/bobines");
+    const closed = () => page.locator("details.group:not([open])").count();
+    assert.ok(await closed() > 0); // marques repliées par défaut
+    await page.getByLabel("Tout déplier").check();
+    await page.waitForFunction(() => !document.querySelector("details.group:not([open])"));
+    await page.getByLabel("Tout déplier").uncheck();
+    await page.waitForFunction(() => document.querySelector("details.group:not([open])"));
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
