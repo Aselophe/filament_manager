@@ -7,7 +7,7 @@ import { groupOrders } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
 import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
-import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
+import { attempt, confirmBox, field, go, h, modal, numberInput, readNumber, select, toast } from "../ui.js";
 import { emptyState } from "../icons.js";
 import { currencySymbol } from "../format.js";
 import { contactLinks } from "../contact.js";
@@ -304,12 +304,35 @@ function summaryCard(o) {
 }
 
 /** Sous le nom : étiquette d'état (couleur selon l'état) et emplacement tant que la bobine est rangée chez soi. */
-function spoolStateLine(s) {
+function spoolStateLine(s, reload) {
   const st = stateLabel(s);
   return h("div", { class: "state-line" },
     h("span", { class: `state-pill ${st.cls}` }, st.text),
     ["sortie", "terminee", "commandee"].includes(s.status) ? null // plus (ou pas encore) chez soi : l'étiquette suffit
-      : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)));
+      : h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location)),
+    // bobine encore en commande : la recevoir seule, en choisissant où la ranger
+    s.status === "commandee" && reload ? h("button", { type: "button", class: "btn small receive-one",
+      "aria-label": `Bobine n° ${s.id} reçue : choisir où la ranger`, onclick: async () => {
+        const place = await choosePlace(`Bobine n° ${s.id} reçue`, s.label, "Où la ranger ?");
+        if (!place) return;
+        await attempt(async () => {
+          await api.put(`api/spools/${s.id}/location`, { location: place });
+          toast(`Bobine n° ${s.id} reçue, rangée : ${locationLabel(place)}`, "ok");
+          await reload();
+        });
+      } }, "Reçue → ranger…") : null);
+}
+
+/** Choix d'un emplacement de stock (Stock et emplacements de Paramètres > Mon installation) en gros boutons.
+ *  Résout son code, ou null si la fenêtre est fermée. */
+function choosePlace(title, what, question) {
+  const places = locationOptions({ printer: false }).filter(([code]) => code !== "COMMANDE");
+  return modal(title, (close) => h("div", { class: "sheet-body" },
+    what ? h("p", { class: "strong" }, what) : null,
+    h("p", { class: "muted" }, question),
+    h("div", { class: "store-choices" }, places.map(([code, label]) => h("button", {
+      type: "button", class: "sheet-action store-choice", onclick: () => close(code) },
+    h("span", {}, label))))));
 }
 
 function spoolsCard(o, reload) {
@@ -335,7 +358,7 @@ function spoolsCard(o, reload) {
         h("th", { class: "right" }, "Coût réel"), h("th", { class: "right" }, "Coût au kg"))),
       h("tbody", {}, o.spools.map((s) => h("tr", {},
         h("td", { "data-label": "Bobine" }, h("div", { class: "spool-cell" },
-          h("a", { href: `#/bobine/${s.id}` }, `n° ${s.id} — ${s.label}`), spoolStateLine(s))),
+          h("a", { href: `#/bobine/${s.id}` }, `n° ${s.id} — ${s.label}`), spoolStateLine(s, reload))),
         h("td", { class: "num right", "data-label": "Prix" }, chf(s.price_cents)),
         h("td", { class: "num right fee-share", "data-label": "Quote-part des frais" }, chf(s.fee_share_cents)),
         h("td", { class: "num right", "data-label": "Coût réel" }, chf(s.real_cost_cents)),
@@ -349,21 +372,39 @@ function spoolsCard(o, reload) {
     h("div", { class: "actions wrap" }, add));
 }
 
-/** Bobines encore « Commandé » : les ranger toutes en une fois (Stock ou un emplacement de stock). */
+/** Bobines encore « Commandé » : chacune a son bouton « Reçue → ranger… » (dans la liste) ; ici, « Tout recevoir »
+ *  en deux étapes : où les ranger, puis un récapitulatif à confirmer. */
 function receiveBox(o, reload) {
   const waiting = o.spools.filter((s) => s.status === "commandee").length;
   if (!waiting) return null;
-  const places = locationOptions({ printer: false }).filter(([code]) => code !== "COMMANDE");
-  const placeSel = select(places, "STOCK", { "aria-label": "Ranger dans" });
-  const receive = h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
-    const r = await api.post(`api/orders/${o.id}/receive`, { location: placeSel.value });
-    toast(`${r.moved === 1 ? "1 bobine rangée" : `${r.moved} bobines rangées`} : ${locationLabel(placeSel.value)}`, "ok");
-    await reload();
-  }) }, "Commande reçue");
+  const received = o.spools.length - waiting;
+  const all = waiting === 1 ? "la bobine" : `les ${waiting} bobines`;
+  const receive = h("button", { type: "button", class: "btn primary", onclick: async () => {
+    const place = await choosePlace("Tout recevoir", null,
+      waiting === 1 ? "Où ranger la bobine encore en commande ?" : `Où ranger les ${waiting} bobines encore en commande ?`);
+    if (!place) return;
+    const ok = await modal("Vérifiez avant de ranger", (close) => h("div", { class: "sheet-body" },
+      h("p", { class: "receive-recap" }, waiting === 1
+        ? `La bobine encore en commande passe de « Commandé » à « ${locationLabel(place)} ».`
+        : `Les ${waiting} bobines encore en commande passent de « Commandé » à « ${locationLabel(place)} ».`),
+      h("p", { class: "hint" }, "Si une seule est arrivée, annulez et utilisez « Reçue → ranger… » sur sa ligne."),
+      h("div", { class: "actions wrap" },
+        h("button", { type: "button", class: "btn", onclick: () => close(false) }, "Annuler"),
+        h("button", { type: "button", class: "btn primary", onclick: () => close(true) },
+          waiting === 1 ? "Oui, ranger la bobine" : `Oui, ranger les ${waiting} bobines`))));
+    if (!ok) return;
+    await attempt(async () => {
+      const r = await api.post(`api/orders/${o.id}/receive`, { location: place });
+      toast(`${r.moved === 1 ? "1 bobine rangée" : `${r.moved} bobines rangées`} : ${locationLabel(place)}`, "ok");
+      await reload();
+    });
+  } }, waiting === 1 ? "Tout recevoir (1 bobine)" : `Tout recevoir (${waiting} bobines)`);
   return h("div", { class: "receive-box" },
-    h("p", {}, waiting === 1 ? "1 bobine pas encore arrivée." : `${waiting} bobines pas encore arrivées.`,
-      " Elles ne comptent pas dans le stock."),
-    h("div", { class: "actions wrap" }, field("Ranger dans", placeSel), receive));
+    h("p", { class: "strong" }, `${received} sur ${o.spools.length} reçue${received > 1 ? "s" : ""}`,
+      ` · ${waiting} en commande`),
+    h("p", { class: "hint" }, `Les bobines en commande ne comptent pas dans le stock. Une bobine arrivée : « Reçue → ranger… »
+      sur sa ligne. Tout est arrivé : « Tout recevoir », puis confirmez pour ${all}.`.replace(/\s+/g, " ")),
+    h("div", { class: "actions wrap" }, receive));
 }
 
 function editCard(o, suppliers, reload) {

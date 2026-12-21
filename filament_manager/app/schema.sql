@@ -204,3 +204,17 @@ CREATE TABLE order_parcels (
   tracking_number TEXT NULL,
   tracking_url TEXT NULL);
 CREATE INDEX order_parcels_order ON order_parcels(order_id);
+
+-- Clients (version 11)
+-- Clients à qui l'on vend des bobines (sortie du stock « vendue ») : nom ou prénom au moins, le reste facultatif.
+CREATE TABLE customers (
+  id INTEGER PRIMARY KEY,
+  first_name TEXT NULL,
+  last_name TEXT NULL,
+  address TEXT NULL,
+  email TEXT NULL,
+  phone TEXT NULL,
+  note TEXT NULL,
+  CHECK (COALESCE(TRIM(first_name), '') <> '' OR COALESCE(TRIM(last_name), '') <> ''));
+ALTER TABLE spools ADD COLUMN sale_customer_id INTEGER NULL REFERENCES customers(id) ON DELETE SET NULL;
+CREATE INDEX spools_sale_customer ON spools(sale_customer_id);

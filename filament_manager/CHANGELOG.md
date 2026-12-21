@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## 0.5.5
+
+- **Clients** : nouvelle page « Clients » (menu Plus) avec recherche (nom, e-mail, téléphone, adresse). Fiche :
+  prénom, nom, adresse, e-mail, téléphone, note ; seul un nom ou un prénom est demandé.
+- **Vente** : Sortir du stock → Vendue propose un « Client (facultatif) » avec recherche ; un client absent de
+  la liste s'ajoute sur place (« Ajouter « … » comme nouveau client »). Sans client : « client inconnu ».
+- La fiche d'un client montre ce qui lui a été vendu, quand et à quel prix, avec le total ; la bobine vendue
+  indique son client. Compta : colonne « Client » dans le détail des sorties et l'export CSV.
+- Supprimer un client garde ses ventes (sans client). Les clients sont compris dans la sauvegarde.
+- **Commandes** : chaque bobine « Commandée » se reçoit seule (« Reçue → ranger… », avec le choix de
+  l'emplacement) ; « Tout recevoir » en deux étapes, avec un récapitulatif à confirmer. L'encadré indique
+  combien de bobines sont reçues.
+- Base de données en version 11 (mise à jour automatique au démarrage).
+
 ## 0.5.3
 
 - Restauration : une sauvegarde faite avec une version 0.4.x est de nouveau acceptée (refusée depuis la 0.5.0 :

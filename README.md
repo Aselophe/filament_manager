@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.5.3-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.5-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -74,8 +74,10 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
   consultables via un triangle ⚠.
 
 ### 🧾 Commandes et comptabilité
-- Commandes par fournisseur avec frais répartis sur les bobines, réception (« Commandé » puis rangé), suivi
-  des livraisons partielles.
+- Commandes par fournisseur avec frais répartis sur les bobines, réception bobine par bobine ou « Tout
+  recevoir » (« Commandé » puis rangé), suivi des livraisons partielles.
+- **Clients** : fiche (nom, adresse, e-mail, téléphone), recherche, client facultatif à chaque vente
+  (sinon « client inconnu ») et historique de ses achats.
 - Comptabilité par période : dépensé, consommé, prix moyen au kg, répartition par marque / matière /
   fournisseur, graphique, références les plus consommées, sorties du stock, **exports CSV**.
 - Alertes de stock par matière, couleur ou référence, en grammes ou en bobines neuves.

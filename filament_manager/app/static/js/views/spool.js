@@ -15,6 +15,7 @@ import {
 import { reviewBadges, reviewSuffix } from "../review.js";
 import { remindWarnings } from "../warnings.js";
 import { currencySymbol } from "../format.js";
+import { customerPicker } from "../customers.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -425,7 +426,11 @@ function actionsCard(ctx) {
 function exitCard(ctx) {
   const { spool: s, reload } = ctx;
   const lines = [h("p", {}, h("strong", {}, EXIT_LABELS[s.exit_type] || s.exit_type), ` le ${dateTimeFr(s.exit_at)}`)];
-  if (s.exit_type === "vendue") lines.push(h("p", {}, `Prix de vente : ${chf(s.sale_price_cents)}`));
+  if (s.exit_type === "vendue") {
+    lines.push(h("p", {}, `Prix de vente : ${chf(s.sale_price_cents)}`));
+    lines.push(h("p", {}, "Client : ", s.sale_customer
+      ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu"));
+  }
   return h("section", { class: "card exit-card" },
     h("h2", {}, "Sortie du stock"),
     lines,
@@ -455,6 +460,7 @@ async function openExitDialog({ spool: s, reload }) {
     const priceIn = numberInput(priceTouched ? amountInput(s.sale_price_cents) : "", "0.00");
     priceIn.addEventListener("input", () => { priceTouched = true; update(); });
     const priceField = field(`Prix de vente obtenu (${currencySymbol()})`, priceIn, "Pré-rempli avec le coût de sortie ; modifiable.");
+    const picker = customerPicker(correcting ? s.sale_customer : null);
     const costLine = h("p", { class: "muted" }, "Calcul du coût de sortie…");
     const resultLine = h("p", { class: "strong" });
     const err = errorLine();
@@ -462,6 +468,7 @@ async function openExitDialog({ spool: s, reload }) {
 
     function update() {
       priceField.hidden = type !== "vendue";
+      picker.el.hidden = type !== "vendue";
       if (costCents === null) { resultLine.textContent = ""; return; }
       if (type === "vendue") {
         const price = parseAmountToCents(priceIn.value);
@@ -511,7 +518,7 @@ async function openExitDialog({ spool: s, reload }) {
           }
           // correction : une date vide déplacerait la sortie à maintenant
           if (correcting && !dateIn.value) throw new Error("Date de sortie requise");
-          const body = { type, at: chosenAt(), sale_price_cents: sale };
+          const body = { type, at: chosenAt(), sale_price_cents: sale, customer_id: type === "vendue" ? picker.value() : null };
           save.disabled = true;
           const r = correcting ? await api.put(`api/spools/${s.id}/exit`, body) : await api.post(`api/spools/${s.id}/exit`, body);
           close(r);
@@ -525,6 +532,7 @@ async function openExitDialog({ spool: s, reload }) {
     h("fieldset", { class: "radios" }, h("legend", {}, "Motif"), types),
     field("Date de sortie", dateIn),
     priceField,
+    picker.el,
     costLine,
     resultLine,
     err,

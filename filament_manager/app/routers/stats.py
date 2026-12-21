@@ -26,6 +26,7 @@ from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out
 from .lines import get_filament_spec, settings_list, warning_names
+from .customers import customer_name
 from .catalog import filament_label
 from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
@@ -513,6 +514,7 @@ def exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
     start, end = _period(start, end)
     rows = _spool_rows(conn)
     _, moves = _ledger(conn)
+    customer_names = {c["id"]: customer_name(c) for c in conn.execute("SELECT * FROM customers")}
     out = []
     for ms in moves.values():
         for o, c in ms:
@@ -522,6 +524,8 @@ def exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
             exit_cost = round_cents(c)
             sale = r["sale_price_cents"] if o.kind == "vendue" else None
             out.append({"spool_id": o.spool_id, "label": _label(r), "type": o.kind, "at": o.at,
+                        "customer": customer_names.get(r["sale_customer_id"]) if o.kind == "vendue" else None,
+                        "customer_id": r["sale_customer_id"] if o.kind == "vendue" else None,
                         "grams": o.grams, "exit_cost_cents": exit_cost, "sale_price_cents": sale,
                         "result_cents": None if sale is None else sale - exit_cost})
     out.sort(key=lambda x: (x["at"], x["spool_id"]))
@@ -596,7 +600,7 @@ CSV_EN = {
     "Consommé (g)": "Used (g)", "Coût utilisé (CHF)": "Cost used (CHF)", "Date": "Date",
     "N° de commande": "Order number", "Bobines": "Spools", "Prix des bobines (CHF)": "Spool prices (CHF)",
     "Poids (g)": "Weight (g)", "Coût de sortie (CHF)": "Exit cost (CHF)", "Résultat (CHF)": "Result (CHF)",
-    "Total": "Total", "Commandée": "Ordered", "Neuve": "New", "Entamée": "Started", "Terminée": "Finished",
+    "Client": "Customer", "Inconnu": "Unknown", "Total": "Total", "Commandée": "Ordered", "Neuve": "New", "Entamée": "Started", "Terminée": "Finished",
     "Sortie du stock": "Out of stock", "Vendue": "Sold", "Donnée": "Given away", "Jetée": "Thrown away",
     "vendue": "sold", "donnée": "given away", "jetée": "thrown away", "commandée": "ordered", "neuve": "new",
     "entamée": "started", "terminée": "finished", "sortie": "removed",
@@ -693,7 +697,7 @@ def export_orders(conn: DB, lang: str = "fr"):
 
 
 EXITS_CSV_HEADER = ["Date", "N° bobine", "Référence", "Sortie", "Poids (g)", "Coût de sortie (CHF)",
-                    "Prix de vente (CHF)", "Résultat (CHF)"]
+                    "Prix de vente (CHF)", "Résultat (CHF)", "Client"]
 
 
 @router.get("/export/exits.csv")
@@ -701,5 +705,6 @@ def export_exits(conn: DB, start: Optional[str] = None, end: Optional[str] = Non
     out = [EXITS_CSV_HEADER]
     for x in exits(conn, start, end):
         out.append([x["at"], x["spool_id"], x["label"], EXIT_FR.get(x["type"], x["type"]), x["grams"],
-                    _chf(x["exit_cost_cents"]), _chf(x["sale_price_cents"]), _chf(x["result_cents"])])
+                    _chf(x["exit_cost_cents"]), _chf(x["sale_price_cents"]), _chf(x["result_cents"]),
+                    x["customer"] or ("Inconnu" if x["type"] == "vendue" else "")])
     return _csv_response(out, "sorties.csv", _currency(conn), lang)
