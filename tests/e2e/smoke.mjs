@@ -569,6 +569,35 @@ try {
     if (SHOTS) await value.screenshot({ path: join(SHOTS, "valeur-par-marque-390.png") });
   });
 
+  step("(af) alerte de matière avec couleur facultative : PLA Vert", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Alertes de stock" }) });
+    await card.getByRole("button", { name: "Ajouter une alerte" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByLabel("Une matière").check();
+    await dlg.getByLabel("Matière", { exact: true }).selectOption({ label: "PLA" });
+    const couleur = dlg.getByLabel("Couleur (facultatif)");
+    assert.equal(await couleur.locator("option:checked").innerText(), "Toutes les couleurs");
+    assert.ok((await couleur.locator("option").allInnerTexts()).includes("Vert"));
+    await couleur.selectOption({ label: "Vert" });
+    await dlg.getByLabel("Unité").selectOption({ label: "bobines neuves" });
+    await dlg.getByLabel("Prévenir quand il reste moins de").fill("99");
+    await dlg.getByText(/de PLA Vert \(toutes marques\)/).waitFor();
+    if (SHOTS) await dlg.screenshot({ path: join(SHOTS, "alerte-couleur-390.png") });
+    await dlg.getByRole("button", { name: "Enregistrer" }).click();
+    await card.getByText("PLA Vert (toutes marques)").waitFor();
+    await open("/");
+    const restock = page.locator("section.card", { has: page.locator("h2", { hasText: "À racheter" }) });
+    await restock.getByRole("link", { name: /PLA Vert/ }).click();
+    await page.waitForFunction(() => location.hash.includes("color=Vert"));
+    await page.waitForSelector(".view");
+    assert.equal(await page.getByLabel("Couleur", { exact: true }).locator("option:checked").innerText(), "Vert");
+    await open("/parametres");
+    await card.locator("li", { hasText: "PLA Vert" }).getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await card.getByText("Aucune alerte.").waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

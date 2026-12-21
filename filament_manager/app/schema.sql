@@ -109,3 +109,11 @@ CREATE TABLE stock_alerts (
 );
 CREATE UNIQUE INDEX stock_alerts_one_per_material ON stock_alerts(material_id) WHERE material_id IS NOT NULL;
 CREATE UNIQUE INDEX stock_alerts_one_per_filament ON stock_alerts(filament_id) WHERE filament_id IS NOT NULL;
+
+-- Alertes de stock par couleur (version 5)
+-- Une alerte de matière peut viser une couleur (toutes marques, sans tenir compte des majuscules) ;
+-- sans couleur, toute la matière. Une alerte par (matière, couleur).
+ALTER TABLE stock_alerts ADD COLUMN color_name TEXT NULL CHECK (color_name IS NULL OR material_id IS NOT NULL);
+DROP INDEX stock_alerts_one_per_material;
+CREATE UNIQUE INDEX stock_alerts_one_per_material_color
+  ON stock_alerts(material_id, lower(IFNULL(color_name, ''))) WHERE material_id IS NOT NULL;

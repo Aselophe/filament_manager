@@ -23,14 +23,16 @@ export function restockText(a) {
 }
 
 /** { target_label, current, triggered } ; null tant que la cible ou le seuil manquent. */
-export function previewAlert({ material_id, filament_id, unit, threshold }, summaries, materials) {
+export function previewAlert({ material_id, filament_id, color_name, unit, threshold }, summaries, materials) {
   if ((!material_id && !filament_id) || !threshold) return null;
   let mine;
   let label;
   if (material_id) {
-    mine = summaries.filter((s) => s.material_id === Number(material_id));
+    const color = (color_name || "").trim();
+    mine = summaries.filter((s) => s.material_id === Number(material_id)
+      && (!color || s.color_name.trim().toLowerCase() === color.toLowerCase()));
     const m = materials.find((x) => x.id === Number(material_id));
-    label = `${m ? m.name : "?"} (toutes marques)`;
+    label = `${m ? m.name : "?"}${color ? ` ${color}` : ""} (toutes marques)`;
   } else {
     mine = summaries.filter((s) => s.filament_id === Number(filament_id));
     label = mine[0] ? mine[0].label : "?";
@@ -38,4 +40,15 @@ export function previewAlert({ material_id, filament_id, unit, threshold }, summ
   const current = unit === "g" ? Math.round(mine.reduce((sum, s) => sum + s.remaining_g, 0))
     : mine.reduce((sum, s) => sum + (s.counts.neuve || 0), 0);
   return { target_label: label, current, triggered: current < threshold };
+}
+
+/** Couleurs des références d'une matière (une fois chacune, sans tenir compte des majuscules), triées. */
+export function materialColors(summaries, materialId) {
+  const seen = new Map();
+  for (const s of summaries) {
+    if (s.material_id !== Number(materialId)) continue;
+    const key = s.color_name.trim().toLowerCase();
+    if (!seen.has(key)) seen.set(key, s.color_name.trim());
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "fr"));
 }

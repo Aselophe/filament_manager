@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -15,8 +15,11 @@ V3_MARKER = "-- Mon installation (version 3)"
 V4_MARKER = "-- Alertes de stock (version 4)"
 _SCHEMA_TEXT = SCHEMA_FILE.read_text(encoding="utf-8")
 MIGRATION_V3 = _SCHEMA_TEXT.split(V3_MARKER, 1)[1].split(V4_MARKER, 1)[0]
-# Dernière section : alertes de stock, appliquées aussi par la migration 3 -> 4.
-MIGRATION_V4 = _SCHEMA_TEXT.split(V4_MARKER, 1)[1]
+V5_MARKER = "-- Alertes de stock par couleur (version 5)"
+# Section « version 4 » : alertes de stock, appliquées aussi par la migration 3 -> 4.
+MIGRATION_V4 = _SCHEMA_TEXT.split(V4_MARKER, 1)[1].split(V5_MARKER, 1)[0]
+# Dernière section : couleur facultative des alertes de matière, appliquée aussi par la migration 4 -> 5.
+MIGRATION_V5 = _SCHEMA_TEXT.split(V5_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -59,6 +62,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 3:
         # 3 -> 4 : alertes de stock (table vide) ; aucune ligne existante modifiée.
         conn.executescript("BEGIN;\n" + MIGRATION_V4 + "PRAGMA user_version = 4;\nCOMMIT;")
+        version = 4
+    if version == 4:
+        # 4 -> 5 : couleur facultative des alertes de matière (vide pour les alertes existantes).
+        conn.executescript("BEGIN;\n" + MIGRATION_V5 + "PRAGMA user_version = 5;\nCOMMIT;")
     return conn
 
 

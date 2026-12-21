@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.4.2
+
+- Alertes de stock : une alerte de matière peut viser une couleur (facultatif), par exemple « PETG Noir
+  (toutes marques) » ; sans couleur, toute la matière comme avant.
+
 ## 0.4.1
 
 - Correctif : le mot « null » ne s'affiche plus en haut du tableau de bord (aucune alerte de stock déclenchée)

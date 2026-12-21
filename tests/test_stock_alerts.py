@@ -111,3 +111,29 @@ def test_has_spools(client):
     _spool(client, f, remaining=0)     # même terminée, la bobine existe
     a = client.get("/api/stock-alerts").json()[0]
     assert a["has_spools"] is True and a["current"] == 0
+
+
+def test_material_with_optional_color(client):
+    rouge = make_filament(client, color_name="Rouge", nominal_net_g=1000)
+    rouge2 = make_filament(client, brand="Elegoo", model="PLA+", color_name="rouge", nominal_net_g=1000)
+    noir = make_filament(client, color_name="Noir", nominal_net_g=1000)
+    for f in (rouge, rouge2, noir):
+        _spool(client, f)
+    pla = _material_id(client)
+    a = _alert(client, material_id=pla, color_name=" Rouge ", unit="neuves", threshold=3).json()
+    # toutes marques, couleur sans tenir compte des majuscules
+    assert (a["target_label"], a["color_name"], a["current"], a["triggered"]) == (
+        "PLA Rouge (toutes marques)", "Rouge", 2, True)
+    # la matière seule reste possible à côté ; même couleur une seconde fois : refusé
+    assert _alert(client, material_id=pla, unit="neuves", threshold=3).json()["current"] == 3
+    r = _alert(client, material_id=pla, color_name="ROUGE", unit="g", threshold=5)
+    assert r.status_code == 409 and r.json()["detail"] == "Une alerte existe déjà pour PLA Rouge (toutes marques)"
+    # couleur vide = toute la matière
+    r = _alert(client, material_id=pla, color_name="", unit="g", threshold=5)
+    assert r.status_code == 409 and r.json()["detail"] == "Une alerte existe déjà pour PLA (toutes marques)"
+    # couleur seulement avec une matière
+    r = _alert(client, filament_id=noir["id"], color_name="Noir", unit="g", threshold=5)
+    assert r.status_code == 400 and r.json()["detail"] == "La couleur ne s'applique qu'à une matière"
+    # tableau de bord : lien avec la couleur
+    restock = client.get("/api/dashboard").json()["restock"]
+    assert [x["color_name"] for x in restock] == ["Rouge"]

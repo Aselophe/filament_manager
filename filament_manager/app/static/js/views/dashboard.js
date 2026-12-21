@@ -17,7 +17,9 @@ function restockCard(restock) {
       // matière jamais achetée : pas de lien (la liste filtrée serait vide)
       if (a.material_id && !a.has_spools) return h("li", {}, h("div", { class: "row" }, main));
       return h("li", {}, h("a", { class: "row",
-        href: a.material_id ? `#/bobines?material_id=${a.material_id}` : `#/reference/${a.filament_id}` }, main));
+        href: a.material_id
+          ? `#/bobines?material_id=${a.material_id}${a.color_name ? `&color=${encodeURIComponent(a.color_name)}` : ""}`
+          : `#/reference/${a.filament_id}` }, main));
     })));
 }
 

@@ -42,3 +42,20 @@ test("restockText : phrase du tableau de bord, avec l'unité", async () => {
   assert.equal(restockText({ unit: "neuves", current: 1, threshold: 2 }), "il reste 1 bobine neuve (alerte sous 2 bobines neuves)");
   assert.equal(restockText({ unit: "g", current: 1400, threshold: 2000 }), "il reste 1 400 g (alerte sous 2 000 g)");
 });
+
+test("previewAlert : matière + couleur facultative (toutes marques, sans tenir compte des majuscules)", async () => {
+  const { previewAlert: preview, materialColors } = await import("../../filament_manager/app/static/js/alerts.js");
+  const rows = [
+    { filament_id: 1, material_id: 2, color_name: "Noir", label: "A", counts: { neuve: 2 }, remaining_g: 2000 },
+    { filament_id: 2, material_id: 2, color_name: "noir", label: "B", counts: { neuve: 1 }, remaining_g: 1000 },
+    { filament_id: 3, material_id: 2, color_name: "Blanc", label: "C", counts: { neuve: 4 }, remaining_g: 4000 },
+  ];
+  const mats = [{ id: 2, name: "PETG" }];
+  assert.deepEqual(preview({ material_id: 2, color_name: "Noir", unit: "neuves", threshold: 4 }, rows, mats),
+    { target_label: "PETG Noir (toutes marques)", current: 3, triggered: true });
+  assert.deepEqual(preview({ material_id: 2, color_name: "", unit: "neuves", threshold: 4 }, rows, mats),
+    { target_label: "PETG (toutes marques)", current: 7, triggered: false });
+  // couleurs proposées pour la matière : une fois chacune, triées
+  assert.deepEqual(materialColors(rows, 2), ["Blanc", "Noir"]);
+  assert.deepEqual(materialColors(rows, 99), []);
+});

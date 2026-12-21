@@ -23,21 +23,21 @@ def test_migrates_v1_to_v2(tmp_path):
     raw.close()
 
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     row = conn.execute("SELECT * FROM filaments").fetchone()
     assert row["color_name"] == "Rouge" and row["model"] == "PLA Basic"
     assert row["translucent"] == 0
     conn.close()
     # deuxième ouverture : rien à refaire
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert conn.execute("SELECT COUNT(*) FROM filaments").fetchone()[0] == 1
     conn.close()
 
 
-def test_new_database_is_v4(tmp_path):
+def test_new_database_is_v5(tmp_path):
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     cols = [r[1] for r in conn.execute("PRAGMA table_info(filaments)")]
     assert "translucent" in cols
     conn.close()
@@ -54,7 +54,7 @@ def test_migrates_v2_to_v3(tmp_path):
     raw.close()
 
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert [tuple(r) for r in conn.execute("SELECT number, name, slots FROM ams_units ORDER BY number")] == [
         (1, "AMS 1", 4), (2, "AMS 2", 4)]
     assert conn.execute("SELECT COUNT(*) FROM storage_locations").fetchone()[0] == 0
@@ -74,8 +74,21 @@ def test_migrates_v3_to_v4(tmp_path):
     raw.close()
 
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert conn.execute("SELECT COUNT(*) FROM stock_alerts").fetchone()[0] == 0
     assert [r[0] for r in conn.execute("SELECT location FROM spools")] == ["AMS1-1"]
     assert conn.execute("SELECT COUNT(*) FROM ams_units").fetchone()[0] == 2
+    conn.close()
+
+
+def test_migrates_v4_to_v5(tmp_path):
+    raw = _old_db(tmp_path, 4)
+    raw.execute("INSERT INTO stock_alerts(material_id, unit, threshold) VALUES (1, 'neuves', 2)")
+    raw.commit()
+    raw.close()
+
+    conn = connect(tmp_path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    row = conn.execute("SELECT * FROM stock_alerts").fetchone()
+    assert (row["material_id"], row["color_name"], row["unit"], row["threshold"]) == (1, None, "neuves", 2)
     conn.close()
