@@ -39,6 +39,17 @@ def test_stock_value_by_brand_and_material(client):
     _spool(client, petg, 1500)                 # Bambu Lab PETG neuve 15.00
     _spool(client, bambu, 900, remaining=0)    # terminée : 0, n'apparaît pas
     d = client.get("/api/dashboard").json()
-    # du plus gros au plus petit
-    assert d["stock_value_by_brand"] == [{"name": "Bambu Lab", "cents": 3500}, {"name": "Elegoo", "cents": 500}]
-    assert d["stock_value_by_material"] == [{"name": "PLA", "cents": 2500}, {"name": "PETG", "cents": 1500}]
+    # arbre marque > matière > couleur, du plus gros au plus petit ; neuves et entamées à chaque niveau
+    brands = d["stock_value_by_brand"]
+    assert [(b["name"], b["cents"], b["new_cents"], b["started_cents"]) for b in brands] == [
+        ("Bambu Lab", 3500, 3500, 0), ("Elegoo", 500, 0, 500)]
+    assert [(m["name"], m["new_cents"]) for m in brands[0]["children"]] == [("PLA", 2000), ("PETG", 1500)]
+    rouge = brands[0]["children"][0]["children"][0]
+    assert rouge == {"name": "Rouge", "hex": "#D32F2F", "translucent": False,
+                     "cents": 2000, "new_cents": 2000, "started_cents": 0}
+    # par matière > couleur
+    mats = d["stock_value_by_material"]
+    assert [(m["name"], m["cents"], m["new_cents"], m["started_cents"]) for m in mats] == [
+        ("PLA", 2500, 2000, 500), ("PETG", 1500, 1500, 0)]
+    assert [(c["name"], c["cents"]) for c in mats[0]["children"]] == [("Rouge", 2500)]  # Bambu + Elegoo
+    assert "children" not in mats[0]["children"][0]

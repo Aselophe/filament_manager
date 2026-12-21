@@ -534,18 +534,28 @@ try {
     assert.ok(titles.length > 0 && titles.every((t) => t.startsWith("Vert")), titles.join(", "));
   });
 
-  step("(ae) valeur du stock : par marque et par matière, repliés en dessous", async () => {
+  step("(ae) valeur du stock : par marque > matière > couleur et par matière > couleur, neuves et entamées", async () => {
     await open("/");
     const value = page.locator("section.card", { has: page.locator("h2", { hasText: "Valeur du stock" }) });
-    await value.getByText("Neuves", { exact: true }).waitFor(); // l'existant ne bouge pas
-    const brand = value.locator("details", { has: page.locator("summary", { hasText: "Par marque" }) });
-    const material = value.locator("details", { has: page.locator("summary", { hasText: "Par matière" }) });
-    assert.equal(await brand.getAttribute("open"), null);
-    await brand.locator("summary").click();
-    await brand.getByText("Bambu Lab").waitFor();
-    await material.locator("summary").click();
-    await material.getByText("PLA", { exact: true }).waitFor();
-    assert.match(await material.innerText(), /\d+\.\d{2} CHF/);
+    await value.getByText("Neuves", { exact: true }).first().waitFor(); // l'existant ne bouge pas
+    const byBrand = value.locator("details.fold", { has: page.locator("summary", { hasText: "Par marque" }) });
+    assert.equal(await byBrand.getAttribute("open"), null);
+    await byBrand.locator("summary").first().click();
+    const bambu = byBrand.locator("details.value-node", { has: page.locator("summary", { hasText: "Bambu Lab" }) }).first();
+    assert.match(await bambu.locator("summary").first().innerText(), /Neuves \d+\.\d{2} CHF · Entamées \d+\.\d{2} CHF/);
+    await bambu.locator("summary").first().click();
+    const pla = bambu.locator("details.value-node", { has: page.locator("summary", { hasText: "PLA" }) }).first();
+    assert.match(await pla.locator("summary").first().innerText(), /Neuves .* · Entamées /);
+    await pla.locator("summary").first().click();
+    const vert = pla.locator(".value-leaf", { hasText: "Vert" });
+    await vert.waitFor();
+    assert.match(await vert.innerText(), /Neuves .* · Entamées /);
+    assert.equal(await vert.locator(".swatch").count(), 1);
+    const byMat = value.locator("details.fold", { has: page.locator("summary", { hasText: "Par matière" }) });
+    await byMat.locator("summary").first().click();
+    const matPla = byMat.locator("details.value-node", { has: page.locator("summary", { hasText: "PLA" }) }).first();
+    await matPla.locator("summary").first().click();
+    await matPla.locator(".value-leaf", { hasText: "Vert" }).waitFor();
     if (SHOTS) await value.screenshot({ path: join(SHOTS, "valeur-par-marque-390.png") });
   });
 

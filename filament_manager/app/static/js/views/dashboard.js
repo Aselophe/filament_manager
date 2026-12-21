@@ -21,13 +21,27 @@ function restockCard(restock) {
     })));
 }
 
+/** « Neuves 20.00 CHF · Entamées 5.00 CHF » */
+const splitText = (r) => `Neuves ${chf(r.new_cents)} · Entamées ${chf(r.started_cents)}`;
+
+/** Une ligne de la répartition : nom (pastille pour une couleur), total, neuves et entamées ;
+ *  un niveau avec `children` s'ouvre d'un clic sur le niveau suivant (matières, puis couleurs). */
+function valueNode(r) {
+  const head = [
+    h("span", { class: "value-name" }, r.hex !== undefined ? swatch(r.hex, "dot", r.translucent) : null,
+      r.translucent ? `${r.name} translucide` : r.name),
+    h("span", { class: "num strong" }, chf(r.cents)),
+    h("span", { class: "value-split-line" }, splitText(r)),
+  ];
+  if (!r.children) return h("div", { class: "value-leaf" }, ...head);
+  return h("details", { class: "value-node" }, h("summary", {}, ...head),
+    h("div", { class: "value-children" }, ...r.children.map(valueNode)));
+}
+
 /** Répartition de la valeur du stock (neuves et entamées), repliée par défaut. */
 function valueFold(title, rows) {
   if (!rows.length) return null;
-  return h("details", { class: "fold" },
-    h("summary", {}, title),
-    h("table", { class: "table" }, h("tbody", {}, rows.map((r) =>
-      h("tr", {}, h("td", {}, r.name), h("td", { class: "num right" }, chf(r.cents)))))));
+  return h("details", { class: "fold" }, h("summary", {}, title), ...rows.map(valueNode));
 }
 
 /** Une matière : lien vers ses bobines (nom, neuves, restant) ; chaque pastille : lien vers cette couleur seule. */

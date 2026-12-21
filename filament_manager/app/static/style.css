@@ -512,3 +512,17 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .material-row { border-bottom: 1px solid var(--border); }
 .material-row:last-child { border-bottom: 0; }
 .material-row .row { border-bottom: 0; min-height: 0; padding-bottom: 2px; }
+
+/* Valeur du stock : par marque > matière > couleur */
+.value-node > summary, .value-leaf {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center;
+  padding: 8px 4px; border-bottom: 1px solid var(--border); cursor: pointer;
+}
+.value-leaf { cursor: default; }
+.value-node > summary::-webkit-details-marker { display: none; }
+.value-node > summary .value-name::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--primary); }
+.value-node[open] > summary .value-name::before { content: "▾"; }
+.value-name { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.value-split-line { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; padding-left: 1.1em; }
+.value-leaf .value-split-line { padding-left: 0; }
+.value-children { padding-left: 14px; }
