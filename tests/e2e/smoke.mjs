@@ -207,7 +207,9 @@ try {
     await page.getByLabel("Prix d'achat (CHF)").fill("50");
     await page.getByLabel("pour le lot").check();
     await page.getByText("16.67 CHF (×2), 16.66 CHF").waitFor();
-    assert.equal(await page.getByLabel("Emplacement").isVisible(), false);
+    // plusieurs bobines : seuls Stock et les emplacements de stock sont proposés
+    const opts = await page.getByLabel("Emplacement").locator("option").allTextContents();
+    assert.ok(opts.includes("Stock") && !opts.some((o) => o.startsWith("AMS")), opts.join(", "));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobine-lot-390.png"), fullPage: true });
     await page.getByRole("button", { name: /Créer/ }).click();
     await page.waitForFunction((id) => location.hash === `#/commande/${id}`, order.id);
@@ -251,6 +253,62 @@ try {
     const head = await page.locator(".ref-head", { hasText: "PLA Galaxy" }).first().innerText();
     assert.match(head, /\d+ bobines · \d+\.\d{2} CHF, dont \d+ sans prix/);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-prix-390.png"), fullPage: true });
+  });
+
+  step("(n) Mon installation : emplacement « Cave », placement, badge et filtre", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
+    await card.getByRole("button", { name: "Ajouter un emplacement" }).click();
+    await page.getByRole("dialog").getByLabel("Nom").fill("Cave");
+    await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+    await card.getByText("Cave", { exact: true }).waitFor();
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "installation-390.png") });
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
+    await open(`/bobine/${s.id}`);
+    await page.getByLabel("Emplacement").selectOption({ label: "Cave" });
+    await page.getByText("Bobine placée : Cave").waitFor();
+    await open("/bobines");
+    await page.getByText("Filtres").click();
+    await page.getByLabel("Emplacement").selectOption({ label: "Tout le stock" });
+    await page.locator(".loc-badge", { hasText: "Cave" }).first().waitFor();
+  });
+
+  step("(q) lot de 2 dans « Cave » depuis le formulaire", async () => {
+    const before = (await api("GET", "api/spools?location=@stock")).length;
+    await open(`/bobine/nouvelle?filament_id=${galaxy.id}`);
+    await page.getByLabel("Quantité").fill("2");
+    await page.getByLabel("Emplacement").selectOption({ label: "Cave" });
+    await page.getByRole("button", { name: /Créer/ }).click();
+    await page.waitForFunction(() => location.hash === "#/bobines");
+    const cave = (await api("GET", "api/locations")).find((l) => l.label === "Cave").code;
+    assert.equal((await api("GET", `api/spools?location=${cave}`)).length >= 3, true);
+    assert.equal((await api("GET", "api/spools?location=@stock")).length, before + 2);
+  });
+
+  step("(p) supprimer « Cave » avec des bobines : refusé", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
+    await card.locator("li", { hasText: "Cave" }).getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByText(/Impossible : \d+ bobine\(s\) dans Cave/).waitFor();
+  });
+
+  step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
+    await open("/");
+    await page.locator("h2", { hasText: "AMS 2" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "tableau-de-bord-390.png"), fullPage: true });
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
+    await card.locator("li", { hasText: "AMS 2" }).getByRole("button", { name: "Retirer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+    await page.getByText("AMS retiré").waitFor();
+    await card.getByLabel("Supports externes").selectOption("0");
+    await card.getByRole("button", { name: "Enregistrer l'installation" }).click();
+    await page.getByText("Installation enregistrée").waitFor();
+    await open("/");
+    await page.locator("h2", { hasText: "AMS 1" }).waitFor();
+    assert.equal(await page.locator("h2", { hasText: "AMS 2" }).count(), 0);
+    assert.equal(await page.locator("h2", { hasText: "Supports externes" }).count(), 0);
   });
 
   for (const [name, fn] of steps) {

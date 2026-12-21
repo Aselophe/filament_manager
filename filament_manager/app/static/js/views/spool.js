@@ -2,9 +2,10 @@
 // Aussi le formulaire de création (#/bobine/nouvelle?filament_id=…&order_id=…).
 import { api } from "../api.js";
 import {
-  amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, LOCATIONS, locationLabel, nowLocalInput,
+  amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
   settingsText, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
+import { locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -43,12 +44,20 @@ function spoolForm(spool, refs, prefill = {}) {
   const supportSel = select([["", "Non renseigné"], ["marque", SUPPORT_LABELS.marque], ["personnel", SUPPORT_LABELS.personnel]],
     spool ? spool.support : "");
   const tareIn = numberInput(spool ? spool.tare_g ?? "" : "", "");
-  const locationSel = select(LOCATIONS.map((l) => [l, locationLabel(l)]), spool ? spool.location : "STOCK");
+  const locationSel = select(locationOptions(), spool ? spool.location : "STOCK");
+  /** Plusieurs bobines : seulement « Stock » et les emplacements de stock (une place d'AMS ne prend qu'une bobine). */
+  function setLocationChoices(several) {
+    const keep = locationSel.value;
+    const options = locationOptions({ printer: !several });
+    locationSel.replaceChildren(...options.map(([code, label]) => h("option", { value: code }, label)));
+    locationSel.value = options.some(([code]) => code === keep) ? keep : "STOCK";
+  }
   const noteIn = h("textarea", { rows: 2 }, spool?.note ?? "");
   // Création seulement : plusieurs bobines identiques, prix par bobine ou pour le lot.
   const quantityIn = numberInput("1", "1");
   quantityIn.inputMode = "numeric";
   let priceMode = "unit";
+  let several = false; // la liste d'emplacements est réduite pour plusieurs bobines
   const modeRadios = h("fieldset", { class: "radios span-2", hidden: true },
     h("legend", {}, "Le prix saisi est"),
     [["unit", "par bobine"], ["lot", "pour le lot"]].map(([value, label]) => h("label", { class: "radio" },
@@ -63,7 +72,10 @@ function spoolForm(spool, refs, prefill = {}) {
   function updateLot() {
     const n = quantity() ?? 1;
     modeRadios.hidden = n <= 1;
-    locationField.hidden = n > 1;
+    if ((n > 1) !== several) {
+      several = n > 1;
+      setLocationChoices(several);
+    }
     const price = parseAmountToCents(priceIn.value);
     lotLine.textContent = Number.isNaN(price) ? "" : lotSummary(price, n, priceMode);
   }
@@ -122,8 +134,7 @@ function spoolForm(spool, refs, prefill = {}) {
       initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
       support: supportSel.value || null,
       tare_g: readNumber(tareIn, parseGrams, "Support vide"),
-      // plusieurs bobines : emplacement masqué, toujours Stock
-      location: spool ? spool.location : (n > 1 ? "STOCK" : locationSel.value),
+      location: spool ? spool.location : locationSel.value,
       note: noteIn.value.trim() || null,
     };
   }
@@ -287,7 +298,7 @@ function remainingCard({ spool: s, reload }) {
 function actionsCard(ctx) {
   const { spool: s, reload } = ctx;
   const exited = Boolean(s.exit_at);
-  const locSel = select(LOCATIONS.map((l) => [l, locationLabel(l)]), s.location,
+  const locSel = select(locationOptions(), s.location,
     { disabled: exited, "aria-label": "Emplacement" });
   locSel.addEventListener("change", () => attempt(async () => {
     const r = await api.put(`api/spools/${s.id}/location`, { location: locSel.value });

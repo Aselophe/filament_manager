@@ -1,4 +1,5 @@
 // Point d'entrée : routeur par hash, navigation, zone de message.
+import { loadLocations } from "./locations.js";
 import { h, toast } from "./ui.js";
 import * as dashboard from "./views/dashboard.js";
 import * as spools from "./views/spools.js";
@@ -92,6 +93,7 @@ async function route() {
   setActive(key);
   const root = h("div", { class: "view" });
   try {
+    await loadLocations();
     await view.render(root, m.slice(1), query);
   } catch (e) {
     if (token !== renderToken) return;

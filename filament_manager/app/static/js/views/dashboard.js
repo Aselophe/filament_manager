@@ -1,11 +1,12 @@
-// Tableau de bord : emplacements AMS et externe, alertes de seuil bas, valeur du stock, stock par matière.
+// Tableau de bord : places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
-import { chf, grams, kg, locationLabel, settingsText } from "../format.js";
+import { chf, grams, kg, settingsText } from "../format.js";
+import { locationLabel } from "../locations.js";
 import { bar, h, swatch } from "../ui.js";
 
 function slotCard(slot, nozzle) {
   const s = slot.spool;
-  const title = h("div", { class: "slot-loc" }, locationLabel(slot.location));
+  const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
     return h("div", { class: "slot empty" }, title, h("div", { class: "slot-empty" }, "Vide"));
   }
@@ -23,18 +24,16 @@ function slotCard(slot, nozzle) {
 
 export async function render(root) {
   const d = await api.get("api/dashboard");
-  const bySlot = Object.fromEntries(d.slots.map((s) => [s.location, s]));
-  const group = (title, locs) => h("section", { class: "slot-group" },
-    h("h2", {}, title), h("div", { class: "slots" }, locs.map((l) => slotCard(bySlot[l], d.mounted_nozzle))));
+  // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
+  const group = (g) => h("section", { class: "slot-group" },
+    h("h2", {}, g.title), h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle))));
 
   root.append(
     h("div", { class: "page-head" },
       h("h1", {}, "Tableau de bord"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
-    group("AMS 1", ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4"]),
-    group("AMS 2", ["AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4"]),
-    group("Support externe", ["EXT"]),
+    ...d.groups.map(group),
     h("section", { class: "card" },
       h("h2", {}, "Alertes de seuil bas"),
       d.low.length

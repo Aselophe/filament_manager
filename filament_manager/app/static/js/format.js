@@ -62,15 +62,6 @@ export const STATUS_LABELS = { neuve: "Neuve", entamee: "Entamée", terminee: "T
 /** Conditionnement (champ « support » en base). */
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };
 export const EXIT_LABELS = { vendue: "Vendue", donnee: "Donnée", jetee: "Jetée" };
-export const LOCATIONS = ["AMS1-1", "AMS1-2", "AMS1-3", "AMS1-4", "AMS2-1", "AMS2-2", "AMS2-3", "AMS2-4", "EXT", "STOCK"];
-
-/** « AMS1-2 » → « AMS 1 · 2 », « EXT » → « Externe », « STOCK » → « Stock ». */
-export function locationLabel(loc) {
-  if (loc === "EXT") return "Externe";
-  if (loc === "STOCK") return "Stock";
-  const m = /^AMS(\d)-(\d)$/.exec(loc || "");
-  return m ? `AMS ${m[1]} · ${m[2]}` : loc || DASH;
-}
 
 /** Réglages d'impression → « Buse 215 °C · Plateau 60 °C · 250 mm/s · K 0.025 ». */
 export function settingsText(s) {
