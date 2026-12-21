@@ -477,3 +477,8 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
   .stack-table td:first-child::before { content: none; }
   .stack-table td:empty { display: none; }
 }
+
+/* Menus Marque / Matière / Couleur sous la barre de recherche (Références, Bobines) */
+.facet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 8px; }
+.facet-grid .field { margin-bottom: 4px; }
+.facet-grid select { min-width: 0; width: 100%; }

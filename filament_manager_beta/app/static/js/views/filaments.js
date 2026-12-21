@@ -3,6 +3,8 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
+import { facetMenus } from "../facet-menus.js";
+import { matchesFacets } from "../facets.js";
 import { cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseDecimal, parseGrams } from "../parse.js";
@@ -19,6 +21,7 @@ export async function render(root, [id], query) {
 // ---------- Liste ----------
 
 let search = ""; // conservée le temps de la session (retour depuis une fiche)
+let facets = { brand_id: "", material_id: "", color: "" }; // idem, menus Marque / Matière / Couleur
 
 /** Recherche sur le libellé et les codes-barres ; `needle` déjà en minuscules. */
 function matches(f, needle) {
@@ -26,13 +29,14 @@ function matches(f, needle) {
 }
 
 async function renderList(root) {
-  const filaments = await api.get("api/filaments");
+  const [filaments, brands, materials] = await Promise.all(
+    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials")]);
   const list = h("ul", { class: "list spool-list" });
   const count = h("p", { class: "muted count" });
 
   function refresh() {
     const needle = search.trim().toLowerCase();
-    const rows = filaments.filter((f) => matches(f, needle));
+    const rows = filaments.filter((f) => matches(f, needle) && matchesFacets(f, facets));
     count.textContent = rows.length === 1 ? "1 référence" : `${rows.length} références`;
     list.replaceChildren(...(rows.length ? rows.map(filamentRow)
       : [h("li", { class: "muted empty-list" },
@@ -51,6 +55,7 @@ async function renderList(root) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Nouvelle référence"))),
     h("div", { class: "searchbar" }, input),
+    facetMenus(filaments, facets, { brands, materials }, refresh),
     count,
     list);
   refresh();

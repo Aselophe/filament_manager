@@ -2,6 +2,7 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
+import { facetMenus } from "../facet-menus.js";
 import { chf, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
@@ -83,10 +84,10 @@ function placeBadge(s) {
 }
 
 export async function render(root) {
-  const [materials, brands, filaments, summaries] = await Promise.all(
-    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments"), api.get("api/filaments/summary")]);
-  const colors = [...new Set(filaments.map((f) => f.color_name))].sort((a, b) => a.localeCompare(b, "fr"));
-  if (filters.color && !colors.includes(filters.color)) filters.color = "";
+  const [materials, brands, summaries] = await Promise.all(
+    [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
+  // menus Marque / Matière / Couleur : seulement les références dont on a (ou a eu) des bobines
+  const owned = summaries.filter((r) => Object.values(r.counts).some((n) => n > 0));
 
   const list = h("div", { class: "spool-groups" });
   const count = h("p", { class: "muted count" });
@@ -106,7 +107,7 @@ export async function render(root) {
     }
     if (t !== token) return;
     if (filters.color) {
-      const ids = new Set(filaments.filter((f) => f.color_name === filters.color).map((f) => f.id));
+      const ids = new Set(summaries.filter((f) => f.color_name === filters.color).map((f) => f.filament_id));
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
     count.textContent = rows.length === 1 ? "1 bobine" : `${rows.length} bobines`;
@@ -130,7 +131,7 @@ export async function render(root) {
     value: filters.q, "aria-label": "Rechercher" })));
   const finished = h("input", { type: "checkbox", checked: filters.include_finished, disabled: Boolean(filters.status) });
   bind("include_finished", finished, "checked");
-  const activeCount = ["material_id", "color", "brand_id", "status", "location"].filter((k) => filters[k]).length;
+  const activeCount = ["status", "location"].filter((k) => filters[k]).length;
 
   root.append(
     h("div", { class: "page-head" },
@@ -139,12 +140,10 @@ export async function render(root) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
+    facetMenus(owned, filters, { brands, materials }, refresh),
     h("details", { class: "filters", open: activeCount > 0 },
       h("summary", {}, activeCount ? `Filtres (${activeCount})` : "Filtres"),
       h("div", { class: "filter-grid" },
-        field("Matière", bind("material_id", select([["", "Toutes"], ...materials.map((m) => [m.id, m.name])], filters.material_id))),
-        field("Couleur", bind("color", select([["", "Toutes"], ...colors.map((c) => [c, c])], filters.color))),
-        field("Marque", bind("brand_id", select([["", "Toutes"], ...brands.map((b) => [b.id, b.name])], filters.brand_id))),
         field("Statut", bind("status", select([["", "Neuves et entamées"],
           ...Object.entries(STATUS_LABELS)], filters.status))),
         field("Emplacement", bind("location", select([["", "Tous"], ["@printer", "Sur l'imprimante"], ["@stock", "Tout le stock"], ...locationOptions()],
