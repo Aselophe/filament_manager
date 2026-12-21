@@ -388,6 +388,36 @@ try {
     await table.waitFor({ state: "hidden" });
   });
 
+  step("(x) commandes : classées par année, fournisseur, mois ; consommées en gris ou masquées (Paramètres)", async () => {
+    const sup = await api("POST", "api/suppliers", { name: "Filament Shop" });
+    const done = await api("POST", "api/orders", { order_date: "2025-03-04", supplier_id: sup.id });
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2025-03-04", order_id: done.id });
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    await open("/commandes");
+    const y2025 = page.locator("details.group-year", { has: page.locator("summary", { hasText: "2025" }) });
+    assert.equal(await y2025.getAttribute("open"), null); // années passées repliées
+    await y2025.locator("summary").first().click();
+    await y2025.locator("summary", { hasText: "Filament Shop" }).click();
+    await y2025.locator("summary", { hasText: "Mars" }).click();
+    const row = page.locator(`a[href="#/commande/${done.id}"]`);
+    await row.waitFor();
+    assert.match(await row.getAttribute("class"), /consumed/);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "commandes-390.png"), fullPage: true });
+    // Paramètres : Année › Mois › Fournisseur, commandes consommées masquées
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Commandes" }) });
+    await card.getByLabel("Classement").selectOption({ label: "Année › Mois › Fournisseur" });
+    await card.getByLabel("Commandes consommées").selectOption({ label: "Masquées" });
+    await card.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Paramètres enregistrés").waitFor();
+    await open("/commandes");
+    assert.equal(await page.locator("details.group-year", { has: page.locator("summary", { hasText: "2025" }) }).count(), 0);
+    const y2026 = page.locator("details.group-year").first();
+    assert.equal(await y2026.getAttribute("open"), ""); // année en cours ouverte
+    assert.match(await y2026.locator("details > summary").first().innerText(), /Décembre/);
+    await api("PUT", "api/settings", { low_threshold_g: 100, orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
