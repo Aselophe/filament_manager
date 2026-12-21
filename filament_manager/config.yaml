@@ -1,7 +1,7 @@
 name: Gestion filaments
 description: Stock, restant, réglages et comptabilité des bobines de filament
 slug: filament_manager
-version: "0.4.3"
+version: "0.4.4"
 arch:
   - aarch64
   - amd64

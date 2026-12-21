@@ -1,5 +1,45 @@
 # Journal des modifications
 
+## 0.4.4
+
+Commandes et réception
+- Nouvel emplacement « Commandé » : une bobine ajoutée depuis une commande y va par défaut et ne compte
+  pas dans le stock tant qu'elle n'est pas arrivée.
+- Fiche commande : bouton « Commande reçue » pour ranger d'un coup ses bobines (Stock ou un emplacement).
+- Accueil, encadré « En commande » par commande puis par référence ; toucher une ligne ouvre la
+  « Réception » (nombre arrivé et où les ranger).
+- Page Commandes : carte « À recevoir » pour les commandes pas livrées ou livrées en partie, avec une
+  étiquette « Pas livrée » ou « Partielle 2/5 ».
+
+Accueil
+- Bobines dans l'AMS : températures buse, plateau et caisson (réglages de la buse montée, sinon la fiche
+  fabricant), facteur K, ratio de débit, débit max et vitesse, et la réserve de la même référence
+  (« Réserve : 2 neuves · 1 en commande », ou « Pas de neuve en réserve » en rouge).
+- Valeur du stock : nombre de bobines et poids restant sous chaque prix.
+- Seuil bas retiré ; les alertes de stock (« À racheter ») restent.
+
+Réglages filament (nouvelle page)
+- Par gamme (marque + modèle + matière) : fiche fabricant (températures buse, plateau et caisson min et
+  max, vitesse, ventilateur, séchage, ramollissement, densité, plateau conseillé, fiche technique, note)
+  et réglages par buse (températures, vitesse, facteur K, ratio de débit, débit max).
+- Toutes les couleurs de la gamme reprennent ces valeurs ; chaque valeur peut être changée pour une seule
+  couleur.
+
+Comptabilité repensée
+- Un seul choix de période pour toute la page, résumé avec dépensé, coût du filament utilisé (sans les
+  bobines vendues, données ou jetées) et comparaison avec la période précédente.
+- Graphique Achats, Consommation, Ventes, Dons et pertes en CHF ou en kg, filtres Matière et Marque.
+- Prix moyen au kg, répartition, « Les plus consommées » en graphique en fromage.
+- Nouveaux exports CSV : commandes, sorties et dépenses de la période.
+
+Bobines et sécurité
+- Bobine terminée ou sortie : elle n'est plus rangée nulle part et sa date est affichée
+  (« Terminée le 12.12.2026 »).
+- Double confirmation pour toute suppression et pour la restauration d'une sauvegarde.
+- Sauvegarde automatique : une par jour gardée un mois, puis une par mois ; dans le module, dans
+  `/share/filament_manager` de Home Assistant, ou les deux (Paramètres).
+- Plus rapide avec beaucoup de bobines, photos réduites avant l'envoi, messages plus clairs.
+
 ## 0.4.3
 
 - Fiche commande : sous chaque bobine, une étiquette de couleur indique son état (Neuve, Entamée avec le
