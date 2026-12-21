@@ -563,14 +563,15 @@ p.value-count { margin-top: -4px; }
 .summary-line .big { font-size: 1.6rem; }
 .compare { margin: 6px 0 10px; font-size: 0.9rem; }
 .period-row { border-bottom: 1px solid var(--border); }
-.period-row > summary, .period-row.empty { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; align-items: center; padding: 8px 0; list-style: none; cursor: pointer; }
+.period-row > summary, .period-row.empty { display: grid; grid-template-columns: 1fr; gap: 4px; align-items: center; padding: 8px 0; list-style: none; cursor: pointer; }
 .period-row.empty { cursor: default; opacity: 0.6; }
 .period-row > summary::-webkit-details-marker { display: none; }
 .period-name { font-weight: 600; }
-.period-bars { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.period-bars { display: grid; grid-template-columns: minmax(40px, 1fr) auto; gap: 4px 8px; align-items: center; min-width: 0; }
+.period-bars .bar-line { display: contents; } /* barres de même longueur, montants alignés à droite */
 .bar-line { display: flex; align-items: center; gap: 8px; }
 .bar-line .num { min-width: 6.5em; text-align: right; font-size: 0.9rem; }
-.period-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(7em, 1fr)); gap: 6px 12px; margin: 0 0 10px 6.5em; font-size: 0.9rem; }
+.period-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(7em, 1fr)); gap: 6px 12px; margin: 0 0 10px; font-size: 0.9rem; }
 .period-detail dt { color: var(--muted); }
 .period-detail dd { margin: 0; }
 .total-line { font-weight: 600; margin: 10px 0 0; }

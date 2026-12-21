@@ -754,6 +754,8 @@ try {
     await card("Résumé").getByText("dépensés").first().waitFor();
     await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Cette année", pressed: true }).waitFor();
     assert.equal(await page.getByText("Dépenses par mois").count(), 0); // ancien tableau retiré
+    // coût utilisé en avant : « X CHF utilisés (Y kg) », comme « dépensés »
+    assert.match(await card("Résumé").locator(".summary-line", { hasText: "utilisés" }).locator("strong.big").innerText(), /CHF/);
     const months = card("Par mois");
     assert.equal(await months.locator(".period-row").count(), 12);
     const filled = months.locator("details.period-row").first();
@@ -768,6 +770,8 @@ try {
     await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
     await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
     await card("Répartition").getByText("PLA").first().waitFor();
+    assert.match(await card("Répartition").locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
+    assert.match(await months.locator(".bar-line.used").last().innerText(), /CHF utilisé · .* kg/);
     page.off("request", onReq);
     assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });

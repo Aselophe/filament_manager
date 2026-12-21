@@ -122,3 +122,16 @@ def test_price_per_kg_ignores_unpriced_spools(client):
 def test_periods_empty_database_all(client):
     d = client.get("/api/stats/periods").json()  # « Tout » sans aucune donnée
     assert d["rows"] == [] and d["totals"]["total_cents"] == 0
+
+
+def test_periods_consumed_cost(client):
+    f = make_filament(client, nominal_net_g=1000)
+    _spool(client, f, "2026-02-10", 2000, remaining=600, at="2026-03-05T12:00:00")  # 400 g à 20 CHF/kg
+    sold = _spool(client, f, "2026-02-10", 1000)
+    client.post(f"/api/spools/{sold}/exit", json={"type": "vendue", "sale_price_cents": 900, "at": "2026-03-06T12:00:00"})
+    d = client.get("/api/stats/periods?start=2026-01-01&end=2026-05-01").json()
+    mar = d["rows"][2]
+    assert (mar["consumed_g"], mar["consumed_cost_cents"]) == (400, 800)  # la vente n'y est pas
+    assert d["totals"]["consumed_cost_cents"] == 800
+    csv = client.get("/api/export/periods.csv?start=2026-01-01&end=2026-05-01").text
+    assert "Coût utilisé (CHF)" in csv and "8.00" in csv
