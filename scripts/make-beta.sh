@@ -33,10 +33,11 @@ sed -i \
   -e 's/^slug: .*/slug: filament_manager_beta/' \
   -e "s/^version: .*/version: \"$version\"/" \
   -e 's/^panel_title: .*/panel_title: Filaments bêta/' \
+  -e 's/^stage: .*/stage: experimental/' \
   "$cfg"
 
 for key in 'name: Gestion filaments (bêta)' 'slug: filament_manager_beta' \
-           "version: \"$version\"" 'panel_title: Filaments bêta'; do
+           "version: \"$version\"" 'panel_title: Filaments bêta' 'stage: experimental'; do
   grep -qxF "$key" "$cfg" || { echo "config.yaml : « $key » absent" >&2; exit 1; }
 done
 
