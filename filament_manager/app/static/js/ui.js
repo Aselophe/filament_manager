@@ -73,14 +73,22 @@ export function modal(title, build) {
   });
 }
 
-/** Demande de confirmation ; résout true si l'utilisateur confirme. */
-export function confirmBox(message, okLabel = "Confirmer", danger = false) {
-  return modal("Confirmation", (close) => h("div", {},
+function askOnce(title, message, okLabel, danger) {
+  return modal(title, (close) => h("div", {},
     h("p", {}, message),
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", onclick: () => close(false) }, "Annuler"),
       h("button", { type: "button", class: danger ? "btn danger" : "btn primary", onclick: () => close(true) }, okLabel))))
     .then((v) => v === true);
+}
+
+/** Demande de confirmation ; résout true si l'utilisateur confirme. Action dangereuse (suppression,
+ *  restauration) : double confirmation, une seconde fenêtre « Dernière vérification » doit aussi être validée. */
+export async function confirmBox(message, okLabel = "Confirmer", danger = false,
+  finalMessage = "Êtes-vous sûr ? Cette action ne peut pas être annulée.") {
+  if (!(await askOnce("Confirmation", message, okLabel, danger))) return false;
+  if (!danger) return true;
+  return askOnce("Dernière vérification", finalMessage, `Oui, ${okLabel.toLowerCase()}`, true);
 }
 
 /**

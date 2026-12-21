@@ -301,6 +301,7 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
     await card.locator("li", { hasText: "Cave" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
     await page.getByText(/Impossible : \d+ bobine\(s\) dans Cave/).waitFor();
   });
 
@@ -503,6 +504,7 @@ try {
     for (const name of [galaxy.label, "PLA (toutes marques)"]) {
       await card.locator("li", { hasText: name }).getByRole("button", { name: "Supprimer" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
       await card.locator("li", { hasText: name }).waitFor({ state: "detached" });
     }
     await card.getByText("Aucune alerte.").waitFor();
@@ -603,6 +605,7 @@ try {
     await open("/parametres");
     await card.locator("li", { hasText: "PLA Vert" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
     await card.getByText("Aucune alerte.").waitFor();
   });
 
@@ -729,6 +732,22 @@ try {
     assert.deepEqual(size, ["image/jpeg", 1600, 1200]);
   });
 
+  step("(al) double confirmation : Annuler à la seconde fenêtre ne supprime rien", async () => {
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
+    await open(`/bobine/${sp.id}`);
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    const last = page.getByRole("dialog");
+    await last.getByText("Dernière vérification").waitFor();
+    if (SHOTS) await last.screenshot({ path: join(SHOTS, "double-confirmation-390.png") });
+    await last.getByRole("button", { name: "Annuler" }).click();
+    assert.equal((await api("GET", `api/spools/${sp.id}`)).id, sp.id); // toujours là
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click();
+    await page.getByText("Bobine supprimée").waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
@@ -737,6 +756,7 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
     await card.locator("li", { hasText: "AMS 2" }).getByRole("button", { name: "Retirer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, retirer" }).click(); // double confirmation
     await page.getByText("AMS retiré").waitFor();
     await card.getByLabel("Supports externes").selectOption("0");
     await card.getByRole("button", { name: "Enregistrer l'installation" }).click();
