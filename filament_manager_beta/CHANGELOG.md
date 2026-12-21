@@ -1,5 +1,27 @@
 # Journal des modifications
 
+## 0.4.4-beta.21
+
+Mon avis sur chaque référence
+- Page d'une référence, carte « Mon avis » : statut (OK, ⊘ Plus livrable, ⛔ Bloquée, ⚠ Pas compatible), note
+  de 1 à 10 (toucher la même note l'efface) et commentaire ou recommandation.
+- Pastilles « ★ 8 » et statut visibles dans Références, dans Bobines (à côté du modèle), dans « Mettre une
+  bobine » et sous le menu « Référence » d'une nouvelle bobine (avec le commentaire). Références bloquées ou
+  pas compatibles barrées dans la liste, en fin de liste au moment de choisir une bobine, et confirmation
+  demandée avant de les mettre dans l'AMS.
+
+Avertissements
+- Paramètres > Avertissements : votre liste (« Appliquer de la colle », « Pièce à faible adhérence », « Se coince
+  dans l'AMS »…), à agrandir comme les marques et les matières.
+- À cocher sur la page d'une gamme (repris par toutes ses couleurs) ou d'une référence précise.
+- Rappel « À savoir avant d'imprimer » chaque fois qu'une de ces bobines est mise dans une place d'AMS ou un
+  support externe (accueil ou fiche bobine).
+- Triangle ⚠ à toucher pour revoir les avertissements, seulement quand il y en a : dans chaque place d'AMS ou
+  support externe de l'accueil, dans Bobines (à côté du modèle) et dans Références (à droite de la ligne).
+
+- Base de données version 9 (avis et avertissements : trois champs et trois tables ajoutés, migration
+  automatique, rien de modifié).
+
 ## 0.4.4-beta.20
 
 - « Mettre une bobine » / « Changer de bobine » : pastilles Marque, Matière et Couleur pour réduire la liste

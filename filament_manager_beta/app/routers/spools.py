@@ -13,6 +13,7 @@ from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noq
 from .photos import delete_spool_photo_files, photo_filenames
 from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
 from .catalog import filament_label
+from .lines import warning_names
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 
 router = APIRouter()
@@ -104,7 +105,7 @@ class EventBody(BaseModel):
 # ---------- Lecture ----------
 
 SPOOL_SELECT = (
-    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.brand_id, o.supplier_id, f.model, f.color_name, f.color_hex, f.translucent,"
+    "SELECT s.*, b.name AS brand, m.name AS material, f.material_id, f.brand_id, o.supplier_id, f.model, f.color_name, f.color_hex, f.translucent, f.rating, f.usage_status,"
     " b.default_tare_g, su.name AS supplier, o.order_date"
     " FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
     " JOIN materials m ON m.id = f.material_id"
@@ -144,7 +145,7 @@ def _get_spool(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
-    return _spool_out(conn, row, spool_costs(conn))
+    return {**_spool_out(conn, row, spool_costs(conn)), "warnings": warning_names(conn, row["filament_id"])}
 
 
 # ---------- Règles partagées ----------

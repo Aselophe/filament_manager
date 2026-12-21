@@ -167,3 +167,25 @@ CREATE TABLE line_print_settings (
   PRIMARY KEY (brand_id, material_id, model, nozzle_id));
 ALTER TABLE print_settings ADD COLUMN flow_ratio REAL NULL;
 ALTER TABLE print_settings ADD COLUMN max_volumetric_mm3_s REAL NULL;
+
+-- Avis sur les références (version 9)
+-- Avis personnel sur une référence : note de 1 à 10 (facultative), commentaire ou recommandation, et statut
+-- d'usage : ok, plus livrable (on ne la trouve plus), bloquée (on n'en veut plus), pas compatible.
+ALTER TABLE filaments ADD COLUMN rating INTEGER NULL CHECK (rating IS NULL OR rating BETWEEN 1 AND 10);
+ALTER TABLE filaments ADD COLUMN review TEXT NULL;
+ALTER TABLE filaments ADD COLUMN usage_status TEXT NOT NULL DEFAULT 'ok'
+  CHECK (usage_status IN ('ok', 'plus_livrable', 'bloquee', 'incompatible'));
+-- Avertissements : liste gérée dans Paramètres (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés
+-- pour une gamme (marque + modèle + matière, repris par chaque couleur) ou pour une référence précise ;
+-- rappelés chaque fois qu'une de ses bobines est mise sur l'imprimante.
+CREATE TABLE warnings (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);
+CREATE TABLE line_warnings (
+  brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+  model TEXT NOT NULL COLLATE NOCASE,
+  warning_id INTEGER NOT NULL REFERENCES warnings(id) ON DELETE CASCADE,
+  PRIMARY KEY (brand_id, material_id, model, warning_id));
+CREATE TABLE filament_warnings (
+  filament_id INTEGER NOT NULL REFERENCES filaments(id) ON DELETE CASCADE,
+  warning_id INTEGER NOT NULL REFERENCES warnings(id) ON DELETE CASCADE,
+  PRIMARY KEY (filament_id, warning_id));

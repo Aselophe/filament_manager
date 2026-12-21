@@ -21,6 +21,7 @@ const LISTS = [
   { path: "api/brands", title: "Marques", what: "la marque", addLabel: "Nouvelle marque", tare: true },
   { path: "api/suppliers", title: "Fournisseurs", what: "le fournisseur", addLabel: "Nouveau fournisseur" },
   { path: "api/nozzle-types", title: "Types de buse", what: "le type de buse", addLabel: "Nouveau type de buse" },
+  { path: "api/warnings", title: "Avertissements", what: "l'avertissement", addLabel: "Nouvel avertissement" },
 ];
 
 const TARE_LABEL = "Support vide par défaut (g)";

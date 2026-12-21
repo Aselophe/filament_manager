@@ -86,3 +86,24 @@ def test_spools_csv_has_conditionnement(client):
     col = rows[0].index("Conditionnement")
     assert rows[0][col - 1] == "Poids initial (g)"
     assert [r[col] for r in rows[1:]] == ["Recharge", "Livrée avec sa bobine", ""]
+
+
+def test_reference_review(client):
+    """Avis sur une référence : note 1 à 10, commentaire, statut (ok, plus livrable, bloquée, pas compatible)."""
+    import pytest
+    from conftest import make_filament
+    f = make_filament(client)
+    if "usage_status" not in f:
+        pytest.skip("avis absent de ce module")
+    assert (f["rating"], f["review"], f["usage_status"]) == (None, None, "ok")
+    r = client.put(f"/api/filaments/{f['id']}/review", json={"rating": 8, "review": "  Très propre  ", "usage_status": "bloquee"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["rating"], r.json()["review"], r.json()["usage_status"]) == (8, "Très propre", "bloquee")
+    summary = next(x for x in client.get("/api/filaments/summary").json() if x["filament_id"] == f["id"])
+    assert (summary["rating"], summary["usage_status"]) == (8, "bloquee")
+    assert client.put(f"/api/filaments/{f['id']}/review", json={"rating": 11}).status_code == 400
+    assert client.put(f"/api/filaments/{f['id']}/review", json={"usage_status": "autre"}).status_code == 400
+    # modifier la fiche de la référence ne touche pas à l'avis
+    body = {k: f[k] for k in ("brand_id", "model", "material_id", "color_name", "color_hex", "translucent",
+                              "diameter_mm", "nominal_net_g", "note", "barcodes")}
+    assert client.put(f"/api/filaments/{f['id']}", json=body).json()["usage_status"] == "bloquee"

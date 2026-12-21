@@ -9,6 +9,7 @@ import { h, swatch, toast } from "../ui.js";
 import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
+import { warnButton } from "../warnings.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -135,7 +136,7 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
     title: "Changer, retirer, terminée…", onclick: async () => { if (await openSlotSheet(slot)) await refreshHome(); } },
   h("span", { "aria-hidden": "true" }, "⇄"));
-  return h("div", { class: "slot-wrap" }, quick, slotLink(s, title, lines, reserve));
+  return h("div", { class: "slot-wrap" }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
 }
 
 function slotLink(s, title, lines, reserve) {

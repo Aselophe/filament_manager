@@ -175,13 +175,14 @@ def follow_rename(conn: sqlite3.Connection, old: tuple[int, int, str], new: tupl
         (b, m, model.strip(" "))).fetchone()[0]
     old_key, new_key = (ob, om, omodel.strip(" ")), (nb, nm, nmodel.strip(" "))
     if members(*new_key) == 1:  # la référence renommée est seule dans sa nouvelle gamme
-        for table, extra, cols in (("line_specs", (), SPEC_COLS), ("line_print_settings", ("nozzle_id",), SETTING_COLS)):
+        for table, extra, cols in (("line_specs", (), SPEC_COLS), ("line_print_settings", ("nozzle_id",), SETTING_COLS),
+                                   ("line_warnings", ("warning_id",), ())):
             conn.execute(f"DELETE FROM {table} WHERE {LINE_WHERE}", new_key)
             names = ", ".join(extra + cols)
             conn.execute(f"INSERT INTO {table}(brand_id, material_id, model, {names})"
                          f" SELECT ?, ?, ?, {names} FROM {table} WHERE {LINE_WHERE}", new_key + old_key)
     if members(*old_key) == 0:
-        for table in ("line_specs", "line_print_settings"):
+        for table in ("line_specs", "line_print_settings", "line_warnings"):
             conn.execute(f"DELETE FROM {table} WHERE {LINE_WHERE}", old_key)
 
 
@@ -348,3 +349,90 @@ def delete_line_settings(nozzle_id: int, conn: DB, brand_id: int = Query(), mate
     if cur.rowcount == 0:
         raise NotFound("Réglage introuvable")
     return {"ok": True}
+
+
+# ---------- Avertissements (gamme ou référence) ----------
+
+class WarningIds(BaseModel):
+    ids: list[int] = []
+
+
+class LineWarningsBody(WarningIds, LineKey):
+    pass
+
+
+def _check_warning_ids(conn, ids: list[int]) -> list[int]:
+    ids = sorted(set(ids))
+    known = {r["id"] for r in conn.execute("SELECT id FROM warnings")}
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise NotFound(f"Avertissement introuvable : {unknown[0]}")
+    return ids
+
+
+def warning_names(conn: sqlite3.Connection, filament_id: int) -> list[str]:
+    """Avertissements d'une référence : ceux de sa gamme et les siens, sans doublon, par nom."""
+    line = line_of(conn, filament_id)
+    return [r["name"] for r in conn.execute(
+        "SELECT name FROM warnings WHERE id IN ("
+        f" SELECT warning_id FROM line_warnings WHERE {LINE_WHERE}"
+        " UNION SELECT warning_id FROM filament_warnings WHERE filament_id = ?) ORDER BY name COLLATE NOCASE",
+        line + (filament_id,))]
+
+
+@router.get("/filaments/{filament_id}/warnings")
+def get_filament_warnings(filament_id: int, conn: DB):
+    """Avertissements cochés : pour la gamme (« line ») et pour la référence seule (« own »)."""
+    line = line_of(conn, filament_id)
+    return {
+        "line": [r[0] for r in conn.execute(f"SELECT warning_id FROM line_warnings WHERE {LINE_WHERE}", line)],
+        "own": [r[0] for r in conn.execute("SELECT warning_id FROM filament_warnings WHERE filament_id = ?",
+                                           (filament_id,))],
+        "names": warning_names(conn, filament_id)}
+
+
+@router.put("/filaments/{filament_id}/warnings")
+def put_filament_warnings(filament_id: int, body: WarningIds, conn: DB):
+    require_row(conn, "filaments", filament_id, "Référence")
+    ids = _check_warning_ids(conn, body.ids)
+    conn.execute("DELETE FROM filament_warnings WHERE filament_id = ?", (filament_id,))
+    conn.executemany("INSERT INTO filament_warnings(filament_id, warning_id) VALUES (?, ?)",
+                     [(filament_id, i) for i in ids])
+    return get_filament_warnings(filament_id, conn)
+
+
+@router.get("/lines/warnings")
+def get_line_warnings(conn: DB, brand_id: int = Query(), material_id: int = Query(), model: str = Query()):
+    _require_line(conn, brand_id, material_id, model)
+    return [r[0] for r in conn.execute(f"SELECT warning_id FROM line_warnings WHERE {LINE_WHERE}",
+                                       (brand_id, material_id, model.strip(" ")))]
+
+
+@router.put("/lines/warnings")
+def put_line_warnings(body: LineWarningsBody, conn: DB):
+    _require_line(conn, body.brand_id, body.material_id, body.model)
+    ids = _check_warning_ids(conn, body.ids)
+    key = (body.brand_id, body.material_id, body.model)
+    conn.execute(f"DELETE FROM line_warnings WHERE {LINE_WHERE}", key)
+    conn.executemany("INSERT INTO line_warnings(brand_id, material_id, model, warning_id) VALUES (?, ?, ?, ?)",
+                     [key + (i,) for i in ids])
+    return ids
+
+
+def all_warning_names(conn: sqlite3.Connection) -> dict[int, list[str]]:
+    """Avertissements de chaque référence (gamme et les siens, sans doublon, par nom), en une fois pour les listes."""
+    names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM warnings")}
+    if not names:
+        return {}
+    by_line: dict[tuple, set] = {}
+    for r in conn.execute("SELECT brand_id, material_id, model, warning_id FROM line_warnings"):
+        by_line.setdefault((r["brand_id"], r["material_id"], model_key(r["model"])), set()).add(r["warning_id"])
+    own: dict[int, set] = {}
+    for r in conn.execute("SELECT filament_id, warning_id FROM filament_warnings"):
+        own.setdefault(r["filament_id"], set()).add(r["warning_id"])
+    out = {}
+    for f in conn.execute("SELECT id, brand_id, material_id, model FROM filaments"):
+        ids = by_line.get((f["brand_id"], f["material_id"], model_key(f["model"])), set()) | own.get(f["id"], set())
+        if ids:
+            out[f["id"]] = sorted((names[i] for i in ids), key=str.casefold)
+    return out

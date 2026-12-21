@@ -3,8 +3,10 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
-import { attempt, h, modal, swatch, toast } from "./ui.js";
+import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
+import { avoid, reviewBadges } from "./review.js";
+import { remindWarnings } from "./warnings.js";
 
 const ring = (s, size = "sm") => h("span", { class: `ring ${size}`, style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
   swatch(s.color_hex, size === "sm" ? "" : "lg", s.translucent));
@@ -15,7 +17,7 @@ async function candidates(location, current) {
   const rows = await api.get("api/spools");
   const usable = rows.filter((s) => !s.exit_at && (s.status === "neuve" || s.status === "entamee") && s.location !== location);
   // entamées d'abord (à finir), puis rangées avant celles déjà sur l'imprimante, puis même référence que l'actuelle
-  const rank = (s) => (s.status === "entamee" ? 0 : 10) + (isPrinterLocation(s.location) ? 4 : 0)
+  const rank = (s) => (avoid(s.usage_status) ? 100 : 0) + (s.status === "entamee" ? 0 : 10) + (isPrinterLocation(s.location) ? 4 : 0)
     + (current && s.filament_id === current.filament_id ? 0 : 1);
   return usable.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "fr") || a.id - b.id);
 }
@@ -84,19 +86,24 @@ export async function openLoadSheet(slot, current = null) {
 
     const row = (s) => h("li", {},
       h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
+        if (avoid(s.usage_status) && !(await confirmBox(
+          `${s.label} est marquée « ${s.usage_status === "bloquee" ? "Bloquée" : "Pas compatible"} » dans votre avis. La mettre quand même dans ${slot.label} ?`,
+          "La mettre quand même"))) return;
         const place = current ? await chooseStorage(current) : null;
         if (current && !place) return; // fenêtre « Où ranger » fermée : rien ne change
         await attempt(async () => {
           if (current) await api.put(`api/spools/${current.id}/location`, { location: place });
-          await api.put(`api/spools/${s.id}/location`, { location: slot.location });
+          const r = await api.put(`api/spools/${s.id}/location`, { location: slot.location });
           toast(current ? `${s.label} : ${slot.label} · l'ancienne rangée (${locationLabel(place)})` : `${s.label} : ${slot.label}`, "ok");
           close(true);
+          await remindWarnings(r.spool, slot.label);
         });
       } },
       ring(s),
       h("span", { class: "row-main" },
         h("span", { class: "row-title" }, s.label),
-        h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)} · n° ${s.id}`)),
+        h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)} · n° ${s.id}`),
+        reviewBadges(s.rating, s.usage_status)),
       h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location))));
 
     function draw() {

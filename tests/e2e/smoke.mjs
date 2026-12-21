@@ -960,6 +960,61 @@ try {
     assert.equal((await api("GET", `api/spools/${sp.id}`)).location, "STOCK");
   });
 
+  step("(aq) avis sur une référence : statut, note, commentaire ; visibles dans la liste (bêta)", async () => {
+    await open(`/reference/${galaxy.id}`);
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon avis" }) });
+    if (!(await card.count())) return; // module sans avis
+    await card.getByRole("radio", { name: "Pas compatible" }).click();
+    await card.getByRole("radio", { name: "7 sur 10" }).click();
+    await card.getByLabel("Commentaire ou recommandation").fill("Trop cassant pour l'AMS");
+    await card.getByRole("button", { name: "Enregistrer l'avis" }).click();
+    await page.getByText("Avis enregistré").waitFor();
+    const f = await api("GET", `api/filaments/${galaxy.id}`);
+    assert.deepEqual([f.rating, f.review, f.usage_status], [7, "Trop cassant pour l'AMS", "incompatible"]);
+    await open("/references");
+    const row = page.locator("a.row", { hasText: galaxy.label });
+    await row.getByText("★ 7").waitFor();
+    await row.getByText("Pas compatible").waitFor();
+    // remise à zéro : « OK », note effacée (second toucher), commentaire vide
+    await api("PUT", `api/filaments/${galaxy.id}/review`, { rating: null, review: "", usage_status: "ok" });
+  });
+
+  step("(ar) avertissements : créés dans Paramètres, cochés sur une référence, rappelés à la mise dans l'AMS (bêta)", async () => {
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
+    if (!(await card.count())) return; // module sans avertissements
+    await card.getByRole("textbox").first().fill("Appliquer de la colle");
+    await card.getByRole("button", { name: "Ajouter" }).click();
+    await card.getByText("Appliquer de la colle").waitFor();
+    await open(`/reference/${galaxy.id}`);
+    const box = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
+    await box.getByLabel("Appliquer de la colle").check();
+    await box.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Avertissements enregistrés").waitFor();
+    const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
+    await open("/");
+    const empty = page.locator("button.slot.empty").first();
+    if (!(await empty.count())) return;
+    await empty.click();
+    const search = page.getByRole("dialog").getByRole("searchbox", { name: "Rechercher une bobine" });
+    if (await search.count()) await search.fill("Galaxy");
+    await page.getByRole("dialog").locator(".pick-row", { hasText: `n° ${sp.id}` }).click();
+    const reminder = page.getByRole("dialog", { name: /À savoir avant d'imprimer/ });
+    await reminder.getByText("Appliquer de la colle").waitFor();
+    await reminder.getByRole("button", { name: "Compris" }).click();
+    // triangle ⚠ de la place : revoir les avertissements
+    await page.locator(".slot-wrap", { has: page.locator(`a.slot[href='#/bobine/${sp.id}']`) })
+      .getByRole("button", { name: /^Avertissements :/ }).click();
+    await page.getByRole("dialog", { name: "⚠ Avertissements" }).getByText("Appliquer de la colle").waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Compris" }).click();
+    // et dans Références
+    await open("/references");
+    await page.locator("li", { has: page.locator("a.row", { hasText: galaxy.label }) })
+      .getByRole("button", { name: /^Avertissements :/ }).waitFor();
+    await api("PUT", `api/spools/${sp.id}/location`, { location: "STOCK" });
+    await api("PUT", `api/filaments/${galaxy.id}/warnings`, { ids: [] });
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

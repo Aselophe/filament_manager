@@ -1,7 +1,7 @@
 """Catalogue : marques, fournisseurs, matières, types de buse, buses, références, codes-barres, réglages."""
 import re
 import sqlite3
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
 from ._common import refuse_if_used, require_row, spool_state
-from .lines import follow_rename, line_of
+from .lines import all_warning_names, follow_rename, line_of
 
 router = APIRouter()
 
@@ -77,6 +77,7 @@ _simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", 
 _simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse(s)")])
 _simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence(s)")])
 _simple_crud("suppliers", "suppliers", "Fournisseur", NameBody, (), [("orders", "supplier_id", "commande(s)")])
+_simple_crud("warnings", "warnings", "Avertissement", NameBody, (), [])
 
 
 # ---------- Buses ----------
@@ -267,6 +268,7 @@ SUMMARY_COUNTS = ("commandee", "neuve", "entamee", "terminee", "vendue", "donnee
 def filaments_summary(conn: DB):
     """Cumul par référence (tous statuts) : nombre de bobines par état et poids restant."""
     out: dict[int, dict] = {}
+    warnings = all_warning_names(conn)
     for r in conn.execute(FILAMENT_SELECT + " ORDER BY f.id").fetchall():
         out[r["id"]] = {
             "filament_id": r["id"],
@@ -274,7 +276,8 @@ def filaments_summary(conn: DB):
             "brand_id": r["brand_id"], "brand": r["brand_name"],
             "material_id": r["material_id"], "material": r["material_name"],
             "color_name": r["color_name"], "color_hex": r["color_hex"], "translucent": bool(r["translucent"]),
-            "model": r["model"], "counts": dict.fromkeys(SUMMARY_COUNTS, 0), "remaining_g": 0}
+            "model": r["model"], "counts": dict.fromkeys(SUMMARY_COUNTS, 0), "remaining_g": 0,
+            "rating": r["rating"], "usage_status": r["usage_status"], "warnings": warnings.get(r["id"], [])}
     for s in conn.execute("SELECT * FROM spools").fetchall():
         st = spool_state(conn, s)  # même calcul d'état que GET /api/spools
         entry = out[s["filament_id"]]
@@ -313,6 +316,29 @@ def update_filament(filament_id: int, body: FilamentBody, conn: DB):
          body.diameter_mm, body.nominal_net_g, body.note, filament_id))
     follow_rename(conn, old, (body.brand_id, body.material_id, body.model))
     _save_barcodes(conn, filament_id, body.barcodes)
+    return _get_filament(conn, filament_id)
+
+
+USAGE_STATUSES = ("ok", "plus_livrable", "bloquee", "incompatible")
+
+
+class ReviewBody(BaseModel):
+    """Avis sur une référence : note 1 à 10 (vide = sans note), commentaire, statut d'usage."""
+    rating: Optional[int] = Field(default=None, ge=1, le=10)
+    review: Optional[str] = Field(default=None, max_length=2000)
+    usage_status: Literal["ok", "plus_livrable", "bloquee", "incompatible"] = "ok"
+
+    @field_validator("review", mode="before")
+    @classmethod
+    def _blank(cls, v):
+        return v.strip() or None if isinstance(v, str) else v
+
+
+@router.put("/filaments/{filament_id}/review")
+def put_review(filament_id: int, body: ReviewBody, conn: DB):
+    require_row(conn, "filaments", filament_id, "Référence")
+    conn.execute("UPDATE filaments SET rating = ?, review = ?, usage_status = ? WHERE id = ?",
+                 (body.rating, body.review, body.usage_status, filament_id))
     return _get_filament(conn, filament_id)
 
 

@@ -16,6 +16,9 @@ import { parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
+import { reviewBadges, reviewCard } from "../review.js";
+import { filamentWarningsCard } from "../warnings.js";
+import { warnButton } from "../warnings.js";
 
 export async function render(root, [id], query) {
   if (id === undefined) await renderList(root);
@@ -80,12 +83,14 @@ function stockPill(f) {
 function filamentRow(f) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
     f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
-  return h("li", {}, h("a", { class: "row", href: `#/reference/${f.id}` },
+  return h("li", { class: "row-with-warn" }, h("a", { class: `row${f.usage_status === "bloquee" || f.usage_status === "incompatible" ? " avoided" : ""}`,
+    href: `#/reference/${f.id}` },
     swatch(f.color_hex, "", f.translucent),
     h("span", { class: "row-main" },
       h("span", { class: "row-title" }, f.label),
-      h("span", { class: "row-sub" }, sub)),
-    stockPill(f)));
+      h("span", { class: "row-sub" }, sub),
+      reviewBadges(f.rating, f.usage_status)),
+    stockPill(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
 }
 
 // ---------- Formulaire (création et édition) ----------
@@ -333,13 +338,16 @@ async function renderFilament(root, id) {
       api.get(`api/filaments/${id}`), api.get(`api/filaments/${id}/settings`), api.get("api/nozzles"), loadLists(),
       api.get("api/filaments/summary"), api.get("api/stock-alerts"), api.get(`api/filaments/${id}/spec`)]);
     const alert = alerts.find((a) => a.filament_id === id) || null;
+    const lineHref = `#/gamme?${new URLSearchParams({ brand_id: f.brand_id, material_id: f.material_id, model: f.model.trim() })}`;
+    const warningsCard = await filamentWarningsCard(f, lineHref, reload);
     const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
-          h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`))),
+          h("p", { class: "muted" }, `${f.diameter_mm} mm · ${grams(f.nominal_net_g)}`),
+          reviewBadges(f.rating, f.usage_status))),
       h("div", { class: "actions wrap top-actions" },
         h("a", { class: "btn primary", href: `#/bobine/nouvelle?filament_id=${f.id}` }, "Ajouter une bobine"),
         h("a", { class: "btn", href: `#/reference/nouvelle?from=${f.id}` }, "Dupliquer"),
@@ -352,6 +360,8 @@ async function renderFilament(root, id) {
       alert ? h("p", { class: alert.triggered ? "low-text strong" : "muted" },
         `Alerte : ${alertRule(alert)}`, alert.triggered ? " · à racheter" : "") : null,
       cumulCard(summaries.find((x) => x.filament_id === f.id)),
+      reviewCard(f, reload),
+      warningsCard,
       specCard(ctx),
       settingsCard(ctx),
       barcodesCard(f),

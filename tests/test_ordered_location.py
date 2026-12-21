@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from app.db import connect
+from app.db import SCHEMA_VERSION, connect
 from conftest import make_filament
 from test_db import _old_db
 
@@ -142,7 +142,7 @@ def test_migrates_v5_to_v6(tmp_path):
     raw = _old_db(tmp_path, 5)
     raw.close()
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'spools_one_per_location'").fetchone()[0]
     assert "COMMANDE" in sql
     conn.close()

@@ -3,7 +3,7 @@ propres valeurs."""
 import sqlite3
 from pathlib import Path
 
-from app.db import connect
+from app.db import SCHEMA_VERSION, connect
 from conftest import make_filament
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -107,7 +107,7 @@ def test_migrates_v7_to_v8_keeps_settings(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(tmp_path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     row = conn.execute("SELECT * FROM print_settings").fetchone()
     assert (row["nozzle_temp_c"], row["k_factor"], row["flow_ratio"], row["max_volumetric_mm3_s"]) == (215, 0.02, None, None)
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -150,3 +150,46 @@ def test_dashboard_slot_spec_and_reserve(client):
     s = slot["spool"]
     assert (s["spec"]["bed_min_c"], s["spec"]["bed_max_c"], s["spec"]["chamber_max_c"]) == (70, 80, 40)
     assert s["reserve"] == {"new": 2, "ordered": 1}
+
+
+def test_warnings_for_line_and_reference(client):
+    """Avertissements : liste des Paramètres, cochés pour une gamme ou une référence ; la bobine les donne."""
+    import pytest
+    if client.get("/api/warnings").status_code == 404:
+        pytest.skip("avertissements absents de ce module")
+    glue = client.post("/api/warnings", json={"name": "Appliquer de la colle"}).json()
+    stuck = client.post("/api/warnings", json={"name": "Se coince dans l'AMS"}).json()
+    assert client.post("/api/warnings", json={"name": "appliquer de la colle"}).status_code == 409
+    noir = make_filament(client, color_name="Noir", color_hex="#000000")
+    blanc = make_filament(client, color_name="Blanc", color_hex="#FFFFFF")
+    key = {"brand_id": noir["brand_id"], "material_id": noir["material_id"], "model": " pla basic "}
+    assert client.put("/api/lines/warnings", json={**key, "ids": [glue["id"]]}).status_code == 200
+    assert client.put(f"/api/filaments/{blanc['id']}/warnings", json={"ids": [stuck["id"], glue["id"]]}).status_code == 200
+    w_noir = client.get(f"/api/filaments/{noir['id']}/warnings").json()
+    assert (w_noir["line"], w_noir["own"], w_noir["names"]) == ([glue["id"]], [], ["Appliquer de la colle"])
+    w_blanc = client.get(f"/api/filaments/{blanc['id']}/warnings").json()
+    assert w_blanc["names"] == ["Appliquer de la colle", "Se coince dans l'AMS"]  # sans doublon
+    sid = client.post("/api/spools", json={"filament_id": blanc["id"], "purchase_date": "2026-12-01"}).json()["id"]
+    placed = client.put(f"/api/spools/{sid}/location", json={"location": "AMS1-1"}).json()["spool"]
+    assert placed["warnings"] == ["Appliquer de la colle", "Se coince dans l'AMS"]
+    slot = next(s for g in client.get("/api/dashboard").json()["groups"] for s in g["slots"] if s["location"] == "AMS1-1")
+    assert slot["spool"]["warnings"] == placed["warnings"]
+    assert client.put(f"/api/filaments/{blanc['id']}/warnings", json={"ids": [999]}).status_code == 404
+    # avertissement supprimé dans Paramètres : retiré partout
+    assert client.delete(f"/api/warnings/{glue['id']}").status_code == 200
+    assert client.get(f"/api/filaments/{blanc['id']}/warnings").json()["names"] == ["Se coince dans l'AMS"]
+
+
+def test_summary_lists_warnings(client):
+    """Listes (Références, Bobines) : avertissements de chaque référence dans le cumul."""
+    import pytest
+    if client.get("/api/warnings").status_code == 404:
+        pytest.skip("avertissements absents de ce module")
+    w = client.post("/api/warnings", json={"name": "Faible adhérence"}).json()
+    f = make_filament(client)
+    other = make_filament(client, color_name="Bleu", color_hex="#1565C0", model="PLA Matte")
+    key = {"brand_id": f["brand_id"], "material_id": f["material_id"], "model": "PLA BASIC"}
+    client.put("/api/lines/warnings", json={**key, "ids": [w["id"]]})
+    by_id = {r["filament_id"]: r for r in client.get("/api/filaments/summary").json()}
+    assert by_id[f["id"]]["warnings"] == ["Faible adhérence"]
+    assert by_id[other["id"]]["warnings"] == []

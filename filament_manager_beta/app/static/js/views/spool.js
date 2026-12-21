@@ -12,6 +12,8 @@ import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
+import { reviewBadges, reviewSuffix } from "../review.js";
+import { remindWarnings } from "../warnings.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -35,11 +37,14 @@ function movedMessage(movedId) {
  *  et au-dessus une recherche qui réduit le menu et propose les références trouvées en pastilles à toucher. */
 function referencePicker(sel, filaments) {
   const preview = h("span", { class: "ref-preview" });
+  const note = h("div", { class: "ref-review" }); // avis de la référence choisie
   const results = h("div", { class: "ref-results", role: "group", "aria-label": "Résultats de la recherche" });
   const all = [...sel.options].map((o) => [o.value, o.textContent]);
   const drawPreview = () => {
     const f = filaments.find((x) => String(x.id) === sel.value);
     preview.replaceChildren(f ? swatch(f.color_hex, "", f.translucent) : h("span", { class: "swatch empty-swatch" }));
+    note.replaceChildren(...(f ? [reviewBadges(f.rating, f.usage_status), f.review ? h("span", { class: "hint" }, f.review) : null]
+      .filter(Boolean) : []));
   };
   const choose = (f) => {
     sel.value = String(f.id);
@@ -69,14 +74,16 @@ function referencePicker(sel, filaments) {
     h("label", { class: "field-label", for: sel.id }, "Référence"),
     filaments.length > 6 ? search : null,
     results,
-    h("div", { class: "ref-select-row" }, preview, sel));
+    h("div", { class: "ref-select-row" }, preview, sel),
+    note);
 }
 
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
  * (création en lot) — spoolBody() retire ces deux champs. */
 function spoolForm(spool, refs, prefill = {}) {
   const { filaments, orders, brands } = refs;
-  const filamentSel = select([["", "Choisir une référence…"], ...filaments.map((f) => [f.id, f.label])],
+  const filamentSel = select([["", "Choisir une référence…"],
+    ...filaments.map((f) => [f.id, f.label + reviewSuffix(f.rating, f.usage_status)])],
     spool ? spool.filament_id : prefill.filament_id);
   const orderSel = select([["", "Sans commande"], ...orders.map((o) => [o.id, orderLabel(o)])],
     spool ? spool.order_id : prefill.order_id);
@@ -366,6 +373,7 @@ function actionsCard(ctx) {
     const r = await api.put(`api/spools/${s.id}/location`, { location: locSel.value });
     toast(`Bobine placée : ${locationLabel(r.spool.location)}`, "ok");
     movedMessage(r.moved_to_stock);
+    if (isPrinterLocation(r.spool.location)) await remindWarnings(r.spool, locationLabel(r.spool.location));
     await reload();
     return true;
   }).then((ok) => { if (!ok) locSel.value = s.location; }));

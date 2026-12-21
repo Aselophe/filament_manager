@@ -7,6 +7,8 @@ import { chf, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
+import { reviewBadges } from "../review.js";
+import { warnButton } from "../warnings.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
 const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
@@ -41,10 +43,14 @@ function group(key, level, expandAll, summaryContent, content) {
 
 const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 bobine" : `${n} bobines` }, String(n));
 
+let warningsById = new Map(); // avertissements par référence (cumul), posés par render
+
 function referenceBlock(ref) {
   return h("div", { class: "ref-block" },
     h("div", { class: "ref-head" },
       h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, ref.model),
+      reviewBadges(ref.spools[0]?.rating, ref.spools[0]?.usage_status),
+      warnButton(ref.spools[0]?.label || ref.model, warningsById.get(ref.filament_id)),
       h("span", { class: "ref-cumul" }, cumulText(ref.counts)),
       h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`),
       h("span", { class: "ref-cost num" }, refCostText(ref))),
@@ -115,6 +121,7 @@ export async function render(root, _params, query = {}) {
   const [materials, brands, summaries] = await Promise.all(
     [api.get("api/materials"), api.get("api/brands"), api.get("api/filaments/summary")]);
   // menus Marque / Matière / Couleur : seulement les références dont on a (ou a eu) des bobines
+  warningsById = new Map(summaries.map((r) => [r.filament_id, r.warnings]));
   const owned = summaries.filter((r) => Object.values(r.counts).some((n) => n > 0));
 
   const list = h("div", { class: "spool-groups" });

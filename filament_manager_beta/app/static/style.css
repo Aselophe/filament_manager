@@ -1065,3 +1065,67 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--danger) 30%, transparent); }
 .finish-actions { justify-content: flex-end; }
+
+/* Avis sur les références : note ★, statut (plus livrable, bloquée, pas compatible) */
+.review-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rating-pill, .usage-pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.rating-pill { background: #fff4d6; color: #8a5a00; }
+.usage-pill.plus_livrable { background: var(--bar-bg); color: var(--muted); }
+.usage-pill.bloquee { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+.usage-pill.incompatible { background: #fff0dc; color: #b45309; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rating-pill { background: #3d3214; color: #ffd36b; }
+  :root:not([data-theme="light"]) .usage-pill.incompatible { background: #3d2a14; color: #ffb36b; }
+}
+:root[data-theme="dark"] .rating-pill { background: #3d3214; color: #ffd36b; }
+:root[data-theme="dark"] .usage-pill.incompatible { background: #3d2a14; color: #ffb36b; }
+.row.avoided .row-title { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--muted); }
+.spool-head .review-badges { margin-top: 6px; }
+.ref-head .review-badges { align-self: center; }
+.ref-review { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+
+.usage-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.usage-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.usage-sym { font-size: 1.05rem; width: 1.2em; text-align: center; }
+.usage-choice[aria-checked="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.usage-choice.bloquee[aria-checked="true"] { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); }
+.usage-choice.incompatible[aria-checked="true"] { border-color: #b45309; background: #fff0dc; color: #b45309; }
+.rating-scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 2px 0 12px; }
+.rating-dot { min-height: 40px; padding: 0; border: 0; border-radius: 10px; background: var(--bar-bg); color: var(--muted);
+  font: inherit; font-weight: 700; cursor: pointer; transition: background 0.12s; }
+.rating-dot.on { background: linear-gradient(180deg, #ffc83d, #f59f00); color: #3b2600; }
+.rating-value { font-weight: 800; color: var(--primary); margin-left: 4px; }
+.review-card textarea { margin: 4px 0 4px; }
+
+/* Avertissements : cases à cocher (gamme ou référence), rappel à la mise sur l'imprimante, ligne sur l'accueil */
+.warning-checks { list-style: none; margin: 0 0 4px; padding: 0; }
+.warning-checks li { border-bottom: 1px solid var(--border); }
+.warning-checks li:last-child { border-bottom: 0; }
+.warning-checks .check.locked { color: var(--muted); }
+.warning-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.warning-list li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; font-weight: 700;
+  background: #fff4d6; color: #6b4600; }
+.warning-list li::before { content: "⚠"; font-size: 1.2rem; }
+.slot-warnings { font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: #fff4d6; color: #6b4600; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.warning-list li, .slot-warnings) { background: #3d3214; color: #ffd36b; }
+}
+:root[data-theme="dark"] :is(.warning-list li, .slot-warnings) { background: #3d3214; color: #ffd36b; }
+
+/* Triangle ⚠ : revoir les avertissements (accueil, Bobines, Références) */
+.warn-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border: 0; border-radius: 10px; cursor: pointer; background: #ffe7a3; color: #7a4d00; font-size: 1.05rem; font-weight: 800; }
+.warn-btn:active { transform: scale(0.92); }
+.warn-btn.on-slot { position: absolute; top: 8px; right: 50px; z-index: 1; width: 36px; height: 36px; border-radius: 12px; }
+.slot-wrap:has(.warn-btn) .slot-loc { margin-right: 84px; }
+.row-with-warn { display: flex; align-items: center; gap: 6px; }
+.row-with-warn > .row { flex: 1; min-width: 0; }
+.row-with-warn > .warn-btn { margin-right: 4px; }
+.ref-head .warn-btn { width: 28px; height: 28px; font-size: 0.9rem; align-self: center; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .warn-btn { background: #4a3a10; color: #ffd36b; } }
+:root[data-theme="dark"] .warn-btn { background: #4a3a10; color: #ffd36b; }
+.list li.row-with-warn { border-bottom: 1px solid var(--border); }
+.list li.row-with-warn:last-child { border-bottom: 0; }
+.list li.row-with-warn > .row { border-bottom: 0; }
