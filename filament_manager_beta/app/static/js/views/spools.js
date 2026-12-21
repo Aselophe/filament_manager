@@ -3,13 +3,18 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { facetMenus } from "../facet-menus.js";
-import { chf, grams, spoolPlace, STATUS_LABELS } from "../format.js";
-import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
+import { chf, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
 
 // Filtres conservés le temps de la session (retour depuis une fiche).
-const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "", include_finished: false };
+const filters = { q: "", material_id: "", color: "", brand_id: "", status: "", location: "" };
+
+/** Menu « État » : "" = neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Neuves et entamées"], ["@all", "Toutes"],
+  ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
+  ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
@@ -97,7 +102,6 @@ export async function render(root) {
     const t = ++token;
     const p = new URLSearchParams();
     for (const k of ["q", "material_id", "brand_id", "status", "location"]) if (filters[k]) p.set(k, filters[k]);
-    if (filters.include_finished) p.set("include_finished", "1");
     let rows;
     try {
       rows = await api.get(`api/spools?${p}`);
@@ -120,7 +124,6 @@ export async function render(root) {
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      if (key === "status") finished.disabled = Boolean(el.value);
       refresh();
     });
     return el;
@@ -129,9 +132,8 @@ export async function render(root) {
   // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
   const search = acceptScanner(bind("q", h("input", { type: "search", placeholder: "Rechercher (marque, couleur, note…)",
     value: filters.q, "aria-label": "Rechercher" })));
-  const finished = h("input", { type: "checkbox", checked: filters.include_finished, disabled: Boolean(filters.status) });
-  bind("include_finished", finished, "checked");
-  const activeCount = ["status", "location"].filter((k) => filters[k]).length;
+  const places = placeFilterOptions();
+  if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
   root.append(
     h("div", { class: "page-head" },
@@ -141,14 +143,9 @@ export async function render(root) {
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
     facetMenus(owned, filters, { brands, materials }, refresh),
-    h("details", { class: "filters", open: activeCount > 0 },
-      h("summary", {}, activeCount ? `Filtres (${activeCount})` : "Filtres"),
-      h("div", { class: "filter-grid" },
-        field("Statut", bind("status", select([["", "Neuves et entamées"],
-          ...Object.entries(STATUS_LABELS)], filters.status))),
-        field("Emplacement", bind("location", select([["", "Tous"], ["@printer", "Sur l'imprimante"], ["@stock", "Tout le stock"], ...locationOptions()],
-          filters.location))))),
-    h("label", { class: "check" }, finished, "Afficher les bobines terminées et sorties du stock"),
+    h("div", { class: "facet-grid two" },
+      field("État", bind("status", select(STATE_OPTIONS, filters.status))),
+      field("Lieu", bind("location", select(places, filters.location)))),
     count,
     list);
   await refresh();

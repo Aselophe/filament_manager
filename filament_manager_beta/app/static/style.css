@@ -286,13 +286,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 
 .searchbar { margin-bottom: 8px; }
 .searchbar input { min-height: 48px; }
-.filters { margin-bottom: 4px; }
-.filters summary {
-  display: flex; align-items: center;
-  min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--primary);
-}
-.filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding-top: 4px; }
-@media (min-width: 900px) { .filter-grid { grid-template-columns: repeat(5, 1fr); } }
 .count { margin: 4px 0; font-size: 0.9rem; }
 .spool-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 10px; }
 .empty-list { padding: 16px 4px; }
@@ -482,3 +475,4 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .facet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 8px; }
 .facet-grid .field { margin-bottom: 4px; }
 .facet-grid select { min-width: 0; width: 100%; }
+.facet-grid.two { grid-template-columns: 1fr 1fr; }
