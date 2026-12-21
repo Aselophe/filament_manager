@@ -496,6 +496,23 @@ try {
     await card.getByText("Aucune alerte.").waitFor();
   });
 
+  step("(ac) accueil : valeur neuves / entamées ; stock par matière cliquable, neuves et couleurs", async () => {
+    await open("/");
+    const value = page.locator("section.card", { has: page.locator("h2", { hasText: "Valeur du stock" }) });
+    await value.getByText("Neuves", { exact: true }).waitFor();
+    await value.getByText("Entamées", { exact: true }).waitFor();
+    const mat = page.locator("section.card", { has: page.locator("h2", { hasText: "Stock par matière" }) });
+    const pla = mat.getByRole("link", { name: /PLA/ });
+    await pla.waitFor();
+    assert.match(await pla.innerText(), /\d+ neuves?/);
+    assert.ok(await pla.locator(".swatch").count() >= 1);
+    if (SHOTS) await page.locator(".grid-2").last().screenshot({ path: join(SHOTS, "accueil-stock-390.png") });
+    await pla.click();
+    await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
+    await page.waitForSelector(".view");
+    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PLA");
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

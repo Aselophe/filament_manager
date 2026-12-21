@@ -21,6 +21,26 @@ function restockCard(restock) {
     })));
 }
 
+const MAX_COLORS = 10;
+
+/** Une matière : lien vers ses bobines, nombre de neuves, pastilles des couleurs en stock, restant. */
+function materialRow(m) {
+  const shown = m.colors.slice(0, MAX_COLORS).map((c) => {
+    const dot = swatch(c.hex, "dot", c.translucent);
+    dot.title = c.translucent ? `${c.name} translucide` : c.name;
+    return dot;
+  });
+  const more = m.colors.length > MAX_COLORS ? h("span", { class: "muted" }, ` +${m.colors.length - MAX_COLORS}`) : null;
+  return h("li", {}, h("a", { class: "row", href: `#/bobines?material_id=${m.material_id}` },
+    h("span", { class: "row-main" },
+      h("span", { class: "row-title" }, m.material),
+      h("span", { class: "row-sub" }, m.new_count === 0 ? "aucune neuve"
+        : m.new_count === 1 ? "1 neuve" : `${m.new_count} neuves`),
+      h("span", { class: "color-dots", "aria-label": `Couleurs : ${m.colors.map((c) => c.name).join(", ")}` },
+        ...shown, more)),
+    h("span", { class: "num strong" }, kg(m.grams))));
+}
+
 function slotCard(slot, nozzle) {
   const s = slot.spool;
   const title = h("div", { class: "slot-loc" }, slot.label);
@@ -65,11 +85,14 @@ export async function render(root) {
     h("div", { class: "grid-2" },
       h("section", { class: "card" },
         h("h2", {}, "Valeur du stock"),
-        h("p", { class: "big num" }, chf(d.stock_value_cents))),
+        h("p", { class: "big num" }, chf(d.stock_value_cents)),
+        h("dl", { class: "stats value-split" },
+          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
+          h("div", { class: "stat" }, h("dt", {}, "Entamées"),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents))))),
       h("section", { class: "card" },
         h("h2", {}, "Stock par matière"),
         d.stock_by_material.length
-          ? h("table", { class: "table" }, h("tbody", {}, d.stock_by_material.map((m) =>
-            h("tr", {}, h("td", {}, m.material), h("td", { class: "num right" }, kg(m.grams))))))
+          ? h("ul", { class: "list" }, d.stock_by_material.map(materialRow))
           : h("p", { class: "muted" }, "Aucune bobine en stock."))));
 }

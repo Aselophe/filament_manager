@@ -111,17 +111,32 @@ def dashboard(conn: DB):
         spool = by_location.get(loc["code"])
         sections[-1]["slots"].append({"location": loc["code"], "label": loc["label"],
                                       "spool": with_settings(spool) if spool else None})
-    by_material: dict[str, int] = {}
+    # stock par matière : restant, nombre de bobines neuves, couleurs présentes (neuves et entamées)
+    by_material: dict[int, dict] = {}
     for s in active:
-        by_material[s["material"]] = by_material.get(s["material"], 0) + s["remaining_g"]
+        m = by_material.setdefault(s["material_id"], {"material": s["material"], "material_id": s["material_id"],
+                                                       "grams": 0, "new_count": 0, "colors": {}})
+        m["grams"] += s["remaining_g"]
+        m["new_count"] += s["status"] == "neuve"
+        m["colors"].setdefault((s["color_name"].casefold(), bool(s["translucent"])),
+                               {"name": s["color_name"], "hex": s["color_hex"], "translucent": bool(s["translucent"])})
+    for m in by_material.values():
+        m["colors"] = sorted(m["colors"].values(), key=lambda c: (c["name"].casefold(), c["translucent"]))
     groups, moves = _ledger(conn)
+    # valeur du stock : par bobine (clé (spool_id,)), séparée entre neuves et entamées
+    status = {s["id"]: s["status"] for s in spools}
+    value_by = {"neuve": Fraction(0), "entamee": Fraction(0)}
+    for key, g in groups.items():
+        if status.get(key[0]) in value_by:
+            value_by[status[key[0]]] += group_stock_value(g, moves[key])
     return {
         "groups": sections,
         "low": [s for s in active if s["low"]],
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
         "stock_value_cents": _total_stock_value(groups, moves),
-        "stock_by_material": [{"material": m, "grams": g}
-                              for m, g in sorted(by_material.items(), key=lambda kv: kv[0].casefold())],
+        "stock_value_new_cents": round_cents(value_by["neuve"]),
+        "stock_value_started_cents": round_cents(value_by["entamee"]),
+        "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
         "mounted_nozzle": mounted,
     }
 
