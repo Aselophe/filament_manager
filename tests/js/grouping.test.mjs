@@ -59,8 +59,8 @@ test("référence absente des résumés : cumul à zéro sans erreur", () => {
 
 test("texte du cumul : zéros omis, accords", () => {
   assert.equal(cumulText({ neuve: 2, entamee: 1, terminee: 3, vendue: 1, donnee: 1, jetee: 1 }),
-    "2 pleines · 1 entamée · 3 vides · 1 vendue · 1 donnée · 1 jetée");
-  assert.equal(cumulText({ ...zero, neuve: 1, donnee: 2 }), "1 pleine · 2 données");
+    "2 neuves · 1 entamée · 3 terminées · 1 vendue · 1 donnée · 1 jetée");
+  assert.equal(cumulText({ ...zero, neuve: 1, donnee: 2 }), "1 neuve · 2 données");
   assert.equal(cumulText(zero), "Aucune bobine");
 });
 
@@ -83,5 +83,5 @@ test("texte du total de la référence", () => {
 });
 
 test("cumulText : bobines commandées en premier", () => {
-  assert.equal(cumulText({ commandee: 2, neuve: 1 }), "2 commandées · 1 pleine");
+  assert.equal(cumulText({ commandee: 2, neuve: 1 }), "2 commandées · 1 neuve");
 });

@@ -151,7 +151,7 @@ try {
     await brandGroup.locator(":scope > summary").click();
     const ref = brandGroup.locator(".ref-head", { hasText: "PLA Galaxy" });
     await ref.waitFor();
-    assert.match(await ref.innerText(), /1 pleine/);
+    assert.match(await ref.innerText(), /1 neuve/);
     assert.match(await ref.innerText(), /750 g restants/);
     assert.equal(await brandGroup.locator(".spool-row").count(), 1);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-390.png"), fullPage: true });
@@ -189,7 +189,7 @@ try {
     await open(`/reference/${galaxy.id}`);
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Cumul" }) });
     await card.waitFor();
-    assert.match(await card.innerText(), /1 pleine/);
+    assert.match(await card.innerText(), /1 neuve/);
     assert.match(await card.innerText(), /750 g/);
   });
 

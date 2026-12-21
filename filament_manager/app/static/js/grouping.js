@@ -1,17 +1,8 @@
 // Regroupement des bobines : marque > matière > couleur > référence. Pur, sans DOM.
 import { chf } from "./format.js";
+import { STATE_WORDS, countsText } from "./spool-state.js";
 
-const COUNT_KEYS = ["commandee", "neuve", "entamee", "terminee", "vendue", "donnee", "jetee"];
-// [singulier, pluriel] pour le texte du cumul
-const COUNT_WORDS = {
-  commandee: ["commandée", "commandées"],
-  neuve: ["pleine", "pleines"],
-  entamee: ["entamée", "entamées"],
-  terminee: ["vide", "vides"],
-  vendue: ["vendue", "vendues"],
-  donnee: ["donnée", "données"],
-  jetee: ["jetée", "jetées"],
-};
+const COUNT_KEYS = STATE_WORDS.map(([k]) => k);
 
 const byName = (a, b) => a.localeCompare(b, "fr", { sensitivity: "base" });
 const fold = (s) => (s || "").trim().toLocaleLowerCase("fr");
@@ -21,10 +12,9 @@ export function colorKey(name, translucent) {
   return `${fold(name)}|${translucent ? 1 : 0}`;
 }
 
-/** « 2 pleines · 1 entamée » ; zéros omis. */
+/** « 2 neuves · 1 entamée » ; zéros omis ; « Aucune bobine » si tout est à zéro. */
 export function cumulText(counts) {
-  const parts = COUNT_KEYS.filter((k) => counts?.[k]).map((k) => `${counts[k]} ${COUNT_WORDS[k][counts[k] > 1 ? 1 : 0]}`);
-  return parts.length ? parts.join(" · ") : "Aucune bobine";
+  return countsText(counts) || "Aucune bobine";
 }
 
 /** « 2 bobines · 17.98 CHF » (+ « , dont 1 sans prix ») pour les bobines affichées d'une référence. */
