@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.4.4-beta.12
+
+- Comptabilité : « Les plus consommées » devient un graphique en fromage des références consommées dans la
+  période. La légende à droite donne la couleur de chaque part, la référence, les grammes et la part en %.
+  Au-delà de 8 références, les plus petites sont regroupées dans « Autres ». Toucher une référence ouvre
+  sa fiche. Le classement des bobines est retiré.
+
 ## 0.4.4-beta.11
 
 - Comptabilité : graphique à la place de « Par mois ». Séries à cocher (Achats, Consommation, Ventes,

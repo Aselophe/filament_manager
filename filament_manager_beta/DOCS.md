@@ -1,4 +1,4 @@
-> **Version d'essai (0.4.4-beta.11).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.4.4-beta.12).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.

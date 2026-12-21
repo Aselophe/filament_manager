@@ -5,17 +5,16 @@ import { barPct, currentRange, pctChange, periodLabel, presetRange } from "../ac
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h, select, toast } from "../ui.js";
-import { labelStep, niceScale, SERIES, seriesValue, tickText } from "../chart.js";
+import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
 const BY_WORDS = { brand: "par marque", material: "par matière", supplier: "par fournisseur" };
 const FEES = [["shipping_cents", "Port"], ["customs_cents", "Douane"], ["taxes_cents", "Taxes"], ["other_cents", "Autres"]];
 const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
-const TOP_SHOWN = 5;
 
 // Choix conservés le temps de la session (retour depuis une fiche).
-const state = { preset: "year", ...presetRange("year"), by: "brand", topMore: false,
+const state = { preset: "year", ...presetRange("year"), by: "brand",
   chart: { series: ["buy", "use"], unit: "chf", material_id: "", brand_id: "", key: null } };
 let dateInputs = null; // champs Du / Au de la page affichée
 
@@ -342,25 +341,46 @@ function breakdownCard(rows) {
 
 // ---------- Plus consommées ----------
 
-function topCard(top, redraw) {
-  const ranking = (title, items, href) => {
-    const list = state.topMore ? items : items.slice(0, TOP_SHOWN);
-    return h("div", {},
-      h("h3", {}, title),
-      items.length
-        ? h("ol", { class: "ranking" }, list.map((x) => h("li", {},
-          h("a", { href: href(x) }, x.label), " ", h("span", { class: "num strong" }, grams(x.consumed_g)))))
-        : h("p", { class: "muted" }, "Aucune consommation dans la période."));
-  };
-  const more = top.filaments.length > TOP_SHOWN || top.spools.length > TOP_SHOWN;
+/** Part du fromage (angles en radians depuis midi, sens horaire). */
+function slicePath(cx, cy, r, a0, a1) {
+  const p = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const [x0, y0] = p(a0);
+  const [x1, y1] = p(a1);
+  return `M${cx},${cy}L${x0},${y0}A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}Z`;
+}
+
+function pieSvg(slices) {
+  const size = 150;
+  const c = size / 2;
+  const r = c - 2;
+  let a = 0;
+  const parts = slices.map((x) => {
+    const a1 = a + (x.pct / 100) * 2 * Math.PI;
+    const title = svg("title", {}, `${x.label} : ${grams(x.grams)} (${pctText(x.pct)})`);
+    const shape = slices.length === 1
+      ? svg("circle", { class: `slice s${x.slot}`, cx: c, cy: c, r }, title)
+      : svg("path", { class: `slice s${x.slot}`, d: slicePath(c, c, r, a, a1) }, title);
+    a = a1;
+    return x.id ? svg("a", { href: `#/reference/${x.id}` }, shape) : shape;
+  });
+  return svg("svg", { class: "pie", width: size, height: size, viewBox: `0 0 ${size} ${size}`, "aria-hidden": "true" }, parts);
+}
+
+/** Fromage des références les plus consommées, légende à droite (couleur, nom, grammes, part). */
+function topCard(top) {
+  const slices = pieSlices(top.filaments);
   return h("section", { class: "card" },
     h("h2", {}, "Les plus consommées"),
-    h("div", { class: "grid-2" },
-      ranking("Références", top.filaments, (x) => `#/reference/${x.filament_id}`),
-      ranking("Bobines", top.spools.map((x) => ({ ...x, label: `${x.label} (n° ${x.spool_id})` })),
-        (x) => `#/bobine/${x.spool_id}`)),
-    more ? h("button", { type: "button", class: "btn small",
-      onclick: () => { state.topMore = !state.topMore; redraw(); } }, state.topMore ? "Voir moins" : "Voir plus") : null);
+    slices.length
+      ? h("div", { class: "pie-wrap" }, pieSvg(slices),
+        h("ol", { class: "pie-legend" }, slices.map((x) => h("li", {},
+          h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }),
+          h("span", { class: "pie-name" },
+            x.id ? h("a", { href: `#/reference/${x.id}` }, x.label) : x.label,
+            h("span", { class: "row-sub num" }, `${grams(x.grams)} · ${pctText(x.pct)}`))))))
+      : h("p", { class: "muted" }, "Aucune consommation dans la période."),
+    h("p", { class: "hint" }, "Part de chaque référence dans le filament consommé de la période. "
+      + "Touchez une référence pour sa fiche."));
 }
 
 // ---------- Sorties de stock ----------
@@ -484,7 +504,7 @@ export async function render(root) {
         api.get(`api/stats/summary?${q}`),
         api.get(`api/stats/periods?${chartQ}`),
         api.get(`api/stats/breakdown?by=${by}&${q}`),
-        api.get(`api/stats/top?${q}&limit=10`),
+        api.get(`api/stats/top?${q}&limit=1000`),
         api.get(`api/stats/exits?${q}`),
       ]);
     } catch (e) {
@@ -498,19 +518,12 @@ export async function render(root) {
     price = null;
     split = null;
     setBreakdown(breakdown);
-    let topEl = null;
-    const drawTop = () => {  // « Voir plus / moins » : sans rien recharger
-      const el = topCard(top, drawTop);
-      if (topEl) topEl.replaceWith(el);
-      topEl = el;
-    };
-    drawTop();
     body.replaceChildren(
       summaryCard(summary),
       chart,
       price,
       split,
-      topEl,
+      topCard(top),
       exitsCard(exits, summary),
       exportsCard());
     // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
