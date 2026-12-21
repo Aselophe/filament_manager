@@ -548,3 +548,8 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
 .row-button { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); font: inherit;
   text-align: left; cursor: pointer; }
 .row-button:hover, .row-button:focus-visible { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+
+/* Valeur du stock : nombre de bobines et poids, en petit sous les prix */
+.value-count { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
+p.value-count { margin-top: -4px; }
+.stats dd.value-count { font-size: 0.8rem; font-weight: 400; color: var(--muted); }

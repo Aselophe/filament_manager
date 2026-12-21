@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.4.4-beta.5
+
+- Accueil, Valeur du stock : en petit sous chaque prix, le nombre de bobines et le poids restant (« 10 bobines ·
+  7.75 kg » pour le total, les neuves et les entamées ; « 9 neuves · 1 entamée · 6.75 kg » par marque, matière et
+  couleur).
+
 ## 0.4.4-beta.4
 
 - Seuil bas retiré (le poids réel des bobines n'est pas connu assez précisément) : plus de carte « Règles » dans

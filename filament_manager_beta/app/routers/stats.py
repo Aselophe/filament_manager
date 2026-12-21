@@ -91,12 +91,16 @@ def _add_value(tree: dict, path: list, spool: dict, value: Fraction) -> None:
     le dernier niveau est une couleur (clé (nom sans casse, translucide))."""
     level = tree
     for depth, key in enumerate(path):
-        node = level.setdefault(key, {"new": Fraction(0), "started": Fraction(0), "children": {}})
+        node = level.setdefault(key, {"new": Fraction(0), "started": Fraction(0), "new_count": 0,
+                                      "started_count": 0, "grams": 0, "children": {}})
         if depth == len(path) - 1:
             node.update(name=spool["color_name"], hex=spool["color_hex"], translucent=bool(spool["translucent"]))
         else:
             node["name"] = key
-        node["new" if spool["status"] == "neuve" else "started"] += value
+        new = spool["status"] == "neuve"
+        node["new" if new else "started"] += value
+        node["new_count" if new else "started_count"] += 1
+        node["grams"] += spool["remaining_g"]
         level = node["children"]
 
 
@@ -106,7 +110,8 @@ def _value_rows(tree: dict) -> list[dict]:
     for node in tree.values():
         new, started = round_cents(node["new"]), round_cents(node["started"])
         row = {"name": node["name"], "cents": round_cents(node["new"] + node["started"]),
-               "new_cents": new, "started_cents": started}
+               "new_cents": new, "started_cents": started, "new_count": node["new_count"],
+               "started_count": node["started_count"], "grams": node["grams"]}
         if "hex" in node:
             row.update(hex=node["hex"], translucent=node["translucent"])
         else:
@@ -157,6 +162,8 @@ def dashboard(conn: DB):
     # valeur du stock : par bobine (clé (spool_id,)), séparée entre neuves et entamées
     by_id = {s["id"]: s for s in spools}
     value_by = {"neuve": Fraction(0), "entamee": Fraction(0)}
+    count_by = {"neuve": 0, "entamee": 0}
+    grams_by = {"neuve": 0, "entamee": 0}
     brand_tree: dict = {}
     material_tree: dict = {}
     for key, g in groups.items():
@@ -165,6 +172,8 @@ def dashboard(conn: DB):
             continue
         v = group_stock_value(g, moves[key])
         value_by[s["status"]] += v
+        count_by[s["status"]] += 1
+        grams_by[s["status"]] += s["remaining_g"]
         color = (s["color_name"].casefold(), bool(s["translucent"]))
         _add_value(brand_tree, [s["brand"], s["material"], color], s, v)
         _add_value(material_tree, [s["material"], color], s, v)
@@ -175,6 +184,8 @@ def dashboard(conn: DB):
         "stock_value_cents": _total_stock_value(conn, groups, moves),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
         "stock_value_started_cents": round_cents(value_by["entamee"]),
+        "stock_count_new": count_by["neuve"], "stock_count_started": count_by["entamee"],
+        "stock_grams_new": grams_by["neuve"], "stock_grams_started": grams_by["entamee"],
         "stock_value_by_brand": _value_rows(brand_tree),
         "stock_value_by_material": _value_rows(material_tree),
         "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),

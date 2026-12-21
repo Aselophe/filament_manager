@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { restockText } from "../alerts.js";
 import { chf, dateFr, grams, kg, settingsText } from "../format.js";
 import { openReceiveDialog } from "../receive-dialog.js";
+import { countKgText, splitCountText } from "../stock-text.js";
 import { bar, h, swatch, toast } from "../ui.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
@@ -34,6 +35,7 @@ function valueNode(r) {
       r.translucent ? `${r.name} translucide` : r.name),
     h("span", { class: "num strong" }, chf(r.cents)),
     h("span", { class: "value-split-line" }, splitText(r)),
+    h("span", { class: "value-split-line value-count" }, splitCountText(r)),
   ];
   if (!r.children) return h("div", { class: "value-leaf" }, ...head);
   return h("details", { class: "value-node" }, h("summary", {}, ...head),
@@ -135,10 +137,14 @@ export async function render(root) {
       h("section", { class: "card" },
         h("h2", {}, "Valeur du stock"),
         h("p", { class: "big num" }, chf(d.stock_value_cents)),
+        h("p", { class: "value-count" }, countKgText(d.stock_count_new + d.stock_count_started,
+          d.stock_grams_new + d.stock_grams_started)),
         h("dl", { class: "stats value-split" },
-          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents))),
+          h("div", { class: "stat" }, h("dt", {}, "Neuves"), h("dd", { class: "num" }, chf(d.stock_value_new_cents)),
+            h("dd", { class: "value-count" }, countKgText(d.stock_count_new, d.stock_grams_new))),
           h("div", { class: "stat" }, h("dt", {}, "Entamées"),
-            h("dd", { class: "num" }, chf(d.stock_value_started_cents)))),
+            h("dd", { class: "num" }, chf(d.stock_value_started_cents)),
+            h("dd", { class: "value-count" }, countKgText(d.stock_count_started, d.stock_grams_started)))),
         valueFold("Par marque", d.stock_value_by_brand),
         valueFold("Par matière", d.stock_value_by_material)),
       h("section", { class: "card" },
