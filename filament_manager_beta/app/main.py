@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from .db import connect
 from .errors import register_error_handlers
 from .services.auto_backup import run_auto_backup
-from .routers import alerts, backup, catalog, installation, orders, photos, settings, spools, stats
+from .routers import alerts, backup, catalog, installation, lines, orders, photos, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -70,6 +70,7 @@ def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = F
         return {"ok": True, "version": read_version()}
 
     api.include_router(catalog.router)
+    api.include_router(lines.router)
     api.include_router(settings.router)
     api.include_router(installation.router)
     api.include_router(alerts.router)

@@ -133,3 +133,37 @@ CREATE INDEX spools_by_order ON spools(order_id);
 -- leur étagère ou leur place.
 UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND (
   SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id ORDER BY e.at DESC, e.id DESC LIMIT 1) = 0;
+
+-- Réglages par gamme (version 8)
+-- Gamme = marque + modèle + matière (modèle sans majuscules ni espaces de bord). Fiche du fabricant et
+-- réglages par buse, saisis pour la gamme et repris par chaque couleur, sauf ses propres valeurs
+-- (NULL = valeur de la gamme).
+CREATE TABLE line_specs (
+  brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+  model TEXT NOT NULL COLLATE NOCASE,
+  nozzle_min_c INTEGER NULL, nozzle_max_c INTEGER NULL,
+  bed_min_c INTEGER NULL, bed_max_c INTEGER NULL,
+  chamber_min_c INTEGER NULL, chamber_max_c INTEGER NULL,
+  speed_max_mm_s INTEGER NULL, fan_min_pct INTEGER NULL, fan_max_pct INTEGER NULL,
+  dry_temp_c INTEGER NULL, dry_hours REAL NULL, softening_c INTEGER NULL, density_g_cm3 REAL NULL,
+  plate TEXT NULL, datasheet_url TEXT NULL, note TEXT NULL,
+  PRIMARY KEY (brand_id, material_id, model));
+CREATE TABLE filament_specs (
+  filament_id INTEGER PRIMARY KEY REFERENCES filaments(id) ON DELETE CASCADE,
+  nozzle_min_c INTEGER NULL, nozzle_max_c INTEGER NULL,
+  bed_min_c INTEGER NULL, bed_max_c INTEGER NULL,
+  chamber_min_c INTEGER NULL, chamber_max_c INTEGER NULL,
+  speed_max_mm_s INTEGER NULL, fan_min_pct INTEGER NULL, fan_max_pct INTEGER NULL,
+  dry_temp_c INTEGER NULL, dry_hours REAL NULL, softening_c INTEGER NULL, density_g_cm3 REAL NULL,
+  plate TEXT NULL, datasheet_url TEXT NULL, note TEXT NULL);
+CREATE TABLE line_print_settings (
+  brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+  model TEXT NOT NULL COLLATE NOCASE,
+  nozzle_id INTEGER NOT NULL REFERENCES nozzles(id) ON DELETE CASCADE,
+  nozzle_temp_c INTEGER NULL, bed_temp_c INTEGER NULL, chamber_temp_c INTEGER NULL, speed_mm_s INTEGER NULL,
+  k_factor REAL NULL, flow_ratio REAL NULL, max_volumetric_mm3_s REAL NULL, note TEXT NULL,
+  PRIMARY KEY (brand_id, material_id, model, nozzle_id));
+ALTER TABLE print_settings ADD COLUMN flow_ratio REAL NULL;
+ALTER TABLE print_settings ADD COLUMN max_volumetric_mm3_s REAL NULL;

@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## 0.4.4-beta.13
+
+- Nouvelle page « Réglages filament » (menu) : les gammes (marque + modèle + matière) avec leur fiche
+  fabricant et leurs réglages par buse, saisis une seule fois pour toutes les couleurs.
+- Fiche fabricant : température buse, plateau et caisson (min et max), vitesse max, ventilateur
+  (min et max), séchage (température et durée), ramollissement, densité, plateau conseillé, lien de la
+  fiche technique, note.
+- Réglages par buse : nouvelles valeurs ratio de débit et débit volumétrique max (en plus des
+  températures, de la vitesse et du facteur K).
+- Fiche d'une référence : chaque valeur indique sa source, « gamme » ou « couleur ». « Modifier pour
+  cette couleur » change une valeur pour cette couleur seulement (la valeur de la gamme en gris) ; un
+  champ vidé reprend la gamme. Les réglages déjà saisis sont gardés comme valeurs de la couleur.
+- Accueil et fiche bobine : réglages de la buse montée, gamme comprise.
+- Les sauvegardes faites avant cette version se restaurent normalement.
+
 ## 0.4.4-beta.12
 
 - Comptabilité : « Les plus consommées » devient un graphique en fromage des références consommées dans la

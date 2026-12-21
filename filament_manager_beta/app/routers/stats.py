@@ -24,7 +24,8 @@ from ..services.ledger import (Group, group_movements, group_stock_value, in_per
                                spool_costs)
 from ..spool_state import consumed_between
 from ._common import normalize_date
-from .catalog import NOZZLE_SELECT, _nozzle_out, _settings_list
+from .catalog import NOZZLE_SELECT, _nozzle_out
+from .lines import settings_list
 from .catalog import filament_label
 from ..locations import ORDERED, all_locations
 from .spools import SPOOL_SELECT, _spool_out
@@ -135,7 +136,7 @@ def dashboard(conn: DB):
     def with_settings(spool: dict) -> dict:
         settings = None
         if mounted is not None:
-            settings = next((p for p in _settings_list(conn, spool["filament_id"])
+            settings = next((p for p in settings_list(conn, spool["filament_id"])
                              if p["nozzle_id"] == mounted["id"]), None)
         return {**spool, "settings": settings}
 
