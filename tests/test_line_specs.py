@@ -150,3 +150,84 @@ def test_dashboard_slot_spec_and_reserve(client):
     s = slot["spool"]
     assert (s["spec"]["bed_min_c"], s["spec"]["bed_max_c"], s["spec"]["chamber_max_c"]) == (70, 80, 40)
     assert s["reserve"] == {"new": 2, "ordered": 1}
+
+
+# ---------- Renommer une référence : les valeurs de gamme suivent ----------
+
+def _edit(client, f, **changes):
+    body = {k: f[k] for k in ("brand_id", "model", "material_id", "color_name", "color_hex", "translucent",
+                              "diameter_mm", "nominal_net_g", "note")}
+    r = client.put(f"/api/filaments/{f['id']}", json={**body, **changes})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _gamme_rows(client):
+    conn = sqlite3.connect(client.data_dir / "filaments.db")
+    try:
+        specs = conn.execute("SELECT model, nozzle_min_c FROM line_specs ORDER BY model").fetchall()
+        settings = conn.execute("SELECT model, nozzle_temp_c FROM line_print_settings ORDER BY model").fetchall()
+        return specs, settings
+    finally:
+        conn.close()
+
+
+def _set_line(client, f, n):
+    assert client.put("/api/lines/spec", json={**_line(f), "nozzle_min_c": 230}).status_code == 200
+    assert client.put(f"/api/lines/settings/{n['id']}", json={**_line(f), "nozzle_temp_c": 250}).status_code == 200
+
+
+def test_rename_only_color_moves_gamme_values(client):
+    f = make_filament(client, model="PETG Basic", material="PETG")
+    n = _nozzle(client)
+    _set_line(client, f, n)
+    _edit(client, f, model="PETG Basic HF")
+    s = client.get(f"/api/filaments/{f['id']}/spec").json()
+    assert (s["effective"]["nozzle_min_c"], s["sources"]["nozzle_min_c"]) == (230, "gamme")
+    st = client.get(f"/api/filaments/{f['id']}/settings").json()
+    assert [(x["nozzle_temp_c"], x["sources"]["nozzle_temp_c"]) for x in st] == [(250, "gamme")]
+    # plus rien ne reste rattaché à l'ancien nom
+    assert _gamme_rows(client) == ([("PETG Basic HF", 230)], [("PETG Basic HF", 250)])
+
+
+def test_rename_one_color_copies_and_keeps_old_gamme(client):
+    white = make_filament(client, color_name="Blanc", model="PETG Basic", material="PETG")
+    black = make_filament(client, color_name="Noir", model="PETG Basic", material="PETG")
+    n = _nozzle(client)
+    _set_line(client, white, n)
+    _edit(client, black, model="PETG HF")
+    for f in (white, black):
+        assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 230
+        assert client.get(f"/api/filaments/{f['id']}/settings").json()[0]["nozzle_temp_c"] == 250
+    assert _gamme_rows(client) == ([("PETG Basic", 230), ("PETG HF", 230)], [("PETG Basic", 250), ("PETG HF", 250)])
+
+
+def test_rename_into_existing_gamme_takes_its_values(client):
+    old = make_filament(client, color_name="Blanc", model="PETG Basic", material="PETG")
+    hf = make_filament(client, color_name="Noir", model="PETG HF", material="PETG")
+    n = _nozzle(client)
+    _set_line(client, old, n)
+    assert client.put("/api/lines/spec", json={**_line(hf), "nozzle_min_c": 240}).status_code == 200
+    _edit(client, old, model="petg hf")
+    assert client.get(f"/api/filaments/{old['id']}/spec").json()["effective"]["nozzle_min_c"] == 240
+    assert client.get(f"/api/filaments/{old['id']}/settings").json() == []
+    # l'ancienne gamme n'a plus de référence : ses valeurs sont retirées
+    assert _gamme_rows(client) == ([("PETG HF", 240)], [])
+
+
+def test_change_brand_or_material_moves_values_too(client):
+    f = make_filament(client, model="PETG Basic", material="PETG")
+    n = _nozzle(client)
+    _set_line(client, f, n)
+    pla = {m["name"]: m["id"] for m in client.get("/api/materials").json()}["PLA"]
+    _edit(client, f, material_id=pla)
+    assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 230
+
+
+def test_same_gamme_edit_keeps_values(client):
+    f = make_filament(client, model="PETG Basic", material="PETG")
+    n = _nozzle(client)
+    _set_line(client, f, n)
+    _edit(client, f, model=" petg basic ", color_name="Blanc")
+    assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 230
+    assert _gamme_rows(client) == ([("PETG Basic", 230)], [("PETG Basic", 250)])
