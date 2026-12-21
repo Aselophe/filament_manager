@@ -1,4 +1,4 @@
-"""Paramètres de l'application : seuil bas, supports externes, nom de « Stock », affichage des commandes,
+"""Paramètres de l'application : supports externes, nom de « Stock », affichage des commandes,
 sauvegarde automatique."""
 import sqlite3
 from typing import Literal
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/settings", tags=["paramètres"])
 
 
 class AppSettings(BaseModel):
-    # seuil bas : retiré (0.4.4) ; encore accepté et enregistré pour les anciens clients, sans effet
+    # seuil bas : retiré (0.4.4) ; encore accepté pour les anciens clients, ignoré
     low_threshold_g: int | None = Field(default=None, ge=0)
     external_slots: int | None = Field(default=None, ge=0, le=2)  # absent : inchangé (anciens clients)
     stock_name: str | None = None
@@ -42,7 +42,7 @@ CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS}
 
 def read_settings(conn: sqlite3.Connection) -> dict:
     kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
-    return {"low_threshold_g": int(kv.get("low_threshold_g", 100)), **installation_settings(conn),
+    return {**installation_settings(conn),
             **{k: kv.get(k, default) for k, default in CHOICE_DEFAULTS.items()}}
 
 
@@ -69,6 +69,4 @@ def put_settings(body: AppSettings, conn: DB):
     for key in CHOICE_DEFAULTS:
         if getattr(body, key) is not None:
             _set(conn, key, getattr(body, key))
-    if body.low_threshold_g is not None:
-        _set(conn, "low_threshold_g", str(body.low_threshold_g))
     return read_settings(conn)

@@ -427,7 +427,7 @@ try {
     const y2026 = page.locator("details.group-year").first();
     assert.equal(await y2026.getAttribute("open"), ""); // année en cours ouverte
     assert.match(await y2026.locator("details > summary").first().innerText(), /Décembre/);
-    await api("PUT", "api/settings", { low_threshold_g: 100, orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
+    await api("PUT", "api/settings", { orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
   });
 
   step("(y) commandes : case « Tout déplier »", async () => {

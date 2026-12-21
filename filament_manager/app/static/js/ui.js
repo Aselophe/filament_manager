@@ -166,9 +166,9 @@ export function swatch(hex, size = "", translucent = false) {
 }
 
 /** Barre de restant. */
-export function bar(percent, low = false) {
+export function bar(percent) {
   const p = Math.max(0, Math.min(100, percent || 0));
-  return h("span", { class: `bar${low ? " low" : ""}`, role: "img", "aria-label": `Restant ${p} %` },
+  return h("span", { class: "bar", role: "img", "aria-label": `Restant ${p} %` },
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
 }
 

@@ -42,4 +42,4 @@ def test_settings_without_group_by_color(client):
     assert "group_by_color" not in client.get("/api/settings").json()
     r = client.put("/api/settings", json={"low_threshold_g": 50, "group_by_color": True})
     assert r.status_code == 200, r.text
-    assert r.json()["low_threshold_g"] == 50 and "group_by_color" not in r.json()
+    assert "low_threshold_g" not in r.json() and "group_by_color" not in r.json()  # acceptés, sans effet
