@@ -302,6 +302,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
   background: var(--primary); color: var(--primary-text);
 }
 .loc-badge.stock { background: var(--bar-bg); color: var(--text); }
+.loc-badge.out { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 
 /* Liste regroupée : marque > matière > couleur > référence */
 .spool-groups { display: flex; flex-direction: column; gap: 8px; }
