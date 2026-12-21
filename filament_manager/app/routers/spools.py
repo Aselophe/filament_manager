@@ -137,7 +137,7 @@ def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict], threshold: int) -
         d["effective_tare_g"] = default_tare
     else:
         d["effective_tare_g"] = None
-    d["low"] = st.remaining_g <= threshold and st.status not in ("terminee", "sortie")
+    d["low"] = st.remaining_g <= threshold and st.status not in ("terminee", "sortie", "commandee")
     d.update(costs[d["id"]])
     return d
 
@@ -354,11 +354,12 @@ def delete_spool(spool_id: int, request: Request, conn: DB):
 @router.post("/spools/{spool_id}/duplicate")
 def duplicate_spool(spool_id: int, conn: DB):
     src = _require_spool(conn, spool_id)
-    # ni relevés, ni photos, ni sortie de stock ; emplacement STOCK
+    # ni relevés, ni photos, ni sortie de stock ; emplacement STOCK (« Commandé » pour une bobine commandée)
+    location = ORDERED if src["location"] == ORDERED else STOCK
     cur = conn.execute(
         f"INSERT INTO spools({', '.join(SPOOL_COLS)}, location, created_at)"
-        f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, 'STOCK', ?)",
-        [src[c] for c in SPOOL_COLS] + [now_at()])
+        f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, ?, ?)",
+        [src[c] for c in SPOOL_COLS] + [location, now_at()])
     return _get_spool(conn, cur.lastrowid)
 
 

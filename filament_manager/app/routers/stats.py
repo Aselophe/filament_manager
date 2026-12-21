@@ -368,7 +368,7 @@ def top(conn: DB, start: Optional[str] = None, end: Optional[str] = None,
 
 # ---------- Exports CSV ----------
 
-STATUS_FR = {"neuve": "neuve", "entamee": "entamée", "terminee": "terminée", "sortie": "sortie"}
+STATUS_FR = {"commandee": "commandée", "neuve": "neuve", "entamee": "entamée", "terminee": "terminée", "sortie": "sortie"}
 EXIT_FR = {"vendue": "vendue", "donnee": "donnée", "jetee": "jetée"}
 
 

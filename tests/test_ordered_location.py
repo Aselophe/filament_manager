@@ -161,3 +161,23 @@ def test_backup_roundtrip_with_ordered(client):
 def test_storage_name_cannot_be_ordered_label(client):
     r = client.post("/api/storage-locations", json={"name": "commandé"})
     assert r.status_code == 409 and "Commandé" in r.json()["detail"]
+
+
+def test_csv_export_with_ordered_spool(client):
+    f = make_filament(client)
+    _spool(client, f)
+    r = client.get("/api/export/spools.csv")
+    assert r.status_code == 200 and "commandée" in r.text
+
+
+def test_ordered_small_spool_not_low(client):
+    f = make_filament(client, nominal_net_g=100)  # sous le seuil bas par défaut
+    s = _spool(client, f)
+    assert s["low"] is False
+
+
+def test_duplicate_of_ordered_stays_ordered(client):
+    f = make_filament(client)
+    s = _spool(client, f)
+    copy = client.post(f"/api/spools/{s['id']}/duplicate").json()
+    assert client.get(f"/api/spools/{copy['id']}").json()["location"] == "COMMANDE"
