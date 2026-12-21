@@ -126,3 +126,30 @@ def test_import_archive_unknown_location_refused(client):
 
     r = _archive_from(client, drop_unit_2)
     assert r.status_code == 400 and r.json()["detail"] == "Archive non reconnue"
+
+
+def test_list_filter_whole_ams_unit(client):
+    f = make_filament(client)
+    ids = {loc: _spool(client, loc, f).json()["id"] for loc in ("AMS1-1", "AMS1-4", "AMS2-1", "EXT", "STOCK")}
+    got = lambda loc: {s["id"] for s in client.get(f"/api/spools?location={loc}").json()}
+    assert got("@ams-1") == {ids["AMS1-1"], ids["AMS1-4"]}
+    assert got("@ams-2") == {ids["AMS2-1"]}
+    assert got("@ams-9") == set()  # AMS inexistant : aucune bobine
+
+
+def test_list_filter_status_exit_types(client):
+    f = make_filament(client)
+    sid = lambda: _spool(client, "STOCK", f).json()["id"]
+    neuve, finie, vendue, donnee, jetee = sid(), sid(), sid(), sid(), sid()
+    client.post(f"/api/spools/{finie}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{vendue}/exit", json={"type": "vendue", "sale_price_cents": 500})
+    client.post(f"/api/spools/{donnee}/exit", json={"type": "donnee"})
+    client.post(f"/api/spools/{jetee}/exit", json={"type": "jetee"})
+    got = lambda st: {s["id"] for s in client.get(f"/api/spools?status={st}").json()}
+    assert got("vendue") == {vendue}
+    assert got("donnee") == {donnee}
+    assert got("jetee") == {jetee}
+    assert got("sortie") == {vendue, donnee, jetee}
+    assert got("terminee") == {finie}
+    assert got("@all") == {neuve, finie, vendue, donnee, jetee}
+    assert got("") == {neuve}

@@ -25,3 +25,18 @@ export function isPrinterLocation(code) {
 export function locationOptions({ printer = true } = {}) {
   return cache.filter((l) => printer || (l.kind !== "ams" && l.kind !== "external")).map((l) => [l.code, l.label]);
 }
+
+/** Options du menu « Lieu » de la liste des bobines : chaque AMS en entier (« @ams-<n> »), les supports
+ *  externes, puis Stock et les emplacements de stock. `list` : la liste des emplacements (le cache par défaut). */
+export function placeFilterOptions(list = cache) {
+  const printer = [];
+  for (const l of list) {
+    if (l.kind === "ams") {
+      const value = `@ams-${l.code.slice(3, l.code.indexOf("-"))}`;
+      if (!printer.some(([v]) => v === value)) printer.push([value, l.unit_name]);
+    } else if (l.kind === "external") printer.push([l.code, l.label]);
+  }
+  const stock = list.filter((l) => l.kind === "stock" || l.kind === "storage").map((l) => [l.code, l.label]);
+  return [["", "Tous"], ...(printer.length ? [["@printer", "Sur l'imprimante"], ...printer] : []),
+    ["@stock", "Tout le stock"], ...stock];
+}

@@ -243,8 +243,11 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
             where.append(cond)
             params.append(value)
     # emplacement : un code, ou « @printer » (places d'AMS et supports externes), « @stock » (Stock et
-    # emplacements de stock)
-    if location == "@stock":
+    # emplacements de stock), « @ams-<n> » (toutes les places de l'AMS numéro n)
+    if location.startswith("@ams-"):
+        where.append("s.location LIKE ?")
+        params.append(f"AMS{location[5:]}-%")
+    elif location == "@stock":
         where.append("(s.location = 'STOCK' OR s.location LIKE 'STO-%')")
     elif location == "@printer":
         codes = [l["code"] for l in all_locations(conn) if is_printer(l["kind"])] or [""]
@@ -256,9 +259,12 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
     sql = SPOOL_SELECT + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY s.id"
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
     out = [_spool_out(conn, r, costs, threshold) for r in conn.execute(sql, params).fetchall()]
-    if status:
+    # état : « @all » (toutes), un statut, ou un type de sortie (vendue, donnee, jetee)
+    if status in EXIT_TYPES:
+        out = [s for s in out if s["status"] == "sortie" and s["exit_type"] == status]
+    elif status and status != "@all":
         out = [s for s in out if s["status"] == status]
-    elif not include_finished:
+    elif not status and not include_finished:
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     needle = q.strip().casefold()
     if needle:

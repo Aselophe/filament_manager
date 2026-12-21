@@ -268,8 +268,7 @@ try {
     await page.getByLabel("Emplacement").selectOption({ label: "Cave" });
     await page.getByText("Bobine placée : Cave").waitFor();
     await open("/bobines");
-    await page.getByText("Filtres").click();
-    await page.getByLabel("Emplacement").selectOption({ label: "Tout le stock" });
+    await page.getByLabel("Lieu", { exact: true }).selectOption({ label: "Tout le stock" });
     await page.locator(".loc-badge", { hasText: "Cave" }).first().waitFor();
   });
 
@@ -297,7 +296,7 @@ try {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01" });
     await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 500 });
     await open("/bobines");
-    await page.getByLabel("Afficher les bobines terminées et sorties du stock").check();
+    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
     await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
     const row = page.locator(".spool-row", { hasText: `n° ${s.id} ` });
     await row.locator(".loc-badge.out", { hasText: "Vendue" }).waitFor();
@@ -335,6 +334,27 @@ try {
     await page.getByText("1 bobine", { exact: true }).waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-menus-390.png") });
     await marque.selectOption({ label: "Toutes" });
+  });
+
+  step("(u) bobines : menus État et Lieu", async () => {
+    await open("/bobines");
+    const etat = page.getByLabel("État", { exact: true });
+    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Neuves et entamées", "Toutes", "Neuve", "Entamée",
+      "Terminée", "Sorties (les 3)", "Vendue", "Donnée", "Jetée"]);
+    assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
+    const lieu = page.getByLabel("Lieu", { exact: true });
+    const lieux = await lieu.locator("option").allInnerTexts();
+    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock"]) assert.ok(lieux.includes(l), l);
+    assert.ok(!lieux.some((l) => l.startsWith("AMS 1 ·")), "pas de place par place");
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-01-01", location: "AMS1-3" });
+    await lieu.selectOption({ label: "AMS 1" });
+    await page.locator(".spool-row", { hasText: `n° ${s.id} ` }).waitFor();
+    assert.equal(await page.locator(".loc-badge").filter({ hasNotText: /^AMS 1 ·/ }).count(), 0);
+    await etat.selectOption({ label: "Sorties (les 3)" });
+    await page.getByText("Aucune bobine ne correspond.").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
+    await etat.selectOption({ label: "Neuves et entamées" });
+    await lieu.selectOption({ label: "Tous" });
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
