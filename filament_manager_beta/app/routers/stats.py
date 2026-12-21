@@ -84,6 +84,35 @@ def _total_stock_value(groups: dict[tuple, Group], moves: dict[tuple, list]) -> 
 
 # ---------- Tableau de bord ----------
 
+def _add_value(tree: dict, path: list, spool: dict, value: Fraction) -> None:
+    """Ajoute la valeur d'une bobine à chaque niveau du chemin (marque > matière > couleur…) ;
+    le dernier niveau est une couleur (clé (nom sans casse, translucide))."""
+    level = tree
+    for depth, key in enumerate(path):
+        node = level.setdefault(key, {"new": Fraction(0), "started": Fraction(0), "children": {}})
+        if depth == len(path) - 1:
+            node.update(name=spool["color_name"], hex=spool["color_hex"], translucent=bool(spool["translucent"]))
+        else:
+            node["name"] = key
+        node["new" if spool["status"] == "neuve" else "started"] += value
+        level = node["children"]
+
+
+def _value_rows(tree: dict) -> list[dict]:
+    """Lignes du plus gros au plus petit montant, puis par nom ; `children` sauf au dernier niveau."""
+    rows = []
+    for node in tree.values():
+        new, started = round_cents(node["new"]), round_cents(node["started"])
+        row = {"name": node["name"], "cents": round_cents(node["new"] + node["started"]),
+               "new_cents": new, "started_cents": started}
+        if "hex" in node:
+            row.update(hex=node["hex"], translucent=node["translucent"])
+        else:
+            row["children"] = _value_rows(node["children"])
+        rows.append(row)
+    return sorted(rows, key=lambda r: (-r["cents"], r["name"].casefold()))
+
+
 @router.get("/dashboard")
 def dashboard(conn: DB):
     costs, threshold = spool_costs(conn), read_settings(conn)["low_threshold_g"]
@@ -126,21 +155,18 @@ def dashboard(conn: DB):
     # valeur du stock : par bobine (clé (spool_id,)), séparée entre neuves et entamées
     by_id = {s["id"]: s for s in spools}
     value_by = {"neuve": Fraction(0), "entamee": Fraction(0)}
-    by_brand: dict[str, Fraction] = {}
-    by_mat: dict[str, Fraction] = {}
+    brand_tree: dict = {}
+    material_tree: dict = {}
     for key, g in groups.items():
         s = by_id.get(key[0])
         if s is None or s["status"] not in value_by:
             continue
         v = group_stock_value(g, moves[key])
         value_by[s["status"]] += v
-        by_brand[s["brand"]] = by_brand.get(s["brand"], Fraction(0)) + v
-        by_mat[s["material"]] = by_mat.get(s["material"], Fraction(0)) + v
+        color = (s["color_name"].casefold(), bool(s["translucent"]))
+        _add_value(brand_tree, [s["brand"], s["material"], color], s, v)
+        _add_value(material_tree, [s["material"], color], s, v)
 
-    def ranked(values: dict[str, Fraction]) -> list[dict]:
-        """Du plus gros au plus petit montant, puis par nom."""
-        rows = [{"name": k, "cents": round_cents(v)} for k, v in values.items()]
-        return sorted(rows, key=lambda r: (-r["cents"], r["name"].casefold()))
     return {
         "groups": sections,
         "low": [s for s in active if s["low"]],
@@ -148,8 +174,8 @@ def dashboard(conn: DB):
         "stock_value_cents": _total_stock_value(groups, moves),
         "stock_value_new_cents": round_cents(value_by["neuve"]),
         "stock_value_started_cents": round_cents(value_by["entamee"]),
-        "stock_value_by_brand": ranked(by_brand),
-        "stock_value_by_material": ranked(by_mat),
+        "stock_value_by_brand": _value_rows(brand_tree),
+        "stock_value_by_material": _value_rows(material_tree),
         "stock_by_material": sorted(by_material.values(), key=lambda m: m["material"].casefold()),
         "mounted_nozzle": mounted,
     }
