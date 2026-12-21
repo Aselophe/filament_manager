@@ -14,6 +14,7 @@ import {
 } from "../ui.js";
 import { reviewBadges, reviewSuffix } from "../review.js";
 import { remindWarnings } from "../warnings.js";
+import { currencySymbol } from "../format.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -160,7 +161,7 @@ function spoolForm(spool, refs, prefill = {}) {
     field("Commande", orderSel),
     field("Date d'achat", dateIn, "Vide = date de la commande"),
     spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
-    field("Prix d'achat (CHF)", priceIn),
+    field(`Prix d'achat (${currencySymbol()})`, priceIn),
     spool ? null : modeRadios,
     spool ? null : lotLine,
     field("Poids net initial (g)", initialIn, initialHint),
@@ -453,7 +454,7 @@ async function openExitDialog({ spool: s, reload }) {
       value: correcting ? s.exit_at.slice(0, 16) : nowLocalInput() });
     const priceIn = numberInput(priceTouched ? amountInput(s.sale_price_cents) : "", "0.00");
     priceIn.addEventListener("input", () => { priceTouched = true; update(); });
-    const priceField = field("Prix de vente obtenu (CHF)", priceIn, "Pré-rempli avec le coût de sortie ; modifiable.");
+    const priceField = field(`Prix de vente obtenu (${currencySymbol()})`, priceIn, "Pré-rempli avec le coût de sortie ; modifiable.");
     const costLine = h("p", { class: "muted" }, "Calcul du coût de sortie…");
     const resultLine = h("p", { class: "strong" });
     const err = errorLine();

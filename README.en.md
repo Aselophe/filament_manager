@@ -1,0 +1,84 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="112" alt="Filothèque logo">
+</p>
+
+<h1 align="center">Filothèque</h1>
+
+<p align="center">
+  <strong>The filament spool manager for Home Assistant.</strong><br>
+  Stock, remaining weight, AMS slots, print settings, orders and costs — on your phone and on your PC.
+</p>
+
+<p align="center"><a href="README.md">Français</a> · <strong>English</strong></p>
+
+<p align="center">
+  <img src="docs/images/apercu.png" alt="Filothèque: home, loading a spool into the AMS, spool details" width="900">
+</p>
+
+---
+
+## Why Filothèque?
+
+With dozens of spools, you end up not knowing **what is left**, **where they are**, **which settings work** and
+**what they cost**. Filothèque answers these questions from the Home Assistant sidebar:
+
+- a **dashboard** showing every slot of your AMS units and external holders, with the remaining weight of the spool
+  and the settings to use;
+- **remaining weight tracking** in percent, in grams or by weighing the spool (the empty spool is subtracted);
+- **products** (brand, model, material, colour) with their settings per nozzle, your review and your warnings;
+- **orders**, shipping fees spread over the spools, the **real cost** of each spool and **accounting**.
+
+Everything stays at home: no external resources, no account, no data sent anywhere.
+
+## Features
+
+- **Home**: AMS (AMS, AMS 2 Pro, AMS lite, AMS HT) and external holders; a ring shows what is left; temperatures,
+  K factor and flow for the mounted nozzle; tap an empty slot to load a spool (filters by brand, material,
+  colour; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g), change, store or
+  finish a spool.
+- **Spools and products**: grouped list with search and filters, details page with history and photos, several
+  identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
+  manufacturer data and nozzle settings shared by all colours.
+- **Reviews and warnings**: rate each product from 1 to 10, comment, mark it *discontinued*, *blocked* or
+  *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
+- **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,
+  breakdowns, chart, CSV exports, stock alerts.
+- **Interface**: phone first, light / dark / automatic mode, 5 accent colours, currency of your choice
+  (CHF, EUR, USD, GBP, CAD, AUD), **French and English**.
+- **Data**: downloadable backup and restore, daily automatic backup, included in Home Assistant backups.
+
+The English interface and the currency choice are in the beta add-on first, then in the regular add-on.
+
+## Installation
+
+Filothèque is a **Home Assistant add-on**: you need Home Assistant OS or Supervised. Architectures: `amd64` and
+`aarch64`.
+
+[![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque)
+
+Or by hand:
+
+1. **Settings → Add-ons → Add-on store**, menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
+2. Open **Gestion filaments** (the app is called Filothèque), click **Install**, then **Start**.
+3. Turn on **Show in sidebar**.
+
+First steps: **Settings → My setup** (your AMS units, external holders, storage places), then brands and
+materials, your nozzles, a first product and a first spool. On the home page, tap an empty AMS slot to load it.
+
+## Development
+
+FastAPI (Python) and SQLite on the server, plain JavaScript (ES modules, no framework, no external resource) in
+the browser. The French text in the code is the reference; English translations live in
+`app/static/js/i18n-en.js` (key = French text).
+
+```bash
+cd filament_manager_beta && pip install -r requirements.txt
+DATA_DIR=/tmp/filotheque SHARE_DIR=/tmp/filotheque-share uvicorn app.main:app --port 8099
+```
+
+Tests: see [CONTRIBUTING.md](CONTRIBUTING.md) (written in French). Issues and pull requests in English are
+welcome.
+
+## License
+
+[MIT](LICENSE).

@@ -9,6 +9,8 @@
   Stock, restant, places d'AMS, réglages d'impression, commandes et coûts — sur le téléphone comme sur le PC.
 </p>
 
+<p align="center"><strong>Français</strong> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
   <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-5b4ff5">
@@ -81,6 +83,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 ### 🎨 Interface
 - Pensée **téléphone d'abord**, confortable sur PC (barre latérale).
 - Mode **clair, sombre ou automatique**, **5 couleurs d'accent** au choix.
+- **Français et anglais**, devise au choix (CHF, EUR, USD…) — d'abord dans la bêta.
 - Peut s'ajouter à l'écran d'accueil du téléphone, avec son icône.
 
 ### 💾 Données et sauvegardes
@@ -163,7 +166,8 @@ la bêta dans le module normal.
 ## Développement
 
 Le module est une application **FastAPI** (Python) avec une base **SQLite**, et une interface en **JavaScript
-sans framework ni dépendance externe** (modules ES, CSS maison).
+sans framework ni dépendance externe** (modules ES, CSS maison). Le français écrit dans le code est la
+langue de référence ; les traductions anglaises sont dans `app/static/js/i18n-en.js` (clé = texte français).
 
 ```
 filament_manager/            module normal (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)

@@ -63,7 +63,7 @@ try {
   await api("POST", "api/spools", { filament_id: petg.id, purchase_date: "2026-01-01" });
 
   browser = await chromium.launch({ executablePath: CHROME, headless: true });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
@@ -1013,6 +1013,26 @@ try {
       .getByRole("button", { name: /^Avertissements :/ }).waitFor();
     await api("PUT", `api/spools/${sp.id}/location`, { location: "STOCK" });
     await api("PUT", `api/filaments/${galaxy.id}/warnings`, { ids: [] });
+  });
+
+  step("(as) interface en anglais : navigateur en anglais, puis choix dans Apparence (bêta)", async () => {
+    const en = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+    try {
+      await en.goto(`${BASE}/#/`);
+      await en.waitForSelector(".view");
+      if (await en.getByRole("heading", { name: "Tableau de bord" }).count()) return; // module sans anglais
+      await en.getByRole("heading", { name: "Dashboard" }).waitFor();
+      await en.getByRole("link", { name: "Spools" }).first().waitFor();
+      await en.goto(`${BASE}/#/bobine/nouvelle`);
+      await en.getByLabel("Purchase price (CHF)").waitFor();
+      // choix explicite : Français, même avec un navigateur en anglais
+      await en.goto(`${BASE}/#/parametres`);
+      await en.getByRole("radio", { name: "Français" }).click();
+      await en.waitForLoadState("load");
+      await en.getByRole("heading", { name: "Paramètres" }).waitFor();
+    } finally {
+      await en.close();
+    }
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

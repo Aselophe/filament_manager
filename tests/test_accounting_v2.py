@@ -166,3 +166,20 @@ def test_periods_all_includes_exit_months(client):
     client.post(f"/api/spools/{sid}/exit", json={"type": "donnee", "at": "2027-02-01T12:00:00"})
     d = client.get("/api/stats/periods").json()  # « Tout »
     assert d["rows"][-1]["key"] == "2027-02" and d["rows"][-1]["given_lost_g"] == 1000
+
+
+def test_csv_exports_in_english(client):
+    """Interface en anglais : exports CSV en anglais (en-têtes, valeurs fixes, nom du fichier)."""
+    import pytest
+    from conftest import make_filament
+    r = client.get("/api/export/spools.csv?lang=en")
+    header = r.content.decode("utf-8-sig").splitlines()[0]
+    if header.startswith("Référence"):
+        pytest.skip("exports anglais absents de ce module")
+    assert header.startswith("Product;Spool no.;Brand;Material;Colour")
+    assert 'filename="spools.csv"' in r.headers["content-disposition"]
+    f = make_filament(client)
+    client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01"})
+    line = client.get("/api/export/spools.csv?lang=en").content.decode("utf-8-sig").splitlines()[1]
+    assert ";new;" in line and ";Stock;" in line
+    assert client.get("/api/export/spools.csv").content.decode("utf-8-sig").startswith("Référence")  # français par défaut

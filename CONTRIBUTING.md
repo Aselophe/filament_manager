@@ -27,6 +27,8 @@ travailler sur quelque chose qui ne sera pas retenu.
 ## Les règles du projet
 
 - **Interface en français**, phrases simples, sans jargon. Les messages d'erreur disent quoi faire.
+- **Et en anglais** : tout nouveau texte affiché reçoit sa traduction dans `app/static/js/i18n-en.js` (clé = le
+  texte français exact, `{0}` pour une valeur variable). Sans elle, il reste en français dans l'interface anglaise.
 - **Téléphone d'abord** : tout doit rester confortable à 390 px de large, au pouce. Vérifiez aussi le PC.
 - **Aucune ressource externe** : pas de CDN, de police ou de bibliothèque téléchargée par la page. L'interface
   est en JavaScript (modules ES) et en CSS, sans framework.

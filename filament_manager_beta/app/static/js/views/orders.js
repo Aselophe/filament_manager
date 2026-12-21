@@ -9,6 +9,7 @@ import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
 import { attempt, confirmBox, field, go, h, numberInput, readNumber, select, toast } from "../ui.js";
 import { emptyState } from "../icons.js";
+import { currencySymbol } from "../format.js";
 
 export async function render(root, [id]) {
   if (id === undefined) await renderList(root);
@@ -143,7 +144,7 @@ function orderForm(o, suppliers) {
       : h("span", { class: "hint" }, "Aucun fournisseur : ", h("a", { href: "#/parametres" }, "ajoutez-en dans les Paramètres"), ".")),
     field("Date de commande", dateIn),
     field("Numéro de commande", numberIn),
-    feeIns.map(([, label, input]) => field(`${label} (CHF)`, input)),
+    feeIns.map(([, label, input]) => field(`${label} (${currencySymbol()})`, input)),
     h("p", { class: "hint span-2" },
       "Frais filament uniquement. Les taxes sont celles ajoutées à l'importation (TVA d'importation…). "
       + "Le total des frais est réparti sur les bobines au prorata de leur prix d'achat."),

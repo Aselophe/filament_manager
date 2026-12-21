@@ -1,6 +1,8 @@
 """Paramètres de l'application : supports externes, nom de « Stock », affichage des commandes,
 sauvegarde automatique."""
+import os
 import sqlite3
+import time
 from typing import Literal
 
 from fastapi import APIRouter
@@ -25,6 +27,8 @@ class AppSettings(BaseModel):
     auto_backup_monthly: Literal["all", "12"] | None = None
     # accueil, places d'AMS : températures et réglages (K, débit…), températures seulement, ou rien
     home_print_info: Literal["tout", "temperatures", "rien"] | None = None
+    # devise affichée (les montants ne sont pas convertis : seul le symbole change)
+    currency: Literal["CHF", "EUR", "USD", "GBP", "CAD", "AUD"] | None = None
 
     @field_validator("stock_name")
     @classmethod
@@ -39,13 +43,18 @@ class AppSettings(BaseModel):
 
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
 AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "12"}
-HOME_DEFAULTS = {"home_print_info": "tout"}
+HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
 CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS}
+
+
+def timezone_name() -> str:
+    """Fuseau horaire du module : celui de Home Assistant (variable TZ donnée par le Supervisor au démarrage)."""
+    return os.environ.get("TZ") or time.strftime("%Z") or "UTC"
 
 
 def read_settings(conn: sqlite3.Connection) -> dict:
     kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
-    return {**installation_settings(conn),
+    return {**installation_settings(conn), "timezone": timezone_name(),
             **{k: kv.get(k, default) for k, default in CHOICE_DEFAULTS.items()}}
 
 

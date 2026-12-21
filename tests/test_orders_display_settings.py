@@ -38,3 +38,25 @@ def test_home_print_info_setting(client):
     assert client.put("/api/settings", json={"home_print_info": "temperatures"}).json()["home_print_info"] == "temperatures"
     assert client.get("/api/settings").json()["home_print_info"] == "temperatures"
     assert client.put("/api/settings", json={"home_print_info": "autre"}).status_code == 400
+
+
+def test_currency_setting_and_csv_headers(client):
+    """Devise : CHF par défaut ; au choix (sans conversion) ; les en-têtes des exports CSV la suivent."""
+    import pytest
+    if "currency" not in client.get("/api/settings").json():
+        pytest.skip("devise absente de ce module")
+    assert client.get("/api/settings").json()["currency"] == "CHF"
+    assert "Prix (CHF)" in client.get("/api/export/spools.csv").content.decode("utf-8-sig").splitlines()[0]
+    assert client.put("/api/settings", json={"currency": "EUR"}).json()["currency"] == "EUR"
+    header = client.get("/api/export/spools.csv").content.decode("utf-8-sig").splitlines()[0]
+    assert "Prix (EUR)" in header and "(CHF)" not in header
+    assert client.put("/api/settings", json={"currency": "XYZ"}).status_code == 400
+
+
+def test_timezone_shown(client, monkeypatch):
+    """Paramètres : fuseau horaire de Home Assistant (variable TZ), affiché en lecture seule."""
+    import pytest
+    if "timezone" not in client.get("/api/settings").json():
+        pytest.skip("fuseau horaire absent de ce module")
+    monkeypatch.setenv("TZ", "Europe/Zurich")
+    assert client.get("/api/settings").json()["timezone"] == "Europe/Zurich"

@@ -11,6 +11,7 @@ import { parseGrams } from "../parse.js";
 import {
   attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, toast,
 } from "../ui.js";
+import { CURRENCIES, setCurrency } from "../format.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
 let lastSafetyCopy = null;
@@ -35,6 +36,7 @@ export async function render(root) {
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     appearanceCard(),
     homeCard(app),
+    currencyCard(app),
     await alertsCard(),
     ordersCard(app),
     await installationCard(app),
@@ -133,6 +135,25 @@ const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › 
 const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
 
 /** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
+/** Devise des montants : enregistrée dans le module (la même sur tous les appareils), sans conversion. */
+function currencyCard(app) {
+  const sel = select(CURRENCIES.map(([code, name, sym]) => [code, `${name} (${sym})`]), app.currency || "CHF");
+  sel.addEventListener("change", () => attempt(async () => {
+    await api.put("api/settings", { currency: sel.value });
+    setCurrency(sel.value);
+    toast("Devise enregistrée", "ok");
+  }));
+  return h("section", { class: "card" },
+    h("h2", {}, "Devise et heure"),
+    field("Devise des montants", sel,
+      "Les montants déjà saisis ne sont pas convertis : seul le symbole affiché change (écrans et exports CSV)."),
+    h("div", { class: "field" },
+      h("span", { class: "field-label" }, "Fuseau horaire"),
+      h("p", { class: "strong", style: "margin: 0" }, app.timezone || "—"),
+      h("span", { class: "hint" }, "Celui de Home Assistant, repris au démarrage du module. Pour le changer : Home Assistant, ",
+        "Paramètres > Système > Général, puis redémarrer le module.")));
+}
+
 const PRINT_INFO = [["tout", "Tout"], ["temperatures", "Températures"], ["rien", "Rien"]];
 
 /** Accueil : ce que chaque place d'AMS affiche des réglages d'impression ; enregistré dès le choix. */

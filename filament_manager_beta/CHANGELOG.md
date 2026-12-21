@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.5.1-beta.1
+
+- Paramètres > Devise : CHF (par défaut), euro, dollar américain, livre sterling, dollar canadien ou dollar
+  australien. Tous les montants, les libellés (« Prix d'achat (€) ») et les en-têtes des exports CSV suivent.
+  Les montants déjà saisis ne sont pas convertis : seul le symbole change. Enregistré dans le module, donc le
+  même sur tous vos appareils.
+- Paramètres > Devise et heure : le fuseau horaire utilisé (celui de Home Assistant) est affiché, avec où le
+  changer.
+- Application en français et en anglais (English) : automatiquement selon la langue du téléphone ou du
+  navigateur, ou au choix dans Paramètres > Apparence (Automatique, Français, English ; gardé dans ce
+  navigateur). Toute l'interface, les messages d'erreur, les exports CSV et la palette de couleurs. Vos
+  données (noms, notes, couleurs, avertissements) restent comme vous les avez écrites.
+
 ## 0.4.4-beta.22
 
 - Accueil, « Valeur du stock » : plus de dégradé violet-rose-orange ; carte comme les autres, montant et cases

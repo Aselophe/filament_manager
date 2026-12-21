@@ -1,4 +1,4 @@
-> **Version d'essai (0.4.4-beta.22).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.5.1-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
@@ -7,7 +7,7 @@
 
 # Gestion filaments — Filothèque
 
-Ce module (l'application Filothèque) suit votre stock de bobines de filament : restant, emplacement dans les AMS, réglages par buse, achats et coûts en CHF.
+Ce module (l'application Filothèque) suit votre stock de bobines de filament : restant, emplacement dans les AMS, réglages par buse, achats et coûts dans votre devise (CHF par défaut, au choix dans les Paramètres).
 
 ## Installation
 
@@ -22,6 +22,10 @@ Les intitulés exacts des menus de Home Assistant peuvent varier légèrement se
 ### Installation locale (sans dépôt)
 
 Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` entier dans le dossier `addons` de Home Assistant (avec le module « Samba share » ou « Terminal & SSH »), de façon à obtenir `addons/filament_manager_beta/config.yaml`. Dans la boutique, menu **⋮** > **Rechercher des mises à jour** : le module apparaît dans **Modules complémentaires locaux**.
+
+## Langue
+
+L'application est en français et en anglais. Elle suit la langue du téléphone ou du navigateur (français si elle le demande, anglais sinon) ; pour la fixer, ouvrez **Paramètres > Apparence > Langue**. Le choix est gardé dans ce navigateur.
 
 ## Où sont les données
 
