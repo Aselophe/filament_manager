@@ -36,7 +36,7 @@ class AppSettings(BaseModel):
 
 
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
-AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "all"}
+AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "12"}
 CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS}
 
 

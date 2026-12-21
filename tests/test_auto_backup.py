@@ -53,7 +53,7 @@ def _set(client, **kv):
 def test_settings_defaults(env):
     client, _, _ = env
     s = client.get("/api/settings").json()
-    assert (s["auto_backup_target"], s["auto_backup_monthly"]) == ("module", "all")
+    assert (s["auto_backup_target"], s["auto_backup_monthly"]) == ("module", "12")
     s = _set(client, auto_backup_target="both", auto_backup_monthly="12")
     assert (s["auto_backup_target"], s["auto_backup_monthly"]) == ("both", "12")
     assert client.put("/api/settings", json={"auto_backup_target": "ailleurs"}).status_code == 400
@@ -121,6 +121,7 @@ def test_list_and_download(env):
     rows = {(b["place"], b["name"]) for b in listing["backups"]}
     assert rows == {("module", "auto-2026-12-21.zip"), ("share", "auto-2026-12-21.zip")}
     assert listing["backups"][0]["date"] == "2026-12-21" and listing["backups"][0]["size"] > 0
+    assert listing["total_size"] == sum(b["size"] for b in listing["backups"])
     r = client.get("/api/backup/auto/share/auto-2026-12-21.zip")
     assert r.status_code == 200 and r.content[:2] == b"PK"
     assert client.get("/api/backup/auto/module/..%2Fsecret.zip").status_code == 404

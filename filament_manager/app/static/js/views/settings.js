@@ -377,7 +377,7 @@ function backupCard(safetyCopies) {
 
 const AUTO_TARGETS = [["module", "Dans le module"], ["share", "Dans le dossier partagé de Home Assistant"],
   ["both", "Les deux"], ["off", "Désactivée"]];
-const AUTO_MONTHLY = [["all", "Toutes"], ["12", "Les 12 dernières"]];
+const AUTO_MONTHLY = [["12", "Les 12 dernières"], ["all", "Toutes"]];
 const PLACE_LABELS = { module: "Module", share: "Dossier partagé" };
 
 /** Une sauvegarde par jour, gardée 31 jours, puis une par mois ; où, combien de mensuelles, liste à télécharger. */
@@ -389,7 +389,7 @@ function autoBackupCard(app, auto) {
     : "Dossier partagé inaccessible : mettez à jour ou redémarrez le module.";
   const list = auto.backups.length
     ? h("details", { class: "fold" },
-      h("summary", {}, `Voir les sauvegardes (${auto.backups.length})`),
+      h("summary", {}, `Voir les sauvegardes (${auto.backups.length} · ${fileSize(auto.total_size)} au total)`),
       h("ul", { class: "list" }, auto.backups.map((b) => h("li", { class: "row item-row" },
         h("span", { class: "row-main" },
           h("span", { class: "row-title" }, `Sauvegarde du ${dateFr(b.date)}`),

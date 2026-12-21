@@ -669,7 +669,7 @@ try {
     await open("/parametres");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sauvegarde automatique" }) });
     await card.getByText("Dossier partagé : /share/filament_manager").waitFor();
-    await card.getByText("Voir les sauvegardes (1)").click();
+    await card.getByText(/^Voir les sauvegardes \(1 · .* au total\)$/).click();
     await card.getByText(/Module · /).waitFor();
     await card.getByLabel("Où").selectOption("both");
     await card.getByLabel("Sauvegardes mensuelles gardées").selectOption("12");
