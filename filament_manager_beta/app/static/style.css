@@ -1220,3 +1220,4 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions + h3 { margin-top: 12px; }
 .track-carrier { margin-left: 0; }
 .contact-links a { display: inline-flex; align-items: center; min-height: 40px; } /* faciles à toucher */
+.spool-groups > .btn { margin-top: 10px; padding: 8px 16px; text-align: center; } /* « Afficher 3 bobines terminées… » */
