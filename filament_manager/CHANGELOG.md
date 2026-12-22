@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.7.2
+
+- Code-barres inconnu : « Associer à une référence existante » ouvre de nouveau la liste des références (le bouton ne faisait
+  plus rien), et la référence choisie garde tout le reste, « translucide » compris.
+- Restaurer une ancienne sauvegarde : les bobines terminées ne bloquent plus une place d'AMS.
+- Couleurs : « Noir » et « noir » ne font plus qu'une dans les menus et dans « Mettre une bobine », et le lien d'une
+  alerte montre toutes les bobines concernées.
+- Anglais : « Bloquée », « Plus livrable » et « Pas compatible » sont traduits partout.
+
 ## 0.7.1
 
 - Accueil : le bouton ⇄ d'une place (AMS ou support externe) a deux raccourcis de plus, « Réglages d'impression » pour la

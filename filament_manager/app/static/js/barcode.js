@@ -241,9 +241,7 @@ async function linkToFilament(code) {
       err.show("");
       try {
         await api.put(`api/filaments/${f.id}`, {
-          brand_id: f.brand_id, model: f.model, material_id: f.material_id, color_name: f.color_name,
-          color_hex: f.color_hex, diameter_mm: f.diameter_mm, nominal_net_g: f.nominal_net_g, note: f.note,
-          barcodes: [...f.barcodes, code],
+          ...f, barcodes: [...f.barcodes, code], // tout le reste de la référence est renvoyé tel quel
         });
         close(f);
       } catch (e) {
@@ -252,7 +250,7 @@ async function linkToFilament(code) {
     }
     function draw() {
       const matches = matcher(search.value);
-      const rows = filaments.filter((f) => matches(f.label));
+      const rows = filaments.filter((f) => matches([f.label]));
       list.replaceChildren(...(rows.length
         ? rows.map((f) => h("li", {}, h("button", { type: "button", class: "row picker-row", onclick: () => pick(f) },
           swatch(f.color_hex, "", f.translucent), h("span", { class: "row-title" }, f.label))))

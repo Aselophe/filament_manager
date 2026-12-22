@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services.auto_backup import run_auto_backup
-from conftest import ADDON_DIR, beta_only
+from conftest import ADDON_DIR
 
 if not (ADDON_DIR / "app" / "services" / "normal_module.py").is_file():
     pytest.skip("module sans restauration directe", allow_module_level=True)
@@ -139,7 +139,6 @@ def test_copy_impossible_says_so(env):
     assert "module normal" in r.json()["detail"]
 
 
-@beta_only
 def test_copy_from_normal_module_keeps_beta_choices_never_set(env, tmp_path):
     """Réglages propres à la bêta, jamais choisis : ils restent par défaut, sans prendre ceux du module normal
     (sinon les deux modules envoient chacun la même alerte au même téléphone)."""
