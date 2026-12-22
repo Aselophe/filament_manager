@@ -1476,6 +1476,27 @@ try {
     assert.equal((await api("GET", "api/settings")).references_view, "liste");
   });
 
+  step("(bj) références : « 2 en commande » sous le stock, dans la liste et en cascade (bêta)", async () => {
+    if (!BETA) return;
+    const asa = (await api("GET", "api/materials")).find((m) => m.name === "ASA");
+    const add = (color_name) => api("POST", "api/filaments", { brand_id: poly.id, model: "", material_id: asa.id, color_name });
+    const [none, waiting, both] = [await add("Gris"), await add("Bleu"), await add("Vert")];
+    const spool = (f, location) => api("POST", "api/spools",
+      { filament_id: f.id, purchase_date: `${YEAR}-12-01`, ...(location && { location }) });
+    for (const args of [[waiting, "COMMANDE"], [waiting, "COMMANDE"], [both], [both, "COMMANDE"]]) await spool(...args);
+    const pills = (f) => page.locator(`a.row[href="#/reference/${f.id}"] .stock-pill`).allInnerTexts();
+    await open("/references");
+    for (const grouped of [false, true]) {
+      await page.getByLabel("Regrouper par marque").setChecked(grouped);
+      await page.locator(grouped ? ".ref-groups" : "#main .list").first().waitFor();
+      assert.deepEqual(await pills(none), ["aucune"]);
+      assert.deepEqual(await pills(waiting), ["aucune", "2 en commande"]);
+      assert.deepEqual(await pills(both), ["1 en stock", "1 en commande"]);
+    }
+    await page.getByLabel("Regrouper par marque").uncheck();
+    await page.waitForLoadState("networkidle");
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

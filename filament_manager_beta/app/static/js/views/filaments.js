@@ -97,12 +97,14 @@ function groupedRows(tree, expandAll) {
 
 let stockById = new Map();
 
-/** Pastille de stock : bobines neuves et entamées de la référence, ou « aucune ». */
-function stockPill(f) {
+/** Pastilles : bobines neuves et entamées de la référence, ou « aucune » ; dessous, celles en commande. */
+function stockPills(f) {
   const c = stockById.get(f.id)?.counts || {};
   const n = (c.neuve || 0) + (c.entamee || 0);
-  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? cumulText({ neuve: c.neuve, entamee: c.entamee }) : "Aucune bobine en stock" },
-    n ? `${n} en stock` : "aucune");
+  return h("span", { class: "stock-pills" },
+    h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? cumulText({ neuve: c.neuve, entamee: c.entamee }) : "Aucune bobine en stock" },
+      n ? `${n} en stock` : "aucune"),
+    c.commandee ? h("span", { class: "stock-pill ordered" }, `${c.commandee} en commande`) : null);
 }
 
 /** Une référence ; `colorOnly` : sous ses groupes, seule la couleur est écrite (le nom entier reste dit aux lecteurs d'écran). */
@@ -118,7 +120,7 @@ function filamentRow(f, colorOnly = false) {
         : h("span", { class: "row-title" }, f.label),
       h("span", { class: "row-sub" }, sub),
       reviewBadges(f.rating, f.usage_status)),
-    stockPill(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
+    stockPills(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
 }
 
 // ---------- Formulaire (création et édition) ----------

@@ -939,6 +939,8 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .stock-pill { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
   background: color-mix(in srgb, var(--bar-fill) 15%, var(--surface)); color: color-mix(in srgb, var(--bar-fill) 75%, var(--text)); }
 .stock-pill.none { background: var(--bar-bg); color: var(--muted); font-weight: 600; }
+.stock-pill.ordered { background: color-mix(in srgb, #f59e0b 18%, var(--surface)); color: color-mix(in srgb, #f59e0b 45%, var(--text)); }
+.stock-pills { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 
 /* Accueil : bande des couleurs d'une matière */
 .color-strip { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 2px 4px 6px; gap: 2px; }
