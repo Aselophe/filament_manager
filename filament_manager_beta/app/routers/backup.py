@@ -161,6 +161,10 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> N
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise Invalid(UNRECOGNIZED)
         conn.executemany("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", DEFAULT_SETTINGS.items())
+        # sauvegarde d'avant la version 7 : bobines terminées encore dans l'AMS, remises en STOCK comme par la migration
+        conn.execute("UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND "
+                     "(SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id "
+                     "ORDER BY e.at DESC, e.id DESC LIMIT 1) = 0")
         # chaque bobine doit être à un emplacement de la configuration restaurée
         known = {l["code"] for l in all_locations(conn)}
         if any(r[0] not in known for r in conn.execute("SELECT DISTINCT location FROM spools")):
@@ -240,8 +244,10 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
 def _keep_settings(conn: sqlite3.Connection, tables: dict, keep: tuple[str, ...]) -> None:
     current = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM settings")}
     present = {r.get("key") for r in tables["settings"]}
-    kept = {k for k in current if k in keep or (k in INSTALL_SETTINGS and k not in present)}
-    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in kept] + [current[k] for k in sorted(kept)]
+    # un réglage de `keep` jamais choisi ici est retiré aussi de l'archive : il reste par défaut
+    kept = {*keep, *(k for k in INSTALL_SETTINGS if k not in present)}
+    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in kept] \
+        + [current[k] for k in sorted(kept) if k in current]
 
 
 @router.post("")

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { facetOptions, matchesFacets, pruneFacets } from "../../filament_manager/app/static/js/facets.js";
+import { facetOptions, matchesFacets, pruneFacets } from "../../filament_manager_beta/app/static/js/facets.js";
 
 const brands = [{ id: 1, name: "Bambu Lab" }, { id: 2, name: "Elegoo" }, { id: 3, name: "Sans bobine" }];
 const materials = [{ id: 10, name: "PLA" }, { id: 11, name: "PETG" }];
@@ -40,4 +40,13 @@ test("pruneFacets : un choix devenu impossible est remis à « Toutes »", () =>
   // choix compatible : rien ne change
   assert.deepEqual(pruneFacets(refs, { brand_id: "1", material_id: "11", color: "Blanc" }, "color"),
     { brand_id: "1", material_id: "11", color: "Blanc" });
+});
+
+test("couleur : majuscules et espaces de bord ne font pas deux couleurs", () => {
+  const mixed = [...refs, { id: 103, brand_id: 2, material_id: 11, color_name: "noir " }];
+  assert.deepEqual(facetOptions(mixed, none, { brands, materials }).color,
+    [["Blanc", "Blanc"], ["Noir", "Noir"], ["Rouge", "Rouge"]]);
+  assert.deepEqual(mixed.filter((f) => matchesFacets(f, { ...none, color: "Noir" })).map((f) => f.id), [100, 103]);
+  // lien d'une alerte « NOIR » : la couleur est gardée
+  assert.equal(pruneFacets(mixed, { ...none, color: "NOIR" }, null).color, "NOIR");
 });
