@@ -1,6 +1,7 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures,
-//   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv)
+//   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv,
+//   SLOW = 300 : réponses du serveur retardées au hasard jusqu'à 300 ms, pour débusquer les échecs intermittents)
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromi
   .find((p) => existsSync(p));
 const SHOTS = process.env.SHOTS;
 const ADDON = process.env.ADDON || "filament_manager";
+const SLOW = Number(process.env.SLOW || 0);
 
 const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
 const shareDir = join(dataDir, "share"); // dossier partagé de Home Assistant simulé
@@ -69,7 +71,13 @@ try {
 
   browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(5000 + 10 * SLOW);
+  if (SLOW) {
+    await page.context().route("**/api/**", async (r) => {
+      await new Promise((done) => setTimeout(done, SLOW * Math.random()));
+      await r.continue().catch(() => {}); // page quittée entre-temps
+    });
+  }
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
   // espaces insécables de l'affichage (bêta) : lues comme des espaces ordinaires
@@ -107,6 +115,15 @@ try {
     await page.evaluate((hsh) => { location.hash = hsh; }, hash);
     await page.waitForFunction((hsh) => location.hash === `#${hsh}`, hash);
     await page.waitForSelector(selector);
+  };
+
+  // case « Regrouper par marque » : le choix est enregistré par le serveur avant de continuer
+  const groupReferences = async (on) => {
+    const box = page.getByLabel("Regrouper par marque");
+    if (await box.isChecked() === on) return;
+    const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/api/settings"));
+    await box.setChecked(on);
+    await saved;
   };
 
   step("(a) palette : Rouge remplit le nom ; translucide affiché sur la fiche", async () => {
@@ -766,7 +783,7 @@ try {
     const y = await page.evaluate(() => window.scrollY);
     assert.ok(y > 100, `liste assez longue pour défiler (${y})`);
     await link.click();
-    await page.waitForFunction(() => location.hash.startsWith("#/bobine/"));
+    await page.locator(".spool-head").waitFor(); // fiche affichée, liste vraiment quittée
     await page.goBack();
     await page.locator("a.spool-row").first().waitFor();
     await page.waitForFunction((want) => Math.abs(window.scrollY - want) < 5, y, { timeout: 3000 })
@@ -1044,15 +1061,18 @@ try {
     await empty.click();
     const sheet = page.getByRole("dialog");
     const search = sheet.getByRole("searchbox", { name: "Rechercher une bobine" });
+    await sheet.waitFor();
     if (await search.count()) await search.fill("Galaxy");
     await sheet.locator(".pick-row", { hasText: `n° ${sp.id}` }).click();
-    await page.getByText(`: ${slotName}`).first().waitFor();
+    // le message final, pas le titre de la fenêtre (« Mettre une bobine : AMS 1 · … »), déjà affiché
+    await page.locator("#toast", { hasText: `: ${slotName}` }).waitFor();
     const placed = (await api("GET", `api/spools/${sp.id}`)).location;
     assert.notEqual(placed, "STOCK");
     // ⇄ de cette place → Ranger → (si demandé) Stock
     await page.getByRole("button", { name: `Changer ou retirer : ${slotName}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Ranger" }).click();
     const ask = page.getByRole("dialog", { name: /Où ranger/ });
+    await ask.or(page.getByText(`${slotName} libéré`)).first().waitFor(); // la question peut tarder à s'ouvrir
     if (await ask.count()) await ask.getByRole("button", { name: "Stock", exact: true }).click();
     await page.getByText(`${slotName} libéré`).waitFor();
     assert.equal((await api("GET", `api/spools/${sp.id}`)).location, "STOCK");
@@ -1081,7 +1101,8 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
     await card.getByRole("textbox").first().fill("Appliquer de la colle");
     await card.getByRole("button", { name: "Ajouter" }).click();
-    await card.getByText("Appliquer de la colle").waitFor();
+    // la ligne ajoutée, pas la phrase d'explication de l'onglet, qui cite le même exemple
+    await card.locator(".row-title", { hasText: "Appliquer de la colle" }).waitFor();
     await open(`/reference/${galaxy.id}`);
     const box = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
     await box.getByLabel("Appliquer de la colle").check();
@@ -1092,6 +1113,7 @@ try {
     const empty = page.locator("button.slot.empty").first();
     if (!(await empty.count())) return;
     await empty.click();
+    await page.getByRole("dialog").waitFor();
     const search = page.getByRole("dialog").getByRole("searchbox", { name: "Rechercher une bobine" });
     if (await search.count()) await search.fill("Galaxy");
     await page.getByRole("dialog").locator(".pick-row", { hasText: `n° ${sp.id}` }).click();
@@ -1492,7 +1514,7 @@ try {
     assert.equal(await box.isChecked(), false);
     assert.equal(await page.locator(".ref-groups details").count(), 0); // liste actuelle inchangée
     const total = await page.locator("#main a.row[href^='#/reference/']").count();
-    await box.check();
+    await groupReferences(true);
     const groups = page.locator(".ref-groups");
     const bambu = groups.locator("details.group-brand", { has: page.locator("summary", { hasText: "Bambu Lab" }) });
     const vert = bambu.locator(`a.row[href="#/reference/${galaxy.id}"]`);
@@ -1514,9 +1536,8 @@ try {
     await page.getByLabel("Rechercher une référence").fill("");
     await bambu.locator(":scope > summary").click();
     assert.equal(await bambu.locator("details.group-material").first().isVisible(), false);
-    await page.getByLabel("Regrouper par marque").uncheck();
+    await groupReferences(false);
     await page.locator("#main a.row", { hasText: "Bambu Lab PLA Galaxy Vert" }).waitFor();
-    await page.waitForLoadState("networkidle");
     assert.equal((await api("GET", "api/settings")).references_view, "liste");
   });
 
@@ -1530,14 +1551,13 @@ try {
     const pills = (f) => page.locator(`a.row[href="#/reference/${f.id}"] .stock-pill`).allInnerTexts();
     await open("/references");
     for (const grouped of [false, true]) {
-      await page.getByLabel("Regrouper par marque").setChecked(grouped);
+      await groupReferences(grouped);
       await page.locator(grouped ? ".ref-groups" : "#main .list").first().waitFor();
       assert.deepEqual(await pills(none), ["aucune"]);
       assert.deepEqual(await pills(waiting), ["aucune", "2 en commande"]);
       assert.deepEqual(await pills(both), ["1 en stock", "1 en commande"]);
     }
-    await page.getByLabel("Regrouper par marque").uncheck();
-    await page.waitForLoadState("networkidle");
+    await groupReferences(false);
   });
 
   step("(bk) Paramètres : chaque onglet replié dit à quoi il sert, en français et en anglais", async () => {
