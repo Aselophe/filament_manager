@@ -15,7 +15,8 @@ from starlette.background import BackgroundTask
 from ..db import connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
-from ..services import auto_backup
+from ..services import auto_backup, normal_module
+from ..services.auto_backup import data_lock
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
@@ -29,6 +30,10 @@ MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_JSON_BYTES = 200 * 1024 * 1024
 UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
+# réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
+INSTALL_SETTINGS = ("notify_target", "notify_lang")
+# copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes
+KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde
 SAFETY_NAME = re.compile(r"avant-import-(\d{8})-(\d{6})(?:-(\d{1,4}))?\.zip")
 
@@ -178,22 +183,29 @@ def _swap_photos(data_dir: Path, new_dir: Path) -> None:
     shutil.rmtree(old, ignore_errors=True)
 
 
-@router.post("")
-def import_backup(request: Request, file: UploadFile = File(...)):
-    data_dir = Path(request.app.state.data_dir)
+def restore_archive(data_dir: Path, archive: Path, keep: tuple[str, ...] = ()) -> dict:
+    """Remplace toutes les données par celles de `archive` (validée d'abord, copie de sécurité ensuite).
+    `keep` : réglages actuels conservés, en plus de INSTALL_SETTINGS quand l'archive ne les contient pas."""
+    with data_lock:
+        return _restore(Path(data_dir), archive, keep)
+
+
+def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
     work = Path(tempfile.mkdtemp(prefix="import-", dir=data_dir))
     conn = connect(data_dir)
     try:
-        upload = work / "upload.zip"
-        _read_upload(file, upload)
+        # copie de travail : l'archive d'origine peut disparaître en route (tri des copies de sécurité)
+        source = work / "source.zip"
+        shutil.copyfile(archive, source)
         try:
-            zf = zipfile.ZipFile(upload)
+            zf = zipfile.ZipFile(source)
         except (zipfile.BadZipFile, OSError):
             raise Invalid(UNRECOGNIZED) from None
         with zf:
             names = _table_names(conn)
             payload = _validate(zf, names)
             tables = payload["tables"]
+            _keep_settings(conn, tables, keep)
             # Validation terminée : seulement maintenant on écrit quelque chose.
             backups = data_dir / "backups"
             backups.mkdir(exist_ok=True)
@@ -208,17 +220,36 @@ def import_backup(request: Request, file: UploadFile = File(...)):
             except BaseException:
                 safety.unlink(missing_ok=True)
                 raise
-            _prune_safety_copies(backups)
-            _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
-            _replace_data(conn, tables, names)
+            try:
+                _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
+                _replace_data(conn, tables, names)
+            except BaseException:  # rien n'a été remplacé : cette copie ne doit pas en chasser une utile
+                safety.unlink(missing_ok=True)
+                raise
         # Après validation de la transaction : si le processus s'arrête entre le commit et
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        _prune_safety_copies(backups)
     finally:
         conn.close()
         shutil.rmtree(work, ignore_errors=True)
     return {"ok": True, "safety_copy": f"backups/{safety.name}"}
+
+
+def _keep_settings(conn: sqlite3.Connection, tables: dict, keep: tuple[str, ...]) -> None:
+    current = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM settings")}
+    present = {r.get("key") for r in tables["settings"]}
+    kept = {k for k in current if k in keep or (k in INSTALL_SETTINGS and k not in present)}
+    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in kept] + [current[k] for k in sorted(kept)]
+
+
+@router.post("")
+def import_backup(request: Request, file: UploadFile = File(...)):
+    data_dir = Path(request.app.state.data_dir)
+    with tempfile.NamedTemporaryFile(prefix="import-", suffix=".zip", dir=data_dir) as tmp:
+        _read_upload(file, Path(tmp.name))
+        return restore_archive(data_dir, Path(tmp.name))
 
 
 # ---------- Copies de sécurité (écrites avant chaque restauration) ----------
@@ -253,13 +284,22 @@ def list_safety_copies(request: Request):
             for path, when in _safety_copies(backups)]
 
 
-@router.get("/safety-copies/{name}")
-def download_safety_copy(name: str, request: Request):
+def _safety_copy(request: Request, name: str) -> Path:
     path = Path(request.app.state.data_dir) / "backups" / name
     # nom strictement contrôlé : aucun séparateur ni « .. » possible
     if not SAFETY_NAME.fullmatch(name) or not path.is_file():
         raise NotFound("Copie de sécurité introuvable")
-    return FileResponse(path, media_type="application/zip", filename=name)
+    return path
+
+
+@router.get("/safety-copies/{name}")
+def download_safety_copy(name: str, request: Request):
+    return FileResponse(_safety_copy(request, name), media_type="application/zip", filename=name)
+
+
+@router.post("/safety-copies/{name}/restore")
+def restore_safety_copy(name: str, request: Request):
+    return restore_archive(request.app.state.data_dir, _safety_copy(request, name))
 
 
 # ---------- Sauvegardes automatiques ----------
@@ -280,10 +320,40 @@ def list_auto_backups(request: Request):
             "share_path": f"/share/{share_dir.name}" if share_dir is not None else None}
 
 
-@router.get("/auto/{place}/{name}")
-def download_auto_backup(place: str, name: str, request: Request):
+def _auto_backup(request: Request, place: str, name: str) -> Path:
     folder = auto_backup.folders(request.app.state.data_dir, request.app.state.share_dir).get(place)
     # nom strictement contrôlé : aucun séparateur ni « .. » possible
     if folder is None or not auto_backup.AUTO_NAME.fullmatch(name) or not (folder / name).is_file():
         raise NotFound("Sauvegarde introuvable")
-    return FileResponse(folder / name, media_type="application/zip", filename=name)
+    return folder / name
+
+
+@router.get("/auto/{place}/{name}")
+def download_auto_backup(place: str, name: str, request: Request):
+    return FileResponse(_auto_backup(request, place, name), media_type="application/zip", filename=name)
+
+
+@router.post("/auto/{place}/{name}/restore")
+def restore_auto_backup(place: str, name: str, request: Request):
+    return restore_archive(request.app.state.data_dir, _auto_backup(request, place, name))
+
+
+# ---------- Bêta : copier les données du module normal ----------
+
+@router.get("/normal")
+def normal_state(request: Request):
+    """D'où les données du module normal peuvent être lues ; null quand ce module n'est pas la bêta."""
+    if not normal_module.is_beta(request.app.state.slug):
+        return None
+    return normal_module.find(request.app.state.share_dir)
+
+
+@router.post("/normal")
+def copy_normal(request: Request):
+    """Lit les données du module normal (sans rien y changer) et remplace celles de la bêta."""
+    if not normal_module.is_beta(request.app.state.slug):
+        raise NotFound("Copie réservée à la bêta")
+    data_dir = Path(request.app.state.data_dir)
+    with tempfile.NamedTemporaryFile(prefix="import-", suffix=".zip", dir=data_dir) as tmp:
+        normal_module.fetch(request.app.state.share_dir, Path(tmp.name), MAX_UPLOAD_BYTES)
+        return restore_archive(data_dir, Path(tmp.name), keep=KEPT_FROM_BETA)

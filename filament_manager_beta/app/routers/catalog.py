@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
+from ..text_search import matcher
 from ._common import refuse_if_used, require_row, spool_state
 from .lines import all_warning_names, follow_rename, line_of
 
@@ -111,11 +112,11 @@ def _simple_crud(path: str, table: str, what: str, body_model, extra_cols: tuple
         return {"ok": True}
 
 
-_simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", "material_id", "référence(s)")])
-_simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse(s)")])
-_simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence(s)")])
+_simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", "material_id", "référence")])
+_simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse")])
+_simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence")])
 _simple_crud("suppliers", "suppliers", "Fournisseur", SupplierBody, ("website", "phone", "email"),
-             [("orders", "supplier_id", "commande(s)")])
+             [("orders", "supplier_id", "commande")])
 _simple_crud("warnings", "warnings", "Avertissement", NameBody, (), [])
 
 
@@ -233,11 +234,16 @@ FILAMENT_SELECT = (
     " JOIN brands b ON b.id = f.brand_id JOIN materials m ON m.id = f.material_id")
 
 
+def kind_text(model: str, material: str) -> str:
+    """Modèle, suivi de la matière s'il ne la nomme pas déjà."""
+    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
+    return " ".join(p for p in (model, None if named else material) if p)
+
+
 def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
     """« Bambu Lab PLA Basic Noir » : la matière n'est pas répétée quand le modèle la nomme déjà
     (« PLA Basic », « PLA+ », « PETG »), mais reste pour « PCTG » avec la matière PC."""
-    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
-    parts = [brand, model] + ([] if named or not material else [material]) + [color_name]
+    parts = [brand, kind_text(model, material), color_name]
     return " ".join(p for p in parts if p) + (" translucide" if translucent else "")
 
 
@@ -282,9 +288,9 @@ def _save_barcodes(conn, filament_id: int, codes: list[str]) -> None:
 def list_filaments(conn: DB, q: str = ""):
     rows = conn.execute(FILAMENT_SELECT + " ORDER BY b.name COLLATE NOCASE, f.model COLLATE NOCASE, f.color_name").fetchall()
     out = [_filament_out(conn, r) for r in rows]
-    needle = q.strip().casefold()
-    if needle:
-        out = [f for f in out if needle in f["label"].casefold()]
+    if q.strip():
+        found = matcher(q)
+        out = [f for f in out if found((f["label"],))]
     return out
 
 
@@ -384,7 +390,7 @@ def put_review(filament_id: int, body: ReviewBody, conn: DB):
 @router.delete("/filaments/{filament_id}")
 def delete_filament(filament_id: int, conn: DB):
     require_row(conn, "filaments", filament_id, "Référence")
-    refuse_if_used(conn, [("spools", "filament_id", "bobine(s)")], filament_id)
+    refuse_if_used(conn, [("spools", "filament_id", "bobine")], filament_id)
     # codes-barres et réglages d'impression partent avec la référence (ON DELETE CASCADE)
     conn.execute("DELETE FROM filaments WHERE id = ?", (filament_id,))
     return {"ok": True}

@@ -15,16 +15,21 @@ def require_row(conn: sqlite3.Connection, table: str, row_id: int, what: str) ->
     return row
 
 
+def counted(n: int, noun: str) -> str:
+    """« 1 bobine », « 3 bobines »."""
+    return f"{n} {noun}{'s' if n > 1 else ''}"
+
+
 def refuse_if_used(conn: sqlite3.Connection, checks: list[tuple[str, str, str]], row_id: int) -> None:
     """Lève Conflict « Impossible : utilisé par N … » si une dépendance existe.
 
-    `checks` : (table, colonne, libellé), p. ex. ("spools", "filament_id", "bobine(s)").
+    `checks` : (table, colonne, nom au singulier), p. ex. ("spools", "filament_id", "bobine").
     Les noms de table/colonne sont des constantes du code, jamais des entrées utilisateur.
     """
     for table, column, label in checks:
         n = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {column} = ?", (row_id,)).fetchone()[0]
         if n:
-            raise Conflict(f"Impossible : utilisé par {n} {label}")
+            raise Conflict(f"Impossible : utilisé par {counted(n, label)}")
 
 
 def spool_state(conn: sqlite3.Connection, spool: sqlite3.Row) -> SpoolState:

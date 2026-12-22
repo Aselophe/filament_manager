@@ -17,6 +17,14 @@ export function cumulText(counts) {
   return countsText(counts) || "Aucune bobine";
 }
 
+const CUMUL_ROWS = [["commandee", "Commandées"], ["neuve", "Neuves"], ["entamee", "Entamées"], ["terminee", "Terminées"],
+  ["vendue", "Vendues"], ["donnee", "Données"], ["jetee", "Jetées"]];
+
+/** Fiche référence, « Mes bobines » : [libellé, nombre] des états présents seulement. */
+export function cumulRows(counts) {
+  return CUMUL_ROWS.filter(([k]) => counts[k]).map(([k, label]) => [label, counts[k]]);
+}
+
 /** « 2 bobines · 17.98 CHF » (+ « , dont 1 sans prix ») pour les bobines affichées d'une référence. */
 export function refCostText(ref) {
   const n = ref.spools.length;

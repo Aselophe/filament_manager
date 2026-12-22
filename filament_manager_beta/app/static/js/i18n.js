@@ -38,6 +38,8 @@ export function setLang(v) {
 const exact = new Map();
 const patterns = [];
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// espaces insécables posés à l'affichage (typography.js) : équivalents à une espace ordinaire
+const NBSP = /\u00a0/g;
 for (const [rawFr, rawEn] of Object.entries(EN)) {
   // espaces de bord ignorés : ceux du texte affiché sont conservés tels quels
   const fr = rawFr.trim();
@@ -47,7 +49,7 @@ for (const [rawFr, rawEn] of Object.entries(EN)) {
     continue;
   }
   const order = [];
-  const re = escape(fr).replace(/\\\{(\d)\\\}/g, (_, n) => {
+  const re = escape(fr).replace(/ /g, "[ \\u00a0]").replace(/\\\{(\d)\\\}/g, (_, n) => {
     order.push(Number(n));
     return "(.*?)";
   });
@@ -58,7 +60,7 @@ for (const [rawFr, rawEn] of Object.entries(EN)) {
 }
 patterns.sort((a, b) => b.weight - a.weight);
 
-const SEPARATORS = [" · ", " — ", " ; ", " › "];
+const SEPARATORS = [" · ", " — ", " ; ", "\u00a0; ", " › "];
 
 /** Traduction d'un texte (espaces de bord conservés) ; le texte lui-même s'il est inconnu. */
 export function tr(text, depth = 0) {
@@ -72,7 +74,8 @@ export function tr(text, depth = 0) {
 }
 
 function translateCore(core, depth) {
-  if (exact.has(core)) return exact.get(core);
+  const plain = core.replace(NBSP, " ");
+  if (exact.has(plain)) return exact.get(plain);
   for (const p of patterns) {
     const m = p.re.exec(core);
     if (!m) continue;

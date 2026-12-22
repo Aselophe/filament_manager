@@ -165,7 +165,7 @@ def test_periods_all_includes_exit_months(client):
     sid = _spool(client, f, "2026-01-10", 1000)
     client.post(f"/api/spools/{sid}/exit", json={"type": "donnee", "at": "2027-02-01T12:00:00"})
     d = client.get("/api/stats/periods").json()  # « Tout »
-    assert d["rows"][-1]["key"] == "2027-02" and d["rows"][-1]["given_lost_g"] == 1000
+    assert next(r for r in d["rows"] if r["key"] == "2027-02")["given_lost_g"] == 1000
 
 
 def test_csv_exports_in_english(client):

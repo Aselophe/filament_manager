@@ -56,7 +56,7 @@ Filothèque is a **Home Assistant add-on**: you need Home Assistant OS or Superv
 
 Or by hand:
 
-1. **Settings → Add-ons → Add-on store**, menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
+1. **Settings → Add-ons → Add-on store** (**Apps** since Home Assistant 2026.2), menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
 2. Open **Gestion filaments** (the app is called Filothèque), click **Install**, then **Start**.
 3. Turn on **Show in sidebar**.
 
@@ -71,6 +71,8 @@ regular add-on on its own, even when the feature is released there. To copy your
 (**Settings > Backup**) in one add-on and restore it in the other. A restore replaces all data of the add-on
 that receives it (a safety copy is kept) and works when that add-on is the **same version or newer**; a backup
 from a newer version is refused without changing anything.
+
+From the regular add-on to the beta, one button in the beta does both: **Settings > Data from the normal add-on**.
 
 ## Development
 

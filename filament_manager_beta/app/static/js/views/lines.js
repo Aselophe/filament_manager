@@ -1,4 +1,4 @@
-// Réglages filament : gammes (marque + modèle + matière) avec leur fiche fabricant et leurs réglages par
+// Gammes (marque + modèle + matière) avec leur fiche fabricant et leurs réglages par
 // buse, repris par chaque couleur sauf ses propres valeurs.
 import { api } from "../api.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
@@ -29,7 +29,7 @@ async function renderList(root) {
     brands.at(-1).lines.push(l);
   }
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Réglages filament")),
+    h("div", { class: "page-head" }, h("h1", {}, "Gammes")),
     h("p", { class: "hint" }, "Une gamme = une marque, un modèle et une matière. Sa fiche fabricant et ses réglages "
       + "par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche."),
     ...(brands.length ? brands.map((b) => h("section", { class: "card" },

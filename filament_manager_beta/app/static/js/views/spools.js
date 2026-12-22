@@ -15,10 +15,10 @@ const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: ""
 const filters = { ...NO_FILTERS };
 let fromLink = false; // sélection posée par un lien (tableau de bord, comptabilité)
 
-/** Menu « État » : "" = commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
-const STATE_OPTIONS = [["", "Commandées, neuves et entamées"], ["@all", "Toutes"],
+/** Menu « État » : "" = actives : commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Actives"], ["@all", "Toutes"],
   ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
-  ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
+  ["sortie", "Vendues, données ou jetées"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
@@ -86,13 +86,15 @@ function groupedList(rows, summaries, expandAll) {
 function spoolRow(s) {
   // coût réel = prix + quote-part des frais de la commande
   const cost = s.price_cents === null ? "sans prix" : chf(s.real_cost_cents);
-  const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`, cost]
+  const sub = [s.support === "personnel" ? "Recharge" : null, cost]
     .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
     h("span", { class: "ring sm", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
       swatch(s.color_hex, "", s.translucent)),
     h("span", { class: "row-main" },
-      h("span", { class: "row-title" }, s.label),
+      // marque, modèle, matière et couleur sont déjà dans les titres au-dessus : dits seulement aux lecteurs d'écran
+      h("span", { class: "visually-hidden" }, s.label),
+      h("span", { class: "row-title" }, `n° ${s.id} · ${STATUS_LABELS[s.status] || s.status}`),
       h("span", { class: "row-sub" }, sub),
       h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),
@@ -138,6 +140,9 @@ export async function render(root, _params, query = {}) {
     const t = ++token;
     const p = new URLSearchParams();
     for (const k of ["q", "material_id", "brand_id", "status", "location"]) if (filters[k]) p.set(k, filters[k]);
+    // recherche dans « Actives » : les terminées et sorties trouvées sont signalées sous la liste
+    const alsoOut = Boolean(filters.q.trim()) && !filters.status && !filters.location;
+    if (alsoOut) p.set("status", "@all");
     let rows;
     try {
       rows = await api.get(`api/spools?${p}`);
@@ -150,15 +155,23 @@ export async function render(root, _params, query = {}) {
       const ids = new Set(summaries.filter((f) => f.color_name === filters.color).map((f) => f.filament_id));
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
+    const isOut = (s) => s.status === "terminee" || s.status === "sortie";
+    const hidden = alsoOut ? rows.filter(isOut).length : 0;
+    if (hidden) rows = rows.filter((s) => !isOut(s));
     count.textContent = rows.length === 1 ? "1 bobine" : `${rows.length} bobines`;
     const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
-      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond."),
+      : [h("p", { class: "muted empty-list" }, owned.length ? "Aucune bobine ne correspond." : "Aucune bobine pour l'instant."),
         // un lieu ne contient que des bobines présentes : terminées et sorties n'y sont plus
         filters.location && filters.status && !["", "neuve", "entamee", "commandee"].includes(filters.status)
           ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : choisissez « Tous » dans Lieu.")
           : null].filter(Boolean)));
+    if (hidden) list.append(h("button", { type: "button", class: "btn", onclick: () => {
+      stateSel.value = "@all";
+      stateSel.dispatchEvent(new Event("change"));
+    } }, hidden === 1 ? "Afficher 1 bobine terminée ou sortie du stock"
+      : `Afficher ${hidden} bobines terminées ou sorties du stock`));
   }
 
   // recherche : la liste est recalculée 250 ms après la dernière touche, pas à chaque lettre
@@ -185,6 +198,7 @@ export async function render(root, _params, query = {}) {
   // Filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir).
   const markFilters = () => {};
   const filtersFold = (content) => h("div", { class: "filters-body" }, content);
+  const stateSel = bind("status", select(STATE_OPTIONS, filters.status));
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
 
@@ -198,9 +212,11 @@ export async function render(root, _params, query = {}) {
     filtersFold([
       facetMenus(owned, filters, { brands, materials }, () => { markFilters(); refresh(); }),
       h("div", { class: "facet-grid two" },
-        field("État", bind("status", select(STATE_OPTIONS, filters.status))),
+        field("État", stateSel),
         field("Lieu", bind("location", select(places, filters.location)))),
-      h("label", { class: "check" }, expandBox, "Tout déplier")]),
+      h("div", { class: "list-tools" },
+        h("label", { class: "check" }, expandBox, "Tout déplier"),
+        h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes"))]),
     count,
     list);
   await refresh();

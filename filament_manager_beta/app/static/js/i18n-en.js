@@ -8,8 +8,9 @@ export const EN = {
   "Références": "Products",
   "Commandes": "Orders",
   "Buses": "Nozzles",
-  "Réglages filament": "Filament settings",
+  "Gammes": "Product lines",
   "Comptabilité": "Accounting",
+  "Compta": "Accounts",
   "Paramètres": "Settings",
   "Plus": "More",
   "Sections": "Sections",
@@ -145,20 +146,17 @@ export const EN = {
   "Jetée le {0}": "Thrown away on {0}",
   "Sortie du stock le {0}": "Out of stock on {0}",
   "le {0}": "on {0}",
-  "Commandées, neuves et entamées": "Ordered, new and started",
-  "Sorties (les 3)": "Out of stock (all 3)",
+  "Vendues, données ou jetées": "Sold, given or thrown away",
 
   // ---------- Accueil ----------
   "Bonjour": "Good morning",
   "Bon après-midi": "Good afternoon",
   "Bonsoir": "Good evening",
-  "Tableau de bord": "Dashboard",
   "Buse montée : {0}": "Mounted nozzle: {0}",
   "Aucune buse montée": "No nozzle mounted",
   "Nouvelle bobine": "New spool",
   "Scanner": "Scan",
   "Commande": "Order",
-  "Dépenses": "Spending",
   "vide": "empty",
   "{0} : vide, mettre une bobine": "{0}: empty, load a spool",
   "Changer ou retirer : {0}": "Change or remove: {0}",
@@ -221,7 +219,7 @@ export const EN = {
   "Il reste encore {0} ({1} %) selon l'appli. Si elle n'est pas vide, rangez-la plutôt.":
     "The app still shows {0} left ({1} %). If it is not empty, store it instead.",
   "Le restant passe à 0 g et {0} se libère.": "The remaining weight goes to 0 g and {0} is freed.",
-  "Par erreur ? Retrouvez-la dans Bobines, État « Terminées », et corrigez son restant.":
+  "Par erreur ? Retrouvez-la dans Bobines, État « Terminée », et corrigez son restant.":
     "By mistake? Find it in Spools, Status \"Finished\", and correct its remaining weight.",
   "Oui, elle est finie": "Yes, it is finished",
   "{0} est marquée « {1} » dans votre avis. La mettre quand même dans {2} ?":
@@ -285,7 +283,7 @@ export const EN = {
     "Finished or out-of-stock spools are no longer in a place: choose \"All\" in Place.",
   "Sur l'imprimante": "On the printer",
   "Tout le stock": "All stock",
-  "{0} neuve(s), {1} entamée(s)": "{0} new, {1} started",
+  "Actives": "Active",
   "1 entamée": "1 started",
   "{0} entamées": "{0} started",
   "1 terminée": "1 finished",
@@ -308,9 +306,9 @@ export const EN = {
   "Mode de saisie": "Input mode",
   "Pourcentage du poids initial ({0}).": "Percentage of the initial weight ({0}).",
   "Filament restant, sans le support (0 à {0}).": "Filament left, without the spool (0 to {0}).",
-  "Poids du support vide inconnu : renseignez le support ou son poids dans « Modifier la fiche ».":
-    "Empty spool weight unknown: set the packaging or its weight in \"Edit details\".",
-  "Poids lu sur la balance ; le support vide ({0}) est déduit.": "Weight read on the scale; the empty spool ({0}) is subtracted.",
+  "Poids de la bobine vide inconnu : indiquez-le dans « Modifier la fiche ».":
+    "Empty spool weight unknown: enter it in \"Edit details\".",
+  "Poids lu sur la balance ; la bobine vide ({0}) est déduite.": "Weight read on the scale; the empty spool ({0}) is subtracted.",
   "Saisissez une valeur": "Enter a value",
   "Restant enregistré": "Remaining weight saved",
   "Bobine sortie du stock : le restant ne peut plus être modifié.": "Spool out of stock: the remaining weight can no longer be changed.",
@@ -341,7 +339,8 @@ export const EN = {
   "Prix de vente obtenu ({0})": "Sale price received ({0})",
   "Pré-rempli avec le coût de sortie ; modifiable.": "Pre-filled with the exit cost; can be changed.",
   "Calcul du coût de sortie…": "Calculating the exit cost…",
-  "Résultat de la vente : {0}{1}": "Sale result: {0}{1}",
+  "Bénéfice de la vente : {0}": "Sale profit: {0}",
+  "Bénéfice inconnu : cette bobine n'a pas de prix d'achat.": "Unknown profit: this spool has no purchase price.",
   "Coût de sortie (restant de cette bobine, à son coût réel) : {0}": "Exit cost (remaining filament of this spool, at its real cost): {0}",
   "Prix de vente requis": "Sale price required",
   "Prix de vente : nombre invalide": "Sale price: invalid number",
@@ -380,9 +379,9 @@ export const EN = {
   "Coût au kg": "Cost per kg",
   "Poids net initial": "Initial net weight",
   "Poids net initial (g)": "Initial net weight (g)",
-  "Conditionnement": "Packaging",
-  "Support vide": "Empty spool",
-  "Support vide (g)": "Empty spool (g)",
+  "Type de bobine": "Spool type",
+  "Bobine vide": "Empty spool",
+  "Poids de la bobine vide (g)": "Empty spool weight (g)",
   "inconnu": "unknown",
 
   // ---------- Nouvelle bobine ----------
@@ -394,8 +393,8 @@ export const EN = {
   "par bobine": "per spool",
   "pour le lot": "for the batch",
   "Vide = poids nominal de la référence ({0})": "Empty = nominal weight of the product ({0})",
-  "Vide = support vide par défaut de la marque ({0})": "Empty = brand's default empty spool weight ({0})",
-  "Poids du support vide ; nécessaire pour la saisie en poids brut.": "Weight of the empty spool; needed for gross-weight input.",
+  "Laissé vide : le poids par défaut de la marque ({0})": "Left empty: the brand's default weight ({0})",
+  "Le plastique ou le carton seul, sans filament ; sert à la pesée sur la balance.": "The plastic or cardboard alone, without filament; used when weighing on a scale.",
   "Vide = date de la commande": "Empty = order date",
   "Quantité": "Quantity",
   "Bobines identiques à créer (1 à 50)": "Identical spools to create (1 to 50)",
@@ -403,7 +402,6 @@ export const EN = {
   "Quantité : nombre entier de 1 à 50": "Quantity: whole number from 1 to 50",
   "Aucune référence de filament. Créez d'abord une référence (marque, modèle, matière, couleur).":
     "No filament product yet. First create a product (brand, model, material, colour).",
-  "Aller aux références": "Go to products",
   "Créer la bobine": "Create spool",
   "{0} bobines ajoutées": "{0} spools added",
   "Bobine créée": "Spool created",
@@ -420,7 +418,7 @@ export const EN = {
   "{0} en stock": "{0} in stock",
   "aucune": "none",
   "{0} mm": "{0} mm",
-  "{0} code(s)-barres": "{0} barcode(s)",
+  "1 code-barres": "1 barcode", "{0} codes-barres": "{0} barcodes",
   "{0} mm · {1}": "{0} mm · {1}",
   "Nuances": "Shades",
   "Plus foncé {0}": "Darker {0}",
@@ -434,8 +432,6 @@ export const EN = {
   "Palette": "Palette",
   "Retirer le code {0}": "Remove code {0}",
   "Aucun code-barres.": "No barcode.",
-  "Aucune marque : ": "No brand: ",
-  "ajoutez-en dans les Paramètres": "add some in Settings",
   "Diamètre": "Diameter",
   "Nom de la couleur": "Colour name",
   "Rouge": "Red",
@@ -452,8 +448,8 @@ export const EN = {
   "Poids net nominal : nombre de grammes positif attendu": "Nominal net weight: positive number of grams expected",
   "Créer la référence": "Create product",
   "Nouvelle référence (copie de {0})": "New product (copy of {0})",
-  "Référence créée, mais {0} réglage(s) ou valeur(s) de fiche n'ont pas pu être copiés":
-    "Product created, but {0} setting(s) or datasheet value(s) could not be copied",
+  "Référence créée, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés ({0})":
+    "Product created, but some settings or datasheet values could not be copied ({0})",
   "Référence créée": "Product created",
   "Ajouter une bobine": "Add a spool",
   "Alerte enregistrée": "Alert saved",
@@ -461,7 +457,7 @@ export const EN = {
   "Modifier l'alerte": "Edit alert",
   "Alerte : {0}": "Alert: {0}",
   " · à racheter": " · to buy again",
-  "Cumul": "Totals",
+  "Mes bobines": "My spools",
   "Aucun code-barres. Ajoutez-en dans « Modifier la référence ».": "No barcode. Add some in \"Edit product\".",
   "Gamme {0} {1}": "Line {0} {1}",
   "Fiche fabricant": "Manufacturer data",
@@ -545,7 +541,7 @@ export const EN = {
 
   // ---------- Buses ----------
   "Nouvelle buse": "New nozzle",
-  "Buse montée : {0}. Le tableau de bord et les fiches affichent les réglages pour cette buse.":
+  "Buse montée : {0}. L'accueil et les fiches affichent les réglages pour cette buse.":
     "Mounted nozzle: {0}. The dashboard and the details pages show the settings for this nozzle.",
   "Aucune buse montée : choisissez la buse montée sur l'imprimante avec « Monter ».":
     "No nozzle mounted: choose the nozzle on the printer with \"Mount\".",
@@ -574,14 +570,12 @@ export const EN = {
   "Autres frais": "Other fees",
   "Commande du {0}": "Order of {0}",
   "À recevoir ({0})": "To receive ({0})",
-  "{0} sur {1} bobine{2} reçue{3}": "{0} of {1} spool{2} received",
-  "Ouvrez la commande pour la réceptionner (« Commande reçue ») ou rangez les bobines depuis l'encadré « En commande » de l'accueil.":
-    "Open the order to receive it (\"Order received\") or store the spools from the \"On order\" box on the home page.",
+  "Ouvrez la commande pour ranger ses bobines (« Tout recevoir » ou « Reçue → ranger… »), ou passez par l'encadré « En commande » de l'accueil.":
+    "Open the order to store its spools (\"Receive all\" or \"Received → store…\"), or use the \"On order\" box on the home page.",
   "{0} commande{1} · {2}": "{0} order{1} · {2}",
   "Nouvelle commande": "New order",
   "Toutes les commandes sont consommées (masquées dans les Paramètres).": "All orders are used up (hidden in Settings).",
   "Aucune commande pour l'instant.": "No order yet.",
-  "Aucun fournisseur : ": "No supplier: ",
   "Date de commande": "Order date",
   "Numéro de commande": "Order number",
   "Frais filament uniquement. Les taxes sont celles ajoutées à l'importation (TVA d'importation…). Le total des frais est réparti sur les bobines au prorata de leur prix d'achat.":
@@ -661,7 +655,7 @@ export const EN = {
   "Lien de suivi (https://…)": "Tracking link (https://…)",
   "La Poste, DHL…": "Post, DHL…",
   "Livraison et contact": "Delivery and contact",
-  "Ouvrir la commande chez le fournisseur": "Open the order on the supplier's site",
+  "Ouvrir chez le fournisseur": "Open the order on the supplier's site",
   "Suivre": "Track",
   "Suivre le colis": "Track the parcel",
   "Suivre le colis {0}": "Track parcel {0}",
@@ -712,7 +706,6 @@ export const EN = {
   "{0} sans prix d'achat": "{0} without a purchase price",
   "Achats": "Purchases",
   "Aucun achat pour l'instant.": "No purchase yet.",
-  "Tous les clients": "All customers",
   "Client introuvable": "Customer not found",
 
   // ---------- Alertes de stock ----------
@@ -728,6 +721,7 @@ export const EN = {
   "alerte déclenchée.": "alert triggered.",
   "pas d'alerte.": "no alert.",
   "Que surveiller ?": "What to watch?",
+  "il ne reste aucune bobine neuve": "no new spool left", "il reste {0}": "{0} left",
   "Prévenir quand il reste moins de": "Alert when less than this remains",
   "Ajouter une alerte": "Add an alert",
   "Choisissez une matière ou une référence": "Choose a material or a product",
@@ -745,7 +739,7 @@ export const EN = {
   "Supprimer l'alerte pour « {0} » ?": "Delete the alert for \"{0}\"?",
   "Alerte supprimée": "Alert deleted",
   "Alertes de stock": "Stock alerts",
-  "Être prévenu sur le tableau de bord quand il est temps de racheter : par matière ou par référence, en grammes ou en bobines neuves.":
+  "Être prévenu sur l'accueil quand il est temps de racheter : par matière ou par référence, en grammes ou en bobines neuves.":
     "Get notified on the dashboard when it is time to buy again: by material or by product, in grams or in new spools.",
   "Alerte ajoutée": "Alert added",
 
@@ -831,15 +825,14 @@ export const EN = {
   "Types de buse": "Nozzle types",
   "le type de buse": "the nozzle type",
   "Nouveau type de buse": "New nozzle type",
-  "Support vide par défaut (g)": "Default empty spool (g)",
-  "Support vide par défaut : non renseigné": "Default empty spool: not set",
-  "Support vide par défaut : {0}": "Default empty spool: {0}",
+  "Bobine vide : poids non renseigné": "Empty spool: weight not set",
+  "Bobine vide : {0}": "Empty spool: {0}",
   "Modifier {0}": "Edit {0}",
   "Modification enregistrée": "Change saved",
   "Supprimer {0} « {1} » ?": "Delete {0} \"{1}\"?",
   "Élément supprimé": "Item deleted",
   "Élément ajouté": "Item added",
-  "Support vide : nombre de grammes positif attendu": "Empty spool: positive number of grams expected",
+  "Poids de la bobine vide : nombre de grammes positif attendu": "Empty spool weight: positive number of grams expected",
   "Sauvegarde": "Backup",
   "Archive complète : données et photos. Les sauvegardes de Home Assistant incluent aussi ces données.":
     "Complete archive: data and photos. Home Assistant backups also include this data.",
@@ -870,7 +863,6 @@ export const EN = {
   "Aucune sauvegarde automatique pour l'instant.": "No automatic backup yet.",
   "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). ":
     "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). ",
-  "Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde ».": "To go back: download it, then \"Restore a backup\".",
   "Où": "Where",
   "Sauvegardes mensuelles gardées": "Monthly backups kept",
   "Paramètres > Système > Général": "Settings > System > General",
@@ -924,14 +916,16 @@ export const EN = {
   "Aucun achat ni consommation dans la période.": "No purchase or usage in the period.",
   "Sorties de stock": "Stock removals",
   "Coût des ventes": "Cost of sales",
-  "Résultat des ventes": "Sales result",
+  "Bénéfice des ventes": "Sales profit",
+  "1 vente sans prix d'achat n'est pas comptée dans le bénéfice.": "1 sale without a purchase price is not counted in the profit.",
+  "{0} ventes sans prix d'achat ne sont pas comptées dans le bénéfice.": "{0} sales without a purchase price are not counted in the profit.",
   "Aucune sortie de stock dans la période.": "No stock removal in the period.",
   "Dons et pertes sont comptés à ce coût.": "Gifts and losses are counted at this cost.",
   "Voir le détail ({0} bobine{1})": "Show details ({0} spool{1})",
   "Sortie": "Removal",
   "Coût de sortie": "Exit cost",
   "Prix de vente": "Sale price",
-  "Résultat": "Result",
+  "Bénéfice": "Profit",
   "Vente": "Sale",
   "Don": "Gift",
   "Perte": "Loss",
@@ -964,11 +958,10 @@ export const EN = {
   "Période précédente :": "Previous period:",
   "Aucun réglage pour la buse montée ({0}). Saisissez-les pour cette couleur, ou pour toute la gamme.":
     "No settings for the mounted nozzle ({0}). Enter them for this colour, or for the whole line.",
-  "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde ».":
-    "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). To go back: download it, then \"Restore a backup\".",
+  "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). Pour revenir en arrière : « Restaurer » dans la liste ci-dessous.":
+    "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). To go back: \"Restore\" in the list below.",
 
   // ---------- Codes-barres ----------
-  "Scanner un code-barres": "Scan a barcode",
   "Lecteur de code-barres introuvable": "Barcode reader not found",
   "Image illisible": "Unreadable image",
   "Code-barres inconnu : {0}": "Unknown barcode: {0}",
@@ -978,7 +971,6 @@ export const EN = {
   "Code-barres associé": "Barcode linked",
   "Prendre une photo du code-barres": "Take a photo of the barcode",
   "Annuler le scan": "Cancel scan",
-  "Visez le code-barres avec la caméra.": "Point the camera at the barcode.",
   "Caméra indisponible ou refusée : prenez une photo du code-barres.": "Camera unavailable or refused: take a photo of the barcode.",
   "Aujourd'hui : {0}, pas d'alerte.": "Today: {0}, no alert.",
   "Aujourd'hui : {0}, alerte déclenchée.": "Today: {0}, alert triggered.",
@@ -1010,9 +1002,22 @@ export const EN = {
   "Gamme introuvable (aucune référence de cette marque, de ce modèle et de cette matière)":
     "Line not found (no product with this brand, model and material)",
   "Image trop volumineuse (30 Mo maximum)": "Image too large (30 MB maximum)",
-  "Impossible : utilisé par {0} {1}": "Not possible: used by {0} {1}",
-  "Impossible : {0} bobine(s) dans {1} (n° {2})": "Not possible: {0} spool(s) in {1} (no. {2})",
-  "référence(s)": "product(s)", "bobine(s)": "spool(s)", "buse(s)": "nozzle(s)", "commande(s)": "order(s)",
+  "Impossible : utilisé par {0}": "Not possible: used by {0}",
+  "Impossible : 1 bobine dans {0} (n° {1})": "Not possible: 1 spool in {0} (no. {1})",
+  "Impossible : {0} bobines dans {1} (n° {2})": "Not possible: {0} spools in {1} (no. {2})",
+  "1 commande": "1 order", "{0} commandes": "{0} orders", "1 buse": "1 nozzle", "{0} buses": "{0} nozzles",
+  "Afficher 1 bobine terminée ou sortie du stock": "Show 1 finished or out-of-stock spool",
+  "Afficher {0} bobines terminées ou sorties du stock": "Show {0} finished or out-of-stock spools",
+  "Aucune bobine pour l'instant.": "No spool yet.",
+  "« {0} » ajouté à la liste": "\"{0}\" added to the list",
+  "Indiquez un nom": "Enter a name",
+  "Pour commencer": "Getting started",
+  "1. Votre installation": "1. Your setup",
+  "Vos AMS, supports externes et lieux de rangement.": "Your AMS units, external holders and storage places.",
+  "2. Votre première référence": "2. Your first product",
+  "La marque, la matière et la couleur d'un filament.": "A filament's brand, material and colour.",
+  "3. Votre première bobine": "3. Your first spool",
+  "Son prix, son poids et où elle est rangée.": "Its price, its weight and where it is stored.",
   "L'AMS « {0} » existe déjà": "AMS \"{0}\" already exists",
   "L'emplacement « {0} » existe déjà": "Location \"{0}\" already exists",
   "La couleur ne s'applique qu'à une matière": "The colour only applies to a material",
@@ -1022,8 +1027,8 @@ export const EN = {
   "Lien de la fiche technique : adresse http:// ou https:// attendue": "Datasheet link: http:// or https:// address expected",
   "Matière inconnue": "Unknown material",
   "Plusieurs bobines : choisissez Stock ou un emplacement de stock": "Several spools: choose Stock or a storage location",
-  "Poids brut inférieur au poids du support vide ({0} g)": "Gross weight below the empty spool weight ({0} g)",
-  "Poids du support vide inconnu": "Empty spool weight unknown",
+  "Poids brut inférieur au poids de la bobine vide ({0} g)": "Gross weight below the empty spool weight ({0} g)",
+  "Poids de la bobine vide inconnu": "Empty spool weight unknown",
   "Poids initial inférieur à un relevé de restant ({0} g)": "Initial weight below a remaining-weight reading ({0} g)",
   "Pourcentage hors limites (0 à 100)": "Percentage out of range (0 to 100)",
   "Restant hors limites (0 à {0} g)": "Remaining weight out of range (0 to {0} g)",
@@ -1061,4 +1066,87 @@ export const EN = {
   "Marque ": "Brand ",
   "Avertissement": "Warning",
   "Type de buse": "Nozzle type",
+
+  // ---------- 0.7.0 : étiquettes, restauration directe, annonces, copie du module normal ----------
+  "Affichage": "Display",
+  "Mes listes": "My lists",
+  "Sauvegardes": "Backups",
+  "Pour une année de plus de {0} commandes. En dessous : une simple liste, la plus récente en haut.":
+    "For a year with more than {0} orders. Below that: a simple list, newest first.",
+  "Me prévenir par un message": "Send me a message",
+  "Non, seulement sur l'accueil": "No, only on the home page",
+  "Dans Home Assistant (la cloche)": "In Home Assistant (the bell)",
+  "Recherche de vos appareils…": "Looking for your devices…",
+  "Votre téléphone est dans la liste s'il utilise l'application Home Assistant. Un seul message par alerte, dans les 5 minutes.":
+    "Your phone is in the list if it uses the Home Assistant app. One message per alert, within 5 minutes.",
+  "Home Assistant ne répond pas : vos appareils ne peuvent pas être proposés.":
+    "Home Assistant is not responding: your devices cannot be listed.",
+  "Envoyer un essai": "Send a test",
+  "Essai envoyé": "Test sent",
+  "Home Assistant n'est pas joignable depuis ce module": "Home Assistant cannot be reached from this add-on",
+  "Home Assistant a refusé l'envoi : choisissez un autre appareil":
+    "Home Assistant refused the message: choose another device",
+  "Restaurer {0}": "Restore {0}",
+  "la copie du {0}": "the copy of {0}",
+  "la sauvegarde du {0}": "the backup of {0}",
+  "Revenir à {0} ? Une copie de sécurité des données actuelles est conservée.":
+    "Go back to {0}? A safety copy of the current data is kept.",
+  "Êtes-vous sûr ? Tout ce qui a été saisi depuis {0} sera remplacé.":
+    "Are you sure? Everything entered since {0} will be replaced.",
+  "Données du module normal": "Data from the normal add-on",
+  "Le module normal fonctionne : ses données actuelles seront copiées.":
+    "The normal add-on is running: its current data will be copied.",
+  "Le module normal est arrêté : sa sauvegarde du {0} sera copiée.":
+    "The normal add-on is stopped: its backup of {0} will be copied.",
+  "Module normal introuvable : démarrez-le dans Home Assistant, puis revenez sur cette page.":
+    "Normal add-on not found: start it in Home Assistant, then come back to this page.",
+  "Toutes les données de la bêta seront remplacées par celles du module normal. Une copie de sécurité est conservée.":
+    "All beta data will be replaced by the normal add-on's data. A safety copy is kept.",
+  "Êtes-vous sûr ? Ce que vous avez saisi dans la bêta sera remplacé. Le module normal n'est pas modifié.":
+    "Are you sure? What you entered in the beta will be replaced. The normal add-on is not changed.",
+  "Données copiées": "Data copied",
+  "Copier les données dans la bêta": "Copy the data into the beta",
+  "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal.":
+    "To try the beta with your real spools. Nothing is changed in the normal add-on.",
+  "Le module normal n'a pas répondu jusqu'au bout. Réessayez.": "The normal add-on stopped responding. Try again.",
+  "Données du module normal introuvables : démarrez le module normal, puis réessayez":
+    "Normal add-on data not found: start the normal add-on, then try again",
+  "Copie réservée à la bêta": "Copying is only available in the beta",
+  "Étiquettes": "Labels",
+  "Étiquette": "Label",
+  "Étiquette de la bobine n° {0}": "Label of spool no. {0}",
+  "Collez-la sur la bobine. Ensuite, « Scanner » (Accueil, Bobines ou Références) ouvre directement sa fiche. Image de 50 × 30 mm, pour une imprimante d'étiquettes ou une imprimante ordinaire.":
+    "Stick it on the spool. Then \"Scan\" (Home, Spools or Products) opens its page directly. 50 × 30 mm image, for a label printer or an ordinary printer.",
+  "Planche de plusieurs": "Sheet of several",
+  "Enregistrer l'image": "Save the image",
+  "Enregistrer la planche (PDF)": "Save the sheet (PDF)",
+  "Cochez les bobines à étiqueter.": "Tick the spools to label.",
+  "{0} étiquettes au maximum à la fois": "{0} labels at most at a time",
+  "1 étiquette · 1 page A4": "1 label · 1 A4 page",
+  "{0} étiquettes · 1 page A4": "{0} labels · 1 A4 page",
+  "{0} étiquettes · {1} pages A4": "{0} labels · {1} A4 pages",
+  "Chaque étiquette porte un code QR : « Scanner » ouvre directement la fiche de la bobine. Imprimez la planche en taille réelle (100 %), puis découpez : 24 étiquettes de 50 × 30 mm par page A4.":
+    "Each label carries a QR code: \"Scan\" opens the spool's page directly. Print the sheet at actual size (100 %), then cut: 24 labels of 50 × 30 mm per A4 page.",
+  "Tout cocher": "Tick all",
+  "Tout décocher": "Untick all",
+  "Bobine n° {0} introuvable": "Spool no. {0} not found",
+  "Choisissez au moins une bobine": "Choose at least one spool",
+  "Scanner un code": "Scan a code",
+  "Visez le code-barres d'une boîte ou l'étiquette d'une bobine.": "Aim at a box's barcode or a spool's label.",
+  "Ventes par mois": "Sales per month",
+  "Toutes vos ventes, mois par mois.": "All your sales, month by month.",
+  "Ventes de la période choisie en haut. Touchez « Tout » pour revoir toutes vos ventes.":
+    "Sales of the period chosen at the top. Tap \"All\" to see all your sales.",
+  "{0} :": "{0}:",
+  "bobines": "spools",
+  "port": "shipping",
+  "douane": "customs",
+  "taxes": "taxes",
+  "autres": "other",
+  "frais": "fees",
+  "aucune bobine neuve": "no new spool",
+  "{0} o": "{0} B",
+  "{0} o au total": "{0} B in total",
+  "Recherche du module normal…": "Looking for the normal add-on…",
+  "Oui, copier": "Yes, copy",
 };

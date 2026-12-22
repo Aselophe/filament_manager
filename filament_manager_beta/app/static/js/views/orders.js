@@ -1,16 +1,17 @@
-// Commandes : liste regroupée (année, fournisseur, mois ; réglable dans Paramètres), fiche (frais, bobines avec quote-part, coût réel,
+// Commandes : simple liste, regroupée quand elle s'allonge (année, fournisseur, mois ; réglable dans Paramètres), fiche (frais, bobines avec quote-part, coût réel,
 // coût au kg ; « Ajouter une bobine à cette commande »), création, modification, suppression.
 import { api } from "../api.js";
 import { amountInput, chf, dateFr, todayInput } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
-import { groupOrders } from "../orders-grouping.js";
+import { groupOrders, SIMPLE_UP_TO } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
 import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
-import { attempt, confirmBox, field, go, h, modal, numberInput, readNumber, select, toast } from "../ui.js";
+import { attempt, backLink, confirmBox, field, go, h, modal, numberInput, readNumber, select, toast } from "../ui.js";
 import { emptyState } from "../icons.js";
 import { currencySymbol } from "../format.js";
 import { contactLinks } from "../contact.js";
+import { selectWithAdd } from "../quick-create.js";
 
 export async function render(root, [id]) {
   if (id === undefined) await renderList(root);
@@ -46,10 +47,10 @@ function toReceiveCard(due) {
       h("a", { class: "row", href: `#/commande/${o.id}` },
         h("span", { class: "row-main" },
           h("span", { class: "row-title" }, `${dateFr(o.order_date)} — ${o.supplier || "Sans fournisseur"}`),
-          h("span", { class: "row-sub" }, `${st.received} sur ${st.total} bobine${st.total > 1 ? "s" : ""} reçue${st.received > 1 ? "s" : ""}`)),
+          h("span", { class: "row-sub" }, `${st.received} sur ${st.total} reçue${st.received > 1 ? "s" : ""}`)),
         receiptPill(st))))),
-    h("p", { class: "hint" }, "Ouvrez la commande pour la réceptionner (« Commande reçue ») ou rangez les bobines "
-      + "depuis l'encadré « En commande » de l'accueil."));
+    h("p", { class: "hint" }, "Ouvrez la commande pour ranger ses bobines (« Tout recevoir » ou « Reçue → ranger… »), "
+      + "ou passez par l'encadré « En commande » de l'accueil."));
 }
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
@@ -96,6 +97,7 @@ function renderTree(nodes, parentKey = "", depth = 0) {
   const LEVELS = ["year", "second", "third"];
   const thisYear = String(new Date().getFullYear());
   return nodes.map((node) => {
+    if (node.flat) return h("ul", { class: "list spool-list" }, node.orders.map(orderRow));
     const key = `${parentKey}|${node.key}`;
     const content = node.children
       ? h("div", { class: "group-body" }, ...renderTree(node.children, key, depth + 1))
@@ -110,7 +112,7 @@ async function renderList(root) {
   const [orders, spools, settings] = await Promise.all(
     [api.get("api/orders"), api.get("api/spools?status=@all"), api.get("api/settings")]);
   const tree = groupOrders(orders, spools,
-    { grouping: settings.orders_grouping, consumed: settings.consumed_orders });
+    { grouping: settings.orders_grouping, consumed: settings.consumed_orders, simpleUpTo: SIMPLE_UP_TO });
   const due = toReceive(orders, spools);
   receipts = new Map(due.map((x) => [x.order.id, x.state]));
   const groups = h("div", { class: "spool-groups" }, ...renderTree(tree));
@@ -125,7 +127,7 @@ async function renderList(root) {
       h("h1", {}, "Commandes"),
       h("a", { class: "btn primary", href: "#/commande/nouvelle" }, "Nouvelle commande")),
     ...(due.length ? [toReceiveCard(due)] : []),
-    ...(tree.length ? [expandBox, groups] : [h("section", { class: "card" }, emptyState("commandes",
+    ...(tree.length ? [tree[0].flat ? null : expandBox, groups].filter(Boolean) : [h("section", { class: "card" }, emptyState("commandes",
         orders.length ? "Toutes les commandes sont consommées (masquées dans les Paramètres)."
           : "Aucune commande pour l'instant."))]));
 }
@@ -183,7 +185,7 @@ function deliveryCard(o) {
   if (!o.order_url && !contact && !o.parcels?.length) return null;
   return h("section", { class: "card delivery" },
     h("h2", {}, "Livraison et contact"),
-    o.order_url ? h("p", {}, h("a", { class: "btn", href: o.order_url, target: "_blank", rel: "noopener" }, "Ouvrir la commande chez le fournisseur")) : null,
+    o.order_url ? h("p", {}, h("a", { class: "btn", href: o.order_url, target: "_blank", rel: "noopener" }, "Ouvrir chez le fournisseur")) : null,
     contact ? h("div", { class: "field" }, h("span", { class: "field-label" }, o.supplier || "Fournisseur"), contact) : null,
     o.parcels?.length ? h("ul", { class: "list parcels-list" }, o.parcels.map((p, i) => h("li", { class: "row parcel-line" },
       h("span", { class: "parcel-icon", "aria-hidden": "true" }, "📦"),
@@ -206,8 +208,7 @@ function orderForm(o, suppliers) {
   const parcels = parcelsEditor(o?.parcels ?? []);
 
   const el = h("div", { class: "form-grid" },
-    field("Fournisseur", supplierSel, suppliers.length ? null
-      : h("span", { class: "hint" }, "Aucun fournisseur : ", h("a", { href: "#/parametres?ouvrir=fournisseurs" }, "ajoutez-en dans les Paramètres"), ".")),
+    selectWithAdd("Fournisseur", supplierSel, "api/suppliers", "Nouveau fournisseur"),
     field("Date de commande", dateIn),
     field("Numéro de commande", numberIn),
     h("div", { class: "span-2" }, field("Lien de la commande", urlIn, "Page de la commande chez le fournisseur (facultatif).")),
@@ -270,6 +271,7 @@ async function renderOrder(root, id) {
   async function draw() {
     const [o, suppliers] = await Promise.all([api.get(`api/orders/${id}`), api.get("api/suppliers")]);
     root.replaceChildren(
+      backLink("#/commandes", "Commandes"),
       h("div", { class: "page-head" },
         h("div", {}, h("h1", {}, orderTitle(o)),
           h("p", { class: "muted" }, [o.supplier || "Sans fournisseur", o.order_number ? `n° ${o.order_number}` : null]

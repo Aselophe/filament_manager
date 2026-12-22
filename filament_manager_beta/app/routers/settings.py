@@ -5,11 +5,13 @@ import sqlite3
 import time
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
+from ..services.normal_module import is_beta
+from ..services.notify import TARGET_PATTERN
 
 router = APIRouter(prefix="/settings", tags=["paramètres"])
 
@@ -27,6 +29,9 @@ class AppSettings(BaseModel):
     auto_backup_monthly: Literal["all", "12"] | None = None
     # accueil, places d'AMS : températures et réglages (K, débit…), températures seulement, ou rien
     home_print_info: Literal["tout", "temperatures", "rien"] | None = None
+    # alertes « À racheter » annoncées dans Home Assistant : voir services/notify ; langue du message
+    notify_target: str | None = Field(default=None, pattern=TARGET_PATTERN)
+    notify_lang: Literal["fr", "en"] | None = None
     # devise affichée (les montants ne sont pas convertis : seul le symbole change)
     currency: Literal["CHF", "EUR", "USD", "GBP", "CAD", "AUD"] | None = None
 
@@ -44,7 +49,8 @@ class AppSettings(BaseModel):
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
 AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "12"}
 HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
-CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS}
+NOTIFY_DEFAULTS = {"notify_target": "off", "notify_lang": "fr"}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **NOTIFY_DEFAULTS}
 
 
 def timezone_name() -> str:
@@ -64,8 +70,9 @@ def _set(conn, key: str, value: str) -> None:
 
 
 @router.get("")
-def get_settings(conn: DB):
-    return read_settings(conn)
+def get_settings(request: Request, conn: DB):
+    # beta : Paramètres propose de copier les données du module normal
+    return {**read_settings(conn), "beta": is_beta(request.app.state.slug)}
 
 
 @router.put("")

@@ -1,6 +1,6 @@
 // Point d'entrée : routeur par hash, navigation, zone de message.
 import { loadLocations } from "./locations.js";
-import { h, toast } from "./ui.js";
+import { h, lastHash, toast } from "./ui.js";
 import { icon, logo } from "./icons.js";
 import { applyTheme } from "./theme.js";
 import { setCurrency } from "./format.js";
@@ -16,11 +16,13 @@ import * as orders from "./views/orders.js";
 import * as settings from "./views/settings.js";
 import * as stats from "./views/stats.js";
 import * as customers from "./views/customers.js";
+import * as labels from "./views/labels.js";
 
 // [motif du hash, vue, rubrique de navigation active]
 const ROUTES = [
   [/^\/$/, dashboard, "accueil"],
   [/^\/bobines$/, spools, "bobines"],
+  [/^\/etiquettes$/, labels, "bobines"],
   [/^\/bobine\/(nouvelle|\d+)$/, spool, "bobines"],
   [/^\/references$/, filaments, "references"],
   [/^\/reference\/(nouvelle|\d+)$/, filaments, "references"],
@@ -43,7 +45,7 @@ const NAV = [
   ["commandes", "Commandes", "#/commandes", false],
   ["clients", "Clients", "#/clients", false],
   ["buses", "Buses", "#/buses", false],
-  ["reglages", "Réglages filament", "#/reglages", false],
+  ["reglages", "Gammes", "#/reglages", false],
   ["compta", "Comptabilité", "#/compta", false],
   ["parametres", "Paramètres", "#/parametres", false],
 ];
@@ -131,6 +133,7 @@ async function route() {
   if (token !== renderToken) return; // une autre page a été demandée entre-temps
   main.replaceChildren(root);
   shownHash = hash;
+  lastHash.set(path, hash || "#/");
   window.scrollTo(0, scrollByHash.get(hash) ?? 0);
 }
 

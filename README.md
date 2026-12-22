@@ -122,7 +122,8 @@ Supervised (la boutique des modules complémentaires). Architectures : `amd64` e
 
 ### À la main
 
-1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**.
+1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**
+   (**Apps** ou **Applications** depuis Home Assistant 2026.2).
 2. Menu **⋮** (en haut à droite) → **Dépôts**, ajoutez :
    ```
    https://github.com/Aselophe/filotheque
@@ -168,6 +169,8 @@ définitive. Pour copier vos données d'un module à l'autre, faites une sauvega
 1. dans le module qui a les bonnes données : **Paramètres > Sauvegarde > Télécharger une sauvegarde** ;
 2. dans l'autre : **Paramètres > Sauvegarde > Restaurer une sauvegarde** avec ce fichier.
 
+Du module normal vers la bêta, un bouton de la bêta fait les deux : **Paramètres > Données du module normal**.
+
 La restauration remplace toutes les données du module qui la reçoit (une copie de sécurité est gardée). Elle
 fonctionne si ce module est **à la même version ou plus récent** que celui de la sauvegarde ; sinon elle est
 refusée sans rien toucher. Donc : du module normal vers la bêta, toujours ; de la bêta vers le module normal,
@@ -207,7 +210,7 @@ pip install -r filament_manager/requirements.txt pytest httpx
 python -m pytest tests                              # API, module normal
 ADDON=filament_manager_beta python -m pytest tests  # API, bêta
 
-node --test tests/js                                # calculs de l'interface
+node --test tests/js/*.mjs                             # calculs de l'interface
 
 npm install                                         # playwright-core
 PYTHON=$(which python) node tests/e2e/smoke.mjs     # parcours complets dans Chrome

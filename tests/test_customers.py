@@ -120,3 +120,20 @@ def test_customer_total_profit(customers_api):
         for x in (listed[cid], c.get(f"/api/customers/{cid}").json()):
             assert (x["profit_cents"], x["profit_unknown_count"]) == want
     assert (listed[a["id"]]["sales_count"], listed[a["id"]]["sales_cents"]) == (3, 5300)
+
+
+def test_spool_page_profit(customers_api):
+    """Fiche d'une bobine vendue : le même bénéfice que la fiche client et la compta ; None si le prix manque."""
+    c = customers_api
+    f = make_filament(c)
+    got = []
+    for price in (2000, None):
+        sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price}).json()["id"]
+        before = c.get(f"/api/spools/{sid}").json()
+        if "sale_profit_cents" not in before:
+            assert ADDON_DIR.name != "filament_manager_beta"
+            pytest.skip("bénéfice sur la fiche bobine absent de ce module")
+        assert before["sale_profit_cents"] is None
+        c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 2500})
+        got.append(c.get(f"/api/spools/{sid}").json()["sale_profit_cents"])
+    assert got == [500, None]

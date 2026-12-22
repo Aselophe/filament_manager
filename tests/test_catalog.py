@@ -83,7 +83,7 @@ def test_spools_csv_has_conditionnement(client):
         _spool(client, f["id"], support=support)
     text = client.get("/api/export/spools.csv").content.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(text), delimiter=";"))
-    col = rows[0].index("Conditionnement")
+    col = next(i for i, name in enumerate(rows[0]) if name in ("Type de bobine", "Conditionnement"))  # bêta, normal
     assert rows[0][col - 1] == "Poids initial (g)"
     assert [r[col] for r in rows[1:]] == ["Recharge", "Livrée avec sa bobine", ""]
 

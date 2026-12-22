@@ -5,9 +5,9 @@ Version d'essai du module complémentaire pour Home Assistant pour gérer son st
 - Accueil avec les places de vos AMS et supports externes : restant, réglages d'impression, changement de bobine en un toucher.
 - Bobines (restant en %, en grammes ou par pesée), références, gammes et réglages par buse.
 - Votre avis sur chaque référence (note, commentaire, bloquée, plus livrable, pas compatible) et vos avertissements (« Appliquer de la colle »…), rappelés au chargement.
-- Commandes avec répartition des frais, coût réel par bobine, comptabilité et exports CSV.
+- Commandes avec répartition des frais, coût réel par bobine, ventes et clients, comptabilité et exports CSV.
 - Sauvegarde, restauration et sauvegarde automatique.
-- Interface en français, téléphone d'abord ; mode clair ou sombre, couleur d'accent au choix.
+- Interface en français et en anglais, téléphone d'abord ; mode clair ou sombre, couleur d'accent au choix.
 
 Architectures prises en charge : `amd64` et `aarch64`.
 

@@ -159,8 +159,20 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
-    h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
+    h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
+}
+
+/** Aucune bobine encore : les trois premières choses à faire, dans l'ordre. */
+function firstStepsCard() {
+  const step = (href, title, text) => h("li", {}, h("a", { class: "row", href }, h("span", { class: "row-main" },
+    h("span", { class: "row-title" }, title), h("span", { class: "row-sub" }, text))));
+  return h("section", { class: "card first-steps" },
+    h("h2", {}, "Pour commencer"),
+    h("ol", { class: "list" },
+      step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Vos AMS, supports externes et lieux de rangement."),
+      step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
+      step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
 }
 
 /** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
@@ -198,14 +210,15 @@ export async function render(root) {
     h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
     h("p", { class: "greeting muted" }, greeting()),
     h("div", { class: "page-head" },
-      h("h1", {}, "Tableau de bord"),
+      h("h1", {}, "Accueil"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
-      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Dépenses")),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
+    ...(d.has_spools ? [] : [firstStepsCard()]),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },
