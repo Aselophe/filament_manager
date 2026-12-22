@@ -15,6 +15,7 @@ d'une impression) est connue ; le code est le nôtre. **ha-bambulab reste facult
 - La bobine est celle notée à cette place **au moment de la fin** : une bobine changée ensuite n'est pas touchée.
 - Impression arrêtée : grammes prévus × avancement, marqués « estimé ».
 - Pas de poids par place : une ligne par bobine sur l'imprimante, poids à taper. Place inconnue ou vide : bobine à choisir.
+- Restant changé depuis la fin de l'impression (bobine pesée, −50 g) : la ligne le signale, sans bloquer.
 - Poids supérieur au restant : la ligne prévient que la bobine passera à « Terminée ».
 
 ## Approches considérées
@@ -27,5 +28,6 @@ d'une impression) est connue ; le code est le nôtre. **ha-bambulab reste facult
 ## Limites acceptées
 
 - Une seule imprimante suivie (deux imprimantes auraient chacune un « AMS 1 »).
-- Le module lit l'état toutes les 30 secondes : une impression entièrement passée pendant qu'il est arrêté est ignorée.
+- Le module lit l'état toutes les 30 secondes : une impression dont il n'a pas vu la fin avant que la suivante commence est
+  ignorée (la proposer risquerait de la compter deux fois).
 - Pas de retrait automatique ni d'alerte « la bobine va finir » : étapes suivantes, si le propriétaire les veut.

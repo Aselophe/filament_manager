@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { remainingAfter } from "../../filament_manager_beta/app/static/js/minus.js";
-import { linesToApply } from "../../filament_manager_beta/app/static/js/print-card.js";
+import { linesToApply, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { tr } from "../../filament_manager_beta/app/static/js/i18n.js";
 
 test("poids exact : virgule acceptée, jamais plus que le restant", () => {
@@ -17,6 +17,15 @@ test("impression terminée : un poids sans bobine est refusé, une ligne à 0 es
   assert.deepEqual(linesToApply([line("A", 1, 42), line("B", null, 0), line("C", 2, null)]), [{ spool_id: 1, grams: 42 }]);
   assert.throws(() => linesToApply([line("A", 1, 42), line("B", undefined, 8)]), /bobine de B/);
   assert.throws(() => linesToApply([line("A", 1, 0)]), /au moins un poids/);
+  assert.throws(() => linesToApply([line("A", 1, 42), line("B", 2, -5)]), /nombre invalide/);
+});
+
+test("poids non attribué : signalé au-delà des arrondis", () => {
+  const p = (total_g, ...g) => ({ total_g, lines: g.map((grams) => ({ grams })) });
+  assert.equal(unassigned(p(60, 40)), 20);
+  assert.equal(unassigned(p(51, 42, 8)), 0);
+  assert.equal(unassigned(p(50, null, null)), 0); // à répartir : déjà dit
+  assert.equal(unassigned(p(null, null)), 0);
 });
 
 test("anglais : messages avec un poids ou une place", () => {

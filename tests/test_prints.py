@@ -303,6 +303,75 @@ def test_spool_swapped_or_deleted_after_the_print(client, follow):
     assert (lines[1]["spool_id"], lines[1]["grams"]) == (None, 8)
 
 
+def test_figures_lost_during_the_print_are_kept(client, follow):
+    """Home Assistant redémarré en pleine impression : l'intégration repart sans poids, parfois sans nom."""
+    a = spool(client, "AMS1-2")
+    spool(client, "AMS1-4", "Blanc")
+    follow(sensors("running", 30, 40, {"AMS 1 Tray 2": 40}))
+    follow(sensors("running", "unknown", 0, name="unknown"))
+    follow(sensors("running", 60, 40))
+    assert follow(sensors("finish", 100, 0)) == 1
+    p, = prints(client)
+    assert (p["name"], p["total_g"]) == ("Support casque", 40)
+    assert [(l["spool_id"], l["grams"]) for l in p["lines"]] == [(a["id"], 40)]
+
+
+def test_name_known_only_later_is_the_same_print(client, follow):
+    follow(sensors("running", 5, 40, {"AMS 1 Tray 2": 40}, name="unknown"))
+    follow(sensors("running", 50, 0))
+    assert follow(sensors("failed", 0, 0)) == 1
+    p, = prints(client)
+    assert (p["name"], p["total_g"]) == ("Support casque", 20)
+
+
+def test_place_seen_while_printing_wins_over_the_end(client, follow):
+    ext = spool(client, "EXT")
+    spool(client, "AMS1-1", "Blanc")
+    follow(sensors("running", 60, 40, {"External Spool": 40}))
+    follow(sensors("finish", 100, 40, {"AMS 1 Tray 1": 40}))
+    assert [l["spool_id"] for l in prints(client)[0]["lines"]] == [ext["id"]]
+
+
+def test_failed_print_renamed_at_the_end_is_still_proposed(client, follow):
+    follow(sensors("running", 50, 40, {"AMS 1 Tray 2": 40}, name="plate_1"))
+    assert follow(sensors("failed", 0, 40, {"AMS 1 Tray 2": 40})) == 1
+    assert prints(client)[0]["lines"][0]["grams"] == 20
+
+
+def test_coming_back_to_a_printer_forgets_its_old_print(client, follow):
+    follow(sensors("running", 50, 49.8, TWO))
+    client.put("/api/settings", json={"print_watch": OTHER})
+    follow(sensors("idle", device=OTHER))
+    client.put("/api/settings", json={"print_watch": PRINTER})
+    assert follow(sensors("finish", 100, 49.8, TWO)) == 0
+
+
+def test_spool_weighed_after_the_print_is_flagged(client, follow):
+    a = spool(client, "AMS1-2")
+    finished(follow, trays=TWO)
+    assert prints(client)[0]["lines"][0]["changed"] is False
+    client.post(f"/api/spools/{a['id']}/remaining", json={"mode": "net", "value": 958})
+    assert prints(client)[0]["lines"][0]["changed"] is True
+
+
+def test_validating_another_print_is_not_flagged(client, follow):
+    a = spool(client, "AMS1-2")
+    finished(follow, trays=TWO)
+    finished(follow, trays=TWO)
+    first = prints(client)[1]["id"]
+    client.post(f"/api/prints/{first}/apply", json={"lines": [{"spool_id": a["id"], "grams": 42}]})
+    p, = prints(client)
+    assert (p["lines"][0]["remaining_g"], p["lines"][0]["changed"]) == (958, False)
+
+
+def test_apply_counts_even_after_a_reading_dated_later(client, follow):
+    a = spool(client, "AMS1-2")
+    client.post(f"/api/spools/{a['id']}/remaining", json={"mode": "net", "value": 900, "at": "2099-01-01"})
+    finished(follow, trays=TWO)
+    client.post(f"/api/prints/{prints(client)[0]['id']}/apply", json={"lines": [{"spool_id": a["id"], "grams": 42}]})
+    assert remaining(client, a) == 858
+
+
 # ---------- Réglage, base, sauvegarde ----------
 
 def test_printers_offered(client, ha, monkeypatch):

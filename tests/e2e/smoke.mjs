@@ -1659,10 +1659,10 @@ import json, sqlite3, sys
 name, completed, total, lines = json.loads(sys.argv[2])
 c = sqlite3.connect(sys.argv[1])
 i = c.execute("INSERT INTO finished_prints(name, ended_at, completed, total_g) VALUES (?, '${YEAR}-02-03T14:05:00', ?, ?)", (name, completed, total)).lastrowid
-c.executemany("INSERT INTO finished_print_lines(print_id, place, spool_id, grams) VALUES (?, ?, ?, ?)", [(i, *l) for l in lines])
+c.executemany("INSERT INTO finished_print_lines(print_id, place, spool_id, grams, left_g) VALUES (?, ?, ?, ?, ?)", [(i, *l) for l in lines])
 c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, completed, total, lines])]);
-    propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12]]);
-    propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42], ["AMS 1 · 4", b.id, 8], ["AMS 9 Tray 1", null, 8]]);
+    propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12, 990]]);
+    propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42, 1000], ["AMS 1 · 4", b.id, 8, 5], ["AMS 9 Tray 1", null, 8, null]]);
     await open("/");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions terminées" }) });
     const blocks = card.locator(".print-block");
@@ -1687,6 +1687,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const left = async (s) => (await api("GET", `api/spools/${s.id}`)).remaining_g;
     assert.deepEqual([await left(a), await left(b), await left(c)], [960, 0, 992]);
     // arrêtée en route : estimée ; « Ignorer » ne retire rien
+    assert.match(await blocks.first().innerText(), /Restant déjà modifié depuis cette impression/); // 990 g attendus
     assert.match(await blocks.first().innerText(), /Impression arrêtée.*estimé/s);
     await blocks.first().getByRole("button", { name: "Ignorer" }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));

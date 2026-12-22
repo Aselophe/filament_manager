@@ -210,7 +210,7 @@ def _stock_if_empty(conn, spool_id: int) -> None:
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
-def _last_event_at(conn, spool_id: int) -> Optional[str]:
+def last_event_at(conn, spool_id: int) -> Optional[str]:
     return conn.execute("SELECT MAX(at) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
 
 
@@ -455,7 +455,7 @@ def delete_event(event_id: int, conn: DB):
 
 def _exit_at(conn, spool_id: int, at: Optional[str]) -> str:
     """Date de sortie validée ; par défaut maintenant (ou le dernier relevé s'il est plus récent)."""
-    last = _last_event_at(conn, spool_id)
+    last = last_event_at(conn, spool_id)
     if at is None:
         return max(now_at(), last or "")
     if last is not None and at < last:

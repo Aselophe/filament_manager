@@ -984,7 +984,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 
 /* Fiche bobine : retirer rapidement ce qui a été imprimé ; actions rares à part */
 .quick-minus { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.chip-btn { min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+.chip-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
   background: var(--primary-soft); color: var(--primary); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
 .chip-btn:active { transform: scale(0.95); }
 .chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }

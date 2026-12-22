@@ -1210,6 +1210,9 @@ export const EN = {
   "Poids inconnu : tapez les grammes de chaque bobine.": "Unknown weight: enter the grams for each spool.",
   "{0} à répartir : tapez les grammes de chaque bobine.": "{0} to split: enter the grams for each spool.",
   "Poids estimé selon l'avancement : corrigez-le si besoin.": "Weight estimated from the progress: correct it if needed.",
+  "Restant déjà modifié depuis cette impression : vérifiez avant de retirer.":
+    "Remaining weight already changed since this print: check before removing.",
+  "{0} de plus ont été imprimés, sans que la place soit connue.": "{0} more were printed, from an unknown place.",
   "Plus anciennes ({0})": "Older ({0})",
   "Fin d'impression": "End of print",
   "Proposer sur l'accueil les grammes à retirer quand une impression est finie. Facultatif, pour une imprimante Bambu Lab.":

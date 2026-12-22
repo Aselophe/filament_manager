@@ -223,6 +223,7 @@ CREATE INDEX spools_sale_customer ON spools(sale_customer_id);
 -- Impressions terminées à valider : grammes proposés par bobine, retirés seulement après validation (la ligne est alors
 -- effacée). Numéros jamais réutilisés (AUTOINCREMENT) : une page restée ouverte ne valide pas une autre impression.
 -- total_g ou grams vide : poids inconnu, à taper. spool_id vide : bobine à choisir.
+-- left_g : restant attendu avant ce retrait ; s'il a changé (bobine pesée entre-temps), l'accueil le signale.
 CREATE TABLE finished_prints (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NULL,
@@ -234,6 +235,7 @@ CREATE TABLE finished_print_lines (
   print_id INTEGER NOT NULL REFERENCES finished_prints(id) ON DELETE CASCADE,
   place TEXT NOT NULL,
   spool_id INTEGER NULL REFERENCES spools(id) ON DELETE SET NULL,
-  grams INTEGER NULL);
+  grams INTEGER NULL,
+  left_g INTEGER NULL);
 CREATE INDEX finished_print_lines_print ON finished_print_lines(print_id);
 CREATE INDEX finished_print_lines_spool ON finished_print_lines(spool_id);

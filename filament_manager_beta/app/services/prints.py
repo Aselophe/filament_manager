@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ..db import connect
 from ..locations import all_locations, external_codes, installation_settings, is_printer
-from ..routers._common import now_at
+from ..routers._common import now_at, require_row, spool_state
 from . import notify
 
 log = logging.getLogger(__name__)
@@ -106,18 +106,26 @@ def slot_code(conn, tray: str) -> str | None:
     return f"AMS{numbers[unit - 1]}-{place}" if 1 <= unit <= len(numbers) and 1 <= place <= slots else None
 
 
+def _same_job(a: dict, b: dict) -> bool:
+    """Même impression ; un nom pas encore (ou plus) connu ne la distingue pas."""
+    return a["job"] is None or b["job"] is None or a["job"] == b["job"]
+
+
+def _merged(first: dict, other: dict) -> dict:
+    """Une même impression lue deux fois : `first`, complétée par `other` là où elle ne dit rien."""
+    return {**first, **{k: other[k] for k in ("job", "progress", "total", "trays") if not first[k]}}
+
+
 def _ended_job(seen: dict, now: dict) -> dict | None:
     """L'impression qui vient de finir : { name, completed, total, trays }, poids réellement utilisés ; None si rien n'a
     été imprimé. `seen` : dernière lecture pendant l'impression ; `now` : lecture à la fin."""
     has_figures = now["total"] > 0 or bool(now["trays"])
-    if now["job"] and now["job"] != seen["job"] and has_figures and now["status"] != "idle":
+    renamed = not _same_job(seen, now)
+    if renamed and has_figures and (now["status"] == "finish" or now["status"] == "failed" and now["progress"]):
         job, progress = now, now["progress"]  # une autre impression s'est faite sans être vue : la sienne
     else:
-        same = has_figures and now["job"] == seen["job"]
-        job = {"job": seen["job"], "total": now["total"] if same and now["total"] else seen["total"],
-               "trays": now["trays"] if same and now["trays"] else seen["trays"]}
-        known = [p for p in (seen["progress"], now["progress"] if same else None) if p is not None]
-        progress = max(known, default=None)
+        job = seen if renamed else _merged(seen, now)
+        progress = max((p for p in (seen["progress"], job["progress"]) if p is not None), default=None)
     completed = now["status"] == "finish" or (now["status"] == "idle" and (progress or 0) >= DONE_PERCENT)
     # avancement inconnu : tout le poids prévu, à corriger
     part = 1 if completed or progress is None else min(progress, 100) / 100
@@ -148,20 +156,25 @@ def _propose(conn, job: dict) -> bool:
         lines = [(places[code], loaded[code], grams if len(loaded) == 1 else None) for code in places if code in loaded]
     cur = conn.execute("INSERT INTO finished_prints(name, ended_at, completed, total_g) VALUES (?, ?, ?, ?)",
                        (job["name"], now_at(), int(job["completed"]), _grams(job["total"]) or None))
-    conn.executemany("INSERT INTO finished_print_lines(print_id, place, spool_id, grams) VALUES (?, ?, ?, ?)",
-                     [(cur.lastrowid, *line) for line in lines])
+    for place, spool_id, grams in lines:
+        left = None if spool_id is None else spool_state(conn, require_row(conn, "spools", spool_id, "Bobine")).remaining_g
+        conn.execute("INSERT INTO finished_print_lines(print_id, place, spool_id, grams, left_g) VALUES (?, ?, ?, ?, ?)",
+                     (cur.lastrowid, place, spool_id, grams, left))
     conn.execute("DELETE FROM finished_prints WHERE id NOT IN (SELECT id FROM finished_prints ORDER BY id DESC LIMIT ?)",
                  (MAX_PENDING,))
     return True
 
 
 def _load(path: Path, printer_id: str) -> dict | None:
-    """Impression en cours déjà vue sur cette imprimante, ou None."""
+    """Impression en cours déjà vue sur cette imprimante, ou None ; celle d'une autre imprimante est oubliée."""
     try:
         seen = json.loads(path.read_text(encoding="utf-8"))
-        return seen if seen["id"] == printer_id and seen["status"] in PRINTING else None
+        if seen["id"] == printer_id and seen["status"] in PRINTING:
+            return seen
     except (OSError, ValueError, KeyError, TypeError):
-        return None
+        pass
+    path.unlink(missing_ok=True)
+    return None
 
 
 def watch_prints(data_dir: Path) -> int:
@@ -183,10 +196,13 @@ def watch_prints(data_dir: Path) -> int:
             return 0
         if now is None:
             return 0
+        seen = _load(path, target)
         if now["status"] in PRINTING:
+            # Home Assistant redémarré pendant l'impression : les poids déjà vus ne reviennent pas toujours
+            if seen and _same_job(seen, now):
+                now = _merged(now, seen)
             path.write_text(json.dumps(now), encoding="utf-8")
             return 0
-        seen = _load(path, target)
         if seen is None or now["status"] not in ENDED:  # hors ligne, en préparation : on attend de savoir
             return 0
         job = _ended_job(seen, now)

@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field
 from ..db import DB
 from ..errors import Invalid
 from ..services import notify, prints
-from ._common import require_row
-from .spools import add_event, require_spool, spool_out_by_id
+from ._common import now_at, require_row
+from .spools import add_event, last_event_at, require_spool, spool_out_by_id
 
 router = APIRouter(prefix="/prints", tags=["fin d'impression"])
 log = logging.getLogger(__name__)
@@ -26,11 +26,11 @@ class ApplyBody(BaseModel):
 
 def _line_out(conn, line) -> dict:
     """La ligne et sa bobine ; bobine à choisir (spool_id vide) si la place était vide ou la bobine n'est plus en stock."""
-    out = {"place": line["place"], "grams": line["grams"], "spool_id": None}
+    out = {"place": line["place"], "grams": line["grams"], "spool_id": None, "changed": False}
     if line["spool_id"] is not None:
         s = spool_out_by_id(conn, line["spool_id"])
         if s["exit_at"] is None:
-            out.update(spool_id=s["id"], **{k: s[k] for k in ("label", "color_hex", "translucent", "remaining_g")})
+            out.update(spool_id=s["id"], changed=line["left_g"] not in (None, s["remaining_g"]), **{k: s[k] for k in ("label", "color_hex", "translucent", "remaining_g")})
     return out
 
 
@@ -65,7 +65,11 @@ def apply_print(print_id: int, body: ApplyBody, conn: DB):
         spool = require_spool(conn, line.spool_id)
         left = spool_out_by_id(conn, line.spool_id)["remaining_g"]
         if line.grams and left:
-            add_event(conn, spool, None, max(0, left - line.grams))
+            removed = min(left, line.grams)
+            # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
+            add_event(conn, spool, max(now_at(), last_event_at(conn, line.spool_id) or ""), left - removed)
+            # les autres impressions en attente s'attendent à ce retrait
+            conn.execute("UPDATE finished_print_lines SET left_g = left_g - ? WHERE spool_id = ?", (removed, line.spool_id))
     conn.execute("DELETE FROM finished_prints WHERE id = ?", (print_id,))
     return {"ok": True}
 
