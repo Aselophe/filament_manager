@@ -3,7 +3,8 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
-import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
+import { matcher } from "./text-search.js";
+import { attempt, confirmBox, h, modal, swatch, toast, whileBusy } from "./ui.js";
 import { icon } from "./icons.js";
 import { avoid, reviewBadges } from "./review.js";
 import { remindWarnings } from "./warnings.js";
@@ -46,7 +47,7 @@ function confirmFinish(s, slot) {
     left ? h("p", { class: "finish-warning" },
       `Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli. Si elle n'est pas vide, rangez-la plutôt.`) : null,
     h("p", {}, `Le restant passe à 0 g et ${slot.label} se libère.`),
-    h("p", { class: "hint" }, "Par erreur ? Retrouvez-la dans Bobines, État « Terminées », et corrigez son restant."),
+    h("p", { class: "hint" }, "Par erreur ? Retrouvez-la dans Bobines, État « Terminée », et corrigez son restant."),
     h("div", { class: "actions wrap finish-actions" },
       h("button", { type: "button", class: "btn", onclick: () => close(null) }, "Annuler"),
       left ? h("button", { type: "button", class: "btn", onclick: () => close("ranger") }, "Ranger plutôt") : null,
@@ -107,9 +108,9 @@ export async function openLoadSheet(slot, current = null) {
       h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location))));
 
     function draw() {
-      const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const found = matcher(search.value);
       const ok = (set, v) => !set.size || set.has(v);
-      const shown = list.filter((s) => words.every((w) => s.label.toLowerCase().includes(w))
+      const shown = list.filter((s) => found([s.label, s.note], s.id)
         && ok(picked.brand, s.brand) && ok(picked.material, s.material) && ok(picked.color, colorOf(s)));
       const started = shown.filter((s) => s.status === "entamee");
       const fresh = shown.filter((s) => s.status !== "entamee");
@@ -142,18 +143,18 @@ function slotMenu(slot) {
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
       icon(ic), h("span", {}, label));
-    const minus = (g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
-      "aria-label": `Retirer ${g} g`, onclick: () => attempt(async () => {
+    const minusButtons = [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
+      "aria-label": `Retirer ${g} g`, onclick: () => whileBusy(minusButtons, async () => {
         await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
         toast(`−${g} g`, "ok");
         close(true);
-      }) }, `−${g} g`);
+      }) }, `−${g} g`));
     return h("div", { class: "sheet-body" },
       h("div", { class: "sheet-spool" }, ring(s, "md"),
         h("div", { class: "row-main" },
           h("span", { class: "row-title" }, s.label),
           h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)}`))),
-      h("div", { class: "quick-minus" }, h("span", { class: "hint" }, "Imprimé :"), [50, 100, 250].map(minus)),
+      h("div", { class: "quick-minus" }, h("span", { class: "hint" }, "Imprimé :"), minusButtons),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
         act("Ranger", "", "retirer", async () => {

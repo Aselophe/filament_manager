@@ -1,8 +1,9 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 
-# tzdata : Home Assistant transmet TZ, les horodatages utilisent l'heure locale du conteneur
+# tzdata : Home Assistant transmet TZ, les horodatages utilisent l'heure locale du conteneur ;
+# fonts-dejavu-core : police des étiquettes (accents)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tzdata \
+    && apt-get install -y --no-install-recommends tzdata fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv

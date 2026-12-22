@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from .db import connect
 from .errors import register_error_handlers
 from .services.auto_backup import run_auto_backup
-from .routers import alerts, backup, catalog, customers, installation, lines, orders, photos, settings, spools, stats
+from .services.notify import notify_alerts
+from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -32,6 +33,7 @@ def read_slug() -> str:
 
 
 AUTO_BACKUP_EVERY_S = 3600
+ALERTS_EVERY_S = 300
 log = logging.getLogger(__name__)
 
 
@@ -45,15 +47,25 @@ async def _auto_backup_loop(app: FastAPI) -> None:
         await asyncio.sleep(AUTO_BACKUP_EVERY_S)
 
 
+async def _alerts_loop(app: FastAPI) -> None:
+    """Toutes les cinq minutes : alertes « À racheter » nouvellement déclenchées (voir services/notify)."""
+    while True:
+        await asyncio.sleep(ALERTS_EVERY_S)
+        try:
+            await asyncio.to_thread(notify_alerts, app.state.data_dir)
+        except Exception:  # la tâche ne doit jamais s'arrêter
+            log.exception("Alertes de stock : échec de la vérification")
+
+
 def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = False) -> FastAPI:
     """`share_dir` : dossier de l'add-on dans le dossier partagé de Home Assistant (None : aucun) ;
-    `schedule` : lance la sauvegarde automatique (désactivée dans les tests)."""
+    `schedule` : lance la sauvegarde automatique et l'annonce des alertes (désactivées dans les tests)."""
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         connect(app.state.data_dir).close()  # crée le schéma avant la première requête
-        task = asyncio.create_task(_auto_backup_loop(app)) if schedule else None
+        tasks = [asyncio.create_task(loop(app)) for loop in (_auto_backup_loop, _alerts_loop)] if schedule else []
         yield
-        if task is not None:
+        for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -61,6 +73,7 @@ def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = F
     app = FastAPI(title="Gestion filaments", lifespan=lifespan)
     app.state.data_dir = Path(data_dir)
     app.state.share_dir = Path(share_dir) if share_dir is not None else None
+    app.state.slug = read_slug()
     register_error_handlers(app)
 
     api = APIRouter(prefix="/api")
@@ -74,8 +87,10 @@ def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = F
     api.include_router(settings.router)
     api.include_router(installation.router)
     api.include_router(alerts.router)
+    api.include_router(notifications.router)
     api.include_router(orders.router)
     api.include_router(spools.router)
+    api.include_router(labels.router)
     api.include_router(customers.router)
     api.include_router(photos.router)
     api.include_router(stats.router)

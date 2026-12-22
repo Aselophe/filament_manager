@@ -22,6 +22,7 @@ def env(tmp_path, monkeypatch):
     data, share = tmp_path / "data", tmp_path / "share"
     share.mkdir()
     with TestClient(create_app(data, share_dir=share / "filament_manager_beta")) as c:
+        c.app.state.slug = "filament_manager_beta"  # la copie du module normal n'existe que dans la bêta
         yield c, data, share
 
 

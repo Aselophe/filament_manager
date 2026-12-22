@@ -38,11 +38,11 @@ Everything stays at home: no external resources, no account, no data sent anywhe
   finish a spool.
 - **Spools and products**: grouped list with search and filters, details page with history and photos, several
   identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
-  manufacturer data and nozzle settings shared by all colours.
+  manufacturer data and nozzle settings shared by all colours, QR code labels (single or A4 sheet).
 - **Reviews and warnings**: rate each product from 1 to 10, comment, mark it *discontinued*, *blocked* or
   *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
 - **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,
-  breakdowns, chart, CSV exports, stock alerts.
+  breakdowns, chart, CSV exports, stock alerts (also as Home Assistant messages if you want).
 - **Interface**: phone first, light / dark / automatic mode, 5 accent colours, currency of your choice
   (CHF, EUR, USD, GBP, CAD, AUD), **French and English**.
 - **Data**: downloadable backup and restore, daily automatic backup, included in Home Assistant backups.

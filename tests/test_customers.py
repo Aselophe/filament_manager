@@ -4,7 +4,7 @@ from contextlib import closing
 
 import pytest
 
-from conftest import ADDON_DIR, make_filament
+from conftest import make_filament
 
 
 @pytest.fixture
@@ -71,9 +71,6 @@ def test_customer_sales_purchase_price_and_profit(customers_api):
     new, loss, started, unpriced = sell(2000, 2500), sell(2000, 1500), sell(2000, 1200, 500), sell(None, 1000)
     with_fees = sell(2000, 2500, order_id=order["id"])
     sales = {s["spool_id"]: s for s in c.get(f"/api/customers/{cust['id']}").json()["sales"]}
-    if "profit_cents" not in sales[new]:
-        assert ADDON_DIR.name != "filament_manager_beta"
-        pytest.skip("bénéfice par client absent de ce module")
     got = {k: (s["purchase_price_cents"], s["exit_cost_cents"], s["profit_cents"]) for k, s in sales.items()}
     assert got[new] == (2000, 2000, 500)
     assert got[loss] == (2000, 2000, -500)
@@ -103,9 +100,6 @@ def test_customer_total_profit(customers_api):
     c = customers_api
     f = make_filament(c)
     a, b, none = (c.post("/api/customers", json={"last_name": n}).json() for n in ("A", "B", "C"))
-    if "profit_cents" not in none:
-        assert ADDON_DIR.name != "filament_manager_beta"
-        pytest.skip("bénéfice total absent de ce module")
 
     def sell(cust, price, sale):
         sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price}).json()["id"]
@@ -130,9 +124,6 @@ def test_spool_page_profit(customers_api):
     for price in (2000, None):
         sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price}).json()["id"]
         before = c.get(f"/api/spools/{sid}").json()
-        if "sale_profit_cents" not in before:
-            assert ADDON_DIR.name != "filament_manager_beta"
-            pytest.skip("bénéfice sur la fiche bobine absent de ce module")
         assert before["sale_profit_cents"] is None
         c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 2500})
         got.append(c.get(f"/api/spools/{sid}").json()["sale_profit_cents"])

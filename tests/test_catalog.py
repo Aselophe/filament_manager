@@ -1,5 +1,3 @@
-import os
-
 import pytest
 
 from conftest import make_filament
@@ -115,8 +113,6 @@ def test_reference_review(client):
 @pytest.mark.parametrize("model", ["", "  "])
 def test_reference_without_model(client, model):
     """Certains filaments n'ont pas de nom de modèle (« Bambu Lab ASA ») : la matière suffit."""
-    if "beta" not in os.environ.get("ADDON", ""):
-        pytest.skip("modèle obligatoire dans ce module")
     named = make_filament(client, "Noir", model="ASA Aero", material="ASA")
     f = make_filament(client, "Noir", model=model, material="ASA")
     assert (f["model"], f["label"]) == ("", "Bambu Lab ASA Noir")
@@ -136,8 +132,6 @@ def test_reference_without_model(client, model):
 
 
 def test_reference_model_can_be_removed(client):
-    if "beta" not in os.environ.get("ADDON", ""):
-        pytest.skip("modèle obligatoire dans ce module")
     f = make_filament(client, "Noir", model="ASA Basic", material="ASA")
     key = {"brand_id": f["brand_id"], "material_id": f["material_id"]}
     client.put("/api/lines/spec", json={**key, "model": "ASA Basic", "nozzle_min_c": 240})
@@ -149,8 +143,6 @@ def test_reference_model_can_be_removed(client):
 
 
 def test_references_without_model_sorted_by_displayed_name(client):
-    if "beta" not in os.environ.get("ADDON", ""):
-        pytest.skip("modèle obligatoire dans ce module")
     for model, material in (("PLA Basic", "PLA"), ("", "PETG"), ("ABS-GF", "ABS"), ("", "ASA")):
         make_filament(client, "Noir", model=model, material=material)
     assert [x["model"] or x["material"] for x in client.get("/api/lines").json()] == ["ABS-GF", "ASA", "PETG", "PLA Basic"]
@@ -170,7 +162,5 @@ def test_update_without_model_field_refused(client):
 @pytest.mark.parametrize("name, shown", [("Translucide", "Translucide"), ("bleu translucide", "bleu translucide"),
                                          ("Translucent Red", "Translucent Red"), ("Transparent", "Transparent"), ("Bleu", "Bleu translucide")])
 def test_translucent_not_repeated_in_label(client, name, shown):
-    if "beta" not in os.environ.get("ADDON", ""):
-        pytest.skip("absent de ce module")
     f = make_filament(client, name, brand="PolyLite", model="", material="PC", translucent=True)
     assert f["label"] == f"PolyLite PC {shown}"

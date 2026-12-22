@@ -1,4 +1,4 @@
-// Réglages filament : gammes (marque + modèle + matière) avec leur fiche fabricant et leurs réglages par
+// Gammes (marque + modèle + matière) avec leur fiche fabricant et leurs réglages par
 // buse, repris par chaque couleur sauf ses propres valeurs.
 import { api } from "../api.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
@@ -10,6 +10,11 @@ import { lineWarningsCard } from "../warnings.js";
 /** Lien vers la page d'une gamme. */
 export function lineHref(l) {
   return `#/gamme?${new URLSearchParams({ brand_id: l.brand_id, material_id: l.material_id, model: l.model })}`;
+}
+
+/** Nom d'une gamme sans la marque : son modèle, ou sa matière quand le filament n'a pas de modèle (« ASA »). */
+export function lineName(l) {
+  return l.model || l.material;
 }
 
 export async function render(root, _params, query) {
@@ -29,8 +34,8 @@ async function renderList(root) {
     brands.at(-1).lines.push(l);
   }
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Réglages filament")),
-    h("p", { class: "hint" }, "Une gamme = une marque, un modèle et une matière. Sa fiche fabricant et ses réglages "
+    h("div", { class: "page-head" }, h("h1", {}, "Gammes")),
+    h("p", { class: "hint" }, "Une gamme = une marque, un modèle (s'il y en a un) et une matière. Sa fiche fabricant et ses réglages "
       + "par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche."),
     ...(brands.length ? brands.map((b) => h("section", { class: "card" },
       h("h2", {}, b.name),
@@ -41,7 +46,7 @@ async function renderList(root) {
           own ? `${plural(own, "couleur", "couleurs")} avec ses valeurs` : null].filter(Boolean).join(" · ");
         return h("li", {}, h("a", { class: "row line-row", href: lineHref(l) },
           h("span", { class: "row-main" },
-            h("span", { class: "row-title" }, `${l.model} `, h("span", { class: "muted" }, l.material)),
+            h("span", { class: "row-title" }, lineName(l), l.model ? h("span", { class: "muted" }, ` ${l.material}`) : null),
             h("span", { class: "row-sub" }, sub)),
           h("span", { class: "line-swatches" }, l.colors.slice(0, 8).map((c) => swatch(c.color_hex, "", c.translucent)))));
       }))))
@@ -55,7 +60,7 @@ async function renderLine(root, query) {
     const [d, nozzles, warningsCard] = await Promise.all([api.get(`api/lines/detail?${qs}`), api.get("api/nozzles"),
       lineWarningsCard(key, reload)]);
     root.replaceChildren(
-      h("div", { class: "page-head" }, h("h1", {}, `${d.brand} ${d.model}`)),
+      h("div", { class: "page-head" }, h("h1", {}, `${d.brand} ${lineName(d)}`)),
       h("p", { class: "muted" }, `${d.material} · ${plural(d.colors.length, "couleur", "couleurs")} · `,
         h("a", { href: "#/reglages" }, "Toutes les gammes")),
       specCard(d),
@@ -74,7 +79,7 @@ async function renderLine(root, query) {
       h("h2", {}, "Fiche fabricant"),
       specList(d.spec, null, false) || h("p", { class: "muted" }, "Rien de renseigné."),
       h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: async () => {
-        const saved = await editValues({ title: `Fiche fabricant — ${d.brand} ${d.model}`, fields: SPEC_FIELDS,
+        const saved = await editValues({ title: `Fiche fabricant — ${d.brand} ${lineName(d)}`, fields: SPEC_FIELDS,
           values: d.spec, hint: "Valeurs de la bobine ou de la fiche technique, pour toutes les couleurs. Champ vide = non renseigné.",
           save: (body) => api.put("api/lines/spec", { ...key, ...body }) });
         if (saved) { toast("Fiche enregistrée", "ok"); await reload(); }
