@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { facetMenus } from "../facet-menus.js";
+import { foldColor } from "../facets.js";
 import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
@@ -141,7 +142,7 @@ export async function render(root, _params, query = {}) {
     }
     if (t !== token) return;
     if (filters.color) {
-      const ids = new Set(summaries.filter((f) => f.color_name === filters.color).map((f) => f.filament_id));
+      const ids = new Set(summaries.filter((f) => foldColor(f.color_name) === foldColor(filters.color)).map((f) => f.filament_id));
       rows = rows.filter((s) => ids.has(s.filament_id));
     }
     const isOut = (s) => s.status === "terminee" || s.status === "sortie";

@@ -1579,7 +1579,7 @@ try {
     await page.locator("h1", { hasText: "Nouvelle bobine" }).waitFor();
   });
 
-  if (BETA) step("(bm) code-barres associé à une référence translucide : elle le reste, le reste non plus ne change pas", async () => {
+  step("(bm) code-barres associé à une référence translucide : elle le reste, le reste non plus ne change pas", async () => {
     const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite PC", material_id: pla.id,
       color_name: "Ambre", color_hex: "#FFB300", translucent: true, note: "gardée", barcodes: ["4006381333931"] });
     await open("/references");
@@ -1592,7 +1592,7 @@ try {
     assert.deepEqual(await api("GET", `api/filaments/${f.id}`), { ...f, barcodes: ["4006381333931", "4006381333948"] });
   });
 
-  if (BETA) step("(bn) « Corail » et « corail » : une seule couleur dans les menus, les liens et « Mettre une bobine »", async () => {
+  step("(bn) « Corail » et « corail » : une seule couleur dans les menus, les liens et « Mettre une bobine »", async () => {
     const abs = (await api("GET", "api/materials")).find((m) => m.name === "ABS");
     const ids = [];
     for (const [b, color_name] of [[brand, "Corail"], [poly, "corail"], [poly, "Gris"]]) {

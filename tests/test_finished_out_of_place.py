@@ -3,7 +3,7 @@ import io
 import json
 import zipfile
 
-from conftest import beta_only, make_filament
+from conftest import make_filament
 
 
 def test_location_filter_only_present_spools(client):
@@ -52,7 +52,6 @@ def test_migration_v7_moves_existing_finished_spools(tmp_path):
     conn.close()
 
 
-@beta_only
 def test_restoring_an_old_backup_moves_finished_spools(client):
     """Comme dans une sauvegarde d'avant la version 7 : une bobine terminée est encore dans l'AMS ; elle ne doit pas bloquer la place."""
     f = make_filament(client, nominal_net_g=1000)
