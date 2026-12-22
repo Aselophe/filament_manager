@@ -1504,7 +1504,8 @@ try {
     // modèle, puis marque repliés
     await bambu.locator("details.group-model > summary", { hasText: "PLA Galaxy" }).click();
     await vert.waitFor({ state: "hidden" });
-    await navigate("/bobines", ".spool-groups");
+    // la page Références porte aussi .spool-groups : attendre vraiment la page Bobines
+    await navigate("/bobines", ".spool-groups:not(.ref-groups)");
     await navigate("/references", ".ref-groups"); // choix et groupe replié gardés
     await bambu.waitFor();
     assert.equal(await vert.isVisible(), false);
