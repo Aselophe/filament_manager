@@ -1404,6 +1404,27 @@ try {
     await api("PUT", "api/settings", { notify_target: "off" });
   });
 
+  step("(bg) référence sans modèle : la matière en tient lieu dans la fiche, la gamme et la liste (bêta)", async () => {
+    if (!BETA) return;
+    await open("/reference/nouvelle");
+    await page.getByLabel("Marque").selectOption({ label: "Bambu Lab" });
+    await page.getByLabel("Matière").selectOption({ label: "ASA" });
+    await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Noir", exact: true }).click();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-sans-modele-390.png") });
+    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.locator(".spool-head h1", { hasText: "Bambu Lab ASA Noir" }).waitFor();
+    const id = Number(page.url().split("/").pop());
+    await page.getByRole("link", { name: "Gamme Bambu Lab ASA", exact: true }).first().click();
+    await page.getByRole("heading", { name: "Bambu Lab ASA", exact: true }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "gamme-sans-modele-390.png") });
+    await open("/reglages");
+    assert.equal((await page.locator(`a.line-row[href*="model=&"] .row-title, a.line-row[href$="model="] .row-title`)
+      .innerText()).trim(), "ASA");
+    await api("POST", "api/spools", { filament_id: id, purchase_date: `${YEAR}-01-01` });
+    await open("/bobines");
+    assert.equal(await page.locator(`a.ref-title[href="#/reference/${id}"]`).textContent(), "ASA");
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
