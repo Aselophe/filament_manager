@@ -4,15 +4,18 @@
 
 export const FACET_KEYS = ["brand_id", "material_id", "color"];
 
+/** Même couleur malgré les majuscules et les espaces de bord, comme sur le serveur (alertes, regroupement). */
+export const foldColor = (name) => String(name ?? "").trim().toLowerCase();
+
 const valueOf = {
   brand_id: (f) => String(f.brand_id),
   material_id: (f) => String(f.material_id),
-  color: (f) => f.color_name,
+  color: (f) => foldColor(f.color_name),
 };
 
 /** La référence correspond aux choix (sauf la clé `skip`, ignorée). */
 export function matchesFacets(f, sel, skip = null) {
-  return FACET_KEYS.every((k) => k === skip || !sel[k] || valueOf[k](f) === String(sel[k]));
+  return FACET_KEYS.every((k) => k === skip || !sel[k] || valueOf[k](f) === (k === "color" ? foldColor(sel[k]) : String(sel[k])));
 }
 
 /** Options [valeur, nom] de chaque menu, triées par nom. */
@@ -20,12 +23,17 @@ export function facetOptions(filaments, sel, { brands, materials }) {
   const names = {
     brand_id: new Map(brands.map((b) => [String(b.id), b.name])),
     material_id: new Map(materials.map((m) => [String(m.id), m.name])),
-    color: null,
+    color: null, // le nom affiché sert de valeur : celui de la première référence
   };
   const out = {};
   for (const k of FACET_KEYS) {
-    const values = new Set(filaments.filter((f) => matchesFacets(f, sel, k)).map(valueOf[k]));
-    out[k] = [...values].map((v) => [v, names[k] ? names[k].get(v) ?? v : v])
+    const values = new Map();
+    for (const f of filaments) {
+      if (!matchesFacets(f, sel, k)) continue;
+      const v = valueOf[k](f);
+      if (!values.has(v)) values.set(v, names[k] ? [v, names[k].get(v) ?? v] : [f.color_name.trim(), f.color_name.trim()]);
+    }
+    out[k] = [...values.values()]
       .sort((a, b) => a[1].localeCompare(b[1], "fr"));
   }
   return out;

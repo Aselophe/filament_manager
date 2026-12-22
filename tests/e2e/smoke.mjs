@@ -1579,6 +1579,42 @@ try {
     await page.locator("h1", { hasText: "Nouvelle bobine" }).waitFor();
   });
 
+  if (BETA) step("(bm) code-barres associé à une référence translucide : elle le reste, le reste non plus ne change pas", async () => {
+    const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite PC", material_id: pla.id,
+      color_name: "Ambre", color_hex: "#FFB300", translucent: true, note: "gardée", barcodes: ["4006381333931"] });
+    await open("/references");
+    const linked = page.evaluate(async () => (await import("/static/js/barcode.js")).openCode("4006381333948"));
+    await page.getByRole("button", { name: "Associer à une référence existante" }).click();
+    await page.locator("dialog").getByLabel("Rechercher une référence").fill("ambre");
+    await page.locator("dialog .picker-row").click();
+    await linked;
+    await page.getByRole("heading", { name: "Polymaker PolyLite PC PLA Ambre translucide", exact: true }).waitFor();
+    assert.deepEqual(await api("GET", `api/filaments/${f.id}`), { ...f, barcodes: ["4006381333931", "4006381333948"] });
+  });
+
+  if (BETA) step("(bn) « Corail » et « corail » : une seule couleur dans les menus, les liens et « Mettre une bobine »", async () => {
+    const abs = (await api("GET", "api/materials")).find((m) => m.name === "ABS");
+    const ids = [];
+    for (const [b, color_name] of [[brand, "Corail"], [poly, "corail"], [poly, "Gris"]]) {
+      const f = await api("POST", "api/filaments", { brand_id: b.id, model: "ABS", material_id: abs.id, color_name });
+      ids.push((await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-01-01` })).id);
+    }
+    await open(`/bobines?material_id=${abs.id}&color=CORAIL`);
+    for (const id of ids.slice(0, 2)) await page.locator(`a.spool-row[href="#/bobine/${id}"]`).waitFor();
+    assert.equal(await page.locator(`a.spool-row[href="#/bobine/${ids[2]}"]`).count(), 0);
+    const menu = page.getByLabel("Couleur", { exact: true });
+    assert.equal((await menu.inputValue()).toLowerCase(), "corail");
+    assert.equal((await menu.locator("option").allTextContents()).filter((t) => /^corail$/i.test(t)).length, 1);
+    await open("/");
+    await page.locator("button.slot.empty").first().click();
+    const chip = page.locator("dialog .facet-chip", { hasText: /^corail$/i });
+    await chip.first().waitFor();
+    assert.equal(await chip.count(), 1);
+    await chip.click();
+    assert.equal(await page.locator("dialog .pick-row").count(), 2);
+    await page.locator("dialog").getByRole("button", { name: "Fermer" }).click();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

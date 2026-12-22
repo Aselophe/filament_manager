@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.7.2-beta.1
+
+- Code-barres inconnu : « Associer à une référence existante » ouvre de nouveau la liste des références (le bouton ne faisait
+  plus rien), et la référence choisie garde tout le reste, « translucide » compris.
+- Copier les données du module normal dans la bêta : les alertes sur le téléphone, l'endroit des sauvegardes et la vue des
+  références restent ceux de la bêta, même jamais réglés. Avant, chaque alerte pouvait arriver deux fois.
+- Restaurer une ancienne sauvegarde : les bobines terminées ne bloquent plus une place d'AMS.
+- Couleurs : « Noir » et « noir » ne font plus qu'une dans les menus et dans « Mettre une bobine », et le lien d'une
+  alerte montre toutes les bobines concernées.
+- Anglais : « Bloquée », « Plus livrable » et « Pas compatible » sont traduits partout.
+
 ## 0.7.0-beta.8
 
 - Accueil : le raccourci « Nouvelle bobine » est retiré. Pour ajouter une bobine, passez par la page Bobines.

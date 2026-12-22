@@ -3,6 +3,7 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
+import { foldColor } from "./facets.js";
 import { matcher } from "./text-search.js";
 import { attempt, confirmBox, h, modal, swatch, toast, whileBusy } from "./ui.js";
 import { icon } from "./icons.js";
@@ -64,7 +65,10 @@ export async function openLoadSheet(slot, current = null) {
       autocomplete: "off", oninput: () => draw() });
     // pastilles Marque / Matière / Couleur : plusieurs choix possibles dans chaque rangée ; aucun = toutes
     const picked = { brand: new Set(), material: new Set(), color: new Set() };
-    const colorOf = (s) => (s.color_name || "").trim() || "Sans nom";
+    // « Noir » et « noir » : une seule pastille, au nom de la première bobine
+    const colorNames = new Map();
+    for (const s of list) if (!colorNames.has(foldColor(s.color_name))) colorNames.set(foldColor(s.color_name), s.color_name);
+    const colorOf = (s) => (colorNames.get(foldColor(s.color_name)) || "").trim() || "Sans nom";
     const facetRow = (key, label, valueOf, withSwatch) => {
       const values = new Map();
       for (const s of list) if (!values.has(valueOf(s))) values.set(valueOf(s), s);

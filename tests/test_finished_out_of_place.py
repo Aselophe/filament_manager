@@ -1,5 +1,9 @@
 """Bobine terminée : plus dans un lieu ; le filtre Lieu ne montre que les bobines présentes."""
-from conftest import make_filament
+import io
+import json
+import zipfile
+
+from conftest import beta_only, make_filament
 
 
 def test_location_filter_only_present_spools(client):
@@ -46,3 +50,23 @@ def test_migration_v7_moves_existing_finished_spools(tmp_path):
     locs = dict(conn.execute("SELECT id, location FROM spools").fetchall())
     assert locs == {1: "STOCK", 2: "STO-5"}
     conn.close()
+
+
+@beta_only
+def test_restoring_an_old_backup_moves_finished_spools(client):
+    """Comme dans une sauvegarde d'avant la version 7 : une bobine terminée est encore dans l'AMS ; elle ne doit pas bloquer la place."""
+    f = make_filament(client, nominal_net_g=1000)
+    mk = lambda loc: client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-12-01",
+                                                      "location": loc}).json()["id"]
+    done, started = mk("STOCK"), mk("AMS1-2")
+    client.post(f"/api/spools/{done}/finish")
+    client.post(f"/api/spools/{started}/remaining", json={"mode": "net", "value": 300})
+    with zipfile.ZipFile(io.BytesIO(client.get("/api/backup").content)) as zf:
+        payload = json.loads(zf.read("backup.json"))
+    next(s for s in payload["tables"]["spools"] if s["id"] == done)["location"] = "AMS1-1"
+    old = io.BytesIO()
+    with zipfile.ZipFile(old, "w") as zf:
+        zf.writestr("backup.json", json.dumps(payload))
+    assert client.post("/api/backup", files={"file": ("a.zip", old.getvalue())}).status_code == 200
+    assert client.get(f"/api/spools/{done}").json()["location"] == "STOCK"
+    assert client.get(f"/api/spools/{started}").json()["location"] == "AMS1-2"

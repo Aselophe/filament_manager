@@ -1,5 +1,5 @@
 // Menus déroulants Marque / Matière / Couleur des listes Références et Bobines.
-import { facetOptions, FACET_KEYS, pruneFacets } from "./facets.js";
+import { facetOptions, FACET_KEYS, foldColor, pruneFacets } from "./facets.js";
 import { field, h } from "./ui.js";
 
 /** Menus Marque / Matière / Couleur qui s'adaptent entre eux (facets.js) ; onChange() après chaque choix.
@@ -11,7 +11,8 @@ export function facetMenus(filaments, state, lists, onChange) {
     const opts = facetOptions(filaments, state, lists);
     for (const k of FACET_KEYS) {
       menus[k].replaceChildren(...[["", "Toutes"], ...opts[k]].map(([v, t]) => h("option", { value: v }, t)));
-      menus[k].value = state[k];
+      // couleur : l'option peut être écrite autrement que le choix (lien d'une alerte, « noir » / « Noir »)
+      menus[k].value = k === "color" ? opts[k].find(([v]) => foldColor(v) === foldColor(state[k]))?.[0] ?? "" : state[k];
     }
   }
   for (const k of FACET_KEYS) {

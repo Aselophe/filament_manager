@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services.auto_backup import run_auto_backup
-from conftest import ADDON_DIR
+from conftest import ADDON_DIR, beta_only
 
 if not (ADDON_DIR / "app" / "services" / "normal_module.py").is_file():
     pytest.skip("module sans restauration directe", allow_module_level=True)
@@ -137,6 +137,26 @@ def test_copy_impossible_says_so(env):
     r = client.post("/api/backup/normal")
     assert r.status_code == 404
     assert "module normal" in r.json()["detail"]
+
+
+@beta_only
+def test_copy_from_normal_module_keeps_beta_choices_never_set(env, tmp_path):
+    """Réglages propres à la bêta, jamais choisis : ils restent par défaut, sans prendre ceux du module normal
+    (sinon les deux modules envoient chacun la même alerte au même téléphone)."""
+    client, data, share = env
+    before = client.get("/api/settings").json()
+    with TestClient(create_app(tmp_path / "normal")) as normal:
+        choices = {"notify_target": "notify.mobile_app_tel", "notify_lang": "en", "auto_backup_target": "both",
+                   "auto_backup_monthly": "all", "references_view": "groupes", "currency": "EUR"}
+        assert normal.put("/api/settings", json=choices).status_code == 200
+        archive = normal.get("/api/backup").content
+    (share / "filament_manager").mkdir()
+    (share / "filament_manager" / "auto-2026-12-21.zip").write_bytes(archive)
+    assert client.post("/api/backup/normal").status_code == 200
+    after = client.get("/api/settings").json()
+    for key in ("notify_target", "notify_lang", "auto_backup_target", "auto_backup_monthly", "references_view"):
+        assert after[key] == before[key], key
+    assert after["currency"] == "EUR"  # le reste vient bien du module normal
 
 
 def test_normal_module_never_copies_itself(env):
