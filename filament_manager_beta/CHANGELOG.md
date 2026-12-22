@@ -3,7 +3,8 @@
 ## 0.6.0-beta.1
 
 - Recherche : plusieurs mots dans n'importe quel ordre, avec ou sans accents (« foret polymaker » trouve « Polymaker …
-  Vert forêt »). Dans Bobines, elle cherche aussi le fournisseur, le client et le numéro (« #12 »).
+  Vert forêt »). Dans Bobines, elle cherche aussi le fournisseur, le client et le numéro (« #12 »),
+  et signale les bobines terminées ou sorties trouvées.
 - Comptabilité : une bobine vendue sans prix d'achat ne compte plus comme du bénéfice ; le nombre de ventes laissées de
   côté est indiqué. Le prix moyen au kg ne compte plus les frais des bobines sans prix.
 - Bobine vendue : le bénéfice est aussi sur sa fiche. À la vente, l'application prévient s'il est inconnu.

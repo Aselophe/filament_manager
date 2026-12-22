@@ -1,6 +1,6 @@
 // Point d'entrée : routeur par hash, navigation, zone de message.
 import { loadLocations } from "./locations.js";
-import { h, toast } from "./ui.js";
+import { h, lastHash, toast } from "./ui.js";
 import { icon, logo } from "./icons.js";
 import { applyTheme } from "./theme.js";
 import { setCurrency } from "./format.js";
@@ -131,6 +131,7 @@ async function route() {
   if (token !== renderToken) return; // une autre page a été demandée entre-temps
   main.replaceChildren(root);
   shownHash = hash;
+  lastHash.set(path, hash || "#/");
   window.scrollTo(0, scrollByHash.get(hash) ?? 0);
 }
 

@@ -20,3 +20,9 @@ test("numéro de bobine : exact, jamais une partie", () => {
   }
   assert.equal(matcher("#175")(["PLA 175"], 3), false); // « # » : le numéro seulement
 });
+
+test("sans numéro, « null » n'est qu'un mot ; mêmes équivalences que le serveur", () => {
+  assert.equal(matcher("null")(["Vert"]), false);
+  assert.equal(matcher("strasse")(["Straße"]), true);
+  assert.equal(matcher("nº 4,")(["Vert"], 4), true);
+});

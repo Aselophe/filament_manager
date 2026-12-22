@@ -200,6 +200,7 @@ def dashboard(conn: DB):
 
     return {
         "groups": sections,
+        "has_spools": bool(spools),
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
         # total = neuves + entamées telles qu'affichées (les terminées et sorties valent 0)
         "stock_value_cents": round_cents(value_by["neuve"]) + round_cents(value_by["entamee"]),

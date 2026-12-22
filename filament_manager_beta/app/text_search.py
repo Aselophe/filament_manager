@@ -4,7 +4,7 @@ import re
 import unicodedata
 from typing import Optional
 
-_NUMBER = re.compile(r"(?:n°|#)\s*(\d+)(?!\S)")
+_NUMBER = re.compile(r"(?:n[°º]|#)\s*(\d{1,9})[.,;]?(?!\S)")
 
 
 def fold(text: Optional[str]) -> str:

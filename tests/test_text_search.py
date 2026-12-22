@@ -59,3 +59,17 @@ def test_filament_search(client, stock):
 
 def test_customer_search_ignores_accents(client, stock):
     assert [c["name"] for c in client.get("/api/customers", params={"q": "zoe"}).json()] == ["Zoé Muller"]
+
+
+def test_search_number_variants(client, stock):
+    for q in (f"nº {stock['green']}", f"#{stock['green']},", f"n° {stock['green']}"):
+        assert [s["id"] for s in client.get("/api/spools", params={"q": q}).json()] == [stock["green"]], q
+    assert client.get("/api/spools", params={"q": "#" + "9" * 5000}).status_code == 200
+
+
+def test_dashboard_tells_when_no_spool_yet(client):
+    assert client.get("/api/dashboard").json()["has_spools"] is False
+    f = make_filament(client)
+    assert client.get("/api/dashboard").json()["has_spools"] is False
+    client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01"})
+    assert client.get("/api/dashboard").json()["has_spools"] is True

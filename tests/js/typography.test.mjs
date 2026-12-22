@@ -31,3 +31,10 @@ test("la traduction reconnaît un texte aux espaces insécables", () => {
     assert.equal(tr(nbsp(s)).replaceAll("\u00a0", " "), tr(s));
   }
 });
+
+test("refus « utilisé par » : traduit au singulier et au pluriel", () => {
+  for (const [fr, en] of [["1 commande", "1 order"], ["3 commandes", "3 orders"], ["1 buse", "1 nozzle"], ["3 buses", "3 nozzles"],
+    ["1 référence", "1 product"], ["3 références", "3 products"], ["1 bobine", "1 spool"], ["3 bobines", "3 spools"]]) {
+    assert.equal(tr(`Impossible : utilisé par ${fr}`), `Not possible: used by ${en}`);
+  }
+});

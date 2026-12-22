@@ -1046,6 +1046,10 @@ try {
       if (await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Accueil" : "Tableau de bord" }).count()) return; // module sans anglais
       await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Home" : "Dashboard" }).waitFor();
       await en.getByRole("link", { name: "Spools" }).first().waitFor();
+      const placed = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", location: "COMMANDE" });
+      await en.goto(`${BASE}/#/bobine/${placed.id}`);
+      if (ADDON.endsWith("_beta")) await en.locator(".spool-head", { hasText: "· Ordered" }).waitFor();
+      await api("DELETE", `api/spools/${placed.id}`);
       await en.goto(`${BASE}/#/bobine/nouvelle`);
       await en.getByLabel("Purchase price (CHF)").waitFor();
       // choix explicite : Français, même avec un navigateur en anglais
@@ -1223,8 +1227,18 @@ try {
       await page.getByRole("heading", { level: 1, name: label, exact: true }).waitFor();
     }
     await api("DELETE", `api/orders/${order.id}`);
-    await open(`/bobine/${s.id}`);
+    // recherche dans « Actives » : la bobine vendue est signalée, un toucher l'affiche
+    await open("/bobines");
+    await page.getByRole("searchbox").fill(`#${s.id}`);
+    await page.getByRole("button", { name: "Afficher 1 bobine terminée ou sortie du stock" }).click();
+    await page.locator(".spool-row", { hasText: `n° ${s.id} ` }).click();
     await page.locator(".exit-card").getByText("Bénéfice : 5.00 CHF").waitFor();
+    // retour à la liste telle qu'on l'a quittée, même ouverte depuis un lien de l'accueil
+    await open(`/bobines?material_id=${pla.id}`);
+    await page.locator(".group-brand > summary").first().click();
+    await navigate(`/bobine/${s.id}`, ".back-link");
+    await page.locator(".back-link").click();
+    await page.waitForFunction((h) => location.hash === h, `#/bobines?material_id=${pla.id}`);
     const unpriced = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
     await open(`/bobine/${unpriced.id}`);
     await page.getByRole("button", { name: "Sortir du stock" }).click();
@@ -1254,13 +1268,14 @@ try {
 
   step("(ba) application vide : les premiers pas sur l'accueil (bêta)", async () => {
     if (!BETA) return;
-    await page.route("**/api/filaments", (r) => r.fulfill({ json: [] }));
+    const dash = await api("GET", "api/dashboard");
+    await page.route("**/api/dashboard", (r) => r.fulfill({ json: { ...dash, has_spools: false } }));
     try {
       await open("/");
       const card = page.locator("section.card", { has: page.getByRole("heading", { name: "Pour commencer" }) });
       assert.equal(await card.getByRole("link").count(), 3);
     } finally {
-      await page.unroute("**/api/filaments");
+      await page.unroute("**/api/dashboard");
     }
     await open("/");
     assert.equal(await page.getByRole("heading", { name: "Pour commencer" }).count(), 0);

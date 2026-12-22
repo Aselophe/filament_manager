@@ -286,7 +286,7 @@ function header(s) {
       h("p", { class: "muted" },
         // sortie ou terminée : « Vendue le 03.11.2026 » dit déjà tout
         h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : STATUS_LABELS[s.status]),
-        ` · n° ${s.id}`, spoolPlace(s, locationLabel).out ? null : ` · ${locationLabel(s.location)}`),
+        ` · n° ${s.id}${spoolPlace(s, locationLabel).out ? "" : ` · ${locationLabel(s.location)}`}`),
       s.status === "sortie" && s.exit_type === "vendue"
         ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
           ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu")

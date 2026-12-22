@@ -192,8 +192,11 @@ export function setText(el, text) {
   el.textContent = nbsp(text);
 }
 
-/** Lien « ‹ Bobines » en haut d'une fiche : retour à sa liste (elle reprend sa position). */
-export const backLink = (href, label) => h("a", { class: "back-link", href }, h("span", { "aria-hidden": "true" }, "‹"), h("span", {}, label));
+/** Dernière adresse affichée de chaque page (« /bobines » → « #/bobines?material_id=3 »), tenue par app.js. */
+export const lastHash = new Map();
+
+/** Lien « ‹ Bobines » en haut d'une fiche : retour à sa liste telle qu'on l'a quittée. */
+export const backLink = (href, label) => h("a", { class: "back-link", href: lastHash.get(href.slice(1)) || href }, h("span", { "aria-hidden": "true" }, "‹"), h("span", {}, label));
 
 /** Boutons d'une action rapide : tous bloqués tant qu'elle n'est pas finie (un double toucher ne part qu'une fois). */
 export async function whileBusy(buttons, fn) {
