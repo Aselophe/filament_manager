@@ -1,7 +1,7 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures,
 //   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv)
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -20,7 +20,8 @@ const ADDON = process.env.ADDON || "filament_manager";
 const dataDir = mkdtempSync(join(tmpdir(), "filaments-e2e-"));
 const shareDir = join(dataDir, "share"); // dossier partagé de Home Assistant simulé
 mkdirSync(shareDir);
-const server = spawn(process.env.PYTHON || join(ROOT, ".venv", "bin", "python"),
+const PY = process.env.PYTHON || join(ROOT, ".venv", "bin", "python");
+const server = spawn(PY,
   ["-m", "uvicorn", "app.main:app", "--port", String(PORT), "--log-level", "warning"],
   { cwd: join(ROOT, ADDON), env: { ...process.env, DATA_DIR: join(dataDir, "data"), SHARE_DIR: shareDir }, stdio: "inherit" });
 
@@ -1614,6 +1615,106 @@ try {
     await chip.click();
     assert.equal(await page.locator("dialog .pick-row").count(), 2);
     await page.locator("dialog").getByRole("button", { name: "Fermer" }).click();
+  });
+
+  step("(bz) poids exact retiré : au-delà du restant, refusé (bêta)", async () => {
+    if (!BETA) return;
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, initial_net_g: 200 });
+    await open(`/bobine/${s.id}`);
+    const box = page.locator(".quick-minus");
+    await box.getByLabel("Autre poids (g)").fill("300");
+    await box.getByRole("button", { name: "Retirer", exact: true }).click();
+    await page.getByText("Il ne reste que 200 g").waitFor();
+    await box.getByLabel("Autre poids (g)").fill("0");
+    await box.getByRole("button", { name: "Retirer", exact: true }).click();
+    await page.getByText("Indiquez un poids en grammes").waitFor();
+    await box.getByLabel("Autre poids (g)").fill("36,6");
+    await page.keyboard.press("Enter");
+    await page.getByText("−37 g").waitFor();
+    assert.equal((await api("GET", `api/spools/${s.id}`)).remaining_g, 163);
+    // même champ dans la fenêtre rapide de l'accueil
+    const [ams] = await api("GET", "api/ams-units");
+    await api("PUT", `api/spools/${s.id}/location`, { location: `AMS${ams.number}-1` });
+    await open("/");
+    await page.getByRole("button", { name: `Changer ou retirer : ${ams.name} · 1` }).click();
+    const sheet = page.getByRole("dialog");
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "fenetre-rapide-poids-390.png") });
+    await sheet.getByLabel("Autre poids (g)").fill("500");
+    await sheet.getByRole("button", { name: "Retirer", exact: true }).click();
+    await sheet.getByText("Il ne reste que 163 g").waitFor(); // dans la fenêtre : pas caché derrière elle
+    await sheet.getByLabel("Autre poids (g)").fill("13");
+    await sheet.getByRole("button", { name: "Retirer", exact: true }).click();
+    await sheet.waitFor({ state: "detached" });
+    assert.equal((await api("GET", `api/spools/${s.id}`)).remaining_g, 150);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(ca) impression terminée : corriger, choisir la bobine, retirer ; ignorer (bêta)", async () => {
+    if (!BETA) return;
+    const add = (extra) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, ...extra });
+    const a = await add({}), b = await add({ initial_net_g: 5 }), c = await add({ note: "à choisir" });
+    // propositions écrites comme le fait le suivi (services/prints), sans Home Assistant
+    const propose = (name, completed, total, lines) => execFileSync(PY, ["-c", `
+import json, sqlite3, sys
+name, completed, total, lines = json.loads(sys.argv[2])
+c = sqlite3.connect(sys.argv[1])
+i = c.execute("INSERT INTO finished_prints(name, ended_at, completed, total_g) VALUES (?, '${YEAR}-02-03T14:05:00', ?, ?)", (name, completed, total)).lastrowid
+c.executemany("INSERT INTO finished_print_lines(print_id, place, spool_id, grams) VALUES (?, ?, ?, ?)", [(i, *l) for l in lines])
+c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, completed, total, lines])]);
+    propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12]]);
+    propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42], ["AMS 1 · 4", b.id, 8], ["AMS 9 Tray 1", null, 8]]);
+    await open("/");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions terminées" }) });
+    const blocks = card.locator(".print-block");
+    assert.equal(await blocks.count(), 2);
+    const block = blocks.first();
+    assert.match(await block.innerText(), /Support casque/);
+    assert.match(await block.innerText(), /Il n'en reste que 5 g/); // dépasse : prévient avant
+    const remove = block.locator("button.primary");
+    assert.equal(await remove.innerText(), "Retirer 58 g");
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "impression-terminee-390.png") });
+    await remove.click(); // la troisième ligne n'a pas de bobine
+    await block.getByText("Choisissez la bobine de AMS 9 Tray 1, ou mettez 0 g").waitFor();
+    await block.getByLabel("Bobine de AMS 9 Tray 1").selectOption(String(c.id));
+    await block.getByLabel("Grammes, AMS 1 · 2").fill("abc");
+    await remove.click();
+    await block.getByText("Grammes : nombre invalide").waitFor();
+    await block.getByLabel("Grammes, AMS 1 · 2").fill("40");
+    assert.equal(await remove.innerText(), "Retirer 56 g");
+    await remove.click();
+    await page.getByText("−56 g").waitFor();
+    await page.waitForFunction(() => document.querySelectorAll(".print-block").length === 1);
+    const left = async (s) => (await api("GET", `api/spools/${s.id}`)).remaining_g;
+    assert.deepEqual([await left(a), await left(b), await left(c)], [960, 0, 992]);
+    // arrêtée en route : estimée ; « Ignorer » ne retire rien
+    assert.match(await blocks.first().innerText(), /Impression arrêtée.*estimé/s);
+    await blocks.first().getByRole("button", { name: "Ignorer" }).click();
+    await page.waitForFunction(() => !document.querySelector(".print-block"));
+    assert.equal(await left(a), 960);
+    assert.deepEqual(await api("GET", "api/prints"), []);
+    for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(cb) réglage « Fin d'impression » : facultatif, coupé au départ (bêta)", async () => {
+    if (!BETA) return;
+    await open("/parametres?ouvrir=fin-d-impression");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Fin d'impression" }) });
+    await card.getByText(/Home Assistant ne répond pas/).waitFor();
+    assert.equal(await card.getByLabel("Imprimante à suivre").inputValue(), "off");
+    const id = "c".repeat(32);
+    let printers = [];
+    await page.route("**/api/prints/printers", (r) => r.fulfill({ json: { available: true, printers } }));
+    await open("/parametres?ouvrir=fin-d-impression");
+    await card.getByText(/Aucune imprimante trouvée/).waitFor();
+    printers = [{ id, name: "P1S" }];
+    await open("/parametres?ouvrir=fin-d-impression");
+    await card.locator("option", { hasText: "P1S" }).waitFor({ state: "attached" });
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "reglage-fin-impression-390.png") });
+    await card.getByLabel("Imprimante à suivre").selectOption(id);
+    await page.getByText("Paramètres enregistrés").waitFor();
+    assert.equal((await api("GET", "api/settings")).print_watch, id);
+    await page.unroute("**/api/prints/printers");
+    await api("PUT", "api/settings", { print_watch: "off" });
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

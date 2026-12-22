@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.7.3-beta.1
+
+- Poids exact : à côté de −50, −100 et −250 g, un champ pour taper les grammes donnés par votre logiciel d'impression.
+- Fin d'impression (facultatif, coupé au départ) : si l'intégration gratuite ha-bambulab est dans votre Home Assistant,
+  choisissez votre imprimante dans Paramètres > Fin d'impression. Quand une impression est finie, l'accueil propose les
+  grammes à retirer de chaque bobine. Vous corrigez, vous validez ou vous ignorez : rien n'est retiré tout seul.
+- Sans ha-bambulab, rien à installer et rien d'autre ne change.
+
 ## 0.7.2-beta.1
 
 - Code-barres inconnu : « Associer à une référence existante » ouvre de nouveau la liste des références (le bouton ne faisait

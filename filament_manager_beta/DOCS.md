@@ -30,8 +30,16 @@ externes, lieux de rangement), une première **référence** (le produit : marqu
 première **bobine** de cette référence.
 
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS ou un support externe : retirer 50, 100 ou
-250 g, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
+250 g, ou le poids exact donné par votre logiciel d'impression, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
 fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
+
+**À la fin d'une impression (facultatif).** Avec une imprimante Bambu Lab et l'intégration gratuite
+[ha-bambulab](https://github.com/greghesp/ha-bambulab) dans Home Assistant, l'accueil peut proposer les grammes à retirer.
+Choisissez l'imprimante dans **Paramètres > Fin d'impression**. À la fin de chaque impression, une carte liste les bobines
+notées dans l'AMS et leur poids utilisé : corrigez si besoin, puis **Retirer**, ou **Ignorer**. Rien n'est retiré sans votre
+accord. Une impression arrêtée est estimée selon son avancement. Si le poids par place n'est pas connu, vous tapez les
+grammes. Une seule imprimante est suivie, et le module doit tourner pendant l'impression. Sans cette intégration, tout le
+reste marche normalement.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

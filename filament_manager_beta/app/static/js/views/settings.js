@@ -1,5 +1,5 @@
 // Paramètres, en trois groupes : Affichage (apparence, accueil, devise, commandes), Mes listes (installation, alertes de
-// stock, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
+// stock, fin d'impression, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
@@ -45,6 +45,7 @@ export async function render(root, _params, query = {}) {
     groupTitle("Mes listes"),
     await installationCard(app),
     await alertsCard(app),
+    printsWatchCard(app),
     ...cards,
     groupTitle("Sauvegardes"),
     backupCard(safetyCopies),
@@ -92,6 +93,7 @@ const ABOUT = {
   "devise-et-heure": "La monnaie affichée pour les prix, et le fuseau horaire des dates (celui de Home Assistant).",
   "mon-installation": "Vos AMS, vos supports externes et vos lieux de rangement : tous les endroits où mettre une bobine.",
   "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
+  "fin-d-impression": "Proposer sur l'accueil les grammes à retirer quand une impression est finie. Facultatif, pour une imprimante Bambu Lab.",
   "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
   "marques": "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.",
   "fournisseurs": "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.",
@@ -226,6 +228,34 @@ async function alertsCard(app) {
         }
       } }, "Ajouter une alerte")),
     notifyField(app));
+}
+
+// ---------- Fin d'impression ----------
+
+/** Imprimante à suivre, parmi celles que l'intégration ha-bambulab donne à Home Assistant ; enregistré dès le choix. */
+function printsWatchCard(app) {
+  const options = [["off", "Non, je retire moi-même"]];
+  // imprimante enregistrée : gardée dans la liste même si Home Assistant ne la propose pas ou plus
+  if (app.print_watch !== "off") options.push([app.print_watch, "Imprimante choisie"]);
+  const sel = select(options, app.print_watch);
+  const hint = h("span", { class: "hint" }, "Recherche de vos imprimantes…");
+  // demandé à part : Home Assistant peut être lent à répondre, la page ne l'attend pas
+  api.get("api/prints/printers").then(({ available, printers }) => {
+    for (const p of printers) {
+      const known = [...sel.options].find((o) => o.value === p.id);
+      if (known) known.textContent = p.name;
+      else sel.append(h("option", { value: p.id }, p.name));
+    }
+    setText(hint, !available ? "Home Assistant ne répond pas : vos imprimantes ne peuvent pas être proposées."
+      : printers.length ? "À la fin d'une impression, l'accueil propose les grammes. Rien n'est retiré sans votre accord."
+        : "Aucune imprimante trouvée. Il faut l'intégration gratuite ha-bambulab dans Home Assistant ; tout le reste marche sans elle.");
+  }).catch((e) => setText(hint, e.message));
+  sel.addEventListener("change", () => attempt(async () => {
+    await api.put("api/settings", { print_watch: sel.value });
+    toast("Paramètres enregistrés", "ok");
+  }));
+  return h("section", { class: "card" }, h("h2", {}, "Fin d'impression"),
+    field("Imprimante à suivre", sel), hint);
 }
 
 // ---------- Commandes ----------

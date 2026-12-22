@@ -10,6 +10,7 @@ import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
 import { warnButton } from "../warnings.js";
+import { printsCard } from "../print-card.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -197,7 +198,8 @@ export async function render(root) {
     await render(root);
     window.scrollTo(0, y);
   };
-  const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
+  const [d, app, prints] = await Promise.all([api.get("api/dashboard"), api.get("api/settings"), api.get("api/prints")]);
+  const printed = await printsCard(prints, () => refreshHome());
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
   const group = (g) => {
@@ -219,6 +221,7 @@ export async function render(root) {
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
     ...(d.has_spools ? [] : [firstStepsCard()]),
+    ...(printed ? [printed] : []),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },

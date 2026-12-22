@@ -5,8 +5,9 @@ import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
 import { foldColor } from "./facets.js";
 import { matcher } from "./text-search.js";
-import { attempt, confirmBox, h, modal, swatch, toast, whileBusy } from "./ui.js";
+import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
+import { minusControls } from "./minus.js";
 import { avoid, reviewBadges } from "./review.js";
 import { settingList, specList } from "./spec-forms.js";
 import { remindWarnings } from "./warnings.js";
@@ -174,18 +175,12 @@ function slotMenu(slot, nozzle) {
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
       icon(ic), h("span", {}, label));
-    const minusButtons = [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
-      "aria-label": `Retirer ${g} g`, onclick: () => whileBusy(minusButtons, async () => {
-        await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
-        toast(`−${g} g`, "ok");
-        close(true);
-      }) }, `−${g} g`));
     return h("div", { class: "sheet-body" },
       h("div", { class: "sheet-spool" }, ring(s, "md"),
         h("div", { class: "row-main" },
           h("span", { class: "row-title" }, s.label),
           h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)}`))),
-      h("div", { class: "quick-minus" }, h("span", { class: "hint" }, "Imprimé :"), minusButtons),
+      minusControls(s, () => close(true)),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
         act("Ranger", "", "retirer", async () => {

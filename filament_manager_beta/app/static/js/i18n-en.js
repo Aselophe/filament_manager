@@ -1186,4 +1186,42 @@ export const EN = {
   "{0} o au total": "{0} B in total",
   "Recherche du module normal…": "Looking for the normal add-on…",
   "Oui, copier": "Yes, copy",
+
+  // ---------- Fin d'impression ----------
+  "Autre poids (g)": "Other weight (g)",
+  "Indiquez un poids en grammes": "Enter a weight in grams",
+  "Il ne reste que {0}": "Only {0} left",
+  "Impressions terminées": "Finished prints",
+  "Impression terminée": "Print finished",
+  "Impression arrêtée": "Print stopped",
+  "Impression sans nom": "Unnamed print",
+  "estimé": "estimated",
+  "Grammes, {0}": "Grams, {0}",
+  "Bobine de {0}": "Spool in {0}",
+  "Choisir la bobine…": "Choose the spool…",
+  "Choisissez la bobine de {0}, ou mettez 0 g": "Choose the spool in {0}, or enter 0 g",
+  "Grammes : nombre invalide": "Grams: invalid number",
+  "Indiquez au moins un poids à retirer": "Enter at least one weight to remove",
+  "Il n'en reste que {0} selon l'appli : elle passera à « Terminée ».": "Only {0} left according to the app: it will become \"Finished\".",
+  "Ignorer": "Ignore",
+  "Impression ignorée : rien n'est retiré": "Print ignored: nothing is removed",
+  "Impression déjà traitée ou introuvable": "Print already handled or not found",
+  "Aucune bobine n'était notée sur l'imprimante.": "No spool was recorded on the printer.",
+  "Poids inconnu : tapez les grammes de chaque bobine.": "Unknown weight: enter the grams for each spool.",
+  "{0} à répartir : tapez les grammes de chaque bobine.": "{0} to split: enter the grams for each spool.",
+  "Poids estimé selon l'avancement : corrigez-le si besoin.": "Weight estimated from the progress: correct it if needed.",
+  "Plus anciennes ({0})": "Older ({0})",
+  "Fin d'impression": "End of print",
+  "Proposer sur l'accueil les grammes à retirer quand une impression est finie. Facultatif, pour une imprimante Bambu Lab.":
+    "Suggest on the home page the grams to remove when a print is finished. Optional, for a Bambu Lab printer.",
+  "Imprimante à suivre": "Printer to follow",
+  "Imprimante choisie": "Chosen printer",
+  "Non, je retire moi-même": "No, I remove them myself",
+  "Recherche de vos imprimantes…": "Looking for your printers…",
+  "Home Assistant ne répond pas : vos imprimantes ne peuvent pas être proposées.":
+    "Home Assistant is not responding: your printers cannot be listed.",
+  "À la fin d'une impression, l'accueil propose les grammes. Rien n'est retiré sans votre accord.":
+    "At the end of a print, the home page suggests the grams. Nothing is removed without your approval.",
+  "Aucune imprimante trouvée. Il faut l'intégration gratuite ha-bambulab dans Home Assistant ; tout le reste marche sans elle.":
+    "No printer found. This needs the free ha-bambulab integration in Home Assistant; everything else works without it.",
 };
