@@ -172,7 +172,7 @@ function colorCodeField(input) {
 /** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
 function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
-  const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "PLA Basic", autocomplete: "off" });
+  const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "Ex. : PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
   const colorNameIn = h("input", { type: "text", value: f?.color_name ?? "", placeholder: "Rouge", autocomplete: "off" });
   // Code couleur : champ texte compact (#RRGGBB) avec aperçu et nuances ; le grand sélecteur du système

@@ -146,3 +146,22 @@ def test_reference_model_can_be_removed(client):
     assert r.json()["label"] == "Bambu Lab ASA Noir"
     # les réglages de la gamme suivent la référence
     assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 240
+
+
+def test_references_without_model_sorted_by_displayed_name(client):
+    if "beta" not in os.environ.get("ADDON", ""):
+        pytest.skip("modèle obligatoire dans ce module")
+    for model, material in (("PLA Basic", "PLA"), ("", "PETG"), ("ABS-GF", "ABS"), ("", "ASA")):
+        make_filament(client, "Noir", model=model, material=material)
+    assert [x["model"] or x["material"] for x in client.get("/api/lines").json()] == ["ABS-GF", "ASA", "PETG", "PLA Basic"]
+    assert [f["label"] for f in client.get("/api/filaments").json()] == [
+        "Bambu Lab ABS-GF Noir", "Bambu Lab ASA Noir", "Bambu Lab PETG Noir", "Bambu Lab PLA Basic Noir"]
+
+
+def test_update_without_model_field_refused(client):
+    """Champ oublié par un appel : refusé, plutôt que d'effacer le modèle en silence."""
+    f = make_filament(client)
+    r = client.put(f"/api/filaments/{f['id']}", json={"brand_id": f["brand_id"], "material_id": f["material_id"],
+                                                      "color_name": "Rouge"})
+    assert r.status_code in (400, 422)
+    assert client.get(f"/api/filaments/{f['id']}").json()["model"] == "PLA Basic"

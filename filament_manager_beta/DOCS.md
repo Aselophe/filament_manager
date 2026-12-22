@@ -53,7 +53,7 @@ l'étiquette ouvre la fiche de la bobine. Le code se lit avec le bouton Scanner 
 du téléphone.
 
 **Réglages d'impression.** Dans **Gammes**, remplissez une seule fois la fiche d'une **gamme** (marque,
-modèle et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
+modèle s'il y en a un, et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
 
 **Retrouver.** La recherche accepte plusieurs mots dans n'importe quel ordre, avec ou sans accents
 (« foret polymaker »). Dans Bobines, elle cherche aussi la note, le fournisseur, le client et le numéro (« #12 »).

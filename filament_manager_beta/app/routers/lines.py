@@ -301,7 +301,7 @@ def list_lines(conn: DB):
         line["colors"].append({"id": f["id"], "color_name": f["color_name"], "color_hex": f["color_hex"],
                                "translucent": bool(f["translucent"]), "own_spec_count": own_spec.get(f["id"], 0),
                                "own_settings_count": own_settings.get(f["id"], 0)})
-    out = sorted(lines.values(), key=lambda x: (x["brand"].casefold(), x["model"].casefold(), x["material"].casefold()))
+    out = sorted(lines.values(), key=lambda x: (x["brand"].casefold(), (x["model"] or x["material"]).casefold(), x["material"].casefold()))
     for line in out:
         line["colors"].sort(key=lambda c: (c["color_name"].casefold(), c["id"]))
     return out

@@ -66,6 +66,7 @@ export const EN = {
   "Couleur": "Colour",
   "Couleurs": "Colours",
   "Modèle (facultatif)": "Model (optional)",
+  "Ex. : PLA Basic": "E.g. PLA Basic",
   "Laissez vide si la bobine n'indique que la matière, par exemple « ASA ».":
     "Leave empty if the spool only shows the material, for example “ASA”.",
   "Référence": "Product",

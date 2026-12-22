@@ -199,7 +199,7 @@ HEX_PATTERN = r"^#[0-9a-fA-F]{6}$"
 
 class FilamentBody(BaseModel):
     brand_id: int
-    model: str = ""  # vide : filament sans nom de modèle (« Bambu Lab ASA »)
+    model: str  # vide : filament sans nom de modèle (« Bambu Lab ASA »)
     material_id: int
     color_name: str
     color_hex: str = Field(default="#888888", pattern=HEX_PATTERN)
@@ -291,7 +291,7 @@ def _save_barcodes(conn, filament_id: int, codes: list[str]) -> None:
 
 @router.get("/filaments")
 def list_filaments(conn: DB, q: str = ""):
-    rows = conn.execute(FILAMENT_SELECT + " ORDER BY b.name COLLATE NOCASE, f.model COLLATE NOCASE, f.color_name").fetchall()
+    rows = conn.execute(FILAMENT_SELECT + " ORDER BY b.name COLLATE NOCASE, COALESCE(NULLIF(f.model, ''), m.name) COLLATE NOCASE, f.color_name").fetchall()
     out = [_filament_out(conn, r) for r in rows]
     if q.strip():
         found = matcher(q)

@@ -1414,9 +1414,8 @@ try {
     await page.getByRole("button", { name: "Créer la référence" }).click();
     await page.locator(".spool-head h1", { hasText: "Bambu Lab ASA Noir" }).waitFor();
     const id = Number(page.url().split("/").pop());
-    await page.getByRole("link", { name: "Gamme Bambu Lab ASA", exact: true }).click();
-    await page.locator("h1", { hasText: "Bambu Lab ASA" }).waitFor();
-    assert.equal((await page.locator("h1").last().innerText()).trim(), "Bambu Lab ASA");
+    await page.getByRole("link", { name: "Gamme Bambu Lab ASA", exact: true }).first().click();
+    await page.getByRole("heading", { name: "Bambu Lab ASA", exact: true }).waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "gamme-sans-modele-390.png") });
     await open("/reglages");
     assert.equal((await page.locator(`a.line-row[href*="model=&"] .row-title, a.line-row[href$="model="] .row-title`)
