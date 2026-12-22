@@ -975,6 +975,49 @@ try {
     if (SHOTS) await slot.screenshot({ path: join(SHOTS, "ams-place-390.png") });
   });
 
+  step("(aob) ⇄ d'une place : réglages d'impression et fiche fabricant, sans quitter l'accueil", async () => {
+    if (!BETA) return; // nouveauté de la bêta
+    const slots = async () => (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots);
+    const used = (await slots()).find((x) => x.spool?.label.includes("PolyLite PETG Blanc"));
+    await open("/");
+    const quick = (slot) => page.getByRole("button", { name: `Changer ou retirer : ${slot.label}`, exact: true });
+    await quick(used).click();
+    const menu = page.getByRole("dialog", { name: used.label, exact: true });
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "place-menu-390.png") });
+    await menu.getByRole("button", { name: "Réglages d'impression" }).click();
+    const settings = page.getByRole("dialog", { name: "Réglages d'impression" });
+    await settings.getByText(`Buse montée : ${nozzle.label}`).waitFor();
+    await settings.locator(".spec-item", { hasText: "Température buse" }).getByText("245 °C").waitFor();
+    await settings.locator(".spec-item", { hasText: "Facteur K" }).getByText("0.021").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "place-reglages-390.png") });
+    // « Fermer » revient à la fenêtre de la place
+    await settings.getByRole("button", { name: "Fermer" }).click();
+    await menu.getByRole("button", { name: "Fiche fabricant" }).click();
+    const sheet = page.getByRole("dialog", { name: "Fiche fabricant" });
+    await sheet.locator(".spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
+    assert.equal(await sheet.getByRole("link", { name: "Ouvrir la fiche technique" }).getAttribute("href"),
+      "https://exemple.ch/polylite.pdf");
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "place-fiche-390.png") });
+    // le lien vers la référence ferme les deux fenêtres
+    await sheet.getByRole("link", { name: "Voir la référence" }).click();
+    await page.locator("h1", { hasText: "PolyLite PETG Blanc" }).waitFor();
+    assert.equal(await page.locator("dialog").count(), 0);
+    // rien de renseigné : les deux fenêtres le disent
+    const bare = await api("POST", "api/filaments", { brand_id: poly.id, model: "Sans réglage", material_id: pla.id,
+      color_name: "Bleu", color_hex: "#0000FF" });
+    const free = (await slots()).find((x) => !x.spool);
+    const sp = await api("POST", "api/spools", { filament_id: bare.id, purchase_date: `${YEAR}-12-01`, location: free.location });
+    await open("/");
+    await quick(free).click();
+    await page.getByRole("button", { name: "Réglages d'impression" }).click();
+    await settings.getByText("Aucun réglage pour cette buse.").waitFor();
+    await settings.getByRole("button", { name: "Fermer" }).click();
+    await page.getByRole("button", { name: "Fiche fabricant" }).click();
+    await sheet.getByText("Rien de renseigné.").waitFor();
+    await api("PUT", `api/spools/${sp.id}/location`, { location: "STOCK" }); // place rendue aux étapes suivantes
+    await open("/reglages");
+  });
+
   step("(ap) accueil : place vide → mettre une bobine ; ⇄ → ranger", async () => {
     await open("/");
     const empty = page.locator("button.slot.empty").first();

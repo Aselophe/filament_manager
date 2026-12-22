@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.0-beta.7
+
+- Accueil : le bouton ⇄ d'une place (AMS ou support externe) a deux raccourcis de plus, « Réglages d'impression » pour la
+  buse montée et « Fiche fabricant », à lire sans quitter l'accueil.
+
 ## 0.7.0-beta.6
 
 - Paramètres : sous chaque titre, une phrase dit à quoi sert l'onglet, sans avoir à l'ouvrir.

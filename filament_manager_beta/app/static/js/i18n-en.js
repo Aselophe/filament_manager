@@ -214,6 +214,8 @@ export const EN = {
   "Ranger": "Store",
   "Ranger plutôt": "Store it instead",
   "Voir la fiche": "Open details",
+  "Voir la référence": "View product",
+  "Ouvrir la fiche technique": "Open the datasheet",
   "{0} : {1} · l'ancienne rangée ({2})": "{0}: {1} · previous one stored ({2})",
   "{0} libéré : bobine rangée ({1})": "{0} freed: spool stored ({1})",
   "{0} terminée": "{0} finished",
