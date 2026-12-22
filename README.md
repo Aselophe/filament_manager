@@ -114,23 +114,32 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 
 ## Installation
 
-Filothèque est un **module complémentaire (add-on) de Home Assistant** : il faut Home Assistant OS ou
-Supervised (la boutique des modules complémentaires). Architectures : `amd64` et `aarch64`.
+Filothèque est une **application de Home Assistant** (appelée « module complémentaire » ou « add-on » avant
+Home Assistant 2026.2) : il faut Home Assistant OS ou Supervised. Architectures : `amd64` et `aarch64`.
+
+> [!IMPORTANT]
+> Filothèque s'installe depuis le **Magasin d'applications**, pas depuis la **Marketplace** (anciennement HACS).
+> Si vous collez le lien du dépôt dans la Marketplace, elle le refuse avec le message
+> « holds apps, the Marketplace does not install apps ».
 
 ### En un clic
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque)
 
+Le bouton ouvre votre Home Assistant, avec l'adresse du dépôt déjà remplie : confirmez avec **Ajouter**, puis
+continuez à l'étape 3 ci-dessous.
+
 ### À la main
 
-1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**
-   (**Apps** ou **Applications** depuis Home Assistant 2026.2).
+1. Dans Home Assistant : **Paramètres → Applications → Installer une application**. Le **Magasin d'applications**
+   s'ouvre (avant Home Assistant 2026.2 : **Paramètres → Modules complémentaires → Boutique des modules
+   complémentaires**).
 2. Menu **⋮** (en haut à droite) → **Dépôts**, ajoutez :
    ```
    https://github.com/Aselophe/filotheque
    ```
-3. Rechargez la boutique : le module **Gestion filaments** apparaît (l'application s'appelle Filothèque).
-   Cliquez sur **Installer**, puis **Démarrer**.
+3. Dans le magasin, le module **Gestion filaments** apparaît (l'application s'appelle Filothèque).
+   S'il n'apparaît pas, rechargez la page. Cliquez sur **Installer**, puis **Démarrer**.
 4. Activez **Afficher dans la barre latérale** : l'entrée « Filaments » ouvre l'application.
 
 ### Premiers pas
@@ -148,7 +157,8 @@ La documentation complète (données, sauvegardes, caméra, heure, mise à jour)
 
 ## Mise à jour
 
-**Boutique des modules complémentaires → ⋮ → Rechercher des mises à jour**, puis **Mettre à jour** sur le module.
+**Paramètres → Applications → Installer une application**, menu **⋮ → Rechercher des mises à jour**, puis
+**Mettre à jour** sur le module.
 Les données sont conservées ; la base se met à jour toute seule au premier démarrage.
 Téléchargez une sauvegarde (Paramètres de l'application) avant une mise à jour importante.
 
