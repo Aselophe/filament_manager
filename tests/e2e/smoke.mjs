@@ -1567,6 +1567,21 @@ try {
     } finally { await en.close(); }
   });
 
+  step("(bl) accueil : raccourcis sans « Nouvelle bobine », toujours sur la page Bobines", async () => {
+    if (!BETA) return; // nouveauté de la bêta
+    await open("/");
+    const quick = page.getByRole("navigation", { name: "Raccourcis" });
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "raccourcis-390.png") });
+    assert.deepEqual((await quick.locator(".quick").allInnerTexts()).map((t) => t.trim()), ["Scanner", "Commande", "Compta"]);
+    // le dernier bouton touche le bord droit : pas de colonne vide à la place du bouton retiré
+    const bar = await quick.boundingBox();
+    const last = await quick.locator(".quick").last().boundingBox();
+    assert.ok(Math.abs(bar.x + bar.width - last.x - last.width) < 1);
+    await open("/bobines");
+    await page.locator(".page-head").getByRole("link", { name: "Nouvelle bobine" }).click();
+    await page.locator("h1", { hasText: "Nouvelle bobine" }).waitFor();
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
