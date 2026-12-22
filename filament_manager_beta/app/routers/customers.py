@@ -58,9 +58,24 @@ def customer_out(row) -> dict:
     return d
 
 
+def _profit(row, costs: dict[int, int]) -> Optional[int]:
+    """Bénéfice d'une vente = prix de vente − coût de sortie (restant vendu, au coût réel de la bobine), comme le
+    « Résultat » de la compta ; None si l'un des prix est inconnu."""
+    if row["price_cents"] is None or row["sale_price_cents"] is None:
+        return None
+    return row["sale_price_cents"] - costs[row["id"]]
+
+
+def _totals(sales: list[tuple[Optional[int], Optional[int]]]) -> dict:
+    """Totaux d'un client depuis ses ventes (prix de vente, bénéfice) ; le bénéfice total ne compte que les ventes
+    dont il est connu (None s'il n'y en a aucune), les autres sont dénombrées."""
+    known = [p for _, p in sales if p is not None]
+    return {"sales_count": len(sales), "sales_cents": sum(s or 0 for s, _ in sales),
+            "profit_cents": sum(known) if known else None, "profit_unknown_count": len(sales) - len(known)}
+
+
 def _sales(conn: sqlite3.Connection, customer_id: int) -> list[dict]:
-    """Ventes au client, la plus récente d'abord. Bénéfice = prix de vente − coût de sortie (restant vendu, au
-    coût réel de la bobine), comme le « Résultat » de la compta ; None si l'un des prix est inconnu."""
+    """Ventes au client, la plus récente d'abord."""
     from .catalog import filament_label  # import tardif : catalog importe déjà ce module indirectement
     rows = conn.execute(
         "SELECT s.id, s.exit_at, s.sale_price_cents, s.price_cents, b.name AS brand, f.model,"
@@ -70,8 +85,7 @@ def _sales(conn: sqlite3.Connection, customer_id: int) -> list[dict]:
     costs = exit_costs(conn) if rows else {}
     return [{"spool_id": r["id"], "at": r["exit_at"], "sale_price_cents": r["sale_price_cents"],
              "purchase_price_cents": r["price_cents"], "exit_cost_cents": costs[r["id"]],
-             "profit_cents": (None if r["price_cents"] is None or r["sale_price_cents"] is None
-                              else r["sale_price_cents"] - costs[r["id"]]),
+             "profit_cents": _profit(r, costs),
              "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"])}
             for r in rows]
 
@@ -79,16 +93,19 @@ def _sales(conn: sqlite3.Connection, customer_id: int) -> list[dict]:
 @router.get("/customers")
 def list_customers(conn: DB, q: Optional[str] = None):
     """Clients par nom ; `q` : mots cherchés dans le nom, le prénom, l'e-mail, le téléphone et l'adresse."""
-    stats = {r["c"]: (r["n"], r["total"]) for r in conn.execute(
-        "SELECT sale_customer_id AS c, COUNT(*) AS n, COALESCE(SUM(sale_price_cents), 0) AS total FROM spools"
-        " WHERE sale_customer_id IS NOT NULL AND exit_type = 'vendue' GROUP BY sale_customer_id")}
+    sold = conn.execute("SELECT id, sale_customer_id, sale_price_cents, price_cents FROM spools"
+                        " WHERE sale_customer_id IS NOT NULL AND exit_type = 'vendue'").fetchall()
+    costs = exit_costs(conn) if sold else {}
+    sales: dict[int, list] = {}
+    for r in sold:
+        sales.setdefault(r["sale_customer_id"], []).append((r["sale_price_cents"], _profit(r, costs)))
     words = [w.casefold() for w in (q or "").split() if w]
     out = []
     for r in conn.execute("SELECT * FROM customers"):
         hay = " ".join(str(r[c] or "") for c in ("first_name", "last_name", "email", "phone", "address")).casefold()
         if all(w in hay for w in words):
             d = customer_out(r)
-            d["sales_count"], d["sales_cents"] = stats.get(r["id"], (0, 0))
+            d.update(_totals(sales.get(r["id"], [])))
             out.append(d)
     return sorted(out, key=lambda d: ((d["last_name"] or d["first_name"] or "").casefold(), d["name"].casefold()))
 
@@ -104,8 +121,7 @@ def create_customer(body: CustomerBody, conn: DB):
 def get_customer(customer_id: int, conn: DB):
     d = customer_out(require_row(conn, "customers", customer_id, "Client"))
     d["sales"] = _sales(conn, customer_id)
-    d["sales_count"] = len(d["sales"])
-    d["sales_cents"] = sum(s["sale_price_cents"] or 0 for s in d["sales"])
+    d.update(_totals([(s["sale_price_cents"], s["profit_cents"]) for s in d["sales"]]))
     return d
 
 

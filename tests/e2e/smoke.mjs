@@ -1154,9 +1154,18 @@ try {
       await sale(unpriced).getByText("Prix d'achat : —").waitFor();
       await sale(unpriced).getByText("Bénéfice : —").waitFor();
       assert.equal(await sale(gain).getByText("Coût réel du restant").count(), 0);
+      // bénéfice total : en haut de la fiche et dans la liste des clients (0.5.9)
+      const detail = await api("GET", `api/customers/${custId}`);
+      const total = `Bénéfice : ${(detail.profit_cents / 100).toFixed(2)} CHF`;
+      await page.locator(".customer-head").getByText(total).waitFor();
+      await page.locator(".customer-head").getByText("1 sans prix d'achat").waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fiche client trop large");
       if (SHOTS) await page.waitForTimeout(600); // fin de l'animation d'ouverture
       if (SHOTS) await page.screenshot({ path: join(SHOTS, "client-benefice-390.png"), fullPage: true });
+      await open("/clients");
+      await page.locator("a.row", { hasText: "Léa Rossi" }).getByText(total).waitFor();
+      if (SHOTS) await page.waitForTimeout(600);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "clients-benefice-390.png") });
     } else if (ADDON.endsWith("_beta")) assert.fail("bénéfice par client absent de la bêta");
   });
 

@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.5.9-beta.1
+
+- Clients : le bénéfice total de chaque client est indiqué dans la liste des clients et en haut de sa fiche, sous le
+  nombre de bobines achetées. Les bobines sans prix d'achat ne sont pas comptées ; leur nombre est précisé.
+
 ## 0.5.8-beta.1
 
 - Fiche d'un client : chaque bobine vendue indique son prix d'achat et le bénéfice, en plus du prix de vente (en

@@ -96,3 +96,27 @@ def test_customer_page_with_missing_sale_price(customers_api):
     r = c.get(f"/api/customers/{cust['id']}")
     assert r.status_code == 200
     assert r.json()["sales"][0].get("profit_cents") is None
+
+
+def test_customer_total_profit(customers_api):
+    """Bénéfice total du client, dans la liste et sur sa fiche ; les ventes sans prix d'achat sont comptées à part."""
+    c = customers_api
+    f = make_filament(c)
+    a, b, none = (c.post("/api/customers", json={"last_name": n}).json() for n in ("A", "B", "C"))
+    if "profit_cents" not in none:
+        assert ADDON_DIR.name != "filament_manager_beta"
+        pytest.skip("bénéfice total absent de ce module")
+
+    def sell(cust, price, sale):
+        sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price}).json()["id"]
+        c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": sale, "customer_id": cust["id"]})
+
+    for price, sale in ((2000, 2500), (2000, 1800), (None, 1000)):
+        sell(a, price, sale)
+    sell(b, None, 1000)
+    expected = {a["id"]: (300, 1), b["id"]: (None, 1), none["id"]: (None, 0)}
+    listed = {x["id"]: x for x in c.get("/api/customers").json()}
+    for cid, want in expected.items():
+        for x in (listed[cid], c.get(f"/api/customers/{cid}").json()):
+            assert (x["profit_cents"], x["profit_unknown_count"]) == want
+    assert (listed[a["id"]]["sales_count"], listed[a["id"]]["sales_cents"]) == (3, 5300)

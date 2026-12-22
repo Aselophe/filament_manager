@@ -709,6 +709,7 @@ export const EN = {
   "Prix d'achat : {0}": "Purchase price: {0}",
   "Coût réel du restant : {0}": "Real cost of what was left: {0}",
   "Bénéfice : {0}": "Profit: {0}",
+  "{0} sans prix d'achat": "{0} without a purchase price",
   "Achats": "Purchases",
   "Aucun achat pour l'instant.": "No purchase yet.",
   "Tous les clients": "All customers",
