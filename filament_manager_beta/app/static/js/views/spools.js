@@ -46,11 +46,12 @@ const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 
 let warningsById = new Map(); // avertissements par référence (cumul), posés par render
 
 function referenceBlock(ref) {
+  const name = ref.model || ref.spools[0]?.material; // filament sans modèle : sa matière
   return h("div", { class: "ref-block" },
     h("div", { class: "ref-head" },
-      h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, ref.model),
+      h("a", { class: "ref-title", href: `#/reference/${ref.filament_id}` }, name),
       reviewBadges(ref.spools[0]?.rating, ref.spools[0]?.usage_status),
-      warnButton(ref.spools[0]?.label || ref.model, warningsById.get(ref.filament_id)),
+      warnButton(ref.spools[0]?.label || name, warningsById.get(ref.filament_id)),
       h("span", { class: "ref-cumul" }, cumulText(ref.counts)),
       h("span", { class: "ref-remaining num" }, `${grams(ref.remaining_g)} restants`),
       h("span", { class: "ref-cost num" }, refCostText(ref))),

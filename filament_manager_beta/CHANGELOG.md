@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.0-beta.2
+
+- Références : le modèle est facultatif. Pour un filament qui n'en a pas, comme l'ASA de Bambu Lab, laissez le champ vide :
+  la référence s'appelle alors « Bambu Lab ASA Noir », et sa gamme « Bambu Lab ASA ».
+
 ## 0.7.0-beta.1
 
 - Étiquettes : chaque bobine a la sienne, avec un code QR à coller dessus. « Scanner » ouvre alors directement sa fiche.

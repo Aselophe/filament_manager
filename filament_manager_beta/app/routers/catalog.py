@@ -199,7 +199,7 @@ HEX_PATTERN = r"^#[0-9a-fA-F]{6}$"
 
 class FilamentBody(BaseModel):
     brand_id: int
-    model: str
+    model: str = ""  # vide : filament sans nom de modèle (« Bambu Lab ASA »)
     material_id: int
     color_name: str
     color_hex: str = Field(default="#888888", pattern=HEX_PATTERN)
@@ -209,7 +209,12 @@ class FilamentBody(BaseModel):
     note: Optional[str] = None
     barcodes: list[str] = []
 
-    @field_validator("model", "color_name")
+    @field_validator("model")
+    @classmethod
+    def _model(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("color_name")
     @classmethod
     def _not_empty(cls, v: str) -> str:
         v = v.strip()

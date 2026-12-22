@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.0-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.0-beta.2).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -26,7 +26,7 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` en
 ## Au quotidien
 
 **Premiers pas.** L'accueil d'une application vide propose les trois étapes : votre installation (AMS, supports
-externes, lieux de rangement), une première **référence** (le produit : marque, modèle, matière, couleur), puis une
+externes, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
 première **bobine** de cette référence.
 
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS : retirer 50, 100 ou 250 g, changer de

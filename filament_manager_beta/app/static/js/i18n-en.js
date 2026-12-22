@@ -65,7 +65,9 @@ export const EN = {
   "Matière": "Material",
   "Couleur": "Colour",
   "Couleurs": "Colours",
-  "Modèle": "Model",
+  "Modèle (facultatif)": "Model (optional)",
+  "Laissez vide si la bobine n'indique que la matière, par exemple « ASA ».":
+    "Leave empty if the spool only shows the material, for example “ASA”.",
   "Référence": "Product",
   "Bobine": "Spool",
   "Buse": "Nozzle",
@@ -442,7 +444,6 @@ export const EN = {
   "Ajouter le code": "Add code",
   "Choisissez une marque": "Choose a brand",
   "Choisissez une matière": "Choose a material",
-  "Indiquez le modèle": "Enter the model",
   "Indiquez le nom de la couleur": "Enter the colour name",
   "Poids net nominal": "Nominal net weight",
   "Poids net nominal : nombre de grammes positif attendu": "Nominal net weight: positive number of grams expected",
@@ -503,8 +504,8 @@ export const EN = {
   "Supprimer la référence": "Delete product",
 
   // ---------- Réglages par gamme ----------
-  "Une gamme = une marque, un modèle et une matière. Sa fiche fabricant et ses réglages par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche.":
-    "A line = a brand, a model and a material. Its manufacturer data and nozzle settings apply to all its colours; each colour can override them from its own page.",
+  "Une gamme = une marque, un modèle (s'il y en a un) et une matière. Sa fiche fabricant et ses réglages par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche.":
+    "A line = a brand, a model (if there is one) and a material. Its manufacturer data and nozzle settings apply to all its colours; each colour can override them from its own page.",
   "Fiche : {0}": "Data: {0}",
   "Fiche vide": "No data",
   "buse réglée": "nozzle set",

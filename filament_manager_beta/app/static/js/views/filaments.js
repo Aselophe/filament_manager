@@ -5,7 +5,7 @@ import { acceptScanner, scanButton } from "../barcode.js";
 import { grams, settingsText } from "../format.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
-import { lineHref } from "./lines.js";
+import { lineHref, lineName } from "./lines.js";
 import { facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
@@ -218,7 +218,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
 
   const el = h("div", { class: "form-grid" },
     selectWithAdd("Marque", brandSel, "api/brands", "Nouvelle marque"),
-    field("Modèle", modelIn),
+    field("Modèle (facultatif)", modelIn, "Laissez vide si la bobine n'indique que la matière, par exemple « ASA »."),
     selectWithAdd("Matière", materialSel, "api/materials", "Nouvelle matière"),
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
@@ -242,7 +242,6 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     if (!materialSel.value) throw new Error("Choisissez une matière");
     const model = modelIn.value.trim();
     const colorName = colorNameIn.value.trim();
-    if (!model) throw new Error("Indiquez le modèle");
     if (!colorName) throw new Error("Indiquez le nom de la couleur");
     const nominal = readNumber(nominalIn, parseGrams, "Poids net nominal");
     if (nominal === null || nominal <= 0) throw new Error("Poids net nominal : nombre de grammes positif attendu");
@@ -393,7 +392,7 @@ function barcodesCard(f) {
 /** Lien vers la gamme de la référence (marque + modèle + matière). */
 function lineLink(spec) {
   const l = spec.line;
-  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${l.model}`);
+  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${lineName(l)}`);
 }
 
 function specCard({ f, spec, reload }) {

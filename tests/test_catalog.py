@@ -1,3 +1,7 @@
+import os
+
+import pytest
+
 from conftest import make_filament
 
 
@@ -90,7 +94,6 @@ def test_spools_csv_has_conditionnement(client):
 
 def test_reference_review(client):
     """Avis sur une référence : note 1 à 10, commentaire, statut (ok, plus livrable, bloquée, pas compatible)."""
-    import pytest
     from conftest import make_filament
     f = make_filament(client)
     if "usage_status" not in f:
@@ -107,3 +110,39 @@ def test_reference_review(client):
     body = {k: f[k] for k in ("brand_id", "model", "material_id", "color_name", "color_hex", "translucent",
                               "diameter_mm", "nominal_net_g", "note", "barcodes")}
     assert client.put(f"/api/filaments/{f['id']}", json=body).json()["usage_status"] == "bloquee"
+
+
+@pytest.mark.parametrize("model", ["", "  "])
+def test_reference_without_model(client, model):
+    """Certains filaments n'ont pas de nom de modèle (« Bambu Lab ASA ») : la matière suffit."""
+    if "beta" not in os.environ.get("ADDON", ""):
+        pytest.skip("modèle obligatoire dans ce module")
+    named = make_filament(client, "Noir", model="ASA Aero", material="ASA")
+    f = make_filament(client, "Noir", model=model, material="ASA")
+    assert (f["model"], f["label"]) == ("", "Bambu Lab ASA Noir")
+    # sa gamme : marque + matière, distincte de celle du modèle « ASA Aero »
+    key = {"brand_id": f["brand_id"], "material_id": f["material_id"], "model": ""}
+    assert client.put("/api/lines/spec", json={**key, "nozzle_min_c": 240}).status_code == 200
+    detail = client.get("/api/lines/detail", params=key)
+    assert detail.status_code == 200, detail.text
+    assert [c["id"] for c in detail.json()["colors"]] == [f["id"]]
+    assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 240
+    assert client.get(f"/api/filaments/{named['id']}/spec").json()["effective"]["nozzle_min_c"] is None
+    # bobine, recherche
+    spool = client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-12-22"})
+    assert spool.status_code == 200, spool.text
+    assert client.get("/api/spools").json()[0]["label"] == "Bambu Lab ASA Noir"
+    assert f["id"] in [x["id"] for x in client.get("/api/filaments", params={"q": "bambu asa"}).json()]
+
+
+def test_reference_model_can_be_removed(client):
+    if "beta" not in os.environ.get("ADDON", ""):
+        pytest.skip("modèle obligatoire dans ce module")
+    f = make_filament(client, "Noir", model="ASA Basic", material="ASA")
+    key = {"brand_id": f["brand_id"], "material_id": f["material_id"]}
+    client.put("/api/lines/spec", json={**key, "model": "ASA Basic", "nozzle_min_c": 240})
+    r = client.put(f"/api/filaments/{f['id']}", json={**key, "model": "", "color_name": "Noir"})
+    assert r.status_code == 200, r.text
+    assert r.json()["label"] == "Bambu Lab ASA Noir"
+    # les réglages de la gamme suivent la référence
+    assert client.get(f"/api/filaments/{f['id']}/spec").json()["effective"]["nozzle_min_c"] == 240
