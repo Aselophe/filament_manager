@@ -1116,13 +1116,17 @@ try {
     await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
     const bubble = page.locator(".spool-row", { hasText: `n° ${sp.id} ` }).locator(".loc-badge.out");
     await bubble.locator(".buyer").waitFor();
-    if (await bubble.evaluate((el) => el.classList.contains("sold"))) {
-      assert.match(await bubble.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}\nLéa Rossi$/);
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, "bulle-vendue-390.png") });
-    } else if (ADDON.endsWith("_beta")) assert.fail("bulle allégée absente de la bêta");
+    assert.match(await bubble.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}\nLéa Rossi$/);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bulle-vendue-390.png") });
     // vente sans client : « inconnu »
     const sp2 = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000 });
     await api("POST", `api/spools/${sp2.id}/exit`, { type: "vendue", sale_price_cents: 1000 });
+    // sa bulle dans la liste : « Vendue » et la date, sans ligne de client
+    await open("/bobines");
+    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
+    const bubble2 = page.locator(".spool-row", { hasText: `n° ${sp2.id} ` }).locator(".loc-badge.out");
+    await bubble2.waitFor();
+    assert.match(await bubble2.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}$/);
     await open(`/bobine/${sp2.id}`);
     await page.locator(".exit-card").getByText("Client : inconnu").waitFor();
     // page Clients : recherche puis fiche avec l'achat
