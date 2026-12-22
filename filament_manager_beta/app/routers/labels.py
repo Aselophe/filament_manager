@@ -10,7 +10,7 @@ from ..services.labels import label_png, labels_pdf
 
 router = APIRouter(tags=["étiquettes"])
 
-MAX_LABELS = 480  # 20 pages
+MAX_LABELS = 240  # 10 pages : la mémoire d'un petit Raspberry Pi suffit
 
 
 def _spools(conn, ids: list[int]) -> list[dict]:

@@ -72,6 +72,8 @@ regular add-on on its own, even when the feature is released there. To copy your
 that receives it (a safety copy is kept) and works when that add-on is the **same version or newer**; a backup
 from a newer version is refused without changing anything.
 
+From the regular add-on to the beta, one button in the beta does both: **Settings > Data from the normal add-on**.
+
 ## Development
 
 FastAPI (Python) and SQLite on the server, plain JavaScript (ES modules, no framework, no external resource) in

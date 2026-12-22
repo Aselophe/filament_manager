@@ -6,12 +6,13 @@ Choix `notify_target` (Paramètres > Alertes de stock) :
 - « notify.<service> » : service de notification, par exemple celui du téléphone (notify.mobile_app_…) ;
 - « entity:notify.<nom> » : entité de notification (action notify.send_message).
 
-Une alerte est annoncée une seule fois ; elle est réarmée quand le stock repasse au-dessus du seuil. Rien n'est noté
+Une alerte est annoncée une seule fois (de nouveau si on la modifie) ; elle est réarmée quand le stock repasse au-dessus du seuil. Rien n'est noté
 si Home Assistant ne répond pas : l'annonce repart à la vérification suivante.
 """
 import json
 import logging
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from ..errors import Invalid
 log = logging.getLogger(__name__)
 
 TARGET_PATTERN = r"^(off|persistent|(entity:)?notify\.[a-z0-9_]+)$"
-NOTIFIED_KEY = "alerts_notified"  # paramètre interne : numéros des alertes déjà annoncées
+NOTIFIED_KEY = "alerts_notified"  # paramètre interne : signatures des alertes déjà annoncées (voir _signature)
 TIMEOUT_S = 10
 # services du domaine « notify » qui ne désignent pas un appareil
 NOT_DEVICES = ("persistent_notification", "send_message")
@@ -67,10 +68,11 @@ def list_targets() -> list[dict]:
     return out
 
 
-def send(target: str, title: str, message: str) -> None:
+def send(target: str, title: str, message: str, notification_id: str) -> None:
+    """`notification_id` : pour la cloche, une notification remplace la précédente du même nom."""
     body = {"title": title, "message": message}
     if target == "persistent":
-        _call("POST", "services/persistent_notification/create", {**body, "notification_id": "filotheque_a_racheter"})
+        _call("POST", "services/persistent_notification/create", {**body, "notification_id": notification_id})
     elif target.startswith("entity:"):
         _call("POST", "services/notify/send_message", {**body, "entity_id": target.removeprefix("entity:")})
     else:
@@ -82,9 +84,14 @@ def send_trial(target: str, lang: str) -> None:
         raise Invalid("Home Assistant n'est pas joignable depuis ce module")
     words = TEXTS[lang]
     try:
-        send(target, words["trial_title"], words["trial"])
+        send(target, words["trial_title"], words["trial"], "filotheque_essai")
     except (OSError, ValueError):
         raise Invalid("Home Assistant a refusé l'envoi : choisissez un autre appareil") from None
+
+
+def _signature(a: dict) -> str:
+    """Ce que surveille l'alerte. Pas son numéro : SQLite redonne celui d'une alerte supprimée, et une restauration les change."""
+    return json.dumps([a[k] for k in ("material_id", "filament_id", "color_name", "unit", "threshold")], ensure_ascii=False)
 
 
 def _line(a: dict, words: dict) -> str:
@@ -103,20 +110,25 @@ def notify_alerts(data_dir: Path) -> int:
     try:
         kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
         target = kv.get("notify_target", "off")
-        if target == "off" or not available():
+        if target == "off" or not re.fullmatch(TARGET_PATTERN, target) or not available():
             return 0
         try:
             known = set(json.loads(kv.get(NOTIFIED_KEY, "[]")))
         except (ValueError, TypeError):
             known = set()
-        triggered = [a for a in list_alerts(conn) if a["triggered"]]
-        fresh = [a for a in triggered if a["id"] not in known]
-        noted = {a["id"] for a in triggered} & known  # celles revenues au-dessus du seuil sont réarmées
+        triggered = {_signature(a): a for a in list_alerts(conn) if a["triggered"]}
+        fresh = [a for key, a in triggered.items() if key not in known]
+        noted = set(triggered) & known  # celles revenues au-dessus du seuil sont réarmées
         if fresh:
             words = TEXTS.get(kv.get("notify_lang", "fr"), TEXTS["fr"])
+            # la cloche remplace son message précédent : il reprend donc toutes les alertes en cours
+            told = triggered.values() if target == "persistent" else fresh
             try:
-                send(target, words["title"], "\n".join(_line(a, words) for a in fresh))
-                noted |= {a["id"] for a in fresh}
+                try:
+                    send(target, words["title"], "\n".join(_line(a, words) for a in told), "filotheque_a_racheter")
+                except TimeoutError:  # demande partie, réponse trop lente : ne pas renvoyer le même message sans fin
+                    log.warning("Alertes de stock : Home Assistant a tardé à répondre")
+                noted = set(triggered)
             except (OSError, ValueError) as e:
                 log.warning("Alertes de stock : Home Assistant n'a pas pris l'annonce (%s)", e)
                 fresh = []

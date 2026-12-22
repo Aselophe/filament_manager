@@ -57,3 +57,9 @@ def test_number_is_never_cut(number):
     from app.services.labels import fitted_font
     text = f"n° {number}"
     assert fitted_font(text, 54, 190).getlength(text) <= 190
+
+
+def test_material_kept_when_the_model_only_looks_like_it():
+    from app.services.labels import kind_text
+    assert kind_text("PCTG", "PC") == "PCTG PC"
+    assert kind_text("PLA Basic", "PLA") == "PLA Basic"

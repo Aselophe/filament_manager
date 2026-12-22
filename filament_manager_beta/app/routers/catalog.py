@@ -234,11 +234,16 @@ FILAMENT_SELECT = (
     " JOIN brands b ON b.id = f.brand_id JOIN materials m ON m.id = f.material_id")
 
 
+def kind_text(model: str, material: str) -> str:
+    """Modèle, suivi de la matière s'il ne la nomme pas déjà."""
+    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
+    return " ".join(p for p in (model, None if named else material) if p)
+
+
 def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
     """« Bambu Lab PLA Basic Noir » : la matière n'est pas répétée quand le modèle la nomme déjà
     (« PLA Basic », « PLA+ », « PETG »), mais reste pour « PCTG » avec la matière PC."""
-    named = re.search(rf"(?<![A-Za-z0-9]){re.escape(material)}(?![A-Za-z])", model or "", re.IGNORECASE)
-    parts = [brand, model] + ([] if named or not material else [material]) + [color_name]
+    parts = [brand, kind_text(model, material), color_name]
     return " ".join(p for p in parts if p) + (" translucide" if translucent else "")
 
 

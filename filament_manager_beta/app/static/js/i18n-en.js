@@ -307,7 +307,7 @@ export const EN = {
   "Pourcentage du poids initial ({0}).": "Percentage of the initial weight ({0}).",
   "Filament restant, sans le support (0 à {0}).": "Filament left, without the spool (0 to {0}).",
   "Poids de la bobine vide inconnu : indiquez-le dans « Modifier la fiche ».":
-    "Empty spool weight unknown: set the packaging or its weight in \"Edit details\".",
+    "Empty spool weight unknown: enter it in \"Edit details\".",
   "Poids lu sur la balance ; la bobine vide ({0}) est déduite.": "Weight read on the scale; the empty spool ({0}) is subtracted.",
   "Saisissez une valeur": "Enter a value",
   "Restant enregistré": "Remaining weight saved",
@@ -1147,4 +1147,6 @@ export const EN = {
   "aucune bobine neuve": "no new spool",
   "{0} o": "{0} B",
   "{0} o au total": "{0} B in total",
+  "Recherche du module normal…": "Looking for the normal add-on…",
+  "Oui, copier": "Yes, copy",
 };

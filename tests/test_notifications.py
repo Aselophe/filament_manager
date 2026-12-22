@@ -135,3 +135,48 @@ def test_choice_kept_when_restoring_an_older_backup(client, ha, tmp_path):
     r = client.post("/api/backup", files={"file": ("s.zip", archive, "application/zip")})
     assert r.status_code == 200, r.text
     assert client.get("/api/settings").json()["notify_target"] == "notify.mobile_app_pixel"
+
+
+def _material_alert(client, name):
+    mat = next(m["id"] for m in client.get("/api/materials").json() if m["name"] == name)
+    return client.post("/api/stock-alerts", json={"material_id": mat, "unit": "neuves", "threshold": 1}).json()
+
+
+def test_new_alert_reusing_a_deleted_number_is_announced(client, ha):
+    _target(client, "notify.mobile_app_pixel")
+    first = _material_alert(client, "PLA")
+    assert notify_alerts(client.data_dir) == 1
+    client.delete(f"/api/stock-alerts/{first['id']}")
+    assert _material_alert(client, "PETG")["id"] == first["id"]
+    assert notify_alerts(client.data_dir) == 1
+    assert "PETG" in ha.sent[1][1]["message"]
+
+
+def test_edited_alert_is_announced_again(client, ha, alert):
+    _target(client, "notify.mobile_app_pixel")
+    assert notify_alerts(client.data_dir) == 1
+    a = client.get("/api/stock-alerts").json()[0]
+    client.put(f"/api/stock-alerts/{a['id']}", json={"filament_id": alert["id"], "unit": "g", "threshold": 500})
+    assert notify_alerts(client.data_dir) == 1
+
+
+def test_bell_keeps_the_earlier_alerts_and_the_trial_erases_nothing(client, ha):
+    _target(client, "persistent")
+    _material_alert(client, "PLA")
+    notify_alerts(client.data_dir)
+    _material_alert(client, "PETG")
+    notify_alerts(client.data_dir)
+    client.post("/api/notifications/test", json={"target": "persistent"})
+    _, second, trial = (body for _, body, _ in ha.sent)
+    assert "PLA" in second["message"] and "PETG" in second["message"]
+    assert trial["notification_id"] != second["notification_id"]
+
+
+def test_forged_target_in_a_backup_is_ignored(client, ha, alert):
+    from app.db import connect
+    conn = connect(client.data_dir)
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('notify_target', 'notify.x/../../homeassistant/stop')")
+    conn.commit()
+    conn.close()
+    assert notify_alerts(client.data_dir) == 0
+    assert ha.sent == []

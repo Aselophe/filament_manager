@@ -5,7 +5,7 @@ import { STATUS_LABELS } from "../format.js";
 import { backLink, h, setText, swatch } from "../ui.js";
 
 const PER_PAGE = 24; // comme services/labels.py
-const MAX = 480;
+const MAX = 240; // comme routers/labels.py
 
 export async function render(root, _params, query = {}) {
   const spools = (await api.get("api/spools")).sort((a, b) => b.id - a.id); // récentes d'abord

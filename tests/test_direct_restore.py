@@ -148,3 +148,46 @@ def test_address_on_home_assistant_network(monkeypatch):
     monkeypatch.delenv("NORMAL_URL", raising=False)
     assert normal_module.address("a1b2c3d4-filament-manager-beta") == "http://a1b2c3d4-filament-manager:8099"
     assert normal_module.address("mon-pc") is None
+
+
+def test_refused_archives_leave_the_safety_copies_alone(env):
+    import json
+    import zipfile
+    client, data, _ = env
+    run_auto_backup(data, None, date(2026, 12, 21))
+    client.post("/api/backup/auto/module/auto-2026-12-21.zip/restore")
+    good = client.get("/api/backup/safety-copies").json()
+    # archive d'une version plus récente : colonne inconnue, refusée seulement au moment de l'écriture
+    with zipfile.ZipFile(data / "backups" / "auto" / "auto-2026-12-21.zip") as zf:
+        payload = json.loads(zf.read("backup.json"))
+    payload["tables"]["materials"][0]["colonne_future"] = 1
+    with zipfile.ZipFile(data / "backups" / "auto" / "auto-2026-12-22.zip", "w") as zf:
+        zf.writestr("backup.json", json.dumps(payload))
+    for _ in range(6):
+        assert client.post("/api/backup/auto/module/auto-2026-12-22.zip/restore").status_code == 400
+    assert client.get("/api/backup/safety-copies").json() == good
+
+
+def test_two_restores_never_overlap(env, monkeypatch):
+    import time
+    from app.routers import backup
+    client, data, _ = env
+    run_auto_backup(data, None, date(2026, 12, 21))
+    archive = data / "backups" / "auto" / "auto-2026-12-21.zip"
+    running, seen = [], []
+    swap = backup._swap_photos
+
+    def slow_swap(*args):
+        running.append(1)
+        seen.append(len(running))
+        time.sleep(0.2)
+        swap(*args)
+        running.pop()
+
+    monkeypatch.setattr(backup, "_swap_photos", slow_swap)
+    threads = [threading.Thread(target=backup.restore_archive, args=(data, archive)) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert seen == [1, 1, 1]

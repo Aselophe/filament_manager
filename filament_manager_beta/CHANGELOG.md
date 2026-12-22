@@ -21,6 +21,8 @@
   bobine vide » (« Support vide »), « Mes bobines » (« Cumul », qui ne montre plus les zéros), « Gammes » (« Réglages
   filament »), « Vendues, données ou jetées » (« Sorties (les 3) »).
 - Anglais : le détail du graphique et les alertes sont traduits en entier.
+- Une sauvegarde refusée ne fait plus disparaître une ancienne copie de sécurité, et deux restaurations lancées en même
+  temps passent l'une après l'autre.
 - Entretien : système de base plus récent (Debian 13).
 
 ## 0.6.0-beta.1

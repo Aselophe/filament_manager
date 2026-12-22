@@ -9,6 +9,8 @@ from pathlib import Path
 import segno
 from PIL import Image, ImageDraw, ImageFont
 
+from ..routers.catalog import kind_text
+
 DPI = 300
 
 
@@ -80,8 +82,7 @@ def label_image(spool: dict) -> Image.Image:
                 draw.rectangle((x0 + x * scale, y0 + y * scale, x0 + (x + 1) * scale - 1, y0 + (y + 1) * scale - 1), fill=0)
     x = x0 + size + 4 * scale  # marge blanche exigée autour du code
     width = w - MARGIN - x
-    model = spool["model"] or ""
-    kind = model if spool["material"].casefold() in model.casefold() else f"{model} {spool['material']}".strip()
+    kind = kind_text(spool["model"], spool["material"])
     color = (spool["color_name"] or "Sans nom") + (" translucide" if spool["translucent"] else "")
     number = f"n° {spool['id']}"
     draw.text((x, MARGIN), number, font=fitted_font(number, 54, width), fill=0)
@@ -107,13 +108,13 @@ def labels_pdf(spools: list[dict]) -> bytes:
     left = (PAGE_PX[0] - COLUMNS * LABEL_PX[0] - (COLUMNS - 1) * GAP) // 2
     top = (PAGE_PX[1] - ROWS * LABEL_PX[1] - (ROWS - 1) * GAP) // 2
     for start in range(0, len(spools), PER_PAGE):
-        page = Image.new("L", PAGE_PX, 255)
+        page = Image.new("1", PAGE_PX, 1)  # noir et blanc pur : code net à l'impression
         draw = ImageDraw.Draw(page)
         for i, spool in enumerate(spools[start:start + PER_PAGE]):
             x = left + (i % COLUMNS) * (LABEL_PX[0] + GAP)
             y = top + (i // COLUMNS) * (LABEL_PX[1] + GAP)
-            page.paste(label_image(spool), (x, y))
-            draw.rectangle((x, y, x + LABEL_PX[0] - 1, y + LABEL_PX[1] - 1), outline=170)
+            page.paste(label_image(spool).convert("1", dither=Image.Dither.NONE), (x, y))
+            draw.rectangle((x, y, x + LABEL_PX[0] - 1, y + LABEL_PX[1] - 1), outline=0)
         pages.append(page)
     out = io.BytesIO()
     pages[0].save(out, "PDF", resolution=DPI, save_all=True, append_images=pages[1:])

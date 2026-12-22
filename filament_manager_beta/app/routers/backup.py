@@ -16,6 +16,7 @@ from ..db import connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
 from ..services import auto_backup, normal_module
+from ..services.auto_backup import data_lock
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
@@ -185,7 +186,11 @@ def _swap_photos(data_dir: Path, new_dir: Path) -> None:
 def restore_archive(data_dir: Path, archive: Path, keep: tuple[str, ...] = ()) -> dict:
     """Remplace toutes les données par celles de `archive` (validée d'abord, copie de sécurité ensuite).
     `keep` : réglages actuels conservés, en plus de INSTALL_SETTINGS quand l'archive ne les contient pas."""
-    data_dir = Path(data_dir)
+    with data_lock:
+        return _restore(Path(data_dir), archive, keep)
+
+
+def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
     work = Path(tempfile.mkdtemp(prefix="import-", dir=data_dir))
     conn = connect(data_dir)
     try:
@@ -215,13 +220,17 @@ def restore_archive(data_dir: Path, archive: Path, keep: tuple[str, ...] = ()) -
             except BaseException:
                 safety.unlink(missing_ok=True)
                 raise
-            _prune_safety_copies(backups)
-            _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
-            _replace_data(conn, tables, names)
+            try:
+                _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
+                _replace_data(conn, tables, names)
+            except BaseException:  # rien n'a été remplacé : cette copie ne doit pas en chasser une utile
+                safety.unlink(missing_ok=True)
+                raise
         # Après validation de la transaction : si le processus s'arrête entre le commit et
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        _prune_safety_copies(backups)
     finally:
         conn.close()
         shutil.rmtree(work, ignore_errors=True)

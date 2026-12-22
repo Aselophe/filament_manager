@@ -5,11 +5,12 @@ import sqlite3
 import time
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
+from ..services.normal_module import is_beta
 from ..services.notify import TARGET_PATTERN
 
 router = APIRouter(prefix="/settings", tags=["paramètres"])
@@ -69,8 +70,9 @@ def _set(conn, key: str, value: str) -> None:
 
 
 @router.get("")
-def get_settings(conn: DB):
-    return read_settings(conn)
+def get_settings(request: Request, conn: DB):
+    # beta : Paramètres propose de copier les données du module normal
+    return {**read_settings(conn), "beta": is_beta(request.app.state.slug)}
 
 
 @router.put("")

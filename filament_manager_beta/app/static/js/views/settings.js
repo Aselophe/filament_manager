@@ -33,8 +33,8 @@ const TARE_LABEL = "Poids de la bobine vide (g)";
 export async function render(root, _params, query = {}) {
   const app = await api.get("api/settings");
   const cards = await Promise.all(LISTS.map(listCard));
-  const [safetyCopies, autoBackups, normal] = await Promise.all([
-    api.get("api/backup/safety-copies"), api.get("api/backup/auto"), api.get("api/backup/normal")]);
+  const [safetyCopies, autoBackups] = await Promise.all([
+    api.get("api/backup/safety-copies"), api.get("api/backup/auto")]);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
     groupTitle("Affichage"),
@@ -47,9 +47,9 @@ export async function render(root, _params, query = {}) {
     await alertsCard(app),
     ...cards,
     groupTitle("Sauvegardes"),
-    ...[backupCard(safetyCopies),
-      autoBackupCard(app, autoBackups),
-      normal ? normalCard(normal) : null].filter(Boolean)); // null : ce module n'est pas la bêta
+    backupCard(safetyCopies),
+    autoBackupCard(app, autoBackups),
+    ...(app.beta ? [normalCard()] : []));
   foldSections(root, query.ouvrir);
   root.querySelector(".page-head").after(groupIndex(root));
   compactRowActions(root);
@@ -622,12 +622,16 @@ function autoBackupCard(app, auto) {
 // ---------- Bêta : données du module normal ----------
 
 /** Remplace les données de la bêta par celles du module normal, qui n'est jamais modifié. */
-function normalCard(normal) {
-  const from = {
-    module: "Le module normal fonctionne : ses données actuelles seront copiées.",
-    share: `Le module normal est arrêté : sa sauvegarde du ${normal.date ? dateFr(normal.date) : ""} sera copiée.`,
-  }[normal.source] || "Module normal introuvable : démarrez-le dans Home Assistant, puis revenez sur cette page.";
-  const button = h("button", { type: "button", class: "btn", disabled: !normal.source, onclick: async () => {
+function normalCard() {
+  const from = h("p", { class: "hint", role: "status" }, "Recherche du module normal…");
+  // demandé à part : la page n'attend pas la réponse de l'autre module
+  api.get("api/backup/normal").then((normal) => {
+    button.disabled = !normal.source;
+    setText(from, normal.source === "module" ? "Le module normal fonctionne : ses données actuelles seront copiées."
+      : normal.source === "share" ? `Le module normal est arrêté : sa sauvegarde du ${dateFr(normal.date)} sera copiée.`
+        : "Module normal introuvable : démarrez-le dans Home Assistant, puis revenez sur cette page.");
+  }).catch((e) => setText(from, e.message));
+  const button = h("button", { type: "button", class: "btn", disabled: true, onclick: async () => {
     const ok = await confirmBox("Toutes les données de la bêta seront remplacées par celles du module normal. "
       + "Une copie de sécurité est conservée.", "Copier", true,
     "Êtes-vous sûr ? Ce que vous avez saisi dans la bêta sera remplacé. Le module normal n'est pas modifié.");
@@ -636,6 +640,6 @@ function normalCard(normal) {
   return h("section", { class: "card" },
     h("h2", {}, "Données du module normal"),
     h("p", {}, "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal."),
-    h("p", { class: "hint" }, from),
+    from,
     h("div", { class: "actions" }, button));
 }
