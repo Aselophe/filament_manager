@@ -1,5 +1,5 @@
 // Paramètres, en trois groupes : Affichage (apparence, accueil, devise, commandes), Mes listes (installation, alertes de
-// stock, fin d'impression, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
+// stock, suivi des impressions, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
@@ -14,6 +14,7 @@ import {
 import { CURRENCIES, setCurrency } from "../format.js";
 import { contactLinks } from "../contact.js";
 import { currentLang } from "../i18n.js";
+import { printsSettingsCard } from "./prints-settings.js";
 import { SIMPLE_UP_TO } from "../orders-grouping.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
@@ -45,7 +46,7 @@ export async function render(root, _params, query = {}) {
     groupTitle("Mes listes"),
     await installationCard(app),
     await alertsCard(app),
-    printsWatchCard(app),
+    printsSettingsCard(app),
     ...cards,
     groupTitle("Sauvegardes"),
     backupCard(safetyCopies),
@@ -91,9 +92,9 @@ const ABOUT = {
   "accueil": "Les réglages d'impression affichés sur l'accueil pour chaque bobine en place : tous, les températures seulement, ou aucun.",
   "commandes": "Comment la liste des commandes est rangée, et si celles dont il ne reste aucune bobine sont grisées, masquées ou affichées.",
   "devise-et-heure": "La monnaie affichée pour les prix, et le fuseau horaire des dates (celui de Home Assistant).",
-  "mon-installation": "Vos AMS, vos supports externes et vos lieux de rangement : tous les endroits où mettre une bobine.",
+  "mon-installation": "Vos imprimantes, avec ou sans AMS, et vos lieux de rangement : tous les endroits où mettre une bobine.",
   "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
-  "fin-d-impression": "Proposer sur l'accueil les grammes à retirer quand une impression est finie. Facultatif, pour une imprimante Bambu Lab.",
+  "suivi-des-impressions": "Compter le filament utilisé quand une impression finit, et prévenir s'il n'en reste pas assez. Facultatif, pour toute imprimante 3D connue de Home Assistant.",
   "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
   "marques": "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.",
   "fournisseurs": "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.",
@@ -230,34 +231,6 @@ async function alertsCard(app) {
     notifyField(app));
 }
 
-// ---------- Fin d'impression ----------
-
-/** Imprimante à suivre, parmi celles que l'intégration ha-bambulab donne à Home Assistant ; enregistré dès le choix. */
-function printsWatchCard(app) {
-  const options = [["off", "Non, je retire moi-même"]];
-  // imprimante enregistrée : gardée dans la liste même si Home Assistant ne la propose pas ou plus
-  if (app.print_watch !== "off") options.push([app.print_watch, "Imprimante choisie"]);
-  const sel = select(options, app.print_watch);
-  const hint = h("span", { class: "hint" }, "Recherche de vos imprimantes…");
-  // demandé à part : Home Assistant peut être lent à répondre, la page ne l'attend pas
-  api.get("api/prints/printers").then(({ available, printers }) => {
-    for (const p of printers) {
-      const known = [...sel.options].find((o) => o.value === p.id);
-      if (known) known.textContent = p.name;
-      else sel.append(h("option", { value: p.id }, p.name));
-    }
-    setText(hint, !available ? "Home Assistant ne répond pas : vos imprimantes ne peuvent pas être proposées."
-      : printers.length ? "À la fin d'une impression, l'accueil propose les grammes. Rien n'est retiré sans votre accord."
-        : "Aucune imprimante trouvée. Il faut l'intégration gratuite ha-bambulab dans Home Assistant ; tout le reste marche sans elle.");
-  }).catch((e) => setText(hint, e.message));
-  sel.addEventListener("change", () => attempt(async () => {
-    await api.put("api/settings", { print_watch: sel.value });
-    toast("Paramètres enregistrés", "ok");
-  }));
-  return h("section", { class: "card" }, h("h2", {}, "Fin d'impression"),
-    field("Imprimante à suivre", sel), hint);
-}
-
 // ---------- Commandes ----------
 
 const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › Mois"],
@@ -337,18 +310,31 @@ function ordersCard(app) {
 
 // ---------- Mon installation ----------
 
-const AMS_TYPES = [[4, "4 places (AMS, AMS 2 Pro, AMS lite)"], [1, "1 place (AMS HT)"]];
+const AMS_TYPES = [[4, "4 places (AMS, AMS 2 Pro, AMS lite, CFS, ACE…)"], [1, "1 place (AMS HT)"]];
+const upTo = (n) => Array.from({ length: n + 1 }, (_, i) => [i, i === 0 ? "Aucun" : String(i)]);
 
-/** AMS, supports externes, nom de « Stock » et emplacements de stock ; recharge les emplacements après chaque
+/** « 2 AMS · 1 bobine sur l'imprimante », « Sans AMS · 1 bobine » */
+function printerText(p) {
+  const n = p.ams4 + p.ams1;
+  const spools = p.external === 1 ? "1 bobine" : `${p.external} bobines`;
+  return n ? `${n} AMS · ${p.external ? `${spools} hors AMS` : "aucune bobine hors AMS"}` : `Sans AMS · ${spools}`;
+}
+
+/** Imprimantes, AMS, nom de « Stock » et emplacements de stock ; recharge les emplacements après chaque
  * modification (listes de choix, tableau de bord). */
 async function installationCard(app) {
+  const printerList = h("ul", { class: "list" });
   const amsList = h("ul", { class: "list" });
+  const amsPart = h("div", {}, h("h3", {}, "AMS"), amsList);
+  let printers = [];
   const storageList = h("ul", { class: "list" });
 
   async function refresh() {
-    const [units, storage] = await Promise.all([api.get("api/ams-units"), api.get("api/storage-locations")]);
-    amsList.replaceChildren(...(units.length ? units.map(unitRow)
-      : [h("li", { class: "muted empty-list" }, "Aucun AMS.")]));
+    const [units, storage, found] = await Promise.all([api.get("api/ams-units"), api.get("api/storage-locations"), api.get("api/printers")]);
+    printers = found;
+    printerList.replaceChildren(...printers.map(printerRow));
+    amsList.replaceChildren(...units.map(unitRow));
+    amsPart.hidden = !units.length; // sans AMS, rien à lire à ce sujet
     storageList.replaceChildren(...(storage.length ? storage.map(storageRow)
       : [h("li", { class: "muted empty-list" }, "Aucun emplacement en plus de l'emplacement par défaut.")]));
     await loadLocations(true);
@@ -359,15 +345,47 @@ async function installationCard(app) {
       sub ? h("span", { class: "row-sub" }, sub) : null),
     h("span", { class: "row-actions" }, buttons));
 
+  function printerForm(p) {
+    const nameIn = h("input", { type: "text", value: p?.name ?? "", autocomplete: "off", placeholder: "X2D, Ender 3, MK4…" });
+    const external = select(upTo(8).map(([v, t]) => [v, v ? t : "Aucune"]), p?.external ?? 1);
+    const ams4 = select(upTo(4), p?.ams4 ?? 0), ams1 = select(upTo(4), p?.ams1 ?? 0);
+    return { fields: [field("Nom", nameIn),
+      field("Bobines posées sur l'imprimante", external, "1 pour la plupart des imprimantes, 2 avec deux buses, 5 avec un MMU…"),
+      field("Boîtiers à 4 bobines", ams4, "AMS, AMS 2 Pro, AMS lite, CFS, ACE… « Aucun » si vous n'en avez pas."),
+      field("Boîtiers à 1 bobine", ams1, "AMS HT")],
+    read: () => ({ name: nameIn.value.trim(), external: Number(external.value), ams4: Number(ams4.value), ams1: Number(ams1.value) }) };
+  }
+
+  function printerRow(p) {
+    return row(p.name, printerText(p),
+      h("button", { type: "button", class: "btn small", onclick: async () => {
+        const f = printerForm(p);
+        if (await formModal(`Modifier « ${p.name} »`, f.fields, () => api.put(`api/printers/${p.id}`, f.read()))) {
+          toast("Imprimante enregistrée", "ok");
+          await attempt(refresh);
+        }
+      } }, "Modifier"),
+      printers.length > 1 ? h("button", { type: "button", class: "btn small danger", onclick: async () => {
+        if (!(await confirmBox(`Retirer « ${p.name} » et ses AMS de l'installation ?`, "Retirer", true))) return;
+        await attempt(async () => {
+          await api.del(`api/printers/${p.id}`);
+          toast("Imprimante retirée", "ok");
+          await refresh();
+        });
+      } }, "Retirer") : null);
+  }
+
   function unitForm(unit) {
     const nameIn = h("input", { type: "text", value: unit?.name ?? "", autocomplete: "off" });
     const typeSel = select(AMS_TYPES, unit?.slots ?? 4);
-    return { fields: [field("Nom", nameIn), field("Type", typeSel)],
-      read: () => ({ name: nameIn.value.trim(), slots: Number(typeSel.value) }) };
+    const printerSel = select(printers.map((p) => [p.id, p.name]), unit?.printer_id ?? printers[0].id);
+    return { fields: [field("Nom", nameIn), field("Type", typeSel), printers.length > 1 ? field("Imprimante", printerSel) : null],
+      read: () => ({ name: nameIn.value.trim(), slots: Number(typeSel.value), printer_id: Number(printerSel.value) }) };
   }
 
   function unitRow(u) {
-    return row(u.name, u.slots === 4 ? "4 places" : "1 place (AMS HT)",
+    const owner = printers.length > 1 ? printers.find((p) => p.id === u.printer_id)?.name : null;
+    return row(u.name, [u.slots === 4 ? "4 places" : "1 place (AMS HT)", owner].filter(Boolean).join(" · "),
       h("button", { type: "button", class: "btn small", onclick: async () => {
         const f = unitForm(u);
         if (await formModal(`Modifier « ${u.name} »`, f.fields, () => api.put(`api/ams-units/${u.id}`, f.read()))) {
@@ -406,6 +424,14 @@ async function installationCard(app) {
       } }, "Supprimer"));
   }
 
+  const addPrinter = h("button", { type: "button", class: "btn", onclick: async () => {
+    const f = printerForm(null);
+    if (await formModal("Ajouter une imprimante", f.fields, () => api.post("api/printers", f.read()))) {
+      toast("Imprimante ajoutée", "ok");
+      await attempt(refresh);
+    }
+  } }, "Ajouter une imprimante");
+
   const addUnit = h("button", { type: "button", class: "btn", onclick: async () => {
     const f = unitForm(null);
     if (await formModal("Ajouter un AMS", f.fields, () => api.post("api/ams-units", f.read()))) {
@@ -423,33 +449,27 @@ async function installationCard(app) {
     }
   } }, "Ajouter un emplacement");
 
-  const externalSel = select([[0, "Aucun"], [1, "1"], [2, "2"]], app.external_slots);
   const stockIn = h("input", { type: "text", value: app.stock_name, autocomplete: "off" });
   const generalForm = h("form", {
     onsubmit: (e) => {
       e.preventDefault();
       attempt(async () => {
-        const saved = await api.put("api/settings", {
-          external_slots: Number(externalSel.value), stock_name: stockIn.value.trim() });
-        externalSel.value = String(saved.external_slots);
+        const saved = await api.put("api/settings", { stock_name: stockIn.value.trim() });
         stockIn.value = saved.stock_name;
         toast("Installation enregistrée", "ok");
         await refresh();
       });
     },
   },
-  h("div", { class: "grid-2" },
-    field("Supports externes", externalSel, "Bobines montées hors AMS, à l'arrière de l'imprimante"),
-    field("Emplacement par défaut", stockIn,
-      "Reçoit les bobines terminées, sorties du stock ou délogées d'un AMS")),
+  field("Emplacement par défaut", stockIn, "Reçoit les bobines terminées, sorties du stock ou enlevées de l'imprimante"),
   h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer l'installation")));
 
   await refresh();
   return h("section", { class: "card" },
     h("h2", {}, "Mon installation"),
-    h("h3", {}, "AMS"), amsList, h("div", { class: "actions wrap" }, addUnit),
-    generalForm,
+    h("h3", {}, "Mes imprimantes"), printerList, h("div", { class: "actions wrap" }, addPrinter, addUnit), amsPart,
     h("h3", {}, "Emplacements de stock"),
+    generalForm,
     h("p", { class: "hint" }, "Endroits où ranger des bobines (bureau, cave…), sans limite de nombre."),
     storageList, h("div", { class: "actions wrap" }, addStorage));
 }

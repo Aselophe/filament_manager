@@ -1,8 +1,12 @@
-// Fin d'impression (bêta) : poids exact retiré, lignes à valider, textes anglais.
+// Suivi des impressions (bêta) : poids exact retiré, lignes à valider, textes anglais.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { remainingAfter } from "../../filament_manager_beta/app/static/js/minus.js";
-import { linesToApply, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
+import { notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
+import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
+import { doubtText } from "../../filament_manager_beta/app/static/js/print-live.js";
+import { suggestSpool } from "../../filament_manager_beta/app/static/js/print-note.js";
+import { givesText } from "../../filament_manager_beta/app/static/js/views/prints-settings.js";
 import { tr } from "../../filament_manager_beta/app/static/js/i18n.js";
 
 test("poids exact : virgule acceptée, jamais plus que le restant", () => {
@@ -33,4 +37,28 @@ test("anglais : messages avec un poids ou une place", () => {
   assert.equal(tr("Retirer 58 g"), "Remove 58 g");
   assert.equal(tr("50 g à répartir : tapez les grammes de chaque bobine."), "50 g to split: enter the grams for each spool.");
   assert.equal(tr("Choisissez la bobine de AMS 1 · 3, ou mettez 0 g"), "Choose the spool in AMS 1 · 3, or enter 0 g");
+});
+
+test("remarques : la raison de demander, sans répéter l'estimation", () => {
+  const p = (more) => ({ reason: null, completed: true, total_g: 40, lines: [{ grams: 40 }], ...more });
+  assert.deepEqual(notes(p({})), []);
+  assert.match(notes(p({ completed: false }))[0], /estimé selon l'avancement : corrigez/);
+  assert.equal(notes(p({ completed: false, reason: "arretee" })).length, 1);
+  assert.deepEqual(notes(p({ total_g: null, reason: "poids", lines: [{ grams: null }] })).length, 2);
+});
+
+test("bobine proposée pour un filament du fichier : en place, même matière, couleur la plus proche", () => {
+  const s = (id, location, material, color_hex) => ({ id, location, material, color_hex });
+  const spools = [s(1, "AMS1-1", "PLA", "#FFFFFF"), s(2, "AMS1-2", "PLA", "#101010"), s(3, "EXT", "PETG", "#101010"), s(4, "STOCK", "PLA", "#000000")];
+  assert.equal(suggestSpool({ type: "PLA", color: "#000000" }, spools).id, 2);
+  assert.equal(suggestSpool({ type: "PLA-CF", color: "#000000" }, spools, new Set([2])), null); // blanc : trop différent
+  assert.equal(suggestSpool({ type: "PETG", color: null }, spools).id, 3);
+  assert.equal(suggestSpool({ type: null, color: "#000000" }, spools), null);
+});
+
+test("ce que donne une imprimante, et ses doutes, en français et en anglais", () => {
+  assert.match(givesText({ bambu: false }, { state: "sensor.a" }), /Ne donne pas le filament/);
+  assert.match(givesText({ bambu: false }, { state: null }), /introuvable/);
+  const d = { place: "AMS 1 · 2", label: "Polymaker PLA Noir", seen_type: "PETG" };
+  for (const kind of ["vide", "inconnue", "matiere", "couleur"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
 });

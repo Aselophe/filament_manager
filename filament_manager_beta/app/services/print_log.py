@@ -240,7 +240,14 @@ def home(conn) -> dict:
     rows = conn.execute("SELECT * FROM prints WHERE status = 'attente' OR (status = 'retiree' AND auto = 1 AND ended_at > ?)"
                         " ORDER BY id DESC", (since,)).fetchall()
     out = [print_out(conn, p, costs) for p in rows]
-    return {"pending": [p for p in out if p["status"] == "attente"], "recent": [p for p in out if p["status"] == "retiree"]}
+    return {"pending": [p for p in out if p["status"] == "attente"], "recent": [p for p in out if p["status"] == "retiree"],
+            "several": _several(conn),
+            "watching": conn.execute("SELECT COUNT(*) FROM printers WHERE ha IS NOT NULL").fetchone()[0] > 0}
+
+
+def _several(conn) -> bool:
+    """Plusieurs imprimantes : le nom de la sienne est utile à côté de chaque impression."""
+    return conn.execute("SELECT COUNT(*) FROM printers").fetchone()[0] > 1
 
 
 def history(conn, before: int | None, limit: int) -> dict:
@@ -258,5 +265,5 @@ def history(conn, before: int | None, limit: int) -> dict:
             m["cost_cents"] += _round(r["removed_g"] * costs[r["spool_id"]] / 1000)
         else:
             m["unknown_cost"] = True
-    return {"prints": [print_out(conn, p, costs) for p in rows[:limit]], "more": len(rows) > limit,
+    return {"prints": [print_out(conn, p, costs) for p in rows[:limit]], "more": len(rows) > limit, "several": _several(conn),
             "months": [{"month": k, **{**m, "prints": None}, "count": len(m["prints"])} for k, m in months.items()]}

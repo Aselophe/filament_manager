@@ -1,112 +1,106 @@
-// « Impressions terminées » (accueil) : grammes proposés par bobine d'après l'imprimante suivie (Paramètres > Fin
-// d'impression). Chaque poids se corrige ; rien n'est retiré avant « Retirer ».
+// « Impressions terminées » (accueil et page Impressions) : grammes proposés par bobine d'après l'imprimante suivie, à corriger
+// et valider ; et celles retirées toutes seules depuis moins d'un jour, qu'on peut annuler.
 import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
-import { parseGrams } from "./parse.js";
-import { errorLine, h, numberInput, readNumber, select, setText, swatch, toast, whileBusy } from "./ui.js";
+import { linesEditor, usableSpools } from "./print-lines.js";
+import { errorLine, h, toast, whileBusy } from "./ui.js";
 
 const SHOWN = 3; // au-delà, repliées
 
-/** Lignes à envoyer ; `rows` : [{ place, spool_id, grams }]. Erreur si un poids n'a pas de bobine, ou si tout est à 0. */
-export function linesToApply(rows) {
-  if (rows.some((r) => r.grams < 0)) throw new Error("Grammes : nombre invalide");
-  const used = rows.filter((r) => r.grams > 0);
-  const orphan = used.find((r) => !r.spool_id);
-  if (orphan) throw new Error(`Choisissez la bobine de ${orphan.place}, ou mettez 0 g`);
-  if (!used.length) throw new Error("Indiquez au moins un poids à retirer");
-  return used.map((r) => ({ spool_id: r.spool_id, grams: r.grams }));
-}
+// pourquoi le retrait automatique a préféré demander
+const REASONS = {
+  fin_non_vue: "Sa fin n'a pas été vue, une autre impression a commencé : vérifiez avant de retirer.",
+  arretee: "Pas retiré tout seul : impression arrêtée, le poids est estimé selon l'avancement.",
+  poids: "Pas retiré tout seul : le poids de chaque bobine n'est pas connu.",
+  bobine: "Pas retiré tout seul : une place n'a pas de bobine notée.",
+  partage: "Pas retiré tout seul : une partie du poids n'a pas de place connue.",
+  ecart: "Pas retiré tout seul : l'imprimante voit une autre bobine que celle notée.",
+  changee: "Pas retiré tout seul : une bobine a été changée pendant l'impression.",
+  pesee: "Pas retiré tout seul : un restant a été modifié pendant l'impression.",
+  vide: "Pas retiré tout seul : une bobine serait vide.",
+};
 
-/** Grammes de l'impression qu'aucune ligne ne compte (place inconnue de Home Assistant) ; 0 pour de simples arrondis. */
+/** Grammes de l'impression qu'aucune ligne ne compte (place inconnue de l'imprimante) ; 0 pour de simples arrondis. */
 export function unassigned(p) {
   if (p.total_g === null || p.lines.every((l) => l.grams === null)) return 0;
   const missing = p.total_g - p.lines.reduce((t, l) => t + (l.grams || 0), 0);
   return missing > p.lines.length ? missing : 0;
 }
 
-function printBlock(p, spools, refresh) {
+/** Remarques sous le titre d'une impression à valider. */
+export function notes(p) {
+  const out = [];
+  if (p.reason) out.push(REASONS[p.reason]);
+  if (p.total_g === null) out.push("Poids inconnu : tapez les grammes de chaque bobine.");
+  else if (p.lines.length > 1 && p.lines.every((l) => l.grams === null)) out.push(`${grams(p.total_g)} à répartir : tapez les grammes de chaque bobine.`);
+  else if (!p.completed && p.reason !== "arretee") out.push("Poids estimé selon l'avancement : corrigez-le si besoin.");
+  if (unassigned(p)) out.push(`${grams(unassigned(p))} de plus ont été imprimés, sans que la place soit connue.`);
+  return out;
+}
+
+export const printName = (p) => (p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom");
+
+function printBlock(p, spools, several, refresh) {
   const err = errorLine();
   const remove = h("button", { type: "submit", class: "btn primary" });
-  const rows = p.lines.map((l) => {
-    const input = numberInput(l.grams ?? "", "0");
-    input.setAttribute("aria-label", `Grammes, ${l.place}`);
-    const choice = l.spool_id ? null : select([["", "Choisir la bobine…"], ...spools.map((s) => [s.id, `${s.label} · n° ${s.id}`])], "",
-      { "aria-label": `Bobine de ${l.place}` });
-    const warning = h("span", { class: "print-warning", hidden: true });
-    const spool = () => (choice ? spools.find((s) => String(s.id) === choice.value) : { ...l, id: l.spool_id });
-    choice?.addEventListener("change", () => draw());
-    input.addEventListener("input", () => draw());
-    return { l, input, warning, spool,
-      el: h("li", { class: "print-line" },
-        l.spool_id ? swatch(l.color_hex, "dot", l.translucent) : null,
-        h("span", { class: "row-main" },
-          choice || h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label),
-          h("span", { class: "row-sub" }, l.spool_id ? `${l.place} · n° ${l.spool_id}` : l.place),
-          l.changed ? h("span", { class: "print-warning" }, "Restant déjà modifié depuis cette impression : vérifiez avant de retirer.") : null, warning),
-        h("span", { class: "print-grams" }, input, h("span", { class: "hint" }, "g"))) };
-  });
-
-  function draw() {
-    let total = 0;
-    for (const r of rows) {
-      const g = parseGrams(r.input.value) || 0;
-      total += g;
-      const left = r.spool()?.remaining_g;
-      r.warning.hidden = !(g > 0 && left !== undefined && g >= left);
-      if (!r.warning.hidden) setText(r.warning, `Il n'en reste que ${grams(left)} selon l'appli : elle passera à « Terminée ».`);
-    }
-    remove.textContent = `Retirer ${total} g`;
-  }
-  draw();
-
+  const editor = linesEditor(spools, (total) => { remove.textContent = `Retirer ${total} g`; });
+  for (const l of p.lines) editor.add(l);
   const ignore = h("button", { type: "button", class: "btn", onclick: () => whileBusy([remove, ignore], async () => {
-    await api.del(`api/prints/${p.id}`);
+    await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
     await refresh();
   }) }, "Ignorer");
-
-  const toSplit = p.lines.length > 1 && p.lines.every((l) => l.grams === null);
-  const note = !p.lines.length ? "Aucune bobine n'était notée sur l'imprimante."
-    : p.total_g === null ? "Poids inconnu : tapez les grammes de chaque bobine."
-      : toSplit ? `${grams(p.total_g)} à répartir : tapez les grammes de chaque bobine.`
-        : p.completed ? null : "Poids estimé selon l'avancement : corrigez-le si besoin.";
+  const more = h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine");
   return h("form", { class: "print-block", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     if (remove.disabled) return; // déjà en route
     err.show("");
     let lines;
-    try {
-      lines = linesToApply(rows.map((r) => ({ place: r.l.place, spool_id: r.spool()?.id,
-        grams: readNumber(r.input, parseGrams, "Grammes") })));
-    } catch (ex) { err.show(ex.message); return; }
+    try { lines = editor.read(); } catch (ex) { err.show(ex.message); return; }
     await whileBusy([remove, ignore], async () => {
       await api.post(`api/prints/${p.id}/apply`, { lines });
       toast(`−${lines.reduce((t, l) => t + l.grams, 0)} g`, "ok");
       await refresh();
     });
   } },
-  h("h3", { class: "print-name" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
-  h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée", " · ", dateTimeFr(p.ended_at),
+  h("h3", { class: "print-name" }, printName(p)),
+  h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée",
+    several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
     p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]),
-  note ? h("p", { class: "hint" }, note) : null,
-  unassigned(p) ? h("p", { class: "hint" }, `${grams(unassigned(p))} de plus ont été imprimés, sans que la place soit connue.`) : null,
-  h("ul", { class: "list" }, rows.map((r) => r.el)),
-  err,
-  h("div", { class: "actions" }, ignore, rows.length ? remove : null));
+  notes(p).map((n) => h("p", { class: "hint" }, n)),
+  editor.el, more, err,
+  h("div", { class: "actions" }, ignore, remove));
 }
 
-/** Carte de l'accueil, ou null s'il n'y a rien à valider ; `refresh` redessine l'accueil. */
-export async function printsCard(prints, refresh) {
-  if (!prints.length) return null;
-  // bobines à proposer : seulement si une ligne n'a pas la sienne
-  const spools = prints.some((p) => p.lines.some((l) => !l.spool_id))
-    ? (await api.get("api/spools")).filter((s) => s.status === "neuve" || s.status === "entamee")
-      .sort((a, b) => a.label.localeCompare(b.label, "fr") || a.id - b.id)
-    : [];
-  const blocks = prints.map((p) => printBlock(p, spools, refresh));
+/** « Annuler le retrait » d'une impression retirée, ou « Remettre à valider » d'une impression ignorée. */
+export function undoButton(p, refresh) {
+  const b = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([b], async () => {
+    await api.post(`api/prints/${p.id}/undo`);
+    toast(p.status === "ignoree" ? "Impression de nouveau à valider" : "Grammes remis : l'impression est de nouveau à valider", "ok");
+    await refresh();
+  }) }, p.status === "ignoree" ? "Remettre à valider" : "Annuler le retrait");
+  return b;
+}
+
+function recentRow(p, several, refresh) {
+  return h("li", { class: "row item-row" }, h("span", { class: "row-main" },
+    h("span", { class: "row-title" }, printName(p)),
+    h("span", { class: "row-sub" }, `${grams(p.removed_g)} retirés`, several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null,
+      " · ", dateTimeFr(p.ended_at))),
+  p.can_undo ? undoButton(p, refresh) : null);
+}
+
+/** Carte des impressions, ou null s'il n'y a rien à montrer ; `refresh` redessine la page ; `link` : vers l'historique. */
+export async function printsCard({ pending, recent, several }, refresh, link = true) {
+  if (!pending.length && !recent.length) return null;
+  const spools = pending.length ? await usableSpools() : [];
+  const blocks = pending.map((p) => printBlock(p, spools, several, refresh));
   const more = blocks.slice(SHOWN);
   return h("section", { class: "card prints" },
     h("h2", {}, "Impressions terminées"),
     blocks.slice(0, SHOWN),
-    more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null);
+    more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null,
+    recent.length ? h("div", { class: "print-recent" }, h("h3", { class: "print-name" }, "Retirées toutes seules"),
+      h("ul", { class: "list" }, recent.map((p) => recentRow(p, several, refresh)))) : null,
+    link ? h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions") : null);
 }
