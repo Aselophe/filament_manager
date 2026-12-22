@@ -1,7 +1,8 @@
 // Parcours de bout en bout dans Chrome (playwright-core) contre un serveur lancé sur une base vide.
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures,
 //   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv,
-//   SLOW = 300 : réponses du serveur retardées au hasard jusqu'à 300 ms, pour débusquer les échecs intermittents)
+//   SLOW = 300 : réponses du serveur retardées au hasard jusqu'à 300 ms, pour débusquer les échecs intermittents ;
+//   sauf dans les pages en anglais et pour les réponses déjà simulées ou retardées par un parcours)
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,9 +122,10 @@ try {
   const groupReferences = async (on) => {
     const box = page.getByLabel("Regrouper par marque");
     if (await box.isChecked() === on) return;
-    const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/api/settings"));
-    await box.setChecked(on);
-    await saved;
+    const [saved] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/api/settings")),
+      box.setChecked(on)]);
+    assert.ok(saved.ok(), "choix « Regrouper par marque » non enregistré");
   };
 
   step("(a) palette : Rouge remplit le nom ; translucide affiché sur la fiche", async () => {
@@ -1216,7 +1218,8 @@ try {
     assert.equal(await nc.getByLabel("Nom", { exact: true }).inputValue(), "Rossi");
     await nc.getByLabel("E-mail").fill("lea@exemple.ch");
     await nc.getByRole("button", { name: "Ajouter le client" }).click();
-    await dlg.getByText("Léa Rossi").waitFor();
+    await dlg.locator(".customer-chip", { hasText: "Léa Rossi" }).waitFor();
+    await dlg.getByText(/^Coût de sortie \(restant/).waitFor(); // prix de vente proposé par le serveur
     await dlg.getByRole("button", { name: "Sortir du stock" }).click();
     await page.locator(".exit-card").getByRole("link", { name: "Léa Rossi" }).waitFor();
     await page.locator(".spool-head .sold-to").getByRole("link", { name: "Léa Rossi" }).waitFor();
@@ -1415,6 +1418,7 @@ try {
     await open("/compta");
     await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Tout", exact: true }).click();
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Ventes par mois" }) });
+    await card.getByText("Toutes vos ventes, mois par mois.").waitFor(); // « Tout » affiché, plus « Cette année »
     await card.locator("tbody tr").first().waitFor();
     const sold = (await api("GET", "api/stats/exits")).filter((x) => x.type === "vendue");
     const counts = await card.locator("tbody tr:not(.total) td:nth-child(2)").allInnerTexts();
