@@ -1,6 +1,8 @@
 // Codes-barres : lecture par la caméra (BarcodeDetector du navigateur, sinon ZXing embarqué),
 // par une photo (ZXing), ou par une douchette USB (champ de recherche) ; suite donnée au code lu.
 import { api } from "./api.js";
+import { spoolFromCode } from "./labels.js";
+import { matcher } from "./text-search.js";
 import { attempt, errorLine, go, h, modal, swatch, toast } from "./ui.js";
 
 // ---------- Bibliothèque ZXing (chargée à la première lecture) ----------
@@ -101,7 +103,7 @@ async function nativeDetector() {
 export async function scanBarcode() {
   let closed = false;
   const cleanups = [];
-  const result = await modal("Scanner un code-barres", (close) => {
+  const result = await modal("Scanner un code", (close) => {
     const err = errorLine();
     const status = h("p", { class: "hint", role: "status" });
     const video = h("video", { class: "scan-video", hidden: true, muted: true, playsInline: true });
@@ -149,7 +151,7 @@ export async function scanBarcode() {
       } catch {
         // lecture automatique refusée : l'image reste figée, la photo reste possible
       }
-      status.textContent = "Visez le code-barres avec la caméra.";
+      status.textContent = "Visez le code-barres d'une boîte ou l'étiquette d'une bobine.";
       const detector = await nativeDetector();
       const Z = detector ? null : await loadZXing();
       const reader = Z ? zxingReader(Z) : null;
@@ -186,12 +188,22 @@ export async function scanBarcode() {
 // ---------- Suite donnée à un code lu ----------
 
 /**
- * Code connu → fiche de la référence (avec « Ajouter une bobine ») ;
+ * Étiquette d'une bobine → sa fiche ; code connu → fiche de la référence (avec « Ajouter une bobine ») ;
  * code inconnu → nouvelle référence avec ce code, ou association à une référence existante.
  */
 export async function openCode(raw) {
   const code = raw.trim();
   if (!code) return;
+  const spoolId = spoolFromCode(code);
+  if (spoolId !== null) {
+    try {
+      await api.get(`api/spools/${spoolId}`);
+      go(`#/bobine/${spoolId}`);
+    } catch (e) {
+      toast(e.status === 404 ? `Bobine n° ${spoolId} introuvable` : e.message || String(e));
+    }
+    return;
+  }
   let found = null;
   try {
     found = await api.get(`api/barcodes?code=${encodeURIComponent(code)}`);
@@ -239,8 +251,8 @@ async function linkToFilament(code) {
       }
     }
     function draw() {
-      const needle = search.value.trim().toLowerCase();
-      const rows = filaments.filter((f) => !needle || f.label.toLowerCase().includes(needle));
+      const matches = matcher(search.value);
+      const rows = filaments.filter((f) => matches(f.label));
       list.replaceChildren(...(rows.length
         ? rows.map((f) => h("li", {}, h("button", { type: "button", class: "row picker-row", onclick: () => pick(f) },
           swatch(f.color_hex, "", f.translucent), h("span", { class: "row-title" }, f.label))))
@@ -270,13 +282,13 @@ export function scanButton() {
 const SCANNED = /^\d{8,14}$/;
 
 /**
- * Douchette USB : Entrée dans `input` sur un code tout en chiffres (8 à 14) ouvre ce code.
+ * Douchette USB : Entrée dans `input` sur un code tout en chiffres (8 à 14) ou une étiquette de bobine ouvre ce code.
  * Une seconde Entrée pendant la recherche est ignorée ; une erreur est signalée par un message.
  */
 export function acceptScanner(input) {
   let pending = false;
   input.addEventListener("keydown", async (e) => {
-    if (e.key !== "Enter" || !SCANNED.test(input.value.trim())) return;
+    if (e.key !== "Enter" || !(SCANNED.test(input.value.trim()) || spoolFromCode(input.value) !== null)) return;
     e.preventDefault();
     if (pending) return;
     pending = true;

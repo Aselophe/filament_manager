@@ -1,7 +1,7 @@
 // Comptabilité : un seul choix de période en haut, puis résumé (avec comparaison), dépenses et consommation par mois
 // (ou par année), prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
 // stock ; exports CSV de la période.
-import { barPct, currentRange, pctChange, periodLabel, presetRange } from "../accounting.js";
+import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h, select, toast } from "../ui.js";
@@ -98,9 +98,6 @@ function summaryCard(s) {
       compare(s.spent_cents, prev.spent_cents, chf), " dépensés · ",
       compare(s.consumed_cost_cents, prev.consumed_cost_cents, chf), ` utilisés (${kg(prev.consumed_g)})`) : null,
     h("dl", { class: "stats" },
-      stat("Ventes", chf(s.sales_cents)),
-      stat("Dons", chf(s.given_cost_cents)),
-      stat("Pertes", chf(s.discarded_cost_cents)),
       stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
       stat("En commande", chf(s.ordered_cents))),
     h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
@@ -186,9 +183,11 @@ function chartDetail(d) {
   const r = d.rows.find((x) => x.key === c.key);
   if (!r) return h("p", { class: "muted chart-detail" }, "Touchez une période pour ses chiffres.");
   const shown = SERIES.filter((x) => c.series.includes(x.key));
-  const fees = FEES.filter(([k]) => r[k]).map(([k, label]) => `${label.toLowerCase()} ${chf(r[k])}`);
+  const fees = FEES.filter(([k]) => r[k]).map(([k, label]) => [label.toLowerCase(), r[k]]);
+  if (!fees.length && r.fees_cents) fees.push(["frais", r.fees_cents]);
+  // un morceau de texte par mot : chacun est traduit seul
   const buyParts = c.unit === "chf" && r.total_cents
-    ? ` (bobines ${chf(r.spools_cents)}${fees.length ? `, ${fees.join(", ")}` : r.fees_cents ? `, frais ${chf(r.fees_cents)}` : ""})`
+    ? [" (", ...[["bobines", r.spools_cents], ...fees].flatMap(([word, cents], i) => [i ? ", " : "", word, ` ${chf(cents)}`]), ")"]
     : "";
   return h("div", { class: "chart-detail" },
     h("strong", {}, periodLabel(r.key, d.unit)),
@@ -424,6 +423,36 @@ function exitsCard(exits, s) {
       + "Dons et pertes sont comptés à ce coût."));
 }
 
+/** Ventes par mois de la période choisie (« Tout » : depuis le début) ; rien tant qu'il n'y a pas de vente. */
+function salesCard(exits) {
+  const rows = salesByMonth(exits);
+  if (!rows.length) return null;
+  const known = rows.filter((r) => r.result_cents !== null);
+  const total = {
+    count: rows.reduce((t, r) => t + r.count, 0),
+    sales_cents: rows.reduce((t, r) => t + r.sales_cents, 0),
+    result_cents: known.length ? known.reduce((t, r) => t + r.result_cents, 0) : null,
+  };
+  const max = Math.max(...rows.map((r) => r.sales_cents));
+  const cells = (r) => [
+    h("td", { class: "num right" }, String(r.count)),
+    h("td", { class: "num right" }, chf(r.sales_cents)),
+    h("td", { class: `num right${r.result_cents < 0 ? " low-text" : ""}` }, r.result_cents === null ? "inconnu" : chf(r.result_cents))];
+  return h("section", { class: "card" },
+    h("h2", {}, "Ventes par mois"),
+    h("table", { class: "table sales-months" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Mois"), h("th", { class: "right" }, "Bobines"),
+        h("th", { class: "right" }, "Ventes"), h("th", { class: "right" }, "Bénéfice"))),
+      h("tbody", {},
+        rows.map((r) => h("tr", {},
+          h("td", {}, periodLabel(r.key, "month"),
+            h("span", { class: "mini-bar", "aria-hidden": "true" }, h("span", { style: `width: ${barPct(r.sales_cents, max)}%` }))),
+          cells(r))),
+        rows.length > 1 ? h("tr", { class: "total" }, h("td", {}, "Total"), cells(total)) : null)),
+    h("p", { class: "hint" }, state.preset === "all" ? "Toutes vos ventes, mois par mois."
+      : "Ventes de la période choisie en haut. Touchez « Tout » pour revoir toutes vos ventes."));
+}
+
 // ---------- Exports ----------
 
 function exportsCard() {
@@ -527,14 +556,15 @@ export async function render(root) {
     price = null;
     split = null;
     setBreakdown(breakdown);
-    body.replaceChildren(
+    body.replaceChildren(...[
       summaryCard(summary),
       chart,
       price,
       split,
       topCard(top),
       exitsCard(exits, summary),
-      exportsCard());
+      salesCard(exits),
+      exportsCard()].filter(Boolean));
     // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
     if (chartQuery().toString() !== chartQ) loadChart();
     if (state.by !== by) loadBreakdown();

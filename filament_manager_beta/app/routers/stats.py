@@ -254,35 +254,6 @@ def _with_tracking(conn, ordered: list[dict]) -> list[dict]:
     return ordered
 
 
-# ---------- Dépenses ----------
-
-def _spending(conn, year: int) -> dict:
-    months = {f"{year:04d}-{m:02d}": {"month": f"{year:04d}-{m:02d}", "spools_cents": 0,
-                                      **{c: 0 for c in FEE_COLS}} for m in range(1, 13)}
-    prefix = f"{year:04d}-"
-    for r in conn.execute("SELECT purchase_date, price_cents FROM spools WHERE substr(purchase_date, 1, 5) = ?",
-                          (prefix,)):
-        months[r["purchase_date"][:7]]["spools_cents"] += r["price_cents"] or 0
-    for r in conn.execute("SELECT * FROM orders WHERE substr(order_date, 1, 5) = ?", (prefix,)):
-        for c in FEE_COLS:
-            months[r["order_date"][:7]][c] += r[c]
-    rows = list(months.values())
-    amount_cols = ("spools_cents",) + FEE_COLS
-    for row in rows:
-        row["total_cents"] = sum(row[c] for c in amount_cols)
-    totals = {c: sum(row[c] for row in rows) for c in amount_cols + ("total_cents",)}
-    return {"year": year, "months": rows, "totals": totals}
-
-
-YearQuery = Query(default=None, ge=1, le=9999)
-
-
-@router.get("/stats/spending")
-def spending(conn: DB, year: Optional[int] = YearQuery):
-    """Prix des bobines au mois de leur date d'achat ; frais au mois de la date de commande."""
-    return _spending(conn, year or date.today().year)
-
-
 # ---------- Par mois (ou par année) sur une période ----------
 
 def _month_keys(first: str, last: str) -> list[str]:
@@ -609,7 +580,7 @@ CSV_EN = {
     "Référence": "Product", "N° bobine": "Spool no.", "Marque": "Brand", "Matière": "Material", "Couleur": "Colour",
     "Fournisseur": "Supplier", "Date d'achat": "Purchase date", "Prix (CHF)": "Price (CHF)",
     "Quote-part des frais (CHF)": "Share of fees (CHF)", "Coût réel (CHF)": "Real cost (CHF)",
-    "Coût au kg (CHF)": "Cost per kg (CHF)", "Poids initial (g)": "Initial weight (g)", "Conditionnement": "Packaging",
+    "Coût au kg (CHF)": "Cost per kg (CHF)", "Poids initial (g)": "Initial weight (g)", "Type de bobine": "Spool type",
     "Restant (g)": "Remaining (g)", "Statut": "Status", "Emplacement": "Location", "Sortie": "Removal",
     "Date de sortie": "Removal date", "Prix de vente (CHF)": "Sale price (CHF)", "Note": "Note", "Mois": "Month",
     "Bobines (CHF)": "Spools (CHF)", "Port (CHF)": "Shipping (CHF)", "Douane (CHF)": "Customs (CHF)",
@@ -631,7 +602,7 @@ def _csv_response(rows: list[list], filename: str, currency: str = "CHF", lang: 
     """CSV « ; » ; les en-têtes « (CHF) » prennent la devise choisie dans Paramètres ; lang="en" : en anglais."""
     if lang == "en":
         rows = [[CSV_EN.get(c, c) if isinstance(c, str) else c for c in row] for row in rows]
-        filename = CSV_NAMES_EN.get(filename, filename.replace("depenses-", "spending-"))
+        filename = CSV_NAMES_EN.get(filename, filename)
     if rows and currency != "CHF":
         rows = [[c.replace("(CHF)", f"({currency})") if isinstance(c, str) else c for c in rows[0]], *rows[1:]]
     buf = io.StringIO()
@@ -645,7 +616,7 @@ SUPPORT_FR = {"marque": "Livrée avec sa bobine", "personnel": "Recharge"}
 SPOOLS_CSV_HEADER = [
     "Référence", "N° bobine", "Marque", "Matière", "Couleur", "Fournisseur", "Date d'achat",
     "Prix (CHF)", "Quote-part des frais (CHF)", "Coût réel (CHF)", "Coût au kg (CHF)",
-    "Poids initial (g)", "Conditionnement", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
+    "Poids initial (g)", "Type de bobine", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
     "Prix de vente (CHF)", "Note"]
 
 
@@ -663,20 +634,6 @@ def export_spools(conn: DB, lang: str = "fr"):
             labels.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
     return _csv_response(out, "bobines.csv", _currency(conn), lang)
-
-
-SPENDING_CSV_HEADER = ["Mois", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
-                       "Total (CHF)"]
-SPENDING_AMOUNTS = ("spools_cents",) + FEE_COLS + ("total_cents",)
-
-
-@router.get("/export/spending.csv")
-def export_spending(conn: DB, year: Optional[int] = YearQuery, lang: str = "fr"):
-    d = _spending(conn, year or date.today().year)
-    out = [SPENDING_CSV_HEADER]
-    out += [[m["month"]] + [_chf(m[c]) for c in SPENDING_AMOUNTS] for m in d["months"]]
-    out.append(["Total"] + [_chf(d["totals"][c]) for c in SPENDING_AMOUNTS])
-    return _csv_response(out, f"depenses-{d['year']}.csv", _currency(conn), lang)
 
 
 PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",

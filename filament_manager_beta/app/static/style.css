@@ -320,7 +320,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .slot-settings { font-size: 0.85rem; }
 .slot-temps { font-size: 0.85rem; font-weight: 600; }
 .slot-reserve { font-size: 0.8rem; color: var(--muted); }
-.slot-reserve.none { color: var(--low); font-weight: 600; }
 
 /* ---------- Liste des bobines ---------- */
 
@@ -365,7 +364,7 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .ref-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 4px 0 6px; }
 .ref-title { font-weight: 700; }
 .ref-cumul, .ref-remaining, .ref-cost { color: var(--muted); font-size: 0.9rem; }
-.cumul-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; }
+.cumul-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
 @media (min-width: 700px) { .cumul-grid { grid-template-columns: repeat(6, 1fr); } }
 .cumul-grid div { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
 .cumul-grid dt { color: var(--muted); font-size: 0.85rem; }
@@ -494,12 +493,8 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .card-head h2 { margin: 0; }
 .inline-field { max-width: 200px; }
 h3 { font-size: 0.95rem; margin: 4px 0 8px; }
-.table-scroll { overflow-x: auto; margin: 0 -4px 8px; }
-.table.spending td:first-child, .table.spending th:first-child {
-  position: sticky; left: 0; background: var(--surface); padding-right: 10px;
-}
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0 0 10px; }
-@media (min-width: 900px) { .stats { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 900px) { .stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
 .stat dt { color: var(--muted); font-size: 0.85rem; }
 .stat dd { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .ranking { margin: 0 0 10px; padding-left: 1.6em; }
@@ -1221,3 +1216,21 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .track-carrier { margin-left: 0; }
 .contact-links a { display: inline-flex; align-items: center; min-height: 40px; } /* faciles à toucher */
 .spool-groups > .btn { margin-top: 10px; padding: 8px 16px; text-align: center; } /* « Afficher 3 bobines terminées… » */
+
+/* Paramètres : titres des trois groupes */
+.settings-group { margin: 22px 4px 10px; font-size: 1.05rem; color: var(--muted); }
+.section-index + .settings-group { margin-top: 8px; }
+.notify-field .btn { margin-top: 10px; }
+.notify-field { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+/* Étiquettes */
+.list-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.label-preview { display: block; width: 100%; max-width: 360px; margin: 0 auto 12px; border: 1px solid var(--border); border-radius: 8px; }
+.label-row { cursor: pointer; }
+.label-row input { flex: none; width: 22px; height: 22px; margin: 0; }
+.btn.disabled { opacity: 0.5; pointer-events: none; }
+
+/* Comptabilité : ventes par mois */
+.sales-months td:first-child { white-space: nowrap; }
+.mini-bar { display: block; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--bar-bg); overflow: hidden; }
+.mini-bar span { display: block; height: 100%; background: var(--bar-fill); }

@@ -8,7 +8,7 @@ export const EN = {
   "Références": "Products",
   "Commandes": "Orders",
   "Buses": "Nozzles",
-  "Réglages filament": "Filament settings",
+  "Gammes": "Product lines",
   "Comptabilité": "Accounting",
   "Compta": "Accounts",
   "Paramètres": "Settings",
@@ -146,7 +146,7 @@ export const EN = {
   "Jetée le {0}": "Thrown away on {0}",
   "Sortie du stock le {0}": "Out of stock on {0}",
   "le {0}": "on {0}",
-  "Sorties (les 3)": "Out of stock (all 3)",
+  "Vendues, données ou jetées": "Sold, given or thrown away",
 
   // ---------- Accueil ----------
   "Bonjour": "Good morning",
@@ -306,9 +306,9 @@ export const EN = {
   "Mode de saisie": "Input mode",
   "Pourcentage du poids initial ({0}).": "Percentage of the initial weight ({0}).",
   "Filament restant, sans le support (0 à {0}).": "Filament left, without the spool (0 to {0}).",
-  "Poids du support vide inconnu : renseignez le support ou son poids dans « Modifier la fiche ».":
+  "Poids de la bobine vide inconnu : indiquez-le dans « Modifier la fiche ».":
     "Empty spool weight unknown: set the packaging or its weight in \"Edit details\".",
-  "Poids lu sur la balance ; le support vide ({0}) est déduit.": "Weight read on the scale; the empty spool ({0}) is subtracted.",
+  "Poids lu sur la balance ; la bobine vide ({0}) est déduite.": "Weight read on the scale; the empty spool ({0}) is subtracted.",
   "Saisissez une valeur": "Enter a value",
   "Restant enregistré": "Remaining weight saved",
   "Bobine sortie du stock : le restant ne peut plus être modifié.": "Spool out of stock: the remaining weight can no longer be changed.",
@@ -379,9 +379,9 @@ export const EN = {
   "Coût au kg": "Cost per kg",
   "Poids net initial": "Initial net weight",
   "Poids net initial (g)": "Initial net weight (g)",
-  "Conditionnement": "Packaging",
-  "Support vide": "Empty spool",
-  "Support vide (g)": "Empty spool (g)",
+  "Type de bobine": "Spool type",
+  "Bobine vide": "Empty spool",
+  "Poids de la bobine vide (g)": "Empty spool weight (g)",
   "inconnu": "unknown",
 
   // ---------- Nouvelle bobine ----------
@@ -393,8 +393,8 @@ export const EN = {
   "par bobine": "per spool",
   "pour le lot": "for the batch",
   "Vide = poids nominal de la référence ({0})": "Empty = nominal weight of the product ({0})",
-  "Vide = support vide par défaut de la marque ({0})": "Empty = brand's default empty spool weight ({0})",
-  "Poids du support vide ; nécessaire pour la saisie en poids brut.": "Weight of the empty spool; needed for gross-weight input.",
+  "Laissé vide : le poids par défaut de la marque ({0})": "Left empty: the brand's default weight ({0})",
+  "Le plastique ou le carton seul, sans filament ; sert à la pesée sur la balance.": "The plastic or cardboard alone, without filament; used when weighing on a scale.",
   "Vide = date de la commande": "Empty = order date",
   "Quantité": "Quantity",
   "Bobines identiques à créer (1 à 50)": "Identical spools to create (1 to 50)",
@@ -457,7 +457,7 @@ export const EN = {
   "Modifier l'alerte": "Edit alert",
   "Alerte : {0}": "Alert: {0}",
   " · à racheter": " · to buy again",
-  "Cumul": "Totals",
+  "Mes bobines": "My spools",
   "Aucun code-barres. Ajoutez-en dans « Modifier la référence ».": "No barcode. Add some in \"Edit product\".",
   "Gamme {0} {1}": "Line {0} {1}",
   "Fiche fabricant": "Manufacturer data",
@@ -825,15 +825,14 @@ export const EN = {
   "Types de buse": "Nozzle types",
   "le type de buse": "the nozzle type",
   "Nouveau type de buse": "New nozzle type",
-  "Support vide par défaut (g)": "Default empty spool (g)",
-  "Support vide par défaut : non renseigné": "Default empty spool: not set",
-  "Support vide par défaut : {0}": "Default empty spool: {0}",
+  "Bobine vide : poids non renseigné": "Empty spool: weight not set",
+  "Bobine vide : {0}": "Empty spool: {0}",
   "Modifier {0}": "Edit {0}",
   "Modification enregistrée": "Change saved",
   "Supprimer {0} « {1} » ?": "Delete {0} \"{1}\"?",
   "Élément supprimé": "Item deleted",
   "Élément ajouté": "Item added",
-  "Support vide : nombre de grammes positif attendu": "Empty spool: positive number of grams expected",
+  "Poids de la bobine vide : nombre de grammes positif attendu": "Empty spool weight: positive number of grams expected",
   "Sauvegarde": "Backup",
   "Archive complète : données et photos. Les sauvegardes de Home Assistant incluent aussi ces données.":
     "Complete archive: data and photos. Home Assistant backups also include this data.",
@@ -864,7 +863,6 @@ export const EN = {
   "Aucune sauvegarde automatique pour l'instant.": "No automatic backup yet.",
   "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). ":
     "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). ",
-  "Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde ».": "To go back: download it, then \"Restore a backup\".",
   "Où": "Where",
   "Sauvegardes mensuelles gardées": "Monthly backups kept",
   "Paramètres > Système > Général": "Settings > System > General",
@@ -960,11 +958,10 @@ export const EN = {
   "Période précédente :": "Previous period:",
   "Aucun réglage pour la buse montée ({0}). Saisissez-les pour cette couleur, ou pour toute la gamme.":
     "No settings for the mounted nozzle ({0}). Enter them for this colour, or for the whole line.",
-  "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde ».":
-    "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). To go back: download it, then \"Restore a backup\".",
+  "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). Pour revenir en arrière : « Restaurer » dans la liste ci-dessous.":
+    "One backup per day (made within the hour), kept for a month; then one per month (the last of the month). To go back: \"Restore\" in the list below.",
 
   // ---------- Codes-barres ----------
-  "Scanner un code-barres": "Scan a barcode",
   "Lecteur de code-barres introuvable": "Barcode reader not found",
   "Image illisible": "Unreadable image",
   "Code-barres inconnu : {0}": "Unknown barcode: {0}",
@@ -974,7 +971,6 @@ export const EN = {
   "Code-barres associé": "Barcode linked",
   "Prendre une photo du code-barres": "Take a photo of the barcode",
   "Annuler le scan": "Cancel scan",
-  "Visez le code-barres avec la caméra.": "Point the camera at the barcode.",
   "Caméra indisponible ou refusée : prenez une photo du code-barres.": "Camera unavailable or refused: take a photo of the barcode.",
   "Aujourd'hui : {0}, pas d'alerte.": "Today: {0}, no alert.",
   "Aujourd'hui : {0}, alerte déclenchée.": "Today: {0}, alert triggered.",
@@ -1031,8 +1027,8 @@ export const EN = {
   "Lien de la fiche technique : adresse http:// ou https:// attendue": "Datasheet link: http:// or https:// address expected",
   "Matière inconnue": "Unknown material",
   "Plusieurs bobines : choisissez Stock ou un emplacement de stock": "Several spools: choose Stock or a storage location",
-  "Poids brut inférieur au poids du support vide ({0} g)": "Gross weight below the empty spool weight ({0} g)",
-  "Poids du support vide inconnu": "Empty spool weight unknown",
+  "Poids brut inférieur au poids de la bobine vide ({0} g)": "Gross weight below the empty spool weight ({0} g)",
+  "Poids de la bobine vide inconnu": "Empty spool weight unknown",
   "Poids initial inférieur à un relevé de restant ({0} g)": "Initial weight below a remaining-weight reading ({0} g)",
   "Pourcentage hors limites (0 à 100)": "Percentage out of range (0 to 100)",
   "Restant hors limites (0 à {0} g)": "Remaining weight out of range (0 to {0} g)",
@@ -1070,4 +1066,85 @@ export const EN = {
   "Marque ": "Brand ",
   "Avertissement": "Warning",
   "Type de buse": "Nozzle type",
+
+  // ---------- 0.7.0 : étiquettes, restauration directe, annonces, copie du module normal ----------
+  "Affichage": "Display",
+  "Mes listes": "My lists",
+  "Sauvegardes": "Backups",
+  "Pour une année de plus de {0} commandes. En dessous : une simple liste, la plus récente en haut.":
+    "For a year with more than {0} orders. Below that: a simple list, newest first.",
+  "Me prévenir par un message": "Send me a message",
+  "Non, seulement sur l'accueil": "No, only on the home page",
+  "Dans Home Assistant (la cloche)": "In Home Assistant (the bell)",
+  "Recherche de vos appareils…": "Looking for your devices…",
+  "Votre téléphone est dans la liste s'il utilise l'application Home Assistant. Un seul message par alerte, dans les 5 minutes.":
+    "Your phone is in the list if it uses the Home Assistant app. One message per alert, within 5 minutes.",
+  "Home Assistant ne répond pas : vos appareils ne peuvent pas être proposés.":
+    "Home Assistant is not responding: your devices cannot be listed.",
+  "Envoyer un essai": "Send a test",
+  "Essai envoyé": "Test sent",
+  "Home Assistant n'est pas joignable depuis ce module": "Home Assistant cannot be reached from this add-on",
+  "Home Assistant a refusé l'envoi : choisissez un autre appareil":
+    "Home Assistant refused the message: choose another device",
+  "Restaurer {0}": "Restore {0}",
+  "la copie du {0}": "the copy of {0}",
+  "la sauvegarde du {0}": "the backup of {0}",
+  "Revenir à {0} ? Une copie de sécurité des données actuelles est conservée.":
+    "Go back to {0}? A safety copy of the current data is kept.",
+  "Êtes-vous sûr ? Tout ce qui a été saisi depuis {0} sera remplacé.":
+    "Are you sure? Everything entered since {0} will be replaced.",
+  "Données du module normal": "Data from the normal add-on",
+  "Le module normal fonctionne : ses données actuelles seront copiées.":
+    "The normal add-on is running: its current data will be copied.",
+  "Le module normal est arrêté : sa sauvegarde du {0} sera copiée.":
+    "The normal add-on is stopped: its backup of {0} will be copied.",
+  "Module normal introuvable : démarrez-le dans Home Assistant, puis revenez sur cette page.":
+    "Normal add-on not found: start it in Home Assistant, then come back to this page.",
+  "Toutes les données de la bêta seront remplacées par celles du module normal. Une copie de sécurité est conservée.":
+    "All beta data will be replaced by the normal add-on's data. A safety copy is kept.",
+  "Êtes-vous sûr ? Ce que vous avez saisi dans la bêta sera remplacé. Le module normal n'est pas modifié.":
+    "Are you sure? What you entered in the beta will be replaced. The normal add-on is not changed.",
+  "Données copiées": "Data copied",
+  "Copier les données dans la bêta": "Copy the data into the beta",
+  "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal.":
+    "To try the beta with your real spools. Nothing is changed in the normal add-on.",
+  "Le module normal n'a pas répondu jusqu'au bout. Réessayez.": "The normal add-on stopped responding. Try again.",
+  "Données du module normal introuvables : démarrez le module normal, puis réessayez":
+    "Normal add-on data not found: start the normal add-on, then try again",
+  "Copie réservée à la bêta": "Copying is only available in the beta",
+  "Étiquettes": "Labels",
+  "Étiquette": "Label",
+  "Étiquette de la bobine n° {0}": "Label of spool no. {0}",
+  "Collez-la sur la bobine. Ensuite, « Scanner » (Accueil, Bobines ou Références) ouvre directement sa fiche. Image de 50 × 30 mm, pour une imprimante d'étiquettes ou une imprimante ordinaire.":
+    "Stick it on the spool. Then \"Scan\" (Home, Spools or Products) opens its page directly. 50 × 30 mm image, for a label printer or an ordinary printer.",
+  "Planche de plusieurs": "Sheet of several",
+  "Enregistrer l'image": "Save the image",
+  "Enregistrer la planche (PDF)": "Save the sheet (PDF)",
+  "Cochez les bobines à étiqueter.": "Tick the spools to label.",
+  "{0} étiquettes au maximum à la fois": "{0} labels at most at a time",
+  "1 étiquette · 1 page A4": "1 label · 1 A4 page",
+  "{0} étiquettes · 1 page A4": "{0} labels · 1 A4 page",
+  "{0} étiquettes · {1} pages A4": "{0} labels · {1} A4 pages",
+  "Chaque étiquette porte un code QR : « Scanner » ouvre directement la fiche de la bobine. Imprimez la planche en taille réelle (100 %), puis découpez : 24 étiquettes de 50 × 30 mm par page A4.":
+    "Each label carries a QR code: \"Scan\" opens the spool's page directly. Print the sheet at actual size (100 %), then cut: 24 labels of 50 × 30 mm per A4 page.",
+  "Tout cocher": "Tick all",
+  "Tout décocher": "Untick all",
+  "Bobine n° {0} introuvable": "Spool no. {0} not found",
+  "Choisissez au moins une bobine": "Choose at least one spool",
+  "Scanner un code": "Scan a code",
+  "Visez le code-barres d'une boîte ou l'étiquette d'une bobine.": "Aim at a box's barcode or a spool's label.",
+  "Ventes par mois": "Sales per month",
+  "Toutes vos ventes, mois par mois.": "All your sales, month by month.",
+  "Ventes de la période choisie en haut. Touchez « Tout » pour revoir toutes vos ventes.":
+    "Sales of the period chosen at the top. Tap \"All\" to see all your sales.",
+  "{0} :": "{0}:",
+  "bobines": "spools",
+  "port": "shipping",
+  "douane": "customs",
+  "taxes": "taxes",
+  "autres": "other",
+  "frais": "fees",
+  "aucune bobine neuve": "no new spool",
+  "{0} o": "{0} B",
+  "{0} o au total": "{0} B in total",
 };

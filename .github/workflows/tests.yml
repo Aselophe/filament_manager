@@ -1,0 +1,66 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.addon }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: [filament_manager, filament_manager_beta]
+    env:
+      ADDON: ${{ matrix.addon }}
+      PYTHON: python
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: pip install -r ${{ matrix.addon }}/requirements.txt pytest httpx
+      - run: npm ci
+      - name: API
+        run: python -m pytest -q tests
+      - name: Calculs de l'interface
+        run: node --test tests/js/*.mjs
+      - name: Parcours dans Chrome
+        run: node tests/e2e/smoke.mjs
+
+  image:
+    name: Image Docker (${{ matrix.addon }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: [filament_manager, filament_manager_beta]
+        arch: [amd64, aarch64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t filotheque ${{ matrix.addon }}
+      - name: L'application démarre et répond
+        run: |
+          docker run -d --name filotheque -p 8099:8099 -v /tmp/donnees:/data filotheque
+          for i in $(seq 30); do curl -fs http://127.0.0.1:8099/api/health && exit 0; sleep 1; done
+          docker logs filotheque; exit 1

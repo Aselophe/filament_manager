@@ -1,5 +1,5 @@
-// Paramètres : alertes de stock, affichage des commandes, mon installation (AMS, supports externes, emplacements de stock),
-// listes (matières, marques, fournisseurs, types de buse), sauvegarde et restauration, sauvegarde automatique.
+// Paramètres, en trois groupes : Affichage (apparence, accueil, devise, commandes), Mes listes (installation, alertes de
+// stock, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
@@ -9,15 +9,17 @@ import { dateFr, dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
 import { parseGrams } from "../parse.js";
 import {
-  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, toast,
+  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, setText, toast, whileBusy,
 } from "../ui.js";
 import { CURRENCIES, setCurrency } from "../format.js";
 import { contactLinks } from "../contact.js";
+import { currentLang } from "../i18n.js";
+import { SIMPLE_UP_TO } from "../orders-grouping.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
 let lastSafetyCopy = null;
 
-// Listes gérées : chemin d'API, titres et libellés ; `tare` = champ « support vide par défaut » (marques).
+// Listes gérées : chemin d'API, titres et libellés ; `tare` = champ « poids de la bobine vide » (marques).
 const LISTS = [
   { path: "api/materials", title: "Matières", what: "la matière", addLabel: "Nouvelle matière" },
   { path: "api/brands", title: "Marques", what: "la marque", addLabel: "Nouvelle marque", tare: true },
@@ -26,26 +28,30 @@ const LISTS = [
   { path: "api/warnings", title: "Avertissements", what: "l'avertissement", addLabel: "Nouvel avertissement" },
 ];
 
-const TARE_LABEL = "Support vide par défaut (g)";
+const TARE_LABEL = "Poids de la bobine vide (g)";
 
 export async function render(root, _params, query = {}) {
   const app = await api.get("api/settings");
   const cards = await Promise.all(LISTS.map(listCard));
-  const [safetyCopies, autoBackups] = await Promise.all([
-    api.get("api/backup/safety-copies"), api.get("api/backup/auto")]);
+  const [safetyCopies, autoBackups, normal] = await Promise.all([
+    api.get("api/backup/safety-copies"), api.get("api/backup/auto"), api.get("api/backup/normal")]);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Paramètres")),
+    groupTitle("Affichage"),
     appearanceCard(),
     homeCard(app),
-    currencyCard(app),
-    await alertsCard(),
     ordersCard(app),
+    currencyCard(app),
+    groupTitle("Mes listes"),
     await installationCard(app),
+    await alertsCard(app),
     ...cards,
-    backupCard(safetyCopies),
-    autoBackupCard(app, autoBackups));
-  const folds = foldSections(root, query.ouvrir);
-  root.querySelector(".page-head").after(sectionIndex(folds));
+    groupTitle("Sauvegardes"),
+    ...[backupCard(safetyCopies),
+      autoBackupCard(app, autoBackups),
+      normal ? normalCard(normal) : null].filter(Boolean)); // null : ce module n'est pas la bêta
+  foldSections(root, query.ouvrir);
+  root.querySelector(".page-head").after(groupIndex(root));
   compactRowActions(root);
 }
 
@@ -68,7 +74,6 @@ function compactRowActions(root) {
   new MutationObserver(convert).observe(root, { childList: true, subtree: true });
 }
 
-/** Sommaire en pastilles, collé en haut de l'écran : un toucher amène à la carte. */
 const OPEN_KEY = "filotheque-parametres-ouverts";
 const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -81,12 +86,12 @@ function saveOpen(set) {
 
 /** Chaque carte devient repliable : seul son titre se voit, un toucher l'ouvre ou la ferme. Les cartes ouvertes
  *  sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
- *  Renvoie [{ card, key, title, setOpen }]. */
+ */
 function foldSections(root, openKey) {
   const opened = openSet();
   if (openKey) opened.add(openKey);
   const cards = [...root.querySelectorAll(":scope > section.card")].filter((c) => c.querySelector("h2"));
-  return cards.map((card) => {
+  cards.forEach((card) => {
     const h2 = card.querySelector("h2");
     const title = h2.textContent;
     const key = slug(title);
@@ -106,23 +111,53 @@ function foldSections(root, openKey) {
     };
     button.addEventListener("click", () => setOpen(!card.classList.contains("open")));
     if (opened.has(key)) setOpen(true);
-    return { card, key, title, setOpen };
   });
 }
 
-/** Sommaire en pastilles, collé en haut : un toucher ouvre la section et y amène. */
-function sectionIndex(folds) {
-  return h("nav", { class: "section-index", "aria-label": "Sections" }, folds.map(({ card, title, setOpen }) =>
-    h("button", { type: "button", class: "index-chip", onclick: () => {
-      setOpen(true);
-      card.scrollIntoView({ behavior: "smooth", block: "start" });
-    } }, title)));
+const groupTitle = (title) => h("h2", { class: "settings-group anchored" }, title);
+
+/** Les trois groupes en pastilles, collées en haut : un toucher y amène. */
+function groupIndex(root) {
+  return h("nav", { class: "section-index", "aria-label": "Sections" },
+    [...root.querySelectorAll(".settings-group")].map((title) => h("button", { type: "button", class: "index-chip",
+      onclick: () => title.scrollIntoView({ behavior: "smooth", block: "start" }) }, title.textContent)));
 }
 
 // ---------- Alertes de stock ----------
 
-/** Alertes « À racheter » : liste en phrases, ajout, modification, suppression. */
-async function alertsCard() {
+/** Où annoncer les alertes : nulle part, dans Home Assistant, ou sur un appareil ; enregistré dès le choix. */
+function notifyField(app) {
+  const options = [["off", "Non, seulement sur l'accueil"], ["persistent", "Dans Home Assistant (la cloche)"]];
+  // appareil enregistré : montré tout de suite, même si Home Assistant ne le propose pas ou plus
+  if (!options.some(([v]) => v === app.notify_target)) {
+    options.push([app.notify_target, app.notify_target.replace(/^(entity:)?notify\./, "")]);
+  }
+  const sel = select(options, app.notify_target);
+  const hint = h("span", { class: "hint" }, "Recherche de vos appareils…");
+  // demandé à part : Home Assistant peut être lent à répondre, la page ne l'attend pas
+  api.get("api/notifications/targets").then(({ available, targets }) => {
+    const known = new Set(options.map(([v]) => v));
+    sel.append(...targets.filter((d) => !known.has(d.value)).map((d) => h("option", { value: d.value }, d.label)));
+    setText(hint, available
+      ? "Votre téléphone est dans la liste s'il utilise l'application Home Assistant. Un seul message par alerte, dans les 5 minutes."
+      : "Home Assistant ne répond pas : vos appareils ne peuvent pas être proposés.");
+  }).catch((e) => setText(hint, e.message));
+  const trial = h("button", { type: "button", class: "btn small", hidden: app.notify_target === "off", onclick: () =>
+    whileBusy([trial], async () => {
+      await api.post("api/notifications/test", { target: sel.value, lang: currentLang() });
+      toast("Essai envoyé", "ok");
+    }) }, "Envoyer un essai");
+  sel.addEventListener("change", () => attempt(async () => {
+    await api.put("api/settings", { notify_target: sel.value, notify_lang: currentLang() });
+    trial.hidden = sel.value === "off";
+    toast("Paramètres enregistrés", "ok");
+  }));
+  return h("div", { class: "notify-field" },
+    field("Me prévenir par un message", sel), hint, trial);
+}
+
+/** Alertes « À racheter » : liste en phrases, ajout, modification, suppression ; appareil à prévenir. */
+async function alertsCard(app) {
   const list = h("ul", { class: "list" });
 
   async function refresh() {
@@ -166,7 +201,8 @@ async function alertsCard() {
           toast("Alerte ajoutée", "ok");
           await attempt(refresh);
         }
-      } }, "Ajouter une alerte")));
+      } }, "Ajouter une alerte")),
+    notifyField(app));
 }
 
 // ---------- Commandes ----------
@@ -175,7 +211,6 @@ const ORDER_GROUPINGS = [["annee-fournisseur-mois", "Année › Fournisseur › 
   ["annee-mois-fournisseur", "Année › Mois › Fournisseur"]];
 const CONSUMED_ORDERS = [["gris", "En gris"], ["masquer", "Masquées"], ["normal", "Affichées normalement"]];
 
-/** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
 /** Devise des montants : enregistrée dans le module (la même sur tous les appareils), sans conversion. */
 function currencyCard(app) {
   const sel = select(CURRENCIES.map(([code, name, sym]) => [code, `${name} (${sym})`]), app.currency || "CHF");
@@ -224,6 +259,7 @@ function homeCard(app) {
     tabs, example);
 }
 
+/** Affichage de la liste des commandes : ordre des regroupements, commandes entièrement consommées. */
 function ordersCard(app) {
   const groupingSel = select(ORDER_GROUPINGS, app.orders_grouping);
   const consumedSel = select(CONSUMED_ORDERS, app.consumed_orders);
@@ -239,7 +275,8 @@ function ordersCard(app) {
         });
       },
     },
-    field("Classement", groupingSel),
+    field("Classement", groupingSel,
+      `Pour une année de plus de ${SIMPLE_UP_TO} commandes. En dessous : une simple liste, la plus récente en haut.`),
     field("Commandes consommées", consumedSel,
       "Commandes dont toutes les bobines sont terminées, vendues, données ou jetées."),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
@@ -377,8 +414,8 @@ async function listCard(def) {
 
   function itemRow(item) {
     const sub = def.tare
-      ? (item.default_tare_g === null ? "Support vide par défaut : non renseigné"
-        : `Support vide par défaut : ${grams(item.default_tare_g)}`)
+      ? (item.default_tare_g === null ? "Bobine vide : poids non renseigné"
+        : `Bobine vide : ${grams(item.default_tare_g)}`)
       : null;
     return h("li", { class: "row item-row" },
       h("span", { class: "row-main" },
@@ -458,8 +495,8 @@ function body(nameIn, tareIn) {
   const name = nameIn.value.trim();
   if (!name) throw new Error("Le nom ne peut pas être vide");
   if (!tareIn) return { name };
-  const tare = readNumber(tareIn, parseGrams, "Support vide");
-  if (tare !== null && tare < 0) throw new Error("Support vide : nombre de grammes positif attendu");
+  const tare = readNumber(tareIn, parseGrams, "Poids de la bobine vide");
+  if (tare !== null && tare < 0) throw new Error("Poids de la bobine vide : nombre de grammes positif attendu");
   return { name, default_tare_g: tare };
 }
 
@@ -472,6 +509,26 @@ function fileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
+/** Lance un remplacement complet des données, puis recharge la page avec les nouvelles. */
+async function replaceData(run, done) {
+  const r = await run();
+  lastSafetyCopy = r.safety_copy;
+  setCurrency((await api.get("api/settings")).currency); // celle des données restaurées
+  await loadLocations(true);
+  toast(done, "ok");
+  go("#/parametres");
+}
+
+/** « Restaurer » d'une ligne : revient à cette sauvegarde, sans passer par un fichier. `what` : « la sauvegarde du… ». */
+function restoreButton(what, path) {
+  const button = h("button", { type: "button", class: "btn small", "aria-label": `Restaurer ${what}`, onclick: async () => {
+    const ok = await confirmBox(`Revenir à ${what} ? Une copie de sécurité des données actuelles est conservée.`, "Restaurer", true,
+      `Êtes-vous sûr ? Tout ce qui a été saisi depuis ${what} sera remplacé.`);
+    if (ok) await whileBusy([button], () => replaceData(() => api.post(path), "Sauvegarde restaurée"));
+  } }, "Restaurer");
+  return button;
+}
+
 /** Copies de sécurité écrites avant les restaurations (les 5 plus récentes), à télécharger. */
 function safetyCopiesBlock(copies) {
   return h("div", { class: "safety-copies" },
@@ -482,10 +539,11 @@ function safetyCopiesBlock(copies) {
       ? copies.map((c) => h("li", { class: "row item-row" },
         h("span", { class: "row-main" },
           h("span", { class: "row-title" }, `Copie du ${dateTimeFr(c.date)}`),
-          h("span", { class: "row-sub" }, `${c.name} · ${fileSize(c.size)}`)),
+          h("span", { class: "row-sub" }, fileSize(c.size))),
         h("span", { class: "row-actions" },
           h("a", { class: "btn small", href: `api/backup/safety-copies/${encodeURIComponent(c.name)}`, download: "" },
-            "Télécharger"))))
+            "Télécharger"),
+          restoreButton(`la copie du ${dateTimeFr(c.date)}`, `api/backup/safety-copies/${encodeURIComponent(c.name)}/restore`))))
       : [h("li", { class: "muted empty-list" }, "Aucune copie de sécurité.")]));
 }
 
@@ -500,14 +558,7 @@ function backupCard(safetyCopies) {
       const ok = await confirmBox(
         "Toutes les données actuelles seront remplacées. Une copie de sécurité est conservée.",
         "Restaurer", true, "Êtes-vous sûr ? Toutes les données actuelles seront remplacées par celles du fichier.");
-      if (!ok) return;
-      await attempt(async () => {
-        const r = await api.upload("api/backup", file);
-        lastSafetyCopy = r.safety_copy;
-        setCurrency((await api.get("api/settings")).currency); // celle de la sauvegarde
-        toast("Sauvegarde restaurée", "ok");
-        go("#/parametres"); // recharge la page avec les données restaurées
-      });
+      if (ok) await attempt(() => replaceData(() => api.upload("api/backup", file), "Sauvegarde restaurée"));
     } });
   return h("section", { class: "card" },
     h("h2", {}, "Sauvegarde"),
@@ -544,12 +595,14 @@ function autoBackupCard(app, auto) {
           h("span", { class: "row-sub" }, `${PLACE_LABELS[b.place]} · ${fileSize(b.size)}`)),
         h("span", { class: "row-actions" },
           h("a", { class: "btn small", download: "",
-            href: `api/backup/auto/${b.place}/${encodeURIComponent(b.name)}` }, "Télécharger"))))))
+            href: `api/backup/auto/${b.place}/${encodeURIComponent(b.name)}` }, "Télécharger"),
+          restoreButton(`la sauvegarde du ${dateFr(b.date)}`,
+            `api/backup/auto/${b.place}/${encodeURIComponent(b.name)}/restore`))))))
     : h("p", { class: "muted" }, "Aucune sauvegarde automatique pour l'instant.");
   return h("section", { class: "card" },
     h("h2", {}, "Sauvegarde automatique"),
     h("p", {}, "Une sauvegarde par jour (faite dans l'heure), gardée un mois ; ensuite, une par mois (la dernière du mois). "
-      + "Pour revenir en arrière : téléchargez-la puis « Restaurer une sauvegarde »."),
+      + "Pour revenir en arrière : « Restaurer » dans la liste ci-dessous."),
     h("form", {
       onsubmit: (e) => {
         e.preventDefault();
@@ -564,4 +617,25 @@ function autoBackupCard(app, auto) {
     field("Sauvegardes mensuelles gardées", monthlySel),
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))),
     list);
+}
+
+// ---------- Bêta : données du module normal ----------
+
+/** Remplace les données de la bêta par celles du module normal, qui n'est jamais modifié. */
+function normalCard(normal) {
+  const from = {
+    module: "Le module normal fonctionne : ses données actuelles seront copiées.",
+    share: `Le module normal est arrêté : sa sauvegarde du ${normal.date ? dateFr(normal.date) : ""} sera copiée.`,
+  }[normal.source] || "Module normal introuvable : démarrez-le dans Home Assistant, puis revenez sur cette page.";
+  const button = h("button", { type: "button", class: "btn", disabled: !normal.source, onclick: async () => {
+    const ok = await confirmBox("Toutes les données de la bêta seront remplacées par celles du module normal. "
+      + "Une copie de sécurité est conservée.", "Copier", true,
+    "Êtes-vous sûr ? Ce que vous avez saisi dans la bêta sera remplacé. Le module normal n'est pas modifié.");
+    if (ok) await whileBusy([button], () => replaceData(() => api.post("api/backup/normal"), "Données copiées"));
+  } }, "Copier les données dans la bêta");
+  return h("section", { class: "card" },
+    h("h2", {}, "Données du module normal"),
+    h("p", {}, "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal."),
+    h("p", { class: "hint" }, from),
+    h("div", { class: "actions" }, button));
 }

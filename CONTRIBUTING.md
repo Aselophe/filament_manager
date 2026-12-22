@@ -61,6 +61,9 @@ npm install                                               # playwright-core
 ADDON=filament_manager_beta PYTHON=$(which python) node tests/e2e/smoke.mjs   # parcours dans Chrome
 ```
 
+Les mêmes tests se lancent tout seuls sur GitHub à chaque pull request (`.github/workflows/tests.yml`), pour les
+deux modules, avec un démarrage de l'image Docker.
+
 Sans `ADDON`, les tests visent le module normal. Une nouveauté de la bêta se teste de façon à être ignorée
 (pas en échec) sur le module normal tant qu'elle n'y est pas.
 

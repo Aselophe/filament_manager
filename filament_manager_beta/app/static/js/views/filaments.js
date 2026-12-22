@@ -10,7 +10,7 @@ import { facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule } from "../alerts.js";
-import { cumulText } from "../grouping.js";
+import { cumulRows, cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseGrams } from "../parse.js";
 import { selectWithAdd } from "../quick-create.js";
@@ -372,16 +372,14 @@ async function renderFilament(root, id) {
   await draw();
 }
 
-const CUMUL_ROWS = [["commandee", "Commandées"], ["neuve", "Neuves"], ["entamee", "Entamées"], ["terminee", "Terminées"],
-  ["vendue", "Vendues"], ["donnee", "Données"], ["jetee", "Jetées"]];
-
 function cumulCard(sum) {
   const counts = sum?.counts ?? {};
+  const rows = cumulRows(counts);
   return h("section", { class: "card" },
-    h("h2", {}, "Cumul"),
-    h("p", { class: "strong" }, cumulText(counts), " · ", `${grams(sum?.remaining_g ?? 0)} restants`),
-    h("dl", { class: "cumul-grid" }, CUMUL_ROWS.map(([k, label]) => h("div", {},
-      h("dt", {}, label), h("dd", { class: "num" }, String(counts[k] ?? 0))))));
+    h("h2", {}, "Mes bobines"),
+    rows.length ? h("dl", { class: "cumul-grid" }, rows.map(([label, n]) => h("div", {},
+      h("dt", {}, label), h("dd", { class: "num" }, String(n))))) : null,
+    h("p", { class: "strong" }, rows.length ? `${grams(sum?.remaining_g ?? 0)} restants` : cumulText(counts)));
 }
 
 function barcodesCard(f) {

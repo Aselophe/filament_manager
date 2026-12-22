@@ -1,5 +1,6 @@
 // Fiche bobine : restant, emplacement, actions rapides, sortie du stock, historique, photos, réglages, édition.
 // Aussi le formulaire de création (#/bobine/nouvelle?filament_id=…&order_id=…).
+import { openLabel } from "../labels.js";
 import { api } from "../api.js";
 import { shrinkPhoto } from "../image-resize.js";
 import {
@@ -143,10 +144,10 @@ function spoolForm(spool, refs, prefill = {}) {
     setText(initialHint, f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
-      setText(tareHint, `Vide = support vide par défaut de la marque (${grams(brand.default_tare_g)})`);
+      setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
       tareIn.placeholder = String(brand.default_tare_g);
     } else {
-      setText(tareHint, "Poids du support vide ; nécessaire pour la saisie en poids brut.");
+      setText(tareHint, "Le plastique ou le carton seul, sans filament ; sert à la pesée sur la balance.");
       tareIn.placeholder = "";
     }
   }
@@ -168,8 +169,8 @@ function spoolForm(spool, refs, prefill = {}) {
     spool ? null : modeRadios,
     spool ? null : lotLine,
     field("Poids net initial (g)", initialIn, initialHint),
-    field("Conditionnement", supportSel),
-    field("Support vide (g)", tareIn, tareHint),
+    field("Type de bobine", supportSel),
+    field("Poids de la bobine vide (g)", tareIn, tareHint),
     spool ? null : locationField,
     h("div", { class: "span-2" }, field("Note", noteIn)));
 
@@ -186,7 +187,7 @@ function spoolForm(spool, refs, prefill = {}) {
       price_cents: readNumber(priceIn, parseAmountToCents, "Prix d'achat"),
       initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
       support: supportSel.value || null,
-      tare_g: readNumber(tareIn, parseGrams, "Support vide"),
+      tare_g: readNumber(tareIn, parseGrams, "Poids de la bobine vide"),
       location: spool ? spool.location : locationSel.value,
       note: noteIn.value.trim() || null,
     };
@@ -290,7 +291,9 @@ function header(s) {
       s.status === "sortie" && s.exit_type === "vendue"
         ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
           ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu")
-        : null));
+        : null,
+      s.exit_at || s.status === "terminee" ? null // plus rien à étiqueter
+        : h("button", { type: "button", class: "btn small", onclick: () => openLabel(s.id) }, "Étiquette")));
 }
 
 /** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */
@@ -334,10 +337,10 @@ function remainingCard({ spool: s, reload }) {
       unit.textContent = "g";
       input.placeholder = "";
       if (s.effective_tare_g === null) {
-        setText(hint, "Poids du support vide inconnu : renseignez le support ou son poids dans « Modifier la fiche ».");
+        setText(hint, "Poids de la bobine vide inconnu : indiquez-le dans « Modifier la fiche ».");
         save.disabled = true;
       } else {
-        setText(hint, `Poids lu sur la balance ; le support vide (${grams(s.effective_tare_g)}) est déduit.`);
+        setText(hint, `Poids lu sur la balance ; la bobine vide (${grams(s.effective_tare_g)}) est déduite.`);
       }
     }
   }
@@ -591,8 +594,8 @@ function infoCard({ spool: s, refs }) {
     ["Coût réel", chf(s.real_cost_cents)],
     ["Coût au kg", chf(s.cost_per_kg_cents)],
     ["Poids net initial", grams(s.initial_net_g)],
-    ["Conditionnement", support],
-    ["Support vide", tare],
+    ["Type de bobine", support],
+    ["Bobine vide", tare],
     ["Entamée le", dateTimeFr(s.opened_at)],
     ["Terminée le", dateTimeFr(s.finished_at)],
     ["Note", s.note || "—"],

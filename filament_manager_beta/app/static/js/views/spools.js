@@ -18,7 +18,7 @@ let fromLink = false; // sélection posée par un lien (tableau de bord, comptab
 /** Menu « État » : "" = actives : commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
 const STATE_OPTIONS = [["", "Actives"], ["@all", "Toutes"],
   ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
-  ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
+  ["sortie", "Vendues, données ou jetées"], ...Object.entries(EXIT_LABELS)];
 
 // Groupes ouverts ou fermés, conservés le temps de la session : clé -> ouvert.
 const openGroups = new Map();
@@ -86,13 +86,15 @@ function groupedList(rows, summaries, expandAll) {
 function spoolRow(s) {
   // coût réel = prix + quote-part des frais de la commande
   const cost = s.price_cents === null ? "sans prix" : chf(s.real_cost_cents);
-  const sub = [STATUS_LABELS[s.status] || s.status, s.support === "personnel" ? "Recharge" : null, `n° ${s.id}`, cost]
+  const sub = [s.support === "personnel" ? "Recharge" : null, cost]
     .filter(Boolean).join(" · ");
   return h("li", {}, h("a", { class: "row spool-row", href: `#/bobine/${s.id}` },
     h("span", { class: "ring sm", style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
       swatch(s.color_hex, "", s.translucent)),
     h("span", { class: "row-main" },
-      h("span", { class: "row-title" }, s.label),
+      // marque, modèle, matière et couleur sont déjà dans les titres au-dessus : dits seulement aux lecteurs d'écran
+      h("span", { class: "visually-hidden" }, s.label),
+      h("span", { class: "row-title" }, `n° ${s.id} · ${STATUS_LABELS[s.status] || s.status}`),
       h("span", { class: "row-sub" }, sub),
       h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),
@@ -212,7 +214,9 @@ export async function render(root, _params, query = {}) {
       h("div", { class: "facet-grid two" },
         field("État", stateSel),
         field("Lieu", bind("location", select(places, filters.location)))),
-      h("label", { class: "check" }, expandBox, "Tout déplier")]),
+      h("div", { class: "list-tools" },
+        h("label", { class: "check" }, expandBox, "Tout déplier"),
+        h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes"))]),
     count,
     list);
   await refresh();

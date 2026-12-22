@@ -1,4 +1,4 @@
-> **Version d'essai (0.6.0-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.0-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
@@ -32,7 +32,7 @@ première **bobine** de cette référence.
 
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS : retirer 50, 100 ou 250 g, changer de
 bobine, la ranger ou la marquer terminée. Sur la fiche d'une bobine, le restant se note en %, en grammes, ou en poids
-lu sur la balance (le support vide est déduit).
+lu sur la balance (la bobine vide est déduite).
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**
@@ -43,9 +43,17 @@ jetée. Le **bénéfice** est le prix de vente moins le coût réel du filament 
 pas de prix d'achat.
 
 **Ne plus tomber à court.** **Paramètres > Alertes de stock** (ou « Créer une alerte » sur une référence) : l'accueil
-affiche « À racheter » dès que le stock passe sous le seuil choisi.
+affiche « À racheter » dès que le stock passe sous le seuil choisi. Pour recevoir aussi un message, choisissez votre
+téléphone dans **Me prévenir par un message**, au même endroit, puis touchez **Envoyer un essai** : le téléphone est dans
+la liste s'il utilise l'application Home Assistant. Vous recevez un seul message par alerte ; il en repart un si le stock
+remonte puis redescend.
 
-**Réglages d'impression.** Dans **Réglages filament**, remplissez une seule fois la fiche d'une **gamme** (marque,
+**Étiqueter ses bobines.** Bouton **Étiquette** sur la fiche d'une bobine (une image de 50 × 30 mm), ou **Étiquettes**
+dans la page Bobines pour une planche A4 à imprimer en taille réelle et à découper. Ensuite, **Scanner** puis viser
+l'étiquette ouvre la fiche de la bobine. Le code se lit avec le bouton Scanner de l'application, pas avec l'appareil photo
+du téléphone.
+
+**Réglages d'impression.** Dans **Gammes**, remplissez une seule fois la fiche d'une **gamme** (marque,
 modèle et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
 
 **Retrouver.** La recherche accepte plusieurs mots dans n'importe quel ordre, avec ou sans accents
@@ -69,12 +77,18 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 
 - **Télécharger une sauvegarde** produit une archive (fichier zip) contenant les données et les photos. Conservez-la ailleurs que sur Home Assistant.
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
-- **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et peuvent être téléchargées puis restaurées comme une sauvegarde ordinaire.
+- **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et se téléchargent ou se restaurent en un bouton.
 
 ### Passer ses données d'un module à l'autre (normal ↔ bêta)
 
 Le module normal et la bêta ont **chacun leurs données** : rien ne passe de l'un à l'autre tout seul, ni pendant
-les essais, ni quand une nouveauté de la bêta devient définitive. Pour copier ses données :
+les essais, ni quand une nouveauté de la bêta devient définitive.
+
+**Du module normal vers la bêta**, un bouton suffit : dans la bêta, **Paramètres > Données du module normal > Copier les
+données dans la bêta**. Le module normal doit être démarré ; s'il est arrêté, sa dernière sauvegarde automatique du
+dossier partagé est prise, s'il y en a une. Rien n'est changé dans le module normal.
+
+**Dans l'autre sens**, ou à la main :
 
 1. dans le module qui a les bonnes données : **Paramètres > Sauvegarde > Télécharger une sauvegarde** ;
 2. dans l'autre : **Paramètres > Sauvegarde > Restaurer une sauvegarde**, avec ce fichier.
@@ -100,8 +114,8 @@ Dans **Paramètres > Sauvegarde automatique**, choisissez où les ranger :
   fichiers ; conservé si le module est désinstallé.
 - **Les deux**, ou **Désactivée**.
 
-Les sauvegardes sont listées sous ce réglage et se téléchargent ; pour revenir en arrière, utilisez
-« Restaurer une sauvegarde » avec le fichier téléchargé.
+Les sauvegardes sont listées sous ce réglage. **Restaurer** revient à l'une d'elles, après deux confirmations ; une copie
+de sécurité des données remplacées est gardée. **Télécharger** en garde un exemplaire ailleurs.
 
 ## Caméra et codes-barres
 

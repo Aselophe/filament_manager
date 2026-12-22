@@ -159,7 +159,7 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
-    h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
+    h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
 }
 

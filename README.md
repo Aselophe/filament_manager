@@ -169,6 +169,8 @@ définitive. Pour copier vos données d'un module à l'autre, faites une sauvega
 1. dans le module qui a les bonnes données : **Paramètres > Sauvegarde > Télécharger une sauvegarde** ;
 2. dans l'autre : **Paramètres > Sauvegarde > Restaurer une sauvegarde** avec ce fichier.
 
+Du module normal vers la bêta, un bouton de la bêta fait les deux : **Paramètres > Données du module normal**.
+
 La restauration remplace toutes les données du module qui la reçoit (une copie de sécurité est gardée). Elle
 fonctionne si ce module est **à la même version ou plus récent** que celui de la sauvegarde ; sinon elle est
 refusée sans rien toucher. Donc : du module normal vers la bêta, toujours ; de la bêta vers le module normal,

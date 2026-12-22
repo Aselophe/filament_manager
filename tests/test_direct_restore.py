@@ -1,0 +1,150 @@
+"""Restauration en un bouton : sauvegarde automatique, copie de sécurité, données du module normal (bêta)."""
+import threading
+from datetime import date
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.services.auto_backup import run_auto_backup
+from conftest import ADDON_DIR
+
+if not (ADDON_DIR / "app" / "services" / "normal_module.py").is_file():
+    pytest.skip("module sans restauration directe", allow_module_level=True)
+
+from app.services import normal_module  # noqa: E402
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("NORMAL_URL", "http://127.0.0.1:9")  # personne n'écoute : module normal arrêté
+    data, share = tmp_path / "data", tmp_path / "share"
+    share.mkdir()
+    with TestClient(create_app(data, share_dir=share / "filament_manager_beta")) as c:
+        yield c, data, share
+
+
+def _brands(client):
+    return {b["name"] for b in client.get("/api/brands").json()}
+
+
+def _add(client, name):
+    assert client.post("/api/brands", json={"name": name}).status_code == 200
+
+
+def test_restore_auto_backup(env):
+    client, data, share = env
+    _add(client, "Avant")
+    run_auto_backup(data, None, date(2026, 12, 21))
+    _add(client, "Après")
+    r = client.post("/api/backup/auto/module/auto-2026-12-21.zip/restore")
+    assert r.status_code == 200, r.text
+    assert "Avant" in _brands(client) and "Après" not in _brands(client)
+    # les données remplacées restent récupérables, en un bouton aussi
+    copy = client.get("/api/backup/safety-copies").json()[0]["name"]
+    assert r.json()["safety_copy"] == f"backups/{copy}"
+    assert client.post(f"/api/backup/safety-copies/{copy}/restore").status_code == 200
+    assert "Après" in _brands(client)
+
+
+def test_restore_unknown_or_forbidden_name(env):
+    client, data, _ = env
+    assert client.post("/api/backup/auto/module/auto-2020-01-01.zip/restore").status_code == 404
+    assert client.post("/api/backup/auto/ailleurs/auto-2020-01-01.zip/restore").status_code == 404
+    assert client.post("/api/backup/safety-copies/filaments.db/restore").status_code == 404
+
+
+def test_restore_damaged_backup_changes_nothing(env):
+    client, data, _ = env
+    _add(client, "Gardée")
+    folder = data / "backups" / "auto"
+    folder.mkdir(parents=True)
+    (folder / "auto-2026-12-20.zip").write_bytes(b"abc")
+    assert client.post("/api/backup/auto/module/auto-2026-12-20.zip/restore").status_code == 400
+    assert "Gardée" in _brands(client)
+
+
+def test_restore_oldest_safety_copy_while_a_new_one_replaces_it(env):
+    client, data, _ = env
+    _add(client, "Première")
+    run_auto_backup(data, None, date(2026, 12, 21))
+    for _ in range(5):
+        assert client.post("/api/backup/auto/module/auto-2026-12-21.zip/restore").status_code == 200
+        _add(client, "Ajoutée")
+    copies = client.get("/api/backup/safety-copies").json()
+    assert len(copies) == 5
+    assert client.post(f"/api/backup/safety-copies/{copies[-1]['name']}/restore").status_code == 200
+    assert "Première" in _brands(client)
+
+
+def _archive(tmp_path, brand):
+    """Archive et marque d'un « module normal » séparé."""
+    with TestClient(create_app(tmp_path / "normal")) as other:
+        _add(other, brand)
+        return other.get("/api/backup").content
+
+
+@pytest.fixture
+def normal_server(tmp_path, monkeypatch):
+    archive = _archive(tmp_path, "Du normal")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"ok": true, "version": "0.5.3"}' if self.path == "/api/health" else archive
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def test_copy_from_running_normal_module(env, normal_server, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setenv("NORMAL_URL", normal_server)
+    _add(client, "De la bêta")
+    client.put("/api/settings", json={"auto_backup_target": "both"})
+    assert client.get("/api/backup/normal").json() == {"source": "module", "version": "0.5.3", "date": None}
+    r = client.post("/api/backup/normal")
+    assert r.status_code == 200, r.text
+    assert "Du normal" in _brands(client) and "De la bêta" not in _brands(client)
+    # réglages propres à cette installation de la bêta : gardés
+    assert client.get("/api/settings").json()["auto_backup_target"] == "both"
+
+
+def test_copy_from_shared_folder_when_normal_module_is_stopped(env, tmp_path):
+    client, _, share = env
+    (share / "filament_manager").mkdir()
+    (share / "filament_manager" / "auto-2026-12-20.zip").write_bytes(b"ancienne")
+    (share / "filament_manager" / "auto-2026-12-21.zip").write_bytes(_archive(tmp_path, "Du partage"))
+    assert client.get("/api/backup/normal").json() == {"source": "share", "version": None, "date": "2026-12-21"}
+    assert client.post("/api/backup/normal").status_code == 200
+    assert "Du partage" in _brands(client)
+
+
+def test_copy_impossible_says_so(env):
+    client, _, _ = env
+    assert client.get("/api/backup/normal").json() == {"source": None, "version": None, "date": None}
+    r = client.post("/api/backup/normal")
+    assert r.status_code == 404
+    assert "module normal" in r.json()["detail"]
+
+
+def test_normal_module_never_copies_itself(env):
+    client, _, _ = env
+    client.app.state.slug = "filament_manager"
+    assert client.get("/api/backup/normal").json() is None
+    assert client.post("/api/backup/normal").status_code == 404
+
+
+def test_address_on_home_assistant_network(monkeypatch):
+    monkeypatch.delenv("NORMAL_URL", raising=False)
+    assert normal_module.address("a1b2c3d4-filament-manager-beta") == "http://a1b2c3d4-filament-manager:8099"
+    assert normal_module.address("mon-pc") is None
