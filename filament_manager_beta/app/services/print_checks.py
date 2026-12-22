@@ -83,10 +83,10 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
     return out
 
 
-def still_doubtful(conn, keys: list[str]) -> list[str]:
-    """Parmi des doutes vus pendant l'impression, ceux que personne n'a déclarés normaux depuis."""
+def doubtful_places(conn, keys: set[str]) -> set[str]:
+    """Emplacements de doutes vus pendant l'impression, sans ceux déclarés normaux depuis."""
     accepted = _accepted(conn)
-    return [k for k in keys if k not in accepted]
+    return {json.loads(k)[0] for k in keys if k not in accepted}
 
 
 def _accepted(conn) -> list[str]:

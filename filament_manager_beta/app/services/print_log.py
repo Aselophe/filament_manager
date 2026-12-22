@@ -71,15 +71,16 @@ def start_places(conn, printer_id: int) -> dict[str, list[int]]:
     return {code: [spool_id, _left(conn, spool_id)] for code, spool_id in loaded_spools(conn, printer_id).items()}
 
 
-def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, start: dict | None, doubtful: bool, auto: bool) -> str | None:
-    """Ce qui est incertain ; None si tout est sûr. `start` : voir start_places, None si le début n'a pas été vu."""
+def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, start: dict | None, doubtful: set[str], auto: bool) -> str | None:
+    """Ce qui est incertain ; None si tout est sûr. `start` : voir start_places, None si le début n'a pas été vu ;
+    `doubtful` : emplacements où l'imprimante a vu autre chose que Filothèque."""
     if job["missed"]:
         return "fin_non_vue"
     if start is None:
         return "non_suivie"
     if any(l["code"] and (start.get(l["code"]) or [None])[0] != l["spool_id"] for l in lines):
         return "changee"
-    if doubtful:
+    if doubtful & {l["code"] for l in lines}:
         return "ecart"
     if not auto:  # la suite se voit déjà dans la proposition
         return None
@@ -101,7 +102,7 @@ def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, sta
     return None
 
 
-def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | None, doubtful: bool, auto: bool) -> int | None:
+def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | None, doubtful: set[str], auto: bool) -> int | None:
     """Enregistre une impression finie (voir print_job), et la retire du stock si `auto` et que tout est sûr."""
     lines, total = _lines(conn, printer["id"], job)
     if not lines:

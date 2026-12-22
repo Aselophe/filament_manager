@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ..db import connect
 from . import ha_printers, notify, print_log
-from .print_checks import doubts, shortages, still_doubtful
+from .print_checks import doubtful_places, doubts, shortages
 from .print_job import follow, leftover
 from .print_places import place_code
 
@@ -113,7 +113,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
-        recorded.append(print_log.record(conn, printer, job, start, bool(still_doubtful(conn, list(doubtful))), auto))
+        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto))
     conn.commit()
     if seen is not None:
         same = before if before and not jobs else {}

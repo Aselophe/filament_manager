@@ -525,6 +525,18 @@ def test_a_proposal_also_says_what_is_doubtful(client, follow, scene, reason):
     assert prints(client)[0]["reason"] == reason
 
 
+def test_doubt_on_a_place_not_used_by_the_print_is_not_its_problem(client, follow):
+    spool(client, "AMS1-2")
+    spool(client, "AMS1-4", "Blanc")
+    settings(client, print_mode="auto")
+    parts = [("P1S_1_AMS_1", {"slot": 4, "active": False, "empty": True})]
+    for progress in (50, 60):
+        follow(sensors("running", progress, 40, {A2: 40}, parts=parts))
+    assert len(get(client, "/api/prints/live")[0]["doubts"]) == 1
+    follow(sensors("finish", 100, 40, {A2: 40}, parts=parts))
+    assert prints(client) == [] and len(recent(client)) == 1
+
+
 def test_doubt_said_normal_no_longer_blocks(client, follow):
     spool(client, "AMS1-2")
     settings(client, print_mode="auto")
