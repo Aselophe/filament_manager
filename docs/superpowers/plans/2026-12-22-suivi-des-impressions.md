@@ -16,7 +16,8 @@ aucun code repris des intégrations ; tout est coupé au départ.
 | Fichier | Rôle |
 |---|---|
 | `services/ha_printers.py` | modèle Home Assistant ; capteurs → lecture commune à toutes les marques |
-| `services/print_places.py` | imprimantes suivies, à qui est chaque place, nom de place → emplacement |
+| `printers.py`, `routers/printers.py` | imprimantes déclarées, à qui est chaque place |
+| `services/print_places.py` | place lue (AMS 2 place 3) → emplacement de cette imprimante |
 | `services/print_job.py` | pur : suite de lectures → impression finie (quoi, combien, quel doute) |
 | `services/print_log.py` | base : proposer, retirer, annuler, ignorer, historique, coût |
 | `services/print_checks.py` | bobine insuffisante, place qui ne correspond pas |
@@ -36,8 +37,8 @@ aucun code repris des intégrations ; tout est coupé au départ.
 
 Chacune : test qui échoue, code, test qui passe, commit.
 
-- [ ] 1. Base v12, limites d'installation, sauvegarde.
-- [ ] 2. `ha_printers` + `print_places` (Bambu une et deux buses, Moonraker, PrusaLink, OctoPrint).
+- [ ] 1. Base v12 ; imprimantes déclarées avec ou sans AMS (API, places, accueil), sauvegarde dans les deux sens.
+- [ ] 2. `ha_printers` + `print_places` (Bambu une et deux buses, Elegoo, Moonraker, Creality, PrusaLink, OctoPrint).
 - [ ] 3. `print_job` : fin, arrêt, hors ligne, fin non vue, mélange AMS/externe, longueur.
 - [ ] 4. `print_log` + API : proposer, retirer, automatique, annuler, historique, coût, impression notée à la main.
 - [ ] 5. `print_checks` + messages.

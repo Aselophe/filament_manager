@@ -1,7 +1,8 @@
 # Suivi des impressions — conception
 
 Remplace « Grammes proposés après une impression » (même jour), que le propriétaire a demandé d'approfondir :
-« on doit faire un projet abouti », « j'ai la Bambu Lab X2D mais il doit convenir à tout le monde ».
+« on doit faire un projet abouti », « j'ai la Bambu Lab X2D mais il doit convenir à tout le monde », « même pour une autre
+marque », « certains voudront mettre leur imprimante sans AMS ». Direction validée : « va dans ce sens, go ».
 
 ## Intention
 
@@ -22,8 +23,21 @@ l'imprimante, avec ou sans Home Assistant branché dessus.
 
 ## Décisions
 
-- **Plusieurs imprimantes** : chaque AMS et chaque support externe appartient à une imprimante ; à défaut, la première.
-  Limites relevées : 8 supports externes, 16 AMS de chaque sorte.
+- **Imprimantes déclarées** (Mon installation) : un nom, des bobines posées directement dessus (0 à 8 : une seule buse, deux
+  buses, MMU, outils multiples) et des AMS si elle en a. Sans AMS, la place porte le nom de l'imprimante, jamais « Externe ».
+  Une installation existante devient « Mon imprimante », avec exactement les mêmes places ; codes des places inchangés.
+- **Ce que donne chaque marque** (lu dans le code des intégrations) :
+
+  | Intégration | État | Avancement | Filament |
+  |---|---|---|---|
+  | ha-bambulab | oui | oui | grammes prévus, par place |
+  | elegoo_printer | oui | oui | grammes par place (Canvas), longueur extrudée |
+  | moonraker | oui | pendant l'impression | longueur consommée |
+  | ha_creality_ws | oui | oui | longueur consommée, place active du CFS |
+  | prusalink, octoprint | oui | oui | rien |
+
+  Capteurs reconnus à leurs états, unités et mots clés, et modifiables à la main : les noms sont traduits.
+  Une longueur est ce qui est déjà consommé ; un poids est ce qui est prévu (réduit selon l'avancement si l'impression s'arrête).
 - **X2D, H2D et autres deux buses** : `External Spool` des poids est la buse principale (droite), alors que l'appareil
   Home Assistant correspondant s'appelle `ExternalSpool2`. Le poids par place n'y dit que la source active : on retient
   toutes les sources vues pendant l'impression. AMS et externe mélangés : l'externe reçoit le total moins les places d'AMS.
