@@ -35,7 +35,7 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 - **Home**: AMS (AMS, AMS 2 Pro, AMS lite, AMS HT) and external holders; a ring shows what is left; temperatures,
   K factor and flow for the mounted nozzle; tap an empty slot to load a spool (filters by brand, material,
   colour; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g), change, store or
-  finish a spool.
+  finish a spool, and read its print settings and manufacturer data.
 - **Spools and products**: grouped list with search and filters, details page with history and photos, several
   identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
   manufacturer data and nozzle settings shared by all colours, QR code labels (single or A4 sheet).

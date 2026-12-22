@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.7.1
+
+- Accueil : le bouton ⇄ d'une place (AMS ou support externe) a deux raccourcis de plus, « Réglages d'impression » pour la
+  buse montée et « Fiche fabricant », à lire sans quitter l'accueil.
+- Accueil : le raccourci « Nouvelle bobine » est retiré. Pour ajouter une bobine, passez par la page Bobines.
+- Documentation : les menus portent leurs noms actuels dans Home Assistant (Magasin d'applications).
+
 ## 0.7.0
 
 Toutes les nouveautés essayées dans la bêta depuis la 0.5.9. Vos données sont gardées telles quelles.

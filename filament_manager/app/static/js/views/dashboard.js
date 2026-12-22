@@ -144,7 +144,8 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   const reserve = s.reserve || { new: 0, ordered: 0 };
   // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
   const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
-    title: "Changer, retirer, terminée…", onclick: async () => { if (await openSlotSheet(slot)) await refreshHome(); } },
+    title: "Changer, retirer, réglages, fiche fabricant…",
+    onclick: async () => { if (await openSlotSheet(slot, nozzle)) await refreshHome(); } },
   h("span", { "aria-hidden": "true" }, "⇄"));
   return h("div", { class: "slot-wrap" }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
 }
@@ -214,7 +215,6 @@ export async function render(root) {
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
-      h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),

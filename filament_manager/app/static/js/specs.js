@@ -75,6 +75,12 @@ export function settingsParts(st) {
   return parts.filter(([c]) => known(st[c])).map(([c, f]) => ({ text: f(st[c]), source: s[c] || null }));
 }
 
+/** Réglages d'une buse, une ligne par valeur renseignée : [{label, text}] (fenêtre d'une place d'AMS). */
+export function settingItems(st) {
+  return SETTING_FIELDS.filter(([c]) => known(st?.[c]))
+    .map(([c, label, , unit]) => ({ label, text: unit ? `${st[c]} ${unit}` : String(st[c]) }));
+}
+
 /** Carte d'une place d'AMS : températures (réglage de la buse montée, sinon plage de la fiche fabricant),
  *  puis réglages fins (K, débit, débit max, vitesse). */
 export function slotLines(settings, spec) {

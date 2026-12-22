@@ -4,18 +4,18 @@ Ce module (l'application Filothèque) suit votre stock de bobines de filament : 
 
 ## Installation
 
-1. Dans Home Assistant, ouvrez **Paramètres > Modules complémentaires > Boutique des modules complémentaires**.
+1. Dans Home Assistant, ouvrez **Paramètres > Applications > Installer une application** : le **Magasin d'applications** s'ouvre. N'utilisez pas la **Marketplace** (anciennement HACS), elle refuse ce dépôt.
 2. Menu **⋮** (en haut à droite) > **Dépôts** : ajoutez `https://github.com/Aselophe/filotheque`, puis fermez.
 3. Rechargez la page : la section du dépôt « Filothèque » apparaît. Ouvrez « Gestion filaments » et cliquez sur **Installer**.
 4. Une fois l'installation terminée, cliquez sur **Démarrer**.
 5. Activez **Afficher dans la barre latérale**. Le module apparaît alors sous le nom « Filaments » dans le menu de gauche.
 
-Depuis Home Assistant 2026.2, les modules complémentaires s'appellent « Apps » (« Applications ») : si le menu
-**Modules complémentaires** n'existe pas chez vous, ouvrez celui-là. Les intitulés exacts peuvent varier selon la version.
+Avant Home Assistant 2026.2, les applications s'appelaient « modules complémentaires » : ouvrez alors
+**Paramètres > Modules complémentaires > Boutique des modules complémentaires**. Les intitulés exacts peuvent varier selon la version.
 
 ### Installation locale (sans dépôt)
 
-Pour installer une copie modifiée, copiez le dossier `filament_manager` entier dans le dossier `addons` de Home Assistant (avec le module « Samba share » ou « Terminal & SSH »), de façon à obtenir `addons/filament_manager/config.yaml`. Dans la boutique, menu **⋮** > **Rechercher des mises à jour** : le module apparaît dans **Modules complémentaires locaux**.
+Pour installer une copie modifiée, copiez le dossier `filament_manager` entier dans le dossier `addons` de Home Assistant (avec le module « Samba share » ou « Terminal & SSH »), de façon à obtenir `addons/filament_manager/config.yaml`. Dans le magasin, menu **⋮** > **Rechercher des mises à jour** : le module apparaît dans **Modules complémentaires locaux**.
 
 ## Au quotidien
 
@@ -23,9 +23,9 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager` entier 
 externes, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
 première **bobine** de cette référence.
 
-**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS : retirer 50, 100 ou 250 g, changer de
-bobine, la ranger ou la marquer terminée. Sur la fiche d'une bobine, le restant se note en %, en grammes, ou en poids
-lu sur la balance (la bobine vide est déduite).
+**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS ou un support externe : retirer 50, 100 ou
+250 g, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
+fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**
@@ -121,7 +121,7 @@ Les dates et heures enregistrées suivent le fuseau horaire de Home Assistant, t
 ## Mise à jour
 
 1. Avant une mise à jour importante, téléchargez une sauvegarde depuis les Paramètres de l'application.
-2. Dans **Paramètres > Modules complémentaires > Boutique des modules complémentaires**, menu **⋮** puis **Rechercher des mises à jour**.
+2. Dans **Paramètres > Applications > Installer une application**, menu **⋮** puis **Rechercher des mises à jour**.
 3. Ouvrez « Gestion filaments » et cliquez sur **Mettre à jour**. Les données ne sont pas touchées ; la base se met à jour toute seule au premier démarrage.
 
 Installation locale : remplacez le dossier `addons/filament_manager` par la nouvelle version, augmentez le numéro de `version` dans `config.yaml` si besoin, puis faites les étapes 2 et 3.
