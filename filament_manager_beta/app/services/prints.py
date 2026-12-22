@@ -1,214 +1,182 @@
-"""Fin d'impression : grammes proposés par bobine, d'après l'imprimante suivie dans Home Assistant (facultatif).
+"""Suivi des impressions : toutes les trente secondes, regarde les imprimantes suivies dans Home Assistant (facultatif).
 
-L'intégration ha-bambulab, si elle est installée, donne à Home Assistant l'état de l'imprimante, l'avancement et le
-poids prévu, en général par place d'AMS. Choix `print_watch` (Paramètres > Fin d'impression) : « off », ou l'appareil
-Home Assistant à suivre. Rien n'est retiré ici : une proposition est enregistrée (tables finished_*), validée ou
-ignorée sur l'accueil.
-
-L'impression en cours est gardée dans un fichier, hors de la base : elle survit à un redémarrage du module, sans
-revenir avec une sauvegarde restaurée.
-"""
+Une imprimante déclarée peut suivre un appareil Home Assistant (printers.ha), de n'importe quelle marque : voir ha_printers.
+Quand une impression finit, ses grammes sont proposés sur l'accueil, ou retirés si `print_mode` vaut « auto » et que tout est
+sûr (voir print_log). Les impressions en cours sont gardées dans un fichier, hors de la base : elles survivent à un
+redémarrage du module, sans revenir avec une sauvegarde restaurée."""
 import json
 import logging
-import math
 import re
+import time
 from http.client import HTTPException
 from pathlib import Path
 
 from ..db import connect
-from ..locations import all_locations, external_codes, installation_settings, is_printer
-from ..routers._common import now_at, require_row, spool_state
-from . import notify
+from . import ha_printers, notify, print_log
+from .print_checks import doubts, shortages
+from .print_job import follow
+from .print_places import place_code
 
 log = logging.getLogger(__name__)
 
-WATCH_PATTERN = r"^(off|[0-9a-f]{32})$"
 STATE_FILE = "print_watch.json"
-MAX_PENDING = 20  # propositions gardées : au-delà, les plus anciennes s'effacent
+STALE_S = 300  # lecture plus vieille : l'accueil ne montre plus l'impression en cours
 UNREACHABLE = (OSError, ValueError, HTTPException)
 
-PRINTING = ("running", "pause")
-ENDED = ("finish", "failed", "idle")
-DONE_PERCENT = 98  # revenue au repos sans dire « terminée » : finie si l'avancement vu était au moins celui-ci
-
-# Capteurs de l'intégration, sans leurs autres attributs (liens, dates…). Aucun nom de capteur : ils sont traduits.
-TEMPLATE = """
-{%- set ns = namespace(rows=[]) -%}
-{%- for id in integration_entities('bambu_lab') if id.startswith('sensor.') and states[id] is not none -%}
-  {%- set a = states[id].attributes -%}
-  {%- set found = namespace(numbers=[]) -%}
-  {%- for key, value in a.items() if value is number and value is not boolean -%}
-    {%- set found.numbers = found.numbers + [[key, value]] -%}
-  {%- endfor -%}
-  {%- set device = device_id(id) -%}
-  {%- set ns.rows = ns.rows + [{
-    'entity': id, 'device': device, 'state': states[id].state,
-    'printer': (device_attr(device, 'name_by_user') or device_attr(device, 'name')) if device else none,
-    'unit': a.get('unit_of_measurement'), 'icon': a.get('icon'), 'options': a.get('options') or [],
-    'mapped': 'ams_mapping' in a, 'numbers': found.numbers}] -%}
-{%- endfor -%}
-{{ ns.rows | to_json }}
-""".strip()
+TEXTS = {
+    "fr": {"short_title": "Bobine insuffisante", "short": "{job} ({printer}) : il faut {grams} g de {spool}, il en reste {left} g.",
+           "done_title": "Impression terminée", "stopped_title": "Impression arrêtée", "done": "{job} ({printer}) : {state}",
+           "auto": "{grams} g retirés du stock.", "ask": "à valider dans Filothèque.", "unnamed": "Impression"},
+    "en": {"short_title": "Not enough filament", "short": "{job} ({printer}): {grams} g of {spool} needed, {left} g left.",
+           "done_title": "Print finished", "stopped_title": "Print stopped", "done": "{job} ({printer}): {state}",
+           "auto": "{grams} g removed from stock.", "ask": "to check in Filothèque.", "unnamed": "Print"},
+}
 
 
-def _number(value) -> float | None:
+def read_watch(value: str | None) -> dict | None:
+    """printers.ha : { device, sensors } ; None si l'imprimante n'est pas suivie."""
     try:
-        n = float(value)
-    except (TypeError, ValueError):
+        watch = json.loads(value) if value else None
+    except ValueError:
         return None
-    return n if math.isfinite(n) and n >= 0 else None
+    return watch if isinstance(watch, dict) and isinstance(watch.get("device"), str) else None
 
 
-def _is_status(row: dict) -> bool:
-    return {"running", "finish", "failed"} <= set(row["options"])
+def _load(path: Path) -> dict[str, dict]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict) and {"device", "at", "now", "seen", "doubts"} <= set(v)}
 
 
-def read_printers() -> list[dict]:
-    """Imprimantes vues par Home Assistant : [{ id, name, status, job, progress, total, trays }].
-
-    Un appareil est une imprimante s'il a le capteur d'état ; ses autres capteurs sont reconnus à leur forme."""
-    rows = notify.call("POST", "template", {"template": TEMPLATE})
-    if not isinstance(rows, list):
-        raise ValueError("réponse inattendue de Home Assistant")
-    rows = [r for r in rows if isinstance(r, dict) and r.get("device") and isinstance(r.get("options"), list)]
-    printers = {r["device"]: {"id": r["device"], "name": r.get("printer") or r["device"], "status": r.get("state"),
-                              "job": None, "progress": None, "total": 0, "trays": {}}
-                for r in rows if _is_status(r)}
-    for r in rows:
-        p = printers.get(r["device"])
-        if p is None or _is_status(r):
-            continue
-        if r.get("mapped"):
-            p["job"] = r["state"] if r["state"] not in ("", "unknown", "unavailable") else None
-        elif r.get("unit") == "g":
-            p["total"] = _number(r["state"]) or 0
-            p["trays"] = {k: _number(v) for k, v in r.get("numbers") or [] if _number(v)}
-        elif r.get("unit") == "%" and r.get("icon") == "mdi:progress-clock":
-            p["progress"] = _number(r["state"])
-    return list(printers.values())
+def _save(path: Path, states: dict[str, dict]) -> None:
+    """D'un coup : l'accueil peut lire le fichier au même moment."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(states), encoding="utf-8")
+    tmp.replace(path)
 
 
-def slot_code(conn, tray: str) -> str | None:
-    """Emplacement Filothèque d'une place nommée par l'intégration ; None si elle n'est pas dans l'installation.
+class _Messages:
+    """Annonces dans Home Assistant, selon `print_notify` (off, manque, tout) et l'appareil choisi pour les alertes."""
 
-    « AMS 2 Tray 3 » : place 3 du deuxième AMS à 4 places ; « AMS HT 1 » : premier AMS à 1 place."""
-    if m := re.fullmatch(r"External Spool(?: (\d+))?", tray):
-        i = int(m[1] or 1)
-        codes = external_codes(installation_settings(conn)["external_slots"])
-        return codes[i - 1] if 1 <= i <= len(codes) else None
-    if m := re.fullmatch(r"AMS (\d+) Tray (\d+)", tray):
-        slots, unit, place = 4, int(m[1]), int(m[2])
-    elif m := re.fullmatch(r"AMS HT (\d+)", tray):
-        slots, unit, place = 1, int(m[1]), 1
-    else:
-        return None
-    numbers = [r["number"] for r in conn.execute("SELECT number FROM ams_units WHERE slots = ? ORDER BY number", (slots,))]
-    return f"AMS{numbers[unit - 1]}-{place}" if 1 <= unit <= len(numbers) and 1 <= place <= slots else None
+    def __init__(self, kv: dict[str, str]):
+        self.target = kv.get("notify_target", "off")
+        self.level = kv.get("print_notify", "manque")
+        self.words = TEXTS.get(kv.get("notify_lang", "fr"), TEXTS["fr"])
 
-
-def _same_job(a: dict, b: dict) -> bool:
-    """Même impression ; un nom pas encore (ou plus) connu ne la distingue pas."""
-    return a["job"] is None or b["job"] is None or a["job"] == b["job"]
-
-
-def _merged(first: dict, other: dict) -> dict:
-    """Une même impression lue deux fois : `first`, complétée par `other` là où elle ne dit rien."""
-    return {**first, **{k: other[k] for k in ("job", "progress", "total", "trays") if not first[k]}}
-
-
-def _ended_job(seen: dict, now: dict) -> dict | None:
-    """L'impression qui vient de finir : { name, completed, total, trays }, poids réellement utilisés ; None si rien n'a
-    été imprimé. `seen` : dernière lecture pendant l'impression ; `now` : lecture à la fin."""
-    has_figures = now["total"] > 0 or bool(now["trays"])
-    renamed = not _same_job(seen, now)
-    if renamed and has_figures and (now["status"] == "finish" or now["status"] == "failed" and now["progress"]):
-        job, progress = now, now["progress"]  # une autre impression s'est faite sans être vue : la sienne
-    else:
-        job = seen if renamed else _merged(seen, now)
-        progress = max((p for p in (seen["progress"], job["progress"]) if p is not None), default=None)
-    completed = now["status"] == "finish" or (now["status"] == "idle" and (progress or 0) >= DONE_PERCENT)
-    # avancement inconnu : tout le poids prévu, à corriger
-    part = 1 if completed or progress is None else min(progress, 100) / 100
-    if part == 0:
-        return None
-    return {"name": job["job"], "completed": completed, "total": job["total"] * part,
-            "trays": {k: g * part for k, g in job["trays"].items()}}
-
-
-def _grams(value: float) -> int:
-    return int(value + 0.5)
-
-
-def _propose(conn, job: dict) -> bool:
-    """Enregistre la proposition ; les bobines sont celles en place maintenant, à la fin de l'impression."""
-    places = {l["code"]: l["label"] for l in all_locations(conn) if is_printer(l["kind"])}
-    loaded = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in places}
-    if job["trays"]:
-        lines = []
-        for tray, used in job["trays"].items():
-            code = slot_code(conn, tray)
-            if _grams(used):
-                lines.append((places.get(code, tray), loaded.get(code), _grams(used)))
-        if not lines:
+    def _send(self, title: str, message: str, notification_id: str) -> bool:
+        """Faux si le message n'est pas parti."""
+        try:
+            notify.send(self.target, self.words[title], message, notification_id)
+        except TimeoutError:  # demande partie, réponse trop lente : ne pas renvoyer
+            log.warning("Impressions : Home Assistant a tardé à répondre")
+        except UNREACHABLE as e:
+            log.warning("Impressions : Home Assistant n'a pas pris le message (%s)", e)
             return False
-    else:  # poids par place inconnu : les bobines en place, à répartir (tout sur la seule bobine s'il n'y en a qu'une)
-        grams = _grams(job["total"]) or None
-        lines = [(places[code], loaded[code], grams if len(loaded) == 1 else None) for code in places if code in loaded]
-    cur = conn.execute("INSERT INTO finished_prints(name, ended_at, completed, total_g) VALUES (?, ?, ?, ?)",
-                       (job["name"], now_at(), int(job["completed"]), _grams(job["total"]) or None))
-    for place, spool_id, grams in lines:
-        left = None if spool_id is None else spool_state(conn, require_row(conn, "spools", spool_id, "Bobine")).remaining_g
-        conn.execute("INSERT INTO finished_print_lines(print_id, place, spool_id, grams, left_g) VALUES (?, ?, ?, ?, ?)",
-                     (cur.lastrowid, place, spool_id, grams, left))
-    conn.execute("DELETE FROM finished_prints WHERE id NOT IN (SELECT id FROM finished_prints ORDER BY id DESC LIMIT ?)",
-                 (MAX_PENDING,))
-    return True
+        return True
+
+    def _on(self, *levels: str) -> bool:
+        return self.level in levels and self.target != "off" and re.fullmatch(notify.TARGET_PATTERN, self.target) is not None
+
+    def short(self, printer, job: dict, missing: list[dict]) -> bool:
+        if not self._on("manque", "tout"):
+            return True
+        text = "\n".join(self.words["short"].format(job=job["job"] or self.words["unnamed"], printer=printer["name"], grams=m["grams"],
+                                                    spool=m["label"], left=m["remaining_g"]) for m in missing)
+        return self._send("short_title", text, f"filotheque_manque_{printer['id']}")
+
+    def ended(self, conn, printer, print_id: int) -> None:
+        if not self._on("tout"):
+            return
+        p = conn.execute("SELECT * FROM prints WHERE id = ?", (print_id,)).fetchone()
+        grams = conn.execute("SELECT SUM(removed_g) FROM print_lines WHERE print_id = ?", (print_id,)).fetchone()[0]
+        state = self.words["auto"].format(grams=grams) if p["status"] == "retiree" else self.words["ask"]
+        self._send("done_title" if p["completed"] else "stopped_title",
+                   self.words["done"].format(job=p["name"] or self.words["unnamed"], printer=printer["name"], state=state),
+                   f"filotheque_fin_{printer['id']}")
 
 
-def _load(path: Path, printer_id: str) -> dict | None:
-    """Impression en cours déjà vue sur cette imprimante, ou None ; celle d'une autre imprimante est oubliée."""
-    try:
-        seen = json.loads(path.read_text(encoding="utf-8"))
-        if seen["id"] == printer_id and seen["status"] in PRINTING:
-            return seen
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    path.unlink(missing_ok=True)
-    return None
+def _look(conn, printer, state: dict | None, now: dict, auto: bool, messages: _Messages) -> tuple[dict, int]:
+    """Une lecture d'une imprimante : (état à garder, nombre d'impressions qui viennent d'être enregistrées)."""
+    before = state["seen"] if state else None
+    seen, jobs = follow(before, now)
+    current = doubts(conn, printer["id"], now)
+    previous = set(state["doubts"]) if state else set()
+    doubtful = any(d["key"] in previous for d in current)
+    recorded = 0
+    for job in jobs:
+        # l'impression manquée est la première : ce qu'on sait du début est à elle
+        start = {int(k): v for k, v in (before or {}).get("start_left", {}).items()} if job is jobs[0] else {}
+        print_id = print_log.record(conn, printer, job, start, doubtful or bool((before or {}).get("doubtful")), auto)
+        conn.commit()
+        if print_id is not None:
+            recorded += 1
+            messages.ended(conn, printer, print_id)
+    if seen is not None:
+        same = before if not jobs else None
+        spools = print_log.loaded_spools(conn, printer["id"]).values()
+        seen["start_left"] = same["start_left"] if same else {s: print_log._left(conn, s) for s in spools}
+        seen["doubtful"] = doubtful
+        seen["warned"] = bool(same and same.get("warned"))
+        if now["status"] in ha_printers.ACTIVE and not seen["warned"]:
+            missing = shortages(conn, printer["id"], seen)
+            seen["warned"] = bool(missing) and messages.short(printer, seen, missing)
+    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "doubts": [d["key"] for d in current],
+            "shown": [d["key"] for d in current if d["key"] in previous]}, recorded
 
 
 def watch_prints(data_dir: Path) -> int:
-    """Regarde l'imprimante suivie ; renvoie 1 si une impression vient de finir et a été proposée, sinon 0."""
+    """Regarde les imprimantes suivies ; renvoie le nombre d'impressions finies enregistrées."""
     path = Path(data_dir) / STATE_FILE
     conn = connect(Path(data_dir))
     try:
-        row = conn.execute("SELECT value FROM settings WHERE key = 'print_watch'").fetchone()
-        target = row["value"] if row else "off"
-        if target == "off" or not re.fullmatch(WATCH_PATTERN, target):
+        printers = {r["id"]: (r, w) for r in conn.execute("SELECT * FROM printers ORDER BY id").fetchall() if (w := read_watch(r["ha"]))}
+        if not printers:
             path.unlink(missing_ok=True)
             return 0
         if not notify.available():
             return 0
         try:
-            now = next((p for p in read_printers() if p["id"] == target), None)
+            readings = ha_printers.read({w["device"]: w.get("sensors") for _, w in printers.values()})
         except UNREACHABLE as e:
-            log.warning("Fin d'impression : Home Assistant ne répond pas (%s)", e)
+            log.warning("Suivi des impressions : Home Assistant ne répond pas (%s)", e)
             return 0
-        if now is None:
-            return 0
-        seen = _load(path, target)
-        if now["status"] in PRINTING:
-            # Home Assistant redémarré pendant l'impression : les poids déjà vus ne reviennent pas toujours
-            if seen and _same_job(seen, now):
-                now = _merged(now, seen)
-            path.write_text(json.dumps(now), encoding="utf-8")
-            return 0
-        if seen is None or now["status"] not in ENDED:  # hors ligne, en préparation : on attend de savoir
-            return 0
-        job = _ended_job(seen, now)
-        proposed = job is not None and _propose(conn, job)
-        conn.commit()
-        path.unlink(missing_ok=True)
-        return int(proposed)
+        kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
+        messages, auto = _Messages(kv), kv.get("print_mode") == "auto"
+        states, kept, count = _load(path), {}, 0
+        for printer_id, (printer, watch) in printers.items():
+            state = states.get(str(printer_id))
+            if state and state["device"] != watch["device"]:
+                state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
+            if watch["device"] in readings:
+                state, recorded = _look(conn, printer, state, readings[watch["device"]], auto, messages)
+                count += recorded
+            if state:
+                kept[str(printer_id)] = state
+            _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
+        _save(path, kept)
+        return count
     finally:
         conn.close()
+
+
+def live(conn, data_dir: Path) -> list[dict]:
+    """Ce qui se passe maintenant sur chaque imprimante suivie, d'après la dernière lecture."""
+    out = []
+    states = _load(Path(data_dir) / STATE_FILE)
+    for p in conn.execute("SELECT * FROM printers ORDER BY id").fetchall():
+        state, watch = states.get(str(p["id"])), read_watch(p["ha"])
+        if state is None or watch is None or state["device"] != watch["device"] or time.time() - state["at"] > STALE_S:
+            continue
+        now, seen = state["now"], state["seen"]
+        active = seen is not None and now["status"] in ha_printers.ACTIVE
+        shown = set(state.get("shown", []))
+        out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
+                    "progress": seen["progress"] if active else None,
+                    "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
+                    "short": shortages(conn, p["id"], seen) if active else [],
+                    "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown]})
+    return out

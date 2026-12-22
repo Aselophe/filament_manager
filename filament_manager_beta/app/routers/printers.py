@@ -1,15 +1,23 @@
 """Mes imprimantes : un nom, des bobines posées directement dessus, et des AMS si elle en a."""
+import json
+import logging
+import re
+from typing import Literal
+
 from fastapi import APIRouter
-from pydantic import Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import Conflict
 from ..locations import external_codes, printer_units, refuse_if_occupied, set_external_count, unit_codes
+from ..services import ha_printers, notify
+from ..services.prints import UNREACHABLE, read_watch
 from ._common import require_row
 from .catalog import NameBody
 from .installation import MAX_UNITS, add_unit, remove_unit
 
 router = APIRouter(prefix="/printers", tags=["imprimantes"])
+log = logging.getLogger(__name__)
 MAX_EXTERNAL = 8
 
 
@@ -20,11 +28,24 @@ class PrinterBody(NameBody):
     external: int | None = Field(default=None, ge=0, le=MAX_EXTERNAL)
 
 
+class WatchBody(BaseModel):
+    """Appareil Home Assistant à suivre (None : aucun) ; sensors : capteurs choisis à la main au lieu de ceux reconnus."""
+    device: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    sensors: dict[Literal["state", "progress", "job", "filament"], str | None] | None = None
+
+    @field_validator("sensors")
+    @classmethod
+    def _sensors(cls, v):
+        if v and any(e is not None and not re.fullmatch(r"sensor\.[a-z0-9_]+", e) for e in v.values()):
+            raise ValueError("capteur inconnu")
+        return v or None
+
+
 def printer_out(conn, row) -> dict:
     units = printer_units(conn, row["id"])
     return {"id": row["id"], "name": row["name"], "units": [dict(u) for u in units],
             "ams4": sum(u["slots"] == 4 for u in units), "ams1": sum(u["slots"] == 1 for u in units),
-            "external": len(external_codes(conn, row["id"]))}
+            "external": len(external_codes(conn, row["id"])), "watch": read_watch(row["ha"])}
 
 
 def _check_name(conn, name: str, own_id: int | None = None) -> None:
@@ -52,6 +73,19 @@ def _set_places(conn, printer_id: int, body: PrinterBody) -> None:
 @router.get("")
 def list_printers(conn: DB):
     return [printer_out(conn, r) for r in conn.execute("SELECT * FROM printers ORDER BY id").fetchall()]
+
+
+@router.get("/found")
+def found_printers(conn: DB):
+    """Imprimantes que Home Assistant connaît, de toute marque ; aucune n'est obligatoire."""
+    if not notify.available():
+        return {"available": False, "printers": []}
+    watched = [w["device"] for r in conn.execute("SELECT ha FROM printers") if (w := read_watch(r["ha"]))]
+    try:
+        return {"available": True, "printers": ha_printers.discover(watched)}
+    except UNREACHABLE as e:
+        log.warning("Imprimantes : Home Assistant ne répond pas (%s)", e)
+        return {"available": False, "printers": []}
 
 
 @router.post("")
@@ -84,3 +118,13 @@ def delete_printer(printer_id: int, conn: DB):
     set_external_count(conn, printer_id, 0)
     conn.execute("DELETE FROM printers WHERE id = ?", (printer_id,))
     return {"ok": True}
+
+
+@router.put("/{printer_id}/watch")
+def watch_printer(printer_id: int, body: WatchBody, conn: DB):
+    require_row(conn, "printers", printer_id, "Imprimante")
+    for r in conn.execute("SELECT id, name, ha FROM printers WHERE id <> ?", (printer_id,)):
+        if body.device and (read_watch(r["ha"]) or {}).get("device") == body.device:
+            raise Conflict(f"Déjà suivie comme « {r['name']} »")
+    conn.execute("UPDATE printers SET ha = ? WHERE id = ?", (json.dumps(body.model_dump()) if body.device else None, printer_id))
+    return printer_out(conn, require_row(conn, "printers", printer_id, "Imprimante"))

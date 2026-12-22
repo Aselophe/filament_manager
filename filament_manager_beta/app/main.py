@@ -60,13 +60,13 @@ async def _alerts_loop(app: FastAPI) -> None:
 
 
 async def _prints_loop(app: FastAPI) -> None:
-    """Toutes les trente secondes, si une imprimante est suivie : impression qui vient de finir (voir services/prints)."""
+    """Toutes les trente secondes, si des imprimantes sont suivies (voir services/prints)."""
     while True:
         await asyncio.sleep(PRINTS_EVERY_S)
         try:
             await asyncio.to_thread(watch_prints, app.state.data_dir)
         except Exception:  # la tâche ne doit jamais s'arrêter
-            log.exception("Fin d'impression : échec de la vérification")
+            log.exception("Suivi des impressions : échec de la vérification")
 
 
 def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = False) -> FastAPI:

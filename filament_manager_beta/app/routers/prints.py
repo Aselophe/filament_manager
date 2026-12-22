@@ -1,18 +1,12 @@
-"""Impressions terminées à valider : grammes proposés par bobine (voir services/prints)."""
-import logging
-
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+"""Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
-from ..errors import Invalid
-from ..services import notify, prints
-from ._common import now_at, require_row
-from .spools import add_event, last_event_at, require_spool, spool_out_by_id
+from ..services import print_checks, print_log, prints
+from ._common import require_row
 
-router = APIRouter(prefix="/prints", tags=["fin d'impression"])
-log = logging.getLogger(__name__)
-WHAT = "Impression déjà traitée ou"  # « … introuvable »
+router = APIRouter(prefix="/prints", tags=["impressions"])
 
 
 class LineBody(BaseModel):
@@ -21,61 +15,80 @@ class LineBody(BaseModel):
 
 
 class ApplyBody(BaseModel):
-    lines: list[LineBody]
+    lines: list[LineBody] = Field(max_length=100)
+
+    def pairs(self) -> list[tuple[int, int]]:
+        return [(l.spool_id, l.grams) for l in self.lines]
 
 
-def _line_out(conn, line) -> dict:
-    """La ligne et sa bobine ; bobine à choisir (spool_id vide) si la place était vide ou la bobine n'est plus en stock."""
-    out = {"place": line["place"], "grams": line["grams"], "spool_id": None, "changed": False}
-    if line["spool_id"] is not None:
-        s = spool_out_by_id(conn, line["spool_id"])
-        if s["exit_at"] is None:
-            out.update(spool_id=s["id"], changed=line["left_g"] not in (None, s["remaining_g"]), **{k: s[k] for k in ("label", "color_hex", "translucent", "remaining_g")})
-    return out
+class NoteBody(ApplyBody):
+    name: str | None = Field(default=None, max_length=200)
+    printer_id: int | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
+
+
+class DoubtBody(BaseModel):
+    key: str = Field(max_length=500)
 
 
 @router.get("")
-def list_prints(conn: DB):
-    """De la plus récente à la plus ancienne."""
-    return [{**dict(p), "completed": bool(p["completed"]), "lines": [_line_out(conn, l) for l in conn.execute(
-        "SELECT * FROM finished_print_lines WHERE print_id = ? ORDER BY id", (p["id"],)).fetchall()]}
-        for p in conn.execute("SELECT * FROM finished_prints ORDER BY id DESC").fetchall()]
+def home_prints(conn: DB):
+    return print_log.home(conn)
 
 
-@router.get("/printers")
-def printers():
-    """Imprimantes qu'on peut suivre ; liste vide sans ha-bambulab."""
-    if not notify.available():
-        return {"available": False, "printers": []}
-    try:
-        return {"available": True, "printers": [{"id": p["id"], "name": p["name"]} for p in prints.read_printers()]}
-    except prints.UNREACHABLE as e:
-        log.warning("Imprimantes : Home Assistant ne répond pas (%s)", e)
-        return {"available": False, "printers": []}
+@router.get("/live")
+def live_prints(request: Request, conn: DB):
+    return prints.live(conn, request.app.state.data_dir)
 
 
-@router.post("/{print_id}/apply")
-def apply_print(print_id: int, body: ApplyBody, conn: DB):
-    """Retire les grammes validés (tout ou rien) et efface la proposition."""
-    conn.execute("BEGIN IMMEDIATE")  # deux validations en même temps : la seconde ne trouve plus la proposition
-    require_row(conn, "finished_prints", print_id, WHAT)
-    if not any(l.grams for l in body.lines):
-        raise Invalid("Indiquez au moins un poids à retirer")
-    for line in body.lines:
-        spool = require_spool(conn, line.spool_id)
-        left = spool_out_by_id(conn, line.spool_id)["remaining_g"]
-        if line.grams and left:
-            removed = min(left, line.grams)
-            # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
-            add_event(conn, spool, max(now_at(), last_event_at(conn, line.spool_id) or ""), left - removed)
-            # les autres impressions en attente s'attendent à ce retrait
-            conn.execute("UPDATE finished_print_lines SET left_g = left_g - ? WHERE spool_id = ?", (removed, line.spool_id))
-    conn.execute("DELETE FROM finished_prints WHERE id = ?", (print_id,))
+@router.get("/history")
+def print_history(conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
+    return print_log.history(conn, before, limit)
+
+
+@router.get("/weight")
+def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_nan=False)):
+    """Grammes d'une longueur de ce filament (fichier d'impression qui ne donne que la longueur)."""
+    require_row(conn, "spools", spool_id, "Bobine")
+    return {"grams": round(print_log.length_grams(conn, spool_id, mm))}
+
+
+@router.post("")
+def note_print(body: NoteBody, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs())}
+
+
+@router.post("/doubts/ok")
+def accept_doubt(body: DoubtBody, conn: DB):
+    """« C'est normal » : ne plus le signaler tant que rien ne change à cette place."""
+    print_checks.accept(conn, body.key)
     return {"ok": True}
 
 
-@router.delete("/{print_id}")
+# BEGIN IMMEDIATE : de deux demandes en même temps, la seconde trouve l'impression déjà traitée
+
+@router.post("/{print_id}/apply")
+def apply_print(print_id: int, body: ApplyBody, conn: DB):
+    """Retire les grammes validés (tout ou rien)."""
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.remove(conn, print_id, body.pairs())
+    return {"ok": True}
+
+
+@router.post("/{print_id}/undo")
+def undo_print(print_id: int, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.undo(conn, print_id)
+    return {"ok": True}
+
+
+@router.post("/{print_id}/ignore")
 def ignore_print(print_id: int, conn: DB):
-    require_row(conn, "finished_prints", print_id, WHAT)
-    conn.execute("DELETE FROM finished_prints WHERE id = ?", (print_id,))
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.ignore(conn, print_id)
     return {"ok": True}

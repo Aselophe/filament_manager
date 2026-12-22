@@ -17,6 +17,7 @@ from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
 from ..services import auto_backup, normal_module
 from ..services.auto_backup import data_lock
+from ..services.prints import STATE_FILE
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
@@ -32,7 +33,7 @@ MAX_JSON_BYTES = 200 * 1024 * 1024
 UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
 # réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
-INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_watch")
+INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_mode", "print_notify", "print_doubts_ok")
 # copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes et la vue des références
 KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly", "references_view")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde
@@ -251,6 +252,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        (data_dir / STATE_FILE).unlink(missing_ok=True)  # impression en cours : ses bobines ne sont peut-être plus les mêmes
         _prune_safety_copies(backups)
     finally:
         conn.close()
