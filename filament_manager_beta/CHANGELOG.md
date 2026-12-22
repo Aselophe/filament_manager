@@ -3,10 +3,15 @@
 ## 0.7.3-beta.1
 
 - Poids exact : à côté de −50, −100 et −250 g, un champ pour taper les grammes donnés par votre logiciel d'impression.
-- Fin d'impression (facultatif, coupé au départ) : si l'intégration gratuite ha-bambulab est dans votre Home Assistant,
-  choisissez votre imprimante dans Paramètres > Fin d'impression. Quand une impression est finie, l'accueil propose les
-  grammes à retirer de chaque bobine. Vous corrigez, vous validez ou vous ignorez : rien n'est retiré tout seul.
-- Sans ha-bambulab, rien à installer et rien d'autre ne change.
+- Mes imprimantes : déclarez les vôtres, de n'importe quelle marque, avec ou sans AMS (Paramètres > Mon installation).
+  Vos AMS et vos supports externes sont repris tels quels dans « Mon imprimante », à renommer.
+- Nouvelle page Impressions : notez une impression à la main ou avec le fichier de votre logiciel d'impression, retrouvez
+  l'historique, le filament utilisé et son coût par mois. Une impression retirée du stock peut être annulée.
+- Suivi des impressions (facultatif, coupé au départ) : si votre imprimante est dans Home Assistant, choisissez-la dans
+  Paramètres > Suivi des impressions. L'accueil montre l'impression en cours, prévient si une bobine ne suffira pas, puis
+  propose les grammes à retirer de chaque bobine. Au choix, il les retire tout seul quand tout est sûr.
+- Bambu Lab, Klipper, Creality, Elegoo, Prusa et OctoPrint sont reconnues ; les autres se règlent capteur par capteur. Ce
+  que chaque marque donne est expliqué dans la documentation. Aucune intégration n'est obligatoire.
 
 ## 0.7.2-beta.1
 

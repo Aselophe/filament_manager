@@ -37,11 +37,11 @@ aucun code repris des intégrations ; tout est coupé au départ.
 
 Chacune : test qui échoue, code, test qui passe, commit.
 
-- [ ] 1. Base v12 ; imprimantes déclarées avec ou sans AMS (API, places, accueil), sauvegarde dans les deux sens.
-- [ ] 2. `ha_printers` + `print_places` (Bambu une et deux buses, Elegoo, Moonraker, Creality, PrusaLink, OctoPrint).
-- [ ] 3. `print_job` : fin, arrêt, hors ligne, fin non vue, mélange AMS/externe, longueur.
-- [ ] 4. `print_log` + API : proposer, retirer, automatique, annuler, historique, coût, impression notée à la main.
-- [ ] 5. `print_checks` + messages.
-- [ ] 6. Lecture des fichiers de tranchage (JS).
-- [ ] 7. Écrans, traductions, documentation.
-- [ ] 8. Essai du vrai code ha-bambulab avec une X2D, relecture, vérification complète.
+- [x] 1. Base v12 ; imprimantes déclarées avec ou sans AMS (API, places, accueil), sauvegarde dans les deux sens.
+- [x] 2. `ha_printers` + `print_places` (Bambu une et deux buses, Elegoo, Moonraker, Creality, PrusaLink, OctoPrint).
+- [x] 3. `print_job` : fin, arrêt, hors ligne, fin non vue, mélange AMS/externe, longueur.
+- [x] 4. `print_log` + API : proposer, retirer, automatique, annuler, historique, coût, impression notée à la main.
+- [x] 5. `print_checks` + messages.
+- [x] 6. Lecture des fichiers de tranchage (JS).
+- [x] 7. Écrans, traductions, documentation.
+- [x] 8. Essai du vrai code ha-bambulab avec une X2D, relecture, vérification complète.

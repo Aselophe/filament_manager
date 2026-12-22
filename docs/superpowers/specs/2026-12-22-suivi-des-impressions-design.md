@@ -61,4 +61,3 @@ l'imprimante, avec ou sans Home Assistant branché dessus.
 
 - Une seule buse « montée » à la fois dans Filothèque : les réglages affichés sur l'accueil ne distinguent pas deux buses.
 - AMS qui passe seul à une deuxième bobine identique : tout est compté sur la première.
-- `.bgcode` (Prusa binaire) non lu.

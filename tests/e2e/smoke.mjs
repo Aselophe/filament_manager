@@ -1571,7 +1571,7 @@ try {
     await open("/");
     const quick = page.getByRole("navigation", { name: "Raccourcis" });
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "raccourcis-390.png") });
-    assert.deepEqual((await quick.locator(".quick").allInnerTexts()).map((t) => t.trim()), ["Scanner", "Commande", "Compta"]);
+    assert.deepEqual((await quick.locator(".quick").allInnerTexts()).map((t) => t.trim()), [...(BETA ? ["Scanner", "Impression"] : ["Scanner"]), "Commande", "Compta"]);
     // le dernier bouton touche le bord droit : pas de colonne vide à la place du bouton retiré
     const bar = await quick.boundingBox();
     const last = await quick.locator(".quick").last().boundingBox();
@@ -1653,13 +1653,13 @@ try {
     if (!BETA) return;
     const add = (extra) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, ...extra });
     const a = await add({}), b = await add({ initial_net_g: 5 }), c = await add({ note: "à choisir" });
-    // propositions écrites comme le fait le suivi (services/prints), sans Home Assistant
+    // propositions écrites comme le fait le suivi (services/print_log), sans Home Assistant
     const propose = (name, completed, total, lines) => execFileSync(PY, ["-c", `
 import json, sqlite3, sys
 name, completed, total, lines = json.loads(sys.argv[2])
 c = sqlite3.connect(sys.argv[1])
-i = c.execute("INSERT INTO finished_prints(name, ended_at, completed, total_g) VALUES (?, '${YEAR}-02-03T14:05:00', ?, ?)", (name, completed, total)).lastrowid
-c.executemany("INSERT INTO finished_print_lines(print_id, place, spool_id, grams, left_g) VALUES (?, ?, ?, ?, ?)", [(i, *l) for l in lines])
+i = c.execute("INSERT INTO prints(name, ended_at, completed, total_g) VALUES (?, '${YEAR}-02-03T14:05:00', ?, ?)", (name, completed, total)).lastrowid
+c.executemany("INSERT INTO print_lines(print_id, place, spool_id, grams, left_g) VALUES (?, ?, ?, ?, ?)", [(i, *l) for l in lines])
 c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, completed, total, lines])]);
     propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12, 990]]);
     propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42, 1000], ["AMS 1 · 4", b.id, 8, 5], ["AMS 9 Tray 1", null, 8, null]]);
@@ -1692,30 +1692,97 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await blocks.first().getByRole("button", { name: "Ignorer" }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));
     assert.equal(await left(a), 960);
-    assert.deepEqual(await api("GET", "api/prints"), []);
+    assert.deepEqual((await api("GET", "api/prints")).pending, []);
+    // historique : annuler le retrait remet les grammes, l'impression redevient à valider
+    await open("/impressions");
+    const row = page.locator(".print-history", { hasText: "Support casque" });
+    await row.locator("summary").click();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "impressions-390.png"), fullPage: true });
+    await row.getByRole("button", { name: "Annuler le retrait" }).click();
+    await page.getByText(/Grammes remis/).waitFor();
+    assert.deepEqual([await left(a), await left(b), await left(c)], [1000, 5, 1000]);
+    await page.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
+    await page.waitForFunction(() => !document.querySelector(".print-block"));
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(cb) réglage « Fin d'impression » : facultatif, coupé au départ (bêta)", async () => {
+  step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ (bêta)", async () => {
     if (!BETA) return;
-    await open("/parametres?ouvrir=fin-d-impression");
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Fin d'impression" }) });
+    await open("/parametres?ouvrir=suivi-des-impressions");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Suivi des impressions" }) });
     await card.getByText(/Home Assistant ne répond pas/).waitFor();
-    assert.equal(await card.getByLabel("Imprimante à suivre").inputValue(), "off");
-    const id = "c".repeat(32);
+    const [printer] = await api("GET", "api/printers");
+    assert.equal(printer.watch, null);
     let printers = [];
-    await page.route("**/api/prints/printers", (r) => r.fulfill({ json: { available: true, printers } }));
-    await open("/parametres?ouvrir=fin-d-impression");
-    await card.getByText(/Aucune imprimante trouvée/).waitFor();
-    printers = [{ id, name: "P1S" }];
-    await open("/parametres?ouvrir=fin-d-impression");
-    await card.locator("option", { hasText: "P1S" }).waitFor({ state: "attached" });
-    if (SHOTS) await card.screenshot({ path: join(SHOTS, "reglage-fin-impression-390.png") });
-    await card.getByLabel("Imprimante à suivre").selectOption(id);
+    await page.route("**/api/printers/found", (r) => r.fulfill({ json: { available: true, printers } }));
+    await open("/parametres?ouvrir=suivi-des-impressions");
+    await card.getByText(/Aucune imprimante 3D trouvée/).waitFor();
+    const bambu = "c".repeat(32), voron = "d".repeat(32);
+    printers = [{ id: bambu, name: "X2D", bambu: true, sensors: { state: "sensor.x", progress: null, job: null, filament: null }, choices: [] },
+      { id: voron, name: "Voron", bambu: false, sensors: { state: "sensor.v_etat", progress: null, job: null, filament: null },
+        choices: [{ entity: "sensor.v_etat", name: "État Voron", roles: ["state"] }, { entity: "sensor.v_fil", name: "Filament Voron", roles: ["filament"] }] }];
+    await open("/parametres?ouvrir=suivi-des-impressions");
+    const device = card.getByLabel(printer.name);
+    await device.selectOption(bambu);
+    await card.getByText("Donne le poids de chaque bobine.").waitFor();
     await page.getByText("Paramètres enregistrés").waitFor();
-    assert.equal((await api("GET", "api/settings")).print_watch, id);
-    await page.unroute("**/api/prints/printers");
-    await api("PUT", "api/settings", { print_watch: "off" });
+    await device.selectOption(voron);
+    await card.getByText(/vous tapez les grammes/).waitFor(); // pas de capteur de filament reconnu
+    await card.getByText("Capteurs lus").click();
+    await card.getByLabel("Filament utilisé").selectOption("sensor.v_fil");
+    await card.getByText(/converti en grammes/).waitFor();
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "reglage-suivi-390.png") });
+    const { watch } = (await api("GET", "api/printers"))[0];
+    assert.equal(watch.device, voron);
+    assert.equal(watch.sensors.filament, "sensor.v_fil");
+    await card.getByLabel("À la fin d'une impression").selectOption("auto");
+    await page.waitForFunction(async () => (await (await fetch("api/settings")).json()).print_mode === "auto");
+    await device.selectOption("");
+    await page.waitForFunction(async () => (await (await fetch("api/printers")).json())[0].watch === null);
+    await page.unroute("**/api/printers/found");
+    await api("PUT", "api/settings", { print_mode: "proposer" });
+  });
+
+  step("(cc) noter une impression d'après son fichier, sans Home Assistant (bêta)", async () => {
+    if (!BETA) return;
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    await open("/");
+    await page.locator(".quick", { hasText: "Impression" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "photo.gcode", mimeType: "text/plain", buffer: Buffer.from("G1 X0\n") });
+    await sheet.locator(".error-box:visible").first().waitFor(); // rien à lire : le dit
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "Vase.gcode", mimeType: "text/plain",
+      buffer: Buffer.from("G1 X0\n; filament used [mm] = 8000.0\n; filament used [g] = 23.9\n; filament_type = PETG\n; filament_colour = #112233\n") });
+    await page.waitForFunction(() => document.querySelector("dialog .print-grams input")?.value === "24");
+    assert.equal(await sheet.getByLabel("Nom (facultatif)").inputValue(), "Vase");
+    await sheet.locator(".print-line select").selectOption(String(s.id));
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "noter-impression-390.png") });
+    await sheet.getByRole("button", { name: "Retirer du stock" }).click();
+    await page.getByText("Impression notée").waitFor();
+    await page.locator(".print-history", { hasText: "Vase" }).getByText(/Notée à la main/).waitFor();
+    assert.equal((await api("GET", `api/spools/${s.id}`)).remaining_g, 976);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(cd) ajouter une imprimante sans AMS, puis la retirer (bêta)", async () => {
+    if (!BETA) return;
+    await open("/parametres");
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
+    await card.getByRole("button", { name: "Ajouter une imprimante" }).click();
+    await page.getByRole("dialog").getByLabel("Nom").fill("Ender 3");
+    await page.getByRole("dialog").locator("button[type=submit]").click(); // tout le reste convient déjà : une bobine, pas d'AMS
+    await page.getByText("Imprimante ajoutée").waitFor();
+    const added = (await api("GET", "api/printers")).find((p) => p.name === "Ender 3");
+    assert.deepEqual([added.external, added.ams4, added.ams1], [1, 0, 0]);
+    await open("/");
+    await page.getByText("Ender 3").first().waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "accueil-sans-ams-390.png"), fullPage: true });
+    await open("/parametres");
+    await card.locator("li", { hasText: "Ender 3" }).getByRole("button", { name: "Retirer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, retirer" }).click();
+    await page.getByText("Imprimante retirée").waitFor();
+    assert.equal((await api("GET", "api/printers")).length, 1);
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
@@ -1728,16 +1795,25 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Oui, retirer" }).click(); // double confirmation
     await page.getByText("AMS retiré").waitFor();
-    await card.getByLabel("Supports externes").selectOption("0");
-    await card.getByRole("button", { name: "Enregistrer l'installation" }).click();
-    await page.getByText("Installation enregistrée").waitFor();
+    if (BETA) {
+      await card.locator("li", { hasText: "Mon imprimante" }).first().getByRole("button", { name: "Modifier" }).click();
+      await page.getByRole("dialog").getByLabel("Bobines posées sur l'imprimante").selectOption("0");
+      await page.getByRole("dialog").locator("button[type=submit]").click();
+      await page.getByText("Imprimante enregistrée").waitFor();
+    } else {
+      await card.getByLabel("Supports externes").selectOption("0");
+      await card.getByRole("button", { name: "Enregistrer l'installation" }).click();
+      await page.getByText("Installation enregistrée").waitFor();
+    }
     await open("/");
     await page.locator("h2", { hasText: "AMS 1" }).waitFor();
     assert.equal(await page.locator("h2", { hasText: "AMS 2" }).count(), 0);
-    assert.equal(await page.locator("h2", { hasText: "Supports externes" }).count(), 0);
+    assert.equal(await page.locator("h2", { hasText: /Supports externes|Sur l'imprimante/ }).count(), 0);
   });
 
-  for (const [name, fn] of steps) {
+  // ONLY="(cc),(cd)" : seulement ces parcours, pour chercher un défaut
+  const only = (process.env.ONLY || "").split(",").filter(Boolean);
+  for (const [name, fn] of steps.filter(([n]) => !only.length || only.some((o) => n.startsWith(o)))) {
     try {
       await fn();
       console.log(`ok   ${name}`);
