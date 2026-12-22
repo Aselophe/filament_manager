@@ -87,9 +87,9 @@ function saveOpen(set) {
 // À quoi sert chaque section, pour qui découvre l'application : clé du titre (slug) -> phrase, lue sans rien ouvrir.
 const ABOUT = {
   "apparence": "La langue, les couleurs et le mode clair ou sombre de l'application.",
-  "accueil": "Ce que l'accueil montre sur chaque place d'AMS : températures, réglages d'impression, ou rien.",
-  "commandes": "L'ordre de la liste des commandes, et ce que deviennent celles dont toutes les bobines sont finies.",
-  "devise-et-heure": "La monnaie affichée pour les prix, et le fuseau horaire utilisé pour les dates.",
+  "accueil": "Les réglages d'impression affichés sur l'accueil pour chaque bobine en place : tous, les températures seulement, ou aucun.",
+  "commandes": "Comment la liste des commandes est rangée, et si celles dont il ne reste aucune bobine sont grisées, masquées ou affichées.",
+  "devise-et-heure": "La monnaie affichée pour les prix, et le fuseau horaire des dates (celui de Home Assistant).",
   "mon-installation": "Vos AMS, vos supports externes et vos lieux de rangement : tous les endroits où mettre une bobine.",
   "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
   "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
@@ -98,12 +98,12 @@ const ABOUT = {
   "types-de-buse": "Les sortes de buses (laiton, acier trempé…) à choisir quand vous ajoutez une buse.",
   "avertissements": "Vos rappels, comme « Appliquer de la colle » : cochez-les sur un filament, ils s'affichent quand vous le chargez.",
   "sauvegarde": "Garder toutes vos données dans un fichier, ou les remettre à partir d'un fichier.",
-  "sauvegarde-automatique": "Une copie de vos données chaque jour, sans rien faire. Choisissez où la garder, ou revenez à un jour précédent.",
-  "donnees-du-module-normal": "Essayer la bêta avec vos vraies bobines, copiées du module normal. Rien n'est changé dans le module normal.",
+  "sauvegarde-automatique": "Une copie de vos données chaque jour, sans rien faire. Choisissez où la garder, désactivez-la, ou revenez à un jour précédent.",
+  "donnees-du-module-normal": "Essayer la bêta avec vos vraies bobines, copiées du module normal. Remplace les données de la bêta ; le module normal n'est pas modifié.",
 };
 
-/** Chaque carte devient repliable : seuls son titre et sa phrase d'explication se voient, un toucher l'ouvre ou la ferme. Les cartes ouvertes
- *  sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
+/** Chaque carte devient repliable : seuls son titre et sa phrase d'explication se voient, un toucher
+ *  l'ouvre ou la ferme. Les cartes ouvertes sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
  */
 function foldSections(root, openKey) {
   const opened = openSet();
