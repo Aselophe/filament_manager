@@ -1189,6 +1189,9 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .customer-head { display: flex; align-items: center; gap: 14px; }
 .customer-head h1 { margin: 0; }
 .contact-links .address { flex-basis: 100%; }
+/* fiche client : prix d'achat et bénéfice de chaque bobine vendue */
+.sale-money { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.sale-money .profit { color: var(--ok); font-weight: 600; }
 .customer-picker input[type="search"] { margin-top: 4px; }
 .customer-results { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .customer-result { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;

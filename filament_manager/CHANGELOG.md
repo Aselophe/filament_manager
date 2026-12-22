@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.5.9
+
+- Fiche d'un client : chaque bobine vendue indique son prix d'achat et le bénéfice, en plus du prix de vente (en
+  rouge si la vente est à perte). Le bénéfice est le même que le « Résultat » de la Compta : pour une bobine entamée
+  ou avec des frais de commande, le coût réel du restant est aussi indiqué. Sans prix d'achat, le bénéfice reste vide (—).
+- Clients : le bénéfice total de chaque client est indiqué dans la liste des clients et en haut de sa fiche, sous le
+  nombre de bobines achetées. Les bobines sans prix d'achat ne sont pas comptées ; leur nombre est précisé.
+
 ## 0.5.7
 
 - Liste des bobines : la bulle d'une bobine vendue est plus petite. Elle indique « Vendue », la date dessous, puis
