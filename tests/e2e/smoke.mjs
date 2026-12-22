@@ -1111,6 +1111,15 @@ try {
     await page.locator(".exit-card").getByRole("link", { name: "Léa Rossi" }).waitFor();
     await page.locator(".spool-head .sold-to").getByRole("link", { name: "Léa Rossi" }).waitFor();
     assert.equal((await api("GET", `api/spools?status=vendue`)).find((x) => x.id === sp.id).sale_customer_name, "Léa Rossi");
+    // liste des bobines : « Vendue », la date dessous, puis le nom seul (0.5.7)
+    await open("/bobines");
+    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
+    const bubble = page.locator(".spool-row", { hasText: `n° ${sp.id} ` }).locator(".loc-badge.out");
+    await bubble.locator(".buyer").waitFor();
+    if (await bubble.evaluate((el) => el.classList.contains("sold"))) {
+      assert.match(await bubble.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}\nLéa Rossi$/);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "bulle-vendue-390.png") });
+    } else if (ADDON.endsWith("_beta")) assert.fail("bulle allégée absente de la bêta");
     // vente sans client : « inconnu »
     const sp2 = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000 });
     await api("POST", `api/spools/${sp2.id}/exit`, { type: "vendue", sale_price_cents: 1000 });

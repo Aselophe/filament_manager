@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { facetMenus } from "../facet-menus.js";
-import { chf, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { chf, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
@@ -103,9 +103,13 @@ function spoolRow(s) {
 function placeBadge(s) {
   const place = spoolPlace(s, locationLabel);
   const cls = place.out ? " out" : isPrinterLocation(s.location) ? "" : " stock";
-  const buyer = s.status === "sortie" && s.exit_type === "vendue" && s.sale_customer_name;
-  return h("span", { class: `loc-badge${cls}` }, place.text,
-    buyer ? h("span", { class: "buyer" }, "Client : ", h("span", { translate: "no" }, buyer)) : null);
+  // vendue : bulle étroite sur trois lignes, « Vendue », la date, puis le nom du client
+  if (s.status === "sortie" && s.exit_type === "vendue") {
+    return h("span", { class: "loc-badge out sold" }, EXIT_LABELS.vendue,
+      s.exit_at ? h("span", { class: "sold-at" }, dateFr(s.exit_at)) : null,
+      s.sale_customer_name ? h("span", { class: "buyer", translate: "no" }, s.sale_customer_name) : null);
+  }
+  return h("span", { class: `loc-badge${cls}` }, place.text);
 }
 
 export async function render(root, _params, query = {}) {
