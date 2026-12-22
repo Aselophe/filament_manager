@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/apercu.png" alt="Filothèque : accueil, choix d'une bobine pour l'AMS, fiche d'une bobine" width="900">
+  <img src="docs/images/apercu.png" alt="Filothèque : accueil, fenêtre rapide d'une place d'AMS, fiche d'une bobine" width="900">
 </p>
 
 ---

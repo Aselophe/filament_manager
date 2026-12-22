@@ -12,7 +12,7 @@
 <p align="center"><a href="README.md">Français</a> · <strong>English</strong></p>
 
 <p align="center">
-  <img src="docs/images/apercu.png" alt="Filothèque: home, loading a spool into the AMS, spool details" width="900">
+  <img src="docs/images/apercu.png" alt="Filothèque: home, quick window of an AMS slot, spool details" width="900">
 </p>
 
 ---
