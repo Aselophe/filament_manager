@@ -976,7 +976,6 @@ try {
   });
 
   step("(aob) ⇄ d'une place : réglages d'impression et fiche fabricant, sans quitter l'accueil", async () => {
-    if (!BETA) return; // nouveauté de la bêta
     const slots = async () => (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots);
     const used = (await slots()).find((x) => x.spool?.label.includes("PolyLite PETG Blanc"));
     await open("/");
@@ -1019,7 +1018,6 @@ try {
   });
 
   step("(aoc) ⇄ d'une place sans buse montée : la fenêtre des réglages mène à la page Buses", async () => {
-    if (!BETA) return; // nouveauté de la bêta
     const label = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).find((x) => x.spool).label;
     // accueil sans buse montée : simulé, l'application n'a pas de bouton « Démonter »
     await page.route("**/api/dashboard", async (route) => {
@@ -1568,7 +1566,6 @@ try {
   });
 
   step("(bl) accueil : raccourcis sans « Nouvelle bobine », toujours sur la page Bobines", async () => {
-    if (!BETA) return; // nouveauté de la bêta
     await open("/");
     const quick = page.getByRole("navigation", { name: "Raccourcis" });
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "raccourcis-390.png") });

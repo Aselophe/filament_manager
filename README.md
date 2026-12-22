@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.7.0-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.7.1-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -50,10 +50,11 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - **Place vide** : un toucher pour y mettre une bobine — filtres Marque, Matière, Couleur à choix multiple,
   bobines entamées d'abord.
 - **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g), changer de
-  bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation).
+  bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation), et lire ses réglages
+  d'impression et la fiche fabricant.
 - Valeur du stock (neuves, entamées, par marque, par matière), stock par matière avec ses couleurs, alertes
   « À racheter » (aussi par message de Home Assistant, si vous le voulez), bobines en commande.
-- Raccourcis : nouvelle bobine, scanner un code-barres, nouvelle commande, comptabilité.
+- Raccourcis : scanner un code-barres, nouvelle commande, comptabilité.
 
 ### 🧵 Bobines et références
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et

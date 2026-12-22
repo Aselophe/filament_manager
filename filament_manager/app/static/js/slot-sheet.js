@@ -7,6 +7,7 @@ import { matcher } from "./text-search.js";
 import { attempt, confirmBox, h, modal, swatch, toast, whileBusy } from "./ui.js";
 import { icon } from "./icons.js";
 import { avoid, reviewBadges } from "./review.js";
+import { settingList, specList } from "./spec-forms.js";
 import { remindWarnings } from "./warnings.js";
 
 const ring = (s, size = "sm") => h("span", { class: `ring ${size}`, style: `--p: ${Math.max(0, Math.min(100, s.percent || 0))}%` },
@@ -130,15 +131,41 @@ export async function openLoadSheet(slot, current = null) {
   });
 }
 
-/** Bobine présente dans `slot` : retirer ce qui est imprimé, changer, remettre au stock, terminer, fiche.
+/** Fenêtre de lecture ouverte depuis une place : la bobine, `content`, puis le lien vers sa référence, où tout
+ *  se modifie. `content(close)` ; résout true si un lien est suivi, null si on revient à la place. */
+function infoSheet(title, s, content) {
+  return modal(title, (close) => h("div", { class: "sheet-body" },
+    h("div", { class: "sheet-spool" }, ring(s, "md"), h("span", { class: "row-title" }, s.label)),
+    content(close),
+    h("div", { class: "actions" },
+      h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir la référence"))));
+}
+
+/** Réglages de la référence pour la buse montée. */
+function openSettings(s, nozzle) {
+  return infoSheet("Réglages d'impression", s, (close) => (nozzle
+    ? [h("p", { class: "muted" }, `Buse montée : ${nozzle.label}`),
+      settingList(s.settings) || h("p", { class: "muted" }, "Aucun réglage pour cette buse.")]
+    : h("p", { class: "muted" }, "Aucune buse montée. ",
+      h("a", { href: "#/buses", onclick: () => close(true) }, "Choisir la buse montée"))));
+}
+
+/** Fiche fabricant de la référence (gamme comprise). */
+function openSpec(s) {
+  return infoSheet("Fiche fabricant", s,
+    () => specList(s.spec, null, false) || h("p", { class: "muted" }, "Rien de renseigné."));
+}
+
+/** Bobine présente dans `slot` : retirer ce qui est imprimé, changer, remettre au stock, terminer, fiche,
+ *  réglages d'impression (buse montée `nozzle`, ou null) et fiche fabricant.
  *  Résout true si quelque chose a changé (l'accueil se redessine) ; « Changer de bobine » enchaîne sur la liste. */
-export async function openSlotSheet(slot) {
-  const choice = await slotMenu(slot);
+export async function openSlotSheet(slot, nozzle) {
+  const choice = await slotMenu(slot, nozzle);
   if (choice === "changer") return openLoadSheet(slot, slot.spool);
   return choice === true;
 }
 
-function slotMenu(slot) {
+function slotMenu(slot, nozzle) {
   const s = slot.spool;
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
@@ -186,6 +213,8 @@ function slotMenu(slot) {
           });
         }),
         h("a", { class: "sheet-action", href: `#/bobine/${s.id}`, onclick: () => close(false) },
-          icon("references"), h("span", {}, "Voir la fiche"))));
+          icon("references"), h("span", {}, "Voir la fiche")),
+        act("Réglages d'impression", "", "reglages", async () => { if (await openSettings(s, nozzle)) close(false); }),
+        act("Fiche fabricant", "", "fiche", async () => { if (await openSpec(s)) close(false); })));
   });
 }

@@ -7,6 +7,7 @@ const PATHS = {
   bobines: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0 2.5v2M3 12h2.5M18.5 12H21",
   references: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01",
   commandes: "M3 4h2l2.2 11.2a1.5 1.5 0 0 0 1.5 1.3h8.6a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6M9 20.5h.01M17 20.5h.01",
+  fiche: "M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
   buses: "M8 3h8v5H8zM9.5 8h5l-1 6h-3zM12 14v3m-2 4h4",
   reglages: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
   compta: "M4 20V10M10 20V4M16 20v-7M22 20H2",
