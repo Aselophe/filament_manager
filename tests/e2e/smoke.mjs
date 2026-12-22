@@ -1442,6 +1442,40 @@ try {
     assert.equal(await page.getByText(/translucide translucide/i).count(), 0);
   });
 
+  step("(bi) références en cascade : au choix, ouvertes de base, repliables, choix gardé (bêta)", async () => {
+    if (!BETA) return;
+    await open("/references");
+    const box = page.getByLabel("Regrouper par marque");
+    assert.equal(await box.isChecked(), false);
+    assert.equal(await page.locator(".ref-groups details").count(), 0); // liste actuelle inchangée
+    const total = await page.locator("#main a.row[href^='#/reference/']").count();
+    await box.check();
+    const groups = page.locator(".ref-groups");
+    const bambu = groups.locator("details.group-brand", { has: page.locator("summary", { hasText: "Bambu Lab" }) });
+    const vert = bambu.locator(`a.row[href="#/reference/${galaxy.id}"]`);
+    await vert.waitFor();
+    assert.equal(await groups.locator("a.row").count(), total); // aucune référence perdue
+    assert.equal(await groups.locator("details:not([open])").count(), 0);
+    assert.equal((await vert.locator(".row-title").innerText()).trim(), "Vert"); // la couleur seule
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "references-cascade-390.png") });
+    // modèle, puis marque repliés
+    await bambu.locator("details.group-model > summary", { hasText: "PLA Galaxy" }).click();
+    await vert.waitFor({ state: "hidden" });
+    await navigate("/bobines", ".spool-groups");
+    await navigate("/references", ".ref-groups"); // choix et groupe replié gardés
+    await bambu.waitFor();
+    assert.equal(await vert.isVisible(), false);
+    await page.getByLabel("Rechercher une référence").fill("galaxy"); // la recherche ouvre tout
+    await vert.waitFor();
+    await page.getByLabel("Rechercher une référence").fill("");
+    await bambu.locator(":scope > summary").click();
+    assert.equal(await bambu.locator("details.group-material").first().isVisible(), false);
+    await page.getByLabel("Regrouper par marque").uncheck();
+    await page.locator("#main a.row", { hasText: "Bambu Lab PLA Galaxy Vert" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal((await api("GET", "api/settings")).references_view, "liste");
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

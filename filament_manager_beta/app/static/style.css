@@ -1234,3 +1234,12 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .sales-months td:first-child { white-space: nowrap; }
 .mini-bar { display: block; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--bar-bg); overflow: hidden; }
 .mini-bar span { display: block; height: 100%; background: var(--bar-fill); }
+
+/* Références en cascade : marque > matière > modèle > couleur, chaque niveau repliable */
+.ref-groups .group-material { margin: 0 8px 8px 12px; }
+.ref-groups .group-model { margin: 0 0 4px 12px; }
+.ref-groups :is(.group-material, .group-model) > summary { min-height: 44px; }
+.ref-groups .group-model > summary { font-weight: 600; }
+.ref-groups :is(.group-material, .group-model) > summary::after { content: ""; width: 7px; height: 7px; flex: none; margin: 0 4px 0 2px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
+.ref-groups :is(.group-material, .group-model)[open] > summary::after { transform: rotate(45deg); }

@@ -274,6 +274,7 @@ export const EN = {
   // ---------- Bobines (liste) ----------
   "Rechercher (marque, couleur, note…)": "Search (brand, colour, note…)",
   "Tout déplier": "Expand all",
+  "Regrouper par marque": "Group by brand",
   "1 bobine": "1 spool",
   "{0} bobines": "{0} spools",
   "Aucune bobine": "No spool",

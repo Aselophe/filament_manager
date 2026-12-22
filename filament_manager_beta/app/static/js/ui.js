@@ -142,6 +142,22 @@ export function field(label, input, hint) {
   return h("div", { class: "field" }, h("label", { class: "field-label", for: input.id }, label), input, hintEl);
 }
 
+/** Groupe repliable (`level` : classe group-…) ; `memory` (Map clé -> ouvert) retient les choix de la session. */
+export function foldGroup(memory, key, level, { expandAll, defaultOpen }, summary, content) {
+  const details = h("details", { class: `group group-${level}`,
+    open: expandAll || (memory.has(key) ? memory.get(key) : defaultOpen) },
+  h("summary", {}, summary), content);
+  // « toggle » part aussi, en différé, pour l'ouverture à la création (dont « tout déplié ») : seuls les
+  // vrais changements d'état, donc ceux de l'utilisateur, sont mémorisés.
+  let state = details.open;
+  details.addEventListener("toggle", () => {
+    if (details.open === state) return;
+    state = details.open;
+    memory.set(key, state);
+  });
+  return details;
+}
+
 /** Champ de saisie numérique (clavier décimal sur téléphone ; virgule ou point acceptés). */
 export function numberInput(value, placeholder) {
   return h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: value ?? "", placeholder });

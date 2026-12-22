@@ -1,4 +1,4 @@
-// Regroupement des bobines : marque > matière > couleur > référence. Pur, sans DOM.
+// Regroupement des bobines (marque > matière > couleur > référence) et des références. Pur, sans DOM.
 import { chf } from "./format.js";
 import { STATE_WORDS, countsText } from "./spool-state.js";
 
@@ -96,4 +96,36 @@ export function groupSpools(spools, summaries) {
         })),
     })),
   }));
+}
+
+/**
+ * Page Références : marque > matière > modèle > couleur. `filaments` : références affichées (après filtres).
+ * Une matière porte ses références sans modèle (`references`) puis ses modèles ; `count` = nombre de références.
+ */
+export function groupReferences(filaments, { brands, materials }) {
+  const brandName = new Map(brands.map((b) => [b.id, b.name]));
+  const materialName = new Map(materials.map((m) => [m.id, m.name]));
+  const tree = new Map();
+  for (const f of filaments) {
+    const brand = tree.get(f.brand_id) ?? { id: f.brand_id, brand: brandName.get(f.brand_id) || "", count: 0, materials: new Map() };
+    tree.set(f.brand_id, brand);
+    const material = brand.materials.get(f.material_id) ?? { id: f.material_id,
+      material: materialName.get(f.material_id) || "", count: 0, references: [], models: new Map() };
+    brand.materials.set(f.material_id, material);
+    const key = fold(f.model);
+    let holder = material;
+    if (key) {
+      holder = material.models.get(key) ?? { key, model: f.model.trim(), count: 0, references: [] };
+      material.models.set(key, holder);
+      holder.count += 1;
+    }
+    holder.references.push(f);
+    material.count += 1;
+    brand.count += 1;
+  }
+  const byColor = (refs) => refs.sort((a, b) => byName(a.color_name, b.color_name));
+  return sortedValues(tree, "brand").map((b) => ({ ...b,
+    materials: sortedValues(b.materials, "material").map((m) => ({ ...m,
+      references: byColor(m.references),
+      models: sortedValues(m.models, "model").map((x) => ({ ...x, references: byColor(x.references) })) })) }));
 }

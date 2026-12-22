@@ -6,7 +6,7 @@ import { facetMenus } from "../facet-menus.js";
 import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
-import { bar, field, h, select, swatch } from "../ui.js";
+import { bar, field, foldGroup, h, select, swatch } from "../ui.js";
 import { reviewBadges } from "../review.js";
 import { warnButton } from "../warnings.js";
 
@@ -26,19 +26,7 @@ let expandAllBox = false; // case « Tout déplier », conservée le temps de la
 
 /** Groupe repliable ; par défaut, marques repliées et niveaux inférieurs dépliés ; tout déplié si `expandAll`. */
 function group(key, level, expandAll, summaryContent, content) {
-  const defaultOpen = level !== "brand";
-  const details = h("details", { class: `group group-${level}`,
-    open: expandAll || (openGroups.has(key) ? openGroups.get(key) : defaultOpen) },
-  h("summary", {}, summaryContent), content);
-  // « toggle » part aussi, en différé, pour l'ouverture à la création (dont « tout déplié ») : seuls les
-  // vrais changements d'état, donc ceux de l'utilisateur, sont mémorisés.
-  let state = details.open;
-  details.addEventListener("toggle", () => {
-    if (details.open === state) return;
-    state = details.open;
-    openGroups.set(key, state);
-  });
-  return details;
+  return foldGroup(openGroups, key, level, { expandAll, defaultOpen: level !== "brand" }, summaryContent, content);
 }
 
 const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 bobine" : `${n} bobines` }, String(n));
