@@ -16,7 +16,7 @@ from .errors import register_error_handlers
 from .services.auto_backup import run_auto_backup
 from .services.notify import notify_alerts
 from .services.prints import watch_prints
-from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, prints, settings, spools, stats
+from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, printers, prints, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -98,6 +98,7 @@ def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = F
     api.include_router(lines.router)
     api.include_router(settings.router)
     api.include_router(installation.router)
+    api.include_router(printers.router)
     api.include_router(alerts.router)
     api.include_router(notifications.router)
     api.include_router(orders.router)

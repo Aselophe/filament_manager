@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
-from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
+from ..locations import check_storage_name, installation_settings, set_external_count
 from ..services.normal_module import is_beta
 from ..services.notify import TARGET_PATTERN
 from ..services.prints import WATCH_PATTERN
@@ -86,10 +86,9 @@ def get_settings(request: Request, conn: DB):
 @router.put("")
 def put_settings(body: AppSettings, conn: DB):
     if body.external_slots is not None:
-        current = installation_settings(conn)["external_slots"]
-        for i, code in enumerate(external_codes(current)[body.external_slots:], start=body.external_slots + 1):
-            refuse_if_occupied(conn, [code], "Externe" if i == 1 else f"Externe {i}")
-        _set(conn, "external_slots", str(body.external_slots))
+        # les autres imprimantes se règlent dans routers/printers
+        if body.external_slots != installation_settings(conn)["external_slots"]:
+            set_external_count(conn, conn.execute("SELECT MIN(id) FROM printers").fetchone()[0], body.external_slots)
     if body.stock_name is not None:
         check_storage_name(conn, body.stock_name, own_id=0)
         _set(conn, "stock_name", body.stock_name)
