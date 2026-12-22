@@ -1,4 +1,8 @@
 // Petits outils d'interface partagés par les vues : création d'éléments, messages, fenêtres.
+import { nbsp } from "./typography.js";
+
+// leur texte est une valeur (enregistrée ou relue) : jamais modifié
+const RAW_TEXT = new Set(["TEXTAREA", "OPTION", "CODE", "STYLE"]);
 
 /** h("div", {class: "x", onclick: f}, "texte", enfant…) ; null/false ignorés. */
 export function h(tag, attrs, ...children) {
@@ -18,7 +22,7 @@ export function h(tag, attrs, ...children) {
 function append(el, children) {
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : String(c));
+    el.append(c instanceof Node ? c : RAW_TEXT.has(el.nodeName) || el.translate === false ? String(c) : nbsp(String(c)));
   }
 }
 
@@ -31,7 +35,7 @@ export function toast(message, kind = "error") {
     box = h("div", { id: "toast", role: "status", "aria-live": "polite" });
     document.body.append(box);
   }
-  box.textContent = message;
+  box.textContent = nbsp(message);
   box.className = `toast show ${kind}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.className = `toast ${kind}`; }, kind === "error" ? 6000 : 3000);
@@ -153,7 +157,7 @@ export function readNumber(input, parser, label) {
 /** Zone d'erreur à l'intérieur d'une fenêtre (les messages en bas d'écran seraient masqués). */
 export function errorLine() {
   const el = h("p", { class: "error-box", hidden: true });
-  el.show = (msg) => { el.textContent = msg; el.hidden = !msg; };
+  el.show = (msg) => { el.textContent = nbsp(msg); el.hidden = !msg; };
   return el;
 }
 
@@ -181,6 +185,25 @@ export function bar(percent) {
   const p = Math.max(0, Math.min(100, percent || 0));
   return h("span", { class: "bar", role: "img", "aria-label": `Restant ${p} %` },
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
+}
+
+/** Texte d'un élément existant, avec la typographie de l'affichage. */
+export function setText(el, text) {
+  el.textContent = nbsp(text);
+}
+
+/** Lien « ‹ Bobines » en haut d'une fiche : retour à sa liste (elle reprend sa position). */
+export const backLink = (href, label) => h("a", { class: "back-link", href }, h("span", { "aria-hidden": "true" }, "‹"), h("span", {}, label));
+
+/** Boutons d'une action rapide : tous bloqués tant qu'elle n'est pas finie (un double toucher ne part qu'une fois). */
+export async function whileBusy(buttons, fn) {
+  const free = buttons.filter((b) => !b.disabled);
+  for (const b of free) b.disabled = true;
+  try {
+    return await attempt(fn);
+  } finally {
+    for (const b of free) b.disabled = false;
+  }
 }
 
 /** Navigation ; recharge la page si le lien est déjà celui affiché. */

@@ -13,8 +13,10 @@ import { alertRule } from "../alerts.js";
 import { cumulText } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseGrams } from "../parse.js";
+import { selectWithAdd } from "../quick-create.js";
+import { matcher } from "../text-search.js";
 import {
-  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
+  attempt, backLink, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
 import { reviewBadges, reviewCard } from "../review.js";
 import { filamentWarningsCard } from "../warnings.js";
@@ -31,11 +33,6 @@ export async function render(root, [id], query) {
 let search = ""; // conservée le temps de la session (retour depuis une fiche)
 let facets = { brand_id: "", material_id: "", color: "" }; // idem, menus Marque / Matière / Couleur
 
-/** Recherche sur le libellé et les codes-barres ; `needle` déjà en minuscules. */
-function matches(f, needle) {
-  return !needle || f.label.toLowerCase().includes(needle) || f.barcodes.some((c) => c.toLowerCase().includes(needle));
-}
-
 async function renderList(root) {
   const [filaments, brands, materials, summaries] = await Promise.all(
     [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials"), api.get("api/filaments/summary")]);
@@ -44,8 +41,8 @@ async function renderList(root) {
   const count = h("p", { class: "muted count" });
 
   function refresh() {
-    const needle = search.trim().toLowerCase();
-    const rows = filaments.filter((f) => matches(f, needle) && matchesFacets(f, facets));
+    const found = matcher(search);
+    const rows = filaments.filter((f) => found([f.label, ...f.barcodes]) && matchesFacets(f, facets));
     count.textContent = rows.length === 1 ? "1 référence" : `${rows.length} références`;
     list.replaceChildren(...(rows.length ? rows.map(filamentRow)
       : [h("li", { class: "muted empty-list" },
@@ -76,13 +73,13 @@ let stockById = new Map();
 function stockPill(f) {
   const c = stockById.get(f.id)?.counts || {};
   const n = (c.neuve || 0) + (c.entamee || 0);
-  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? `${c.neuve || 0} neuve(s), ${c.entamee || 0} entamée(s)` : "Aucune bobine en stock" },
+  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? cumulText({ neuve: c.neuve, entamee: c.entamee }) : "Aucune bobine en stock" },
     n ? `${n} en stock` : "aucune");
 }
 
 function filamentRow(f) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
-    f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
+    f.barcodes.length ? (f.barcodes.length === 1 ? "1 code-barres" : `${f.barcodes.length} codes-barres`) : null].filter(Boolean).join(" · ");
   return h("li", { class: "row-with-warn" }, h("a", { class: `row${f.usage_status === "bloquee" || f.usage_status === "incompatible" ? " avoided" : ""}`,
     href: `#/reference/${f.id}` },
     swatch(f.color_hex, "", f.translucent),
@@ -220,10 +217,9 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   drawCodes();
 
   const el = h("div", { class: "form-grid" },
-    field("Marque", brandSel, brands.length ? null
-      : h("span", { class: "hint" }, "Aucune marque : ", h("a", { href: "#/parametres?ouvrir=marques" }, "ajoutez-en dans les Paramètres"), ".")),
+    selectWithAdd("Marque", brandSel, "api/brands", "Nouvelle marque"),
     field("Modèle", modelIn),
-    field("Matière", materialSel),
+    selectWithAdd("Matière", materialSel, "api/materials", "Nouvelle matière"),
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
     chips,
@@ -316,7 +312,7 @@ async function renderNew(root, query) {
               }
             }
             if (failedCopies) {
-              toast(`Référence créée, mais ${failedCopies} réglage(s) ou valeur(s) de fiche n'ont pas pu être copiés`);
+              toast(`Référence créée, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés (${failedCopies})`);
               go(`#/reference/${created.id}`);
               return;
             }
@@ -343,6 +339,7 @@ async function renderFilament(root, id) {
     const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
+      backLink("#/references", "Références"),
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),

@@ -67,6 +67,16 @@ try {
   page.setDefaultTimeout(5000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
+  // espaces insécables de l'affichage (bêta) : lues comme des espaces ordinaires
+  const proto = Object.getPrototypeOf(page.locator("body"));
+  for (const name of ["innerText", "allInnerTexts"]) {
+    const read = proto[name];
+    const plain = (t) => t.replaceAll("\u00a0", " ");
+    proto[name] = async function (...args) {
+      const r = await read.apply(this, args);
+      return Array.isArray(r) ? r.map(plain) : plain(r);
+    };
+  }
   // rechargement complet : la vue lue est forcément celle demandée
   const open = async (hash) => {
     await page.goto("about:blank");
@@ -308,7 +318,7 @@ try {
     await card.locator("li", { hasText: "Cave" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Oui, supprimer" }).click(); // double confirmation
-    await page.getByText(/Impossible : \d+ bobine\(s\) dans Cave/).waitFor();
+    await page.getByText(/Impossible\s: \d+ bobine(\(s\)|s) dans Cave/).waitFor();
   });
 
   step("(r) bobine vendue : étiquette « Vendue » au lieu de « Stock »", async () => {
@@ -358,7 +368,7 @@ try {
   step("(u) bobines : menus État et Lieu", async () => {
     await open("/bobines");
     const etat = page.getByLabel("État", { exact: true });
-    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Commandées, neuves et entamées", "Toutes", "Commandée", "Neuve", "Entamée",
+    assert.deepEqual(await etat.locator("option").allInnerTexts(), [ADDON.endsWith("_beta") ? "Actives" : "Commandées, neuves et entamées", "Toutes", "Commandée", "Neuve", "Entamée",
       "Terminée", "Sorties (les 3)", "Vendue", "Donnée", "Jetée"]);
     assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
     const lieu = page.getByLabel("Lieu", { exact: true });
@@ -372,7 +382,7 @@ try {
     await etat.selectOption({ label: "Sorties (les 3)" });
     await page.getByText("Aucune bobine ne correspond.").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
-    await etat.selectOption({ label: "Commandées, neuves et entamées" });
+    await etat.selectOption({ label: ADDON.endsWith("_beta") ? "Actives" : "Commandées, neuves et entamées" });
     await lieu.selectOption({ label: "Tous" });
   });
 
@@ -468,7 +478,7 @@ try {
     await dlg.getByLabel("Matière", { exact: true }).selectOption({ label: "PLA" });
     await dlg.getByLabel("Unité").selectOption({ label: "bobines neuves" });
     await dlg.getByLabel("Prévenir quand il reste moins de").fill("99");
-    await dlg.getByText(/Aujourd'hui : \d+ bobines? neuves?.*alerte déclenchée/).waitFor();
+    await dlg.getByText(/Aujourd'hui\s: \d+ bobines? neuves?.*alerte déclenchée/).waitFor();
     assert.match(await dlg.locator(".alert-preview").innerText(),
       /Prévenu quand il restera moins de 99 bobines neuves de PLA \(toutes marques\)/);
     if (SHOTS) await dlg.screenshot({ path: join(SHOTS, "alerte-fenetre-390.png") });
@@ -713,7 +723,7 @@ try {
 
   step("(aj) seuil bas retiré : ni encadré sur l'accueil, ni carte « Règles » dans Paramètres", async () => {
     await open("/");
-    await page.getByRole("heading", { name: "Tableau de bord" }).waitFor();
+    await page.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Accueil" : "Tableau de bord" }).waitFor();
     assert.equal(await page.getByText("Alertes de seuil bas").count(), 0);
     await open("/parametres");
     await page.getByRole("heading", { name: "Alertes de stock" }).waitFor();
@@ -1033,8 +1043,8 @@ try {
     try {
       await en.goto(`${BASE}/#/`);
       await en.waitForSelector(".view");
-      if (await en.getByRole("heading", { name: "Tableau de bord" }).count()) return; // module sans anglais
-      await en.getByRole("heading", { name: "Dashboard" }).waitFor();
+      if (await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Accueil" : "Tableau de bord" }).count()) return; // module sans anglais
+      await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Home" : "Dashboard" }).waitFor();
       await en.getByRole("link", { name: "Spools" }).first().waitFor();
       await en.goto(`${BASE}/#/bobine/nouvelle`);
       await en.getByLabel("Purchase price (CHF)").waitFor();
@@ -1167,6 +1177,109 @@ try {
       if (SHOTS) await page.waitForTimeout(600);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, "clients-benefice-390.png") });
     } else if (ADDON.endsWith("_beta")) assert.fail("bénéfice par client absent de la bêta");
+  });
+
+  const BETA = ADDON.endsWith("_beta");
+  step("(aw) recherche par mots, sans accents, dans Références et Bobines (bêta)", async () => {
+    if (!BETA) return;
+    const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyTerra", material_id: pla.id,
+      color_name: "Vert forêt", color_hex: "#0B6623" });
+    const s = await api("POST", "api/spools", { filament_id: f.id, purchase_date: "2026-12-01" });
+    await open("/references");
+    await page.getByRole("searchbox").fill("foret polymaker");
+    await page.getByText("1 référence", { exact: true }).waitFor();
+    await open("/bobines");
+    await page.getByRole("searchbox").fill(`n° ${s.id}`);
+    await page.getByText("1 bobine", { exact: true }).waitFor();
+    await open("/bobine/nouvelle");
+    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("foret polymaker");
+    await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
+  });
+
+  step("(ax) « −50 g » : un double toucher ne part qu'une fois (bêta)", async () => {
+    if (!BETA) return;
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", initial_net_g: 1000 });
+    await open(`/bobine/${s.id}`);
+    let sent = 0;
+    await page.route(`**/api/spools/${s.id}/remaining`, async (r) => {
+      sent += 1;
+      await new Promise((done) => setTimeout(done, 300));
+      await r.continue();
+    });
+    await page.getByRole("button", { name: "Retirer 50 g" }).dblclick();
+    await page.getByText("950 g / 1 000 g").waitFor();
+    await page.unroute(`**/api/spools/${s.id}/remaining`);
+    assert.equal(sent, 1);
+  });
+
+  step("(ay) lien de retour en haut des fiches ; bobine vendue : bénéfice sur sa fiche (bêta)", async () => {
+    if (!BETA) return;
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: 2000, initial_net_g: 1000 });
+    await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 2500 });
+    const order = await api("POST", "api/orders", { order_date: "2026-12-01" });
+    for (const [hash, label] of [[`/bobine/${s.id}`, "Bobines"], [`/reference/${galaxy.id}`, "Références"], [`/commande/${order.id}`, "Commandes"]]) {
+      await open(hash);
+      await page.locator(".back-link", { hasText: label }).click();
+      await page.getByRole("heading", { level: 1, name: label, exact: true }).waitFor();
+    }
+    await api("DELETE", `api/orders/${order.id}`);
+    await open(`/bobine/${s.id}`);
+    await page.locator(".exit-card").getByText("Bénéfice : 5.00 CHF").waitFor();
+    const unpriced = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01" });
+    await open(`/bobine/${unpriced.id}`);
+    await page.getByRole("button", { name: "Sortir du stock" }).click();
+    await page.getByRole("dialog").getByText("Bénéfice inconnu : cette bobine n'a pas de prix d'achat.").waitFor();
+  });
+
+  step("(az) marque, matière et fournisseur créés sans quitter le formulaire (bêta)", async () => {
+    if (!BETA) return;
+    const add = async (button, name) => {
+      await page.getByRole("button", { name: button, exact: true }).click();
+      const dlg = page.getByRole("dialog");
+      await dlg.getByLabel("Nom").fill(name);
+      await dlg.getByRole("button", { name: "Ajouter", exact: true }).click();
+      await dlg.waitFor({ state: "detached" });
+    };
+    await open("/reference/nouvelle");
+    await page.getByLabel("Modèle").fill("Brouillon gardé");
+    await add("Nouvelle marque", "Prusament");
+    assert.equal(await page.getByLabel("Marque", { exact: true }).locator("option:checked").innerText(), "Prusament");
+    await add("Nouvelle matière", "PCTG");
+    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PCTG");
+    assert.equal(await page.getByLabel("Modèle").inputValue(), "Brouillon gardé");
+    await open("/commande/nouvelle");
+    await add("Nouveau fournisseur", "Boutique test");
+    assert.equal(await page.getByLabel("Fournisseur", { exact: true }).locator("option:checked").innerText(), "Boutique test");
+  });
+
+  step("(ba) application vide : les premiers pas sur l'accueil (bêta)", async () => {
+    if (!BETA) return;
+    await page.route("**/api/filaments", (r) => r.fulfill({ json: [] }));
+    try {
+      await open("/");
+      const card = page.locator("section.card", { has: page.getByRole("heading", { name: "Pour commencer" }) });
+      assert.equal(await card.getByRole("link").count(), 3);
+    } finally {
+      await page.unroute("**/api/filaments");
+    }
+    await open("/");
+    assert.equal(await page.getByRole("heading", { name: "Pour commencer" }).count(), 0);
+  });
+
+  step("(bb) devise : celle de la sauvegarde restaurée s'affiche aussitôt (bêta)", async () => {
+    if (!BETA) return;
+    const { currency } = await api("GET", "api/settings");
+    await api("PUT", "api/settings", { currency: "EUR" });
+    const zip = Buffer.from(await (await fetch(`${BASE}/api/backup`)).arrayBuffer());
+    await api("PUT", "api/settings", { currency });
+    await open("/parametres");
+    await page.locator('input[type="file"][accept*="zip"]').setInputFiles({ name: "s.zip", mimeType: "application/zip", buffer: zip });
+    await page.getByRole("dialog").getByRole("button", { name: "Restaurer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Oui, restaurer" }).click();
+    await page.getByText("Sauvegarde restaurée").waitFor();
+    await navigate("/", ".hero");
+    assert.match(await page.locator(".hero .big").innerText(), /€$/);
+    await api("PUT", "api/settings", { currency });
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

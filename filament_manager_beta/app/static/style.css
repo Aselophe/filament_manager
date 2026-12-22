@@ -1204,3 +1204,18 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .loc-badge .buyer { display: block; font-weight: 800; overflow-wrap: anywhere; }
 .spool-head .sold-to { margin: 2px 0 0; font-weight: 600; }
 .spool-head .sold-to a { font-weight: 800; }
+
+/* ---------- Finitions ---------- */
+
+:root { accent-color: var(--primary); } /* cases et boutons radio à la couleur de l'application */
+.back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -10px 0 2px; padding-right: 12px;
+  color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+.back-link:hover { color: var(--primary); }
+.back-link span:first-child { font-size: 1.3rem; line-height: 1; }
+/* menu et bouton « + » : ajouter une marque, une matière ou un fournisseur sans quitter le formulaire */
+.select-add { display: flex; gap: 8px; }
+.select-add select { flex: 1; min-width: 0; }
+.add-option { flex: none; width: var(--tap); padding: 0; }
+/* une aide ou un titre ne touche plus les boutons qui le précèdent */
+form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions + h3 { margin-top: 12px; }
+.track-carrier { margin-left: 0; }

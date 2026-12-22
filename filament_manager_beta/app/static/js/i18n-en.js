@@ -145,20 +145,17 @@ export const EN = {
   "Jetée le {0}": "Thrown away on {0}",
   "Sortie du stock le {0}": "Out of stock on {0}",
   "le {0}": "on {0}",
-  "Commandées, neuves et entamées": "Ordered, new and started",
   "Sorties (les 3)": "Out of stock (all 3)",
 
   // ---------- Accueil ----------
   "Bonjour": "Good morning",
   "Bon après-midi": "Good afternoon",
   "Bonsoir": "Good evening",
-  "Tableau de bord": "Dashboard",
   "Buse montée : {0}": "Mounted nozzle: {0}",
   "Aucune buse montée": "No nozzle mounted",
   "Nouvelle bobine": "New spool",
   "Scanner": "Scan",
   "Commande": "Order",
-  "Dépenses": "Spending",
   "vide": "empty",
   "{0} : vide, mettre une bobine": "{0}: empty, load a spool",
   "Changer ou retirer : {0}": "Change or remove: {0}",
@@ -221,7 +218,7 @@ export const EN = {
   "Il reste encore {0} ({1} %) selon l'appli. Si elle n'est pas vide, rangez-la plutôt.":
     "The app still shows {0} left ({1} %). If it is not empty, store it instead.",
   "Le restant passe à 0 g et {0} se libère.": "The remaining weight goes to 0 g and {0} is freed.",
-  "Par erreur ? Retrouvez-la dans Bobines, État « Terminées », et corrigez son restant.":
+  "Par erreur ? Retrouvez-la dans Bobines, État « Terminée », et corrigez son restant.":
     "By mistake? Find it in Spools, Status \"Finished\", and correct its remaining weight.",
   "Oui, elle est finie": "Yes, it is finished",
   "{0} est marquée « {1} » dans votre avis. La mettre quand même dans {2} ?":
@@ -285,7 +282,7 @@ export const EN = {
     "Finished or out-of-stock spools are no longer in a place: choose \"All\" in Place.",
   "Sur l'imprimante": "On the printer",
   "Tout le stock": "All stock",
-  "{0} neuve(s), {1} entamée(s)": "{0} new, {1} started",
+  "Actives": "Active",
   "1 entamée": "1 started",
   "{0} entamées": "{0} started",
   "1 terminée": "1 finished",
@@ -341,7 +338,8 @@ export const EN = {
   "Prix de vente obtenu ({0})": "Sale price received ({0})",
   "Pré-rempli avec le coût de sortie ; modifiable.": "Pre-filled with the exit cost; can be changed.",
   "Calcul du coût de sortie…": "Calculating the exit cost…",
-  "Résultat de la vente : {0}{1}": "Sale result: {0}{1}",
+  "Bénéfice de la vente : {0}": "Sale profit: {0}",
+  "Bénéfice inconnu : cette bobine n'a pas de prix d'achat.": "Unknown profit: this spool has no purchase price.",
   "Coût de sortie (restant de cette bobine, à son coût réel) : {0}": "Exit cost (remaining filament of this spool, at its real cost): {0}",
   "Prix de vente requis": "Sale price required",
   "Prix de vente : nombre invalide": "Sale price: invalid number",
@@ -403,7 +401,6 @@ export const EN = {
   "Quantité : nombre entier de 1 à 50": "Quantity: whole number from 1 to 50",
   "Aucune référence de filament. Créez d'abord une référence (marque, modèle, matière, couleur).":
     "No filament product yet. First create a product (brand, model, material, colour).",
-  "Aller aux références": "Go to products",
   "Créer la bobine": "Create spool",
   "{0} bobines ajoutées": "{0} spools added",
   "Bobine créée": "Spool created",
@@ -420,7 +417,7 @@ export const EN = {
   "{0} en stock": "{0} in stock",
   "aucune": "none",
   "{0} mm": "{0} mm",
-  "{0} code(s)-barres": "{0} barcode(s)",
+  "1 code-barres": "1 barcode", "{0} codes-barres": "{0} barcodes",
   "{0} mm · {1}": "{0} mm · {1}",
   "Nuances": "Shades",
   "Plus foncé {0}": "Darker {0}",
@@ -434,8 +431,6 @@ export const EN = {
   "Palette": "Palette",
   "Retirer le code {0}": "Remove code {0}",
   "Aucun code-barres.": "No barcode.",
-  "Aucune marque : ": "No brand: ",
-  "ajoutez-en dans les Paramètres": "add some in Settings",
   "Diamètre": "Diameter",
   "Nom de la couleur": "Colour name",
   "Rouge": "Red",
@@ -452,8 +447,8 @@ export const EN = {
   "Poids net nominal : nombre de grammes positif attendu": "Nominal net weight: positive number of grams expected",
   "Créer la référence": "Create product",
   "Nouvelle référence (copie de {0})": "New product (copy of {0})",
-  "Référence créée, mais {0} réglage(s) ou valeur(s) de fiche n'ont pas pu être copiés":
-    "Product created, but {0} setting(s) or datasheet value(s) could not be copied",
+  "Référence créée, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés ({0})":
+    "Product created, but some settings or datasheet values could not be copied ({0})",
   "Référence créée": "Product created",
   "Ajouter une bobine": "Add a spool",
   "Alerte enregistrée": "Alert saved",
@@ -545,7 +540,7 @@ export const EN = {
 
   // ---------- Buses ----------
   "Nouvelle buse": "New nozzle",
-  "Buse montée : {0}. Le tableau de bord et les fiches affichent les réglages pour cette buse.":
+  "Buse montée : {0}. L'accueil et les fiches affichent les réglages pour cette buse.":
     "Mounted nozzle: {0}. The dashboard and the details pages show the settings for this nozzle.",
   "Aucune buse montée : choisissez la buse montée sur l'imprimante avec « Monter ».":
     "No nozzle mounted: choose the nozzle on the printer with \"Mount\".",
@@ -574,14 +569,12 @@ export const EN = {
   "Autres frais": "Other fees",
   "Commande du {0}": "Order of {0}",
   "À recevoir ({0})": "To receive ({0})",
-  "{0} sur {1} bobine{2} reçue{3}": "{0} of {1} spool{2} received",
-  "Ouvrez la commande pour la réceptionner (« Commande reçue ») ou rangez les bobines depuis l'encadré « En commande » de l'accueil.":
-    "Open the order to receive it (\"Order received\") or store the spools from the \"On order\" box on the home page.",
+  "Ouvrez la commande pour ranger ses bobines (« Tout recevoir » ou « Reçue → ranger… »), ou passez par l'encadré « En commande » de l'accueil.":
+    "Open the order to store its spools (\"Receive all\" or \"Received → store…\"), or use the \"On order\" box on the home page.",
   "{0} commande{1} · {2}": "{0} order{1} · {2}",
   "Nouvelle commande": "New order",
   "Toutes les commandes sont consommées (masquées dans les Paramètres).": "All orders are used up (hidden in Settings).",
   "Aucune commande pour l'instant.": "No order yet.",
-  "Aucun fournisseur : ": "No supplier: ",
   "Date de commande": "Order date",
   "Numéro de commande": "Order number",
   "Frais filament uniquement. Les taxes sont celles ajoutées à l'importation (TVA d'importation…). Le total des frais est réparti sur les bobines au prorata de leur prix d'achat.":
@@ -712,7 +705,6 @@ export const EN = {
   "{0} sans prix d'achat": "{0} without a purchase price",
   "Achats": "Purchases",
   "Aucun achat pour l'instant.": "No purchase yet.",
-  "Tous les clients": "All customers",
   "Client introuvable": "Customer not found",
 
   // ---------- Alertes de stock ----------
@@ -745,7 +737,7 @@ export const EN = {
   "Supprimer l'alerte pour « {0} » ?": "Delete the alert for \"{0}\"?",
   "Alerte supprimée": "Alert deleted",
   "Alertes de stock": "Stock alerts",
-  "Être prévenu sur le tableau de bord quand il est temps de racheter : par matière ou par référence, en grammes ou en bobines neuves.":
+  "Être prévenu sur l'accueil quand il est temps de racheter : par matière ou par référence, en grammes ou en bobines neuves.":
     "Get notified on the dashboard when it is time to buy again: by material or by product, in grams or in new spools.",
   "Alerte ajoutée": "Alert added",
 
@@ -924,14 +916,16 @@ export const EN = {
   "Aucun achat ni consommation dans la période.": "No purchase or usage in the period.",
   "Sorties de stock": "Stock removals",
   "Coût des ventes": "Cost of sales",
-  "Résultat des ventes": "Sales result",
+  "Bénéfice des ventes": "Sales profit",
+  "1 vente sans prix d'achat n'est pas comptée dans le bénéfice.": "1 sale without a purchase price is not counted in the profit.",
+  "{0} ventes sans prix d'achat ne sont pas comptées dans le bénéfice.": "{0} sales without a purchase price are not counted in the profit.",
   "Aucune sortie de stock dans la période.": "No stock removal in the period.",
   "Dons et pertes sont comptés à ce coût.": "Gifts and losses are counted at this cost.",
   "Voir le détail ({0} bobine{1})": "Show details ({0} spool{1})",
   "Sortie": "Removal",
   "Coût de sortie": "Exit cost",
   "Prix de vente": "Sale price",
-  "Résultat": "Result",
+  "Bénéfice": "Profit",
   "Vente": "Sale",
   "Don": "Gift",
   "Perte": "Loss",
@@ -1010,9 +1004,20 @@ export const EN = {
   "Gamme introuvable (aucune référence de cette marque, de ce modèle et de cette matière)":
     "Line not found (no product with this brand, model and material)",
   "Image trop volumineuse (30 Mo maximum)": "Image too large (30 MB maximum)",
-  "Impossible : utilisé par {0} {1}": "Not possible: used by {0} {1}",
-  "Impossible : {0} bobine(s) dans {1} (n° {2})": "Not possible: {0} spool(s) in {1} (no. {2})",
-  "référence(s)": "product(s)", "bobine(s)": "spool(s)", "buse(s)": "nozzle(s)", "commande(s)": "order(s)",
+  "Impossible : utilisé par {0}": "Not possible: used by {0}",
+  "Impossible : 1 bobine dans {0} (n° {1})": "Not possible: 1 spool in {0} (no. {1})",
+  "Impossible : {0} bobines dans {1} (n° {2})": "Not possible: {0} spools in {1} (no. {2})",
+  "1 commande": "1 order", "1 buse": "1 nozzle",
+  "Aucune bobine pour l'instant.": "No spool yet.",
+  "« {0} » ajouté à la liste": "\"{0}\" added to the list",
+  "Indiquez un nom": "Enter a name",
+  "Pour commencer": "Getting started",
+  "1. Votre installation": "1. Your setup",
+  "Vos AMS, supports externes et lieux de rangement.": "Your AMS units, external holders and storage places.",
+  "2. Votre première référence": "2. Your first product",
+  "La marque, la matière et la couleur d'un filament.": "A filament's brand, material and colour.",
+  "3. Votre première bobine": "3. Your first spool",
+  "Son prix, son poids et où elle est rangée.": "Its price, its weight and where it is stored.",
   "L'AMS « {0} » existe déjà": "AMS \"{0}\" already exists",
   "L'emplacement « {0} » existe déjà": "Location \"{0}\" already exists",
   "La couleur ne s'applique qu'à une matière": "The colour only applies to a material",

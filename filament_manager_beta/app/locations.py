@@ -69,14 +69,14 @@ def is_printer(kind: str | None) -> bool:
 
 
 def refuse_if_occupied(conn: sqlite3.Connection, codes: list[str], name: str) -> None:
-    """Refus (409) « Impossible : N bobine(s) dans <nom> (n° a, b, …) » si une bobine est à l'un des codes."""
+    """Refus (409) « Impossible : N bobines dans <nom> (n° a, b, …) » si une bobine est à l'un des codes."""
     if not codes:
         return
     ids = [r[0] for r in conn.execute(
         f"SELECT id FROM spools WHERE location IN ({', '.join('?' * len(codes))}) ORDER BY id", codes)]
     if ids:
         listed = ", ".join(str(i) for i in ids[:MAX_LISTED]) + (", …" if len(ids) > MAX_LISTED else "")
-        raise Conflict(f"Impossible : {len(ids)} bobine(s) dans {name} (n° {listed})")
+        raise Conflict(f"Impossible : {len(ids)} bobine{'s' if len(ids) > 1 else ''} dans {name} (n° {listed})")
 
 
 def check_storage_name(conn, name: str, own_id: int | None = None) -> None:

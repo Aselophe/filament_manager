@@ -4,18 +4,20 @@ import { api } from "../api.js";
 import { shrinkPhoto } from "../image-resize.js";
 import {
   amountInput, chf, dateFr, dateTimeFr, EXIT_LABELS, grams, nowLocalInput,
-  settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
+  outText, settingsText, spoolPlace, STATUS_LABELS, SUPPORT_LABELS, todayInput,
 } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
-  attempt, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, swatch, toast,
+  attempt, backLink, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, setText, swatch, toast,
+  whileBusy,
 } from "../ui.js";
 import { reviewBadges, reviewSuffix } from "../review.js";
 import { remindWarnings } from "../warnings.js";
 import { currencySymbol } from "../format.js";
 import { customerPicker } from "../customers.js";
+import { matcher } from "../text-search.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -55,16 +57,16 @@ function referencePicker(sel, filaments) {
     filter();
   };
   function filter() {
-    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const keep = (label) => words.every((w) => label.toLowerCase().includes(w));
+    const found = matcher(search.value);
+    const keep = (label) => found([label]);
     const current = sel.value;
     sel.replaceChildren(...all.filter(([v, t]) => !v || v === current || keep(t))
       .map(([v, t]) => h("option", { value: v }, t)));
     sel.value = current;
-    const found = words.length ? filaments.filter((f) => keep(f.label)).slice(0, 8) : [];
-    results.replaceChildren(...found.map((f) => h("button", { type: "button", class: "ref-result", onclick: () => choose(f) },
+    const hits = search.value.trim() ? filaments.filter((f) => keep(f.label)).slice(0, 8) : [];
+    results.replaceChildren(...hits.map((f) => h("button", { type: "button", class: "ref-result", onclick: () => choose(f) },
       swatch(f.color_hex, "dot", f.translucent), f.label)));
-    results.hidden = !found.length;
+    results.hidden = !hits.length;
   }
   const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)",
     "aria-label": "Rechercher une référence", autocomplete: "off", oninput: filter });
@@ -128,7 +130,7 @@ function spoolForm(spool, refs, prefill = {}) {
       setLocationChoices(several);
     }
     const price = parseAmountToCents(priceIn.value);
-    lotLine.textContent = Number.isNaN(price) ? "" : lotSummary(price, n, priceMode);
+    setText(lotLine, Number.isNaN(price) ? "" : lotSummary(price, n, priceMode));
   }
   quantityIn.addEventListener("input", updateLot);
   priceIn.addEventListener("input", updateLot);
@@ -138,13 +140,13 @@ function spoolForm(spool, refs, prefill = {}) {
   function updateHints() {
     const f = filaments.find((x) => String(x.id) === filamentSel.value);
     initialIn.placeholder = f ? String(f.nominal_net_g) : "";
-    initialHint.textContent = f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "";
+    setText(initialHint, f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
-      tareHint.textContent = `Vide = support vide par défaut de la marque (${grams(brand.default_tare_g)})`;
+      setText(tareHint, `Vide = support vide par défaut de la marque (${grams(brand.default_tare_g)})`);
       tareIn.placeholder = String(brand.default_tare_g);
     } else {
-      tareHint.textContent = "Poids du support vide ; nécessaire pour la saisie en poids brut.";
+      setText(tareHint, "Poids du support vide ; nécessaire pour la saisie en poids brut.");
       tareIn.placeholder = "";
     }
   }
@@ -211,7 +213,7 @@ async function renderNew(root, query) {
   if (!refs.filaments.length) {
     root.append(h("section", { class: "card" },
       h("p", {}, "Aucune référence de filament. Créez d'abord une référence (marque, modèle, matière, couleur)."),
-      h("a", { class: "btn primary", href: "#/references" }, "Aller aux références")));
+      h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Créer une référence")));
     return;
   }
   const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id });
@@ -253,6 +255,7 @@ async function renderSpool(root, id) {
     const settings = await api.get(`api/filaments/${spool.filament_id}/settings`);
     const ctx = { spool, events, photos, refs, nozzles, settings, reload };
     root.replaceChildren(...[
+      backLink("#/bobines", "Bobines"),
       header(spool),
       remainingCard(ctx),
       actionsCard(ctx),
@@ -281,8 +284,9 @@ function header(s) {
     h("div", {},
       h("h1", {}, s.label),
       h("p", { class: "muted" },
-        h("span", { class: `status status-${s.status}` }, STATUS_LABELS[s.status] || s.status),
-        ` · n° ${s.id} · ${spoolPlace(s, locationLabel).text}`),
+        // sortie ou terminée : « Vendue le 03.11.2026 » dit déjà tout
+        h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : STATUS_LABELS[s.status]),
+        ` · n° ${s.id}`, spoolPlace(s, locationLabel).out ? null : ` · ${locationLabel(s.location)}`),
       s.status === "sortie" && s.exit_type === "vendue"
         ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
           ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu")
@@ -291,14 +295,14 @@ function header(s) {
 
 /** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */
 function quickMinus(s, reload) {
-  return h("div", { class: "quick-minus", role: "group", "aria-label": "Retirer rapidement" },
-    h("span", { class: "hint" }, "Imprimé :"),
-    [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
-      "aria-label": `Retirer ${g} g`, onclick: () => attempt(async () => {
+  const buttons = [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
+      "aria-label": `Retirer ${g} g`, onclick: () => whileBusy(buttons, async () => {
         await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
         toast(`−${g} g`, "ok");
         await reload();
-      }) }, `−${g} g`)));
+      }) }, `−${g} g`));
+  return h("div", { class: "quick-minus", role: "group", "aria-label": "Retirer rapidement" },
+    h("span", { class: "hint" }, "Imprimé :"), buttons);
 }
 
 function remainingCard({ spool: s, reload }) {
@@ -321,19 +325,19 @@ function remainingCard({ spool: s, reload }) {
     if (mode === "percent") {
       unit.textContent = "%";
       input.placeholder = String(s.percent);
-      hint.textContent = `Pourcentage du poids initial (${grams(s.initial_net_g)}).`;
+      setText(hint, `Pourcentage du poids initial (${grams(s.initial_net_g)}).`);
     } else if (mode === "net") {
       unit.textContent = "g";
       input.placeholder = String(s.remaining_g);
-      hint.textContent = `Filament restant, sans le support (0 à ${grams(s.initial_net_g)}).`;
+      setText(hint, `Filament restant, sans le support (0 à ${grams(s.initial_net_g)}).`);
     } else {
       unit.textContent = "g";
       input.placeholder = "";
       if (s.effective_tare_g === null) {
-        hint.textContent = "Poids du support vide inconnu : renseignez le support ou son poids dans « Modifier la fiche ».";
+        setText(hint, "Poids du support vide inconnu : renseignez le support ou son poids dans « Modifier la fiche ».");
         save.disabled = true;
       } else {
-        hint.textContent = `Poids lu sur la balance ; le support vide (${grams(s.effective_tare_g)}) est déduit.`;
+        setText(hint, `Poids lu sur la balance ; le support vide (${grams(s.effective_tare_g)}) est déduit.`);
       }
     }
   }
@@ -432,6 +436,7 @@ function exitCard(ctx) {
   const lines = [h("p", {}, h("strong", {}, EXIT_LABELS[s.exit_type] || s.exit_type), ` le ${dateTimeFr(s.exit_at)}`)];
   if (s.exit_type === "vendue") {
     lines.push(h("p", {}, `Prix de vente : ${chf(s.sale_price_cents)}`));
+    lines.push(h("p", { class: s.sale_profit_cents < 0 ? "low-text" : "" }, `Bénéfice : ${chf(s.sale_profit_cents)}`));
     lines.push(h("p", {}, "Client : ", s.sale_customer
       ? h("a", { href: `#/client/${s.sale_customer.id}`, translate: "no" }, s.sale_customer.name) : "inconnu"));
   }
@@ -476,10 +481,11 @@ async function openExitDialog({ spool: s, reload }) {
       if (costCents === null) { resultLine.textContent = ""; return; }
       if (type === "vendue") {
         const price = parseAmountToCents(priceIn.value);
-        resultLine.textContent = price === null || Number.isNaN(price) ? ""
-          : `Résultat de la vente : ${price - costCents >= 0 ? "+" : ""}${chf(price - costCents)}`;
+        setText(resultLine, price === null || Number.isNaN(price) ? ""
+          : s.price_cents === null ? "Bénéfice inconnu : cette bobine n'a pas de prix d'achat."
+            : `Bénéfice de la vente : ${price - costCents >= 0 ? "+" : ""}${chf(price - costCents)}`);
       } else {
-        resultLine.textContent = `${type === "donnee" ? "Don" : "Perte"} : ${chf(costCents)}`;
+        setText(resultLine, `${type === "donnee" ? "Don" : "Perte"} : ${chf(costCents)}`);
       }
     }
 
@@ -491,13 +497,13 @@ async function openExitDialog({ spool: s, reload }) {
         const r = await api.get(`api/spools/${s.id}/exit-preview${qs}`);
         if (t !== previewToken) return;
         costCents = r.exit_cost_cents;
-        costLine.textContent = `Coût de sortie (restant de cette bobine, à son coût réel) : ${chf(costCents)}`;
+        setText(costLine, `Coût de sortie (restant de cette bobine, à son coût réel) : ${chf(costCents)}`);
         if (!priceTouched) priceIn.value = amountInput(costCents);
         err.show("");
       } catch (e) {
         if (t !== previewToken) return;
         costCents = null;
-        costLine.textContent = "";
+        setText(costLine, "");
         err.show(e.message);
       }
       update();

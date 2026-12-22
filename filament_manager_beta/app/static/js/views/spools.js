@@ -15,8 +15,8 @@ const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: ""
 const filters = { ...NO_FILTERS };
 let fromLink = false; // sélection posée par un lien (tableau de bord, comptabilité)
 
-/** Menu « État » : "" = commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
-const STATE_OPTIONS = [["", "Commandées, neuves et entamées"], ["@all", "Toutes"],
+/** Menu « État » : "" = actives : commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["", "Actives"], ["@all", "Toutes"],
   ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
   ["sortie", "Sorties (les 3)"], ...Object.entries(EXIT_LABELS)];
 
@@ -154,7 +154,7 @@ export async function render(root, _params, query = {}) {
     const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
-      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond."),
+      : [h("p", { class: "muted empty-list" }, owned.length ? "Aucune bobine ne correspond." : "Aucune bobine pour l'instant."),
         // un lieu ne contient que des bobines présentes : terminées et sorties n'y sont plus
         filters.location && filters.status && !["", "neuve", "entamee", "commandee"].includes(filters.status)
           ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : choisissez « Tous » dans Lieu.")

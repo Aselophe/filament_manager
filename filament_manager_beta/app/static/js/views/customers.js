@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { chf, dateFr } from "../format.js";
 import { customerContact, openCustomerDialog } from "../customers.js";
 import { emptyState } from "../icons.js";
-import { attempt, confirmBox, go, h, toast } from "../ui.js";
+import { attempt, backLink, confirmBox, go, h, toast } from "../ui.js";
 
 export async function render(root, [id]) {
   if (id === undefined) await renderList(root);
@@ -69,6 +69,7 @@ async function renderCustomer(root, id) {
   async function draw() {
     const c = await api.get(`api/customers/${id}`);
     root.replaceChildren(
+      backLink("#/clients", "Clients"),
       h("div", { class: "page-head" },
         h("div", { class: "customer-head" }, h("span", { class: "customer-avatar lg", "aria-hidden": "true" }, initials(c)),
           h("div", {}, h("h1", { translate: "no" }, c.name), h("p", { class: "muted" }, salesText(c)), totalProfit(c)))),
@@ -96,8 +97,7 @@ async function renderCustomer(root, id) {
             h("span", { class: "row-sub" }, `n° ${s.spool_id} · ${dateFr(s.at)}`),
             saleMoney(s)),
           h("span", { class: "num strong" }, chf(s.sale_price_cents))))))
-          : h("p", { class: "muted" }, "Aucun achat pour l'instant.")),
-      h("p", {}, h("a", { href: "#/clients" }, "Tous les clients")));
+          : h("p", { class: "muted" }, "Aucun achat pour l'instant.")));
   }
   await draw();
 }

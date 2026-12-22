@@ -49,9 +49,9 @@ export async function render(root, _params, query = {}) {
   compactRowActions(root);
 }
 
-const ROW_ICONS = { Modifier: "modifier", Supprimer: "supprimer", Retirer: "retirer" };
+const ROW_ICONS = { Modifier: "modifier", Renommer: "modifier", Supprimer: "supprimer", Retirer: "retirer" };
 
-/** Boutons « Modifier », « Supprimer » et « Retirer » des lignes : une icône au lieu du mot. Le mot reste leur
+/** Boutons « Modifier », « Renommer », « Supprimer » et « Retirer » des lignes : une icône au lieu du mot. Le mot reste leur
  *  nom (lecteurs d'écran, info-bulle). Les listes se redessinent : les nouveaux boutons sont transformés aussi. */
 function compactRowActions(root) {
   const convert = () => {
@@ -157,7 +157,7 @@ async function alertsCard() {
   await refresh();
   return h("section", { class: "card" },
     h("h2", {}, "Alertes de stock"),
-    h("p", { class: "hint" }, "Être prévenu sur le tableau de bord quand il est temps de racheter : "
+    h("p", { class: "hint" }, "Être prévenu sur l'accueil quand il est temps de racheter : "
       + "par matière ou par référence, en grammes ou en bobines neuves."),
     list,
     h("div", { class: "actions" },
@@ -504,6 +504,7 @@ function backupCard(safetyCopies) {
       await attempt(async () => {
         const r = await api.upload("api/backup", file);
         lastSafetyCopy = r.safety_copy;
+        setCurrency((await api.get("api/settings")).currency); // celle de la sauvegarde
         toast("Sauvegarde restaurée", "ok");
         go("#/parametres"); // recharge la page avec les données restaurées
       });

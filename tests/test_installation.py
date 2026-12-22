@@ -1,4 +1,6 @@
-from conftest import make_filament
+from conftest import ADDON_DIR, make_filament
+
+BETA = ADDON_DIR.name == "filament_manager_beta"
 
 
 def _codes(client):
@@ -46,7 +48,8 @@ def test_remove_refused_when_used(client):
     a = _spool(client, "AMS2-3")
     r = client.delete(f"/api/ams-units/{units[2]['id']}")
     assert r.status_code == 409
-    assert r.json()["detail"] == f"Impossible : 1 bobine(s) dans AMS 2 (n° {a})"
+    assert r.json()["detail"] == (
+        f"Impossible : 1 bobine dans AMS 2 (n° {a})" if BETA else f"Impossible : 1 bobine(s) dans AMS 2 (n° {a})")
     _spool(client, "EXT")
     s = client.get("/api/settings").json()
     r = client.put("/api/settings", json={**s, "external_slots": 0})
@@ -67,7 +70,7 @@ def test_refusal_lists_at_most_ten(client):
         "filament_id": f["id"], "purchase_date": "2026-01-01", "location": f"STO-{cave['id']}"}})
     assert r.status_code == 200, r.text
     detail = client.delete(f"/api/storage-locations/{cave['id']}").json()["detail"]
-    assert detail.startswith("Impossible : 12 bobine(s) dans Cave (n° ")
+    assert detail.startswith(f"Impossible : 12 {'bobines' if BETA else 'bobine(s)'} dans Cave (n° ")
     assert detail.endswith(", …)")
     assert detail.count(",") == 10
 

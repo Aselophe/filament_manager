@@ -163,6 +163,18 @@ function slotLink(s, title, lines, reserve) {
     lines);
 }
 
+/** Application encore vide : les trois premières choses à faire, dans l'ordre. */
+function firstStepsCard() {
+  const step = (href, title, text) => h("li", {}, h("a", { class: "row", href }, h("span", { class: "row-main" },
+    h("span", { class: "row-title" }, title), h("span", { class: "row-sub" }, text))));
+  return h("section", { class: "card first-steps" },
+    h("h2", {}, "Pour commencer"),
+    h("ol", { class: "list" },
+      step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Vos AMS, supports externes et lieux de rangement."),
+      step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
+      step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
+}
+
 /** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
 function greeting() {
   const hour = new Date().getHours();
@@ -184,7 +196,7 @@ export async function render(root) {
     await render(root);
     window.scrollTo(0, y);
   };
-  const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
+  const [d, app, filaments] = await Promise.all([api.get("api/dashboard"), api.get("api/settings"), api.get("api/filaments")]);
   // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
   const group = (g) => {
@@ -198,14 +210,15 @@ export async function render(root) {
     h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
     h("p", { class: "greeting muted" }, greeting()),
     h("div", { class: "page-head" },
-      h("h1", {}, "Tableau de bord"),
+      h("h1", {}, "Accueil"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
-      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Dépenses")),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Comptabilité")),
+    ...(filaments.length ? [] : [firstStepsCard()]),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },

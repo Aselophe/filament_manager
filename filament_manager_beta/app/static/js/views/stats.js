@@ -395,17 +395,20 @@ function exitsCard(exits, s) {
     h("dl", { class: "stats" },
       h("div", { class: "stat" }, h("dt", {}, "Ventes"), h("dd", { class: "num" }, chf(s.sales_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Coût des ventes"), h("dd", { class: "num" }, chf(s.sold_cost_cents))),
-      h("div", { class: "stat" }, h("dt", {}, "Résultat des ventes"),
+      h("div", { class: "stat" }, h("dt", {}, "Bénéfice des ventes"),
         h("dd", { class: `num${s.sales_result_cents < 0 ? " low-text" : ""}` }, chf(s.sales_result_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Dons"), h("dd", { class: "num" }, chf(s.given_cost_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Pertes"), h("dd", { class: "num" }, chf(s.discarded_cost_cents)))),
+    s.sales_unknown_count ? h("p", { class: "hint" }, s.sales_unknown_count === 1
+      ? "1 vente sans prix d'achat n'est pas comptée dans le bénéfice."
+      : `${s.sales_unknown_count} ventes sans prix d'achat ne sont pas comptées dans le bénéfice.`) : null,
     exits.length
       ? h("details", { class: "fold" },
         h("summary", {}, `Voir le détail (${exits.length} bobine${exits.length > 1 ? "s" : ""})`),
         h("table", { class: "table stack-table" },
           h("thead", {}, h("tr", {}, h("th", {}, "Bobine"), h("th", {}, "Date"), h("th", {}, "Sortie"), h("th", {}, "Client"),
             h("th", { class: "right" }, "Poids"), h("th", { class: "right" }, "Coût de sortie"),
-            h("th", { class: "right" }, "Prix de vente"), h("th", { class: "right" }, "Résultat"))),
+            h("th", { class: "right" }, "Prix de vente"), h("th", { class: "right" }, "Bénéfice"))),
           h("tbody", {}, exits.map((x) => h("tr", {},
             td("Bobine", h("a", { href: `#/bobine/${x.spool_id}` }, `${x.label} (n° ${x.spool_id})`)),
             td("Date", dateFr(x.at)),
@@ -415,7 +418,7 @@ function exitsCard(exits, s) {
             td("Poids", grams(x.grams), "num right"),
             moneyTd("Coût de sortie", x.exit_cost_cents),
             moneyTd("Prix de vente", x.sale_price_cents),
-            moneyTd("Résultat", x.result_cents))))))
+            x.type === "vendue" ? td("Bénéfice", chf(x.result_cents), "num right") : td("Bénéfice", ""))))))
       : h("p", { class: "muted" }, "Aucune sortie de stock dans la période."),
     h("p", { class: "hint" }, "Coût de sortie : restant de la bobine, au coût réel de chaque bobine. "
       + "Dons et pertes sont comptés à ce coût."));

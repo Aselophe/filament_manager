@@ -9,12 +9,13 @@ from pydantic import BaseModel, Field, field_validator
 from ..costing import allocate_fees, round_cents
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
-from ..services.ledger import exit_cost_preview, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
+from ..services.ledger import exit_cost_preview, exit_costs, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
 from .photos import delete_spool_photo_files, photo_filenames
 from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
+from ..text_search import matcher
 from .catalog import filament_label
 from .lines import warning_names
-from .customers import customer_out
+from .customers import customer_out, sale_profit
 from ._common import normalize_at, normalize_date, now_at, require_row, spool_state
 
 router = APIRouter()
@@ -153,6 +154,8 @@ def _get_spool(conn, spool_id: int) -> dict:
     c = conn.execute("SELECT * FROM customers WHERE id = ?", (row["sale_customer_id"],)).fetchone() \
         if row["sale_customer_id"] else None
     out["sale_customer"] = customer_out(c) if c else None
+    # bénéfice de la vente, comme sur la fiche client ; None si non vendue ou si un prix manque
+    out["sale_profit_cents"] = sale_profit(row, exit_costs(conn)) if row["exit_type"] == "vendue" else None
     return out
 
 
@@ -279,9 +282,9 @@ def list_spools(conn: DB, status: str = "", material_id: Optional[int] = None,
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
     if location:  # un lieu : seulement les bobines qui y sont vraiment (ni terminées ni sorties du stock)
         out = [s for s in out if s["status"] not in ("terminee", "sortie")]
-    needle = q.strip().casefold()
-    if needle:
-        out = [s for s in out if needle in f"{s['label']} {s['note'] or ''}".casefold()]
+    if q.strip():
+        found = matcher(q)
+        out = [s for s in out if found((s["label"], s["note"], s["supplier"], s["sale_customer_name"]), s["id"])]
     return out
 
 
