@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { parseGrams } from "./parse.js";
-import { errorLine, h, numberInput, readNumber, select, swatch, toast, whileBusy } from "./ui.js";
+import { errorLine, h, numberInput, readNumber, select, setText, swatch, toast, whileBusy } from "./ui.js";
 
 const SHOWN = 3; // au-delà, repliées
 
@@ -44,7 +44,7 @@ function printBlock(p, spools, refresh) {
       total += g;
       const left = r.spool()?.remaining_g;
       r.warning.hidden = !(g > 0 && left !== undefined && g >= left);
-      if (!r.warning.hidden) r.warning.textContent = `Il n'en reste que ${grams(left)} selon l'appli : elle passera à « Terminée ».`;
+      if (!r.warning.hidden) setText(r.warning, `Il n'en reste que ${grams(left)} selon l'appli : elle passera à « Terminée ».`);
     }
     remove.textContent = `Retirer ${total} g`;
   }
