@@ -112,3 +112,8 @@ def test_places_belong_to_their_printer(client):
     conn.close()
     assert [place_name(p) for p in ("AMS 9 Tray 1", "AMS HT 2", "External Spool 2", "AMS Lite Tray 1")] == [
         "AMS 9 · 1", "AMS HT 2", "Externe 2", "AMS Lite Tray 1"]
+
+
+def test_template_makes_options_a_list():
+    """Certaines intégrations donnent un ensemble (set), que Home Assistant ne sait pas écrire en JSON : tout le relevé échouait."""
+    assert "(a.get('options') or []) | map('string') | list" in ha_printers.TEMPLATE

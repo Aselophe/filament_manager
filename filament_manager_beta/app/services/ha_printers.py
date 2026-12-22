@@ -74,7 +74,7 @@ TEMPLATE = """
         'part': device_attr(d, 'name') if child else none,
         'printer': device_attr(d, 'name_by_user') or device_attr(d, 'name'), 'title': a.get('friendly_name'),
         'unit': a.get('unit_of_measurement'), 'icon': a.get('icon'), 'class': a.get('device_class'),
-        'options': a.get('options') or [], 'mapped': 'ams_mapping' in a, 'numbers': found.numbers, 'more': found.more}] -%}
+        'options': (a.get('options') or []) | map('string') | list, 'mapped': 'ams_mapping' in a, 'numbers': found.numbers, 'more': found.more}] -%}
     {%- endif -%}
   {%- endfor -%}
 {%- endfor -%}

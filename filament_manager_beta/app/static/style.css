@@ -1016,6 +1016,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .live-block + .live-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .live-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .live-percent { margin-left: auto; }
+.live .bar { display: block; width: 100%; }
 .live-warnings { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-warning { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff3d1; color: #6b4a00; }
 .live-warning > span:not(.swatch) { flex: 1; min-width: 0; }

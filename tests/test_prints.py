@@ -494,6 +494,14 @@ def test_live(client, follow):
     assert l["status"] == "idle" and l["short"] == []
 
 
+def test_grams_still_to_check_are_no_longer_available(client, follow):
+    spool(client, "AMS1-2", initial_net_g=60)
+    follow(sensors("running", 50, 40, {A2: 40}))
+    follow(sensors("finish", 100, 40, {A2: 40}))
+    follow(sensors("running", 5, 30, {A2: 30}))
+    assert [(s["grams"], s["remaining_g"]) for s in get(client, "/api/prints/live")[0]["short"]] == [(30, 20)]
+
+
 def test_live_is_silent_when_the_module_lost_the_printer(client, follow):
     follow(sensors("running", 60, 49.8, TWO))
     path = client.data_dir / "print_watch.json"

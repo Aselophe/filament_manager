@@ -108,7 +108,11 @@ def shortages(conn, printer_id: int, job: dict) -> list[dict]:
         if code not in in_place:
             continue
         spool, grams = spool_out_by_id(conn, in_place[code]), int(grams + 0.5)
-        if grams > spool["remaining_g"]:
+        # déjà imprimés, pas encore validés : ils ne sont plus sur la bobine
+        waiting = conn.execute("SELECT COALESCE(SUM(l.grams), 0) FROM print_lines l JOIN prints p ON p.id = l.print_id"
+                               " WHERE p.status = 'attente' AND l.spool_id = ?", (spool["id"],)).fetchone()[0]
+        left = max(0, spool["remaining_g"] - waiting)
+        if grams > left:
             out.append({"place": names[code], "spool_id": spool["id"], "label": spool["label"], "grams": grams,
-                        "remaining_g": spool["remaining_g"]})
+                        "remaining_g": left})
     return out
