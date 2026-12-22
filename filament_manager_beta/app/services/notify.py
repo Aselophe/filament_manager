@@ -46,7 +46,7 @@ def available() -> bool:
     return bool(os.environ.get("SUPERVISOR_TOKEN"))
 
 
-def _call(method: str, path: str, body: dict | None = None):
+def call(method: str, path: str, body: dict | None = None):
     base = os.environ.get("HA_API_URL", "http://supervisor/core/api")
     request = urllib.request.Request(
         f"{base}/{path}", method=method, data=None if body is None else json.dumps(body).encode("utf-8"),
@@ -58,10 +58,10 @@ def _call(method: str, path: str, body: dict | None = None):
 
 def list_targets() -> list[dict]:
     """Appareils et services proposés par Home Assistant : [{ value, label }]."""
-    services = next((d["services"] for d in _call("GET", "services") if d.get("domain") == "notify"), {})
+    services = next((d["services"] for d in call("GET", "services") if d.get("domain") == "notify"), {})
     names = sorted((n for n in services if n not in NOT_DEVICES), key=lambda n: (not n.startswith("mobile_app_"), n))
     out = [{"value": f"notify.{n}", "label": n} for n in names]
-    entities = [s for s in _call("GET", "states") if s["entity_id"].startswith("notify.")]
+    entities = [s for s in call("GET", "states") if s["entity_id"].startswith("notify.")]
     out += [{"value": f"entity:{s['entity_id']}",
              "label": s.get("attributes", {}).get("friendly_name") or s["entity_id"].removeprefix("notify.")}
             for s in entities]
@@ -72,11 +72,11 @@ def send(target: str, title: str, message: str, notification_id: str) -> None:
     """`notification_id` : pour la cloche, une notification remplace la précédente du même nom."""
     body = {"title": title, "message": message}
     if target == "persistent":
-        _call("POST", "services/persistent_notification/create", {**body, "notification_id": notification_id})
+        call("POST", "services/persistent_notification/create", {**body, "notification_id": notification_id})
     elif target.startswith("entity:"):
-        _call("POST", "services/notify/send_message", {**body, "entity_id": target.removeprefix("entity:")})
+        call("POST", "services/notify/send_message", {**body, "entity_id": target.removeprefix("entity:")})
     else:
-        _call("POST", f"services/notify/{target.removeprefix('notify.')}", body)
+        call("POST", f"services/notify/{target.removeprefix('notify.')}", body)
 
 
 def send_trial(target: str, lang: str) -> None:

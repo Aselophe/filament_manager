@@ -12,6 +12,7 @@ from ..db import DB
 from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
 from ..services.normal_module import is_beta
 from ..services.notify import TARGET_PATTERN
+from ..services.prints import WATCH_PATTERN
 
 router = APIRouter(prefix="/settings", tags=["paramètres"])
 
@@ -34,6 +35,8 @@ class AppSettings(BaseModel):
     # alertes « À racheter » annoncées dans Home Assistant : voir services/notify ; langue du message
     notify_target: str | None = Field(default=None, pattern=TARGET_PATTERN)
     notify_lang: Literal["fr", "en"] | None = None
+    # fin d'impression : imprimante suivie dans Home Assistant (voir services/prints)
+    print_watch: str | None = Field(default=None, pattern=WATCH_PATTERN)
     # devise affichée (les montants ne sont pas convertis : seul le symbole change)
     currency: Literal["CHF", "EUR", "USD", "GBP", "CAD", "AUD"] | None = None
 
@@ -53,7 +56,9 @@ AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "
 HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
 REFERENCES_DEFAULTS = {"references_view": "liste"}
 NOTIFY_DEFAULTS = {"notify_target": "off", "notify_lang": "fr"}
-CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS}
+PRINT_DEFAULTS = {"print_watch": "off"}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS,
+                   **PRINT_DEFAULTS}
 
 
 def timezone_name() -> str:

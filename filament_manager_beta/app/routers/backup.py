@@ -20,7 +20,8 @@ from ..services.auto_backup import data_lock
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
-                   "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers")
+                   "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
+                   "finished_prints", "finished_print_lines")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -31,7 +32,7 @@ MAX_JSON_BYTES = 200 * 1024 * 1024
 UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
 # réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
-INSTALL_SETTINGS = ("notify_target", "notify_lang")
+INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_watch")
 # copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes et la vue des références
 KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly", "references_view")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde

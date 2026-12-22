@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -36,8 +36,11 @@ MIGRATION_V9 = _SCHEMA_TEXT.split(V9_MARKER, 1)[1].split(V10_MARKER, 1)[0]
 V11_MARKER = "-- Clients (version 11)"
 # Section « version 10 » : contacts des fournisseurs, lien et colis des commandes, appliquée aussi par la migration 9 -> 10.
 MIGRATION_V10 = _SCHEMA_TEXT.split(V10_MARKER, 1)[1].split(V11_MARKER, 1)[0]
-# Dernière section : clients, appliquée aussi par la migration 10 -> 11.
-MIGRATION_V11 = _SCHEMA_TEXT.split(V11_MARKER, 1)[1]
+V12_MARKER = "-- Fin d'impression (version 12)"
+# Section « version 11 » : clients, appliquée aussi par la migration 10 -> 11.
+MIGRATION_V11 = _SCHEMA_TEXT.split(V11_MARKER, 1)[1].split(V12_MARKER, 1)[0]
+# Dernière section : impressions terminées à valider, appliquée aussi par la migration 11 -> 12.
+MIGRATION_V12 = _SCHEMA_TEXT.split(V12_MARKER, 1)[1]
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:
@@ -109,6 +112,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 10:
         # 10 -> 11 : clients (table vide), client d'une vente (vide pour les ventes existantes).
         conn.executescript("BEGIN;\n" + MIGRATION_V11 + "PRAGMA user_version = 11;\nCOMMIT;")
+        version = 11
+    if version == 11:
+        # 11 -> 12 : impressions terminées à valider (tables vides) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V12 + "PRAGMA user_version = 12;\nCOMMIT;")
     return conn
 
 

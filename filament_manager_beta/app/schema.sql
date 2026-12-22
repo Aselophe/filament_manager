@@ -218,3 +218,22 @@ CREATE TABLE customers (
   CHECK (COALESCE(TRIM(first_name), '') <> '' OR COALESCE(TRIM(last_name), '') <> ''));
 ALTER TABLE spools ADD COLUMN sale_customer_id INTEGER NULL REFERENCES customers(id) ON DELETE SET NULL;
 CREATE INDEX spools_sale_customer ON spools(sale_customer_id);
+
+-- Fin d'impression (version 12)
+-- Impressions terminées à valider : grammes proposés par bobine, retirés seulement après validation (la ligne est alors
+-- effacée). Numéros jamais réutilisés (AUTOINCREMENT) : une page restée ouverte ne valide pas une autre impression.
+-- total_g ou grams vide : poids inconnu, à taper. spool_id vide : bobine à choisir.
+CREATE TABLE finished_prints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NULL,
+  ended_at TEXT NOT NULL,
+  completed INTEGER NOT NULL CHECK (completed IN (0,1)),
+  total_g INTEGER NULL);
+CREATE TABLE finished_print_lines (
+  id INTEGER PRIMARY KEY,
+  print_id INTEGER NOT NULL REFERENCES finished_prints(id) ON DELETE CASCADE,
+  place TEXT NOT NULL,
+  spool_id INTEGER NULL REFERENCES spools(id) ON DELETE SET NULL,
+  grams INTEGER NULL);
+CREATE INDEX finished_print_lines_print ON finished_print_lines(print_id);
+CREATE INDEX finished_print_lines_spool ON finished_print_lines(spool_id);

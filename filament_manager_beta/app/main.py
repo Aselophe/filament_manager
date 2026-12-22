@@ -15,7 +15,8 @@ from .db import connect
 from .errors import register_error_handlers
 from .services.auto_backup import run_auto_backup
 from .services.notify import notify_alerts
-from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, settings, spools, stats
+from .services.prints import watch_prints
+from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, prints, settings, spools, stats
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -34,6 +35,7 @@ def read_slug() -> str:
 
 AUTO_BACKUP_EVERY_S = 3600
 ALERTS_EVERY_S = 300
+PRINTS_EVERY_S = 30
 log = logging.getLogger(__name__)
 
 
@@ -57,13 +59,23 @@ async def _alerts_loop(app: FastAPI) -> None:
             log.exception("Alertes de stock : échec de la vérification")
 
 
+async def _prints_loop(app: FastAPI) -> None:
+    """Toutes les trente secondes, si une imprimante est suivie : impression qui vient de finir (voir services/prints)."""
+    while True:
+        await asyncio.sleep(PRINTS_EVERY_S)
+        try:
+            await asyncio.to_thread(watch_prints, app.state.data_dir)
+        except Exception:  # la tâche ne doit jamais s'arrêter
+            log.exception("Fin d'impression : échec de la vérification")
+
+
 def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = False) -> FastAPI:
     """`share_dir` : dossier de l'add-on dans le dossier partagé de Home Assistant (None : aucun) ;
-    `schedule` : lance la sauvegarde automatique et l'annonce des alertes (désactivées dans les tests)."""
+    `schedule` : lance la sauvegarde automatique, l'annonce des alertes et le suivi des impressions (désactivés dans les tests)."""
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         connect(app.state.data_dir).close()  # crée le schéma avant la première requête
-        tasks = [asyncio.create_task(loop(app)) for loop in (_auto_backup_loop, _alerts_loop)] if schedule else []
+        tasks = [asyncio.create_task(loop(app)) for loop in (_auto_backup_loop, _alerts_loop, _prints_loop)] if schedule else []
         yield
         for task in tasks:
             task.cancel()
@@ -93,6 +105,7 @@ def create_app(data_dir: Path, share_dir: Path | None = None, schedule: bool = F
     api.include_router(labels.router)
     api.include_router(customers.router)
     api.include_router(photos.router)
+    api.include_router(prints.router)
     api.include_router(stats.router)
     api.include_router(backup.router)
     app.include_router(api)
