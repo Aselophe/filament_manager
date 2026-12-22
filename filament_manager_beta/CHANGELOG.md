@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.7.0-beta.8
+
+- Accueil : le raccourci « Nouvelle bobine » est retiré. Pour ajouter une bobine, passez par la page Bobines.
+
 ## 0.7.0-beta.7
 
 - Accueil : le bouton ⇄ d'une place (AMS ou support externe) a deux raccourcis de plus, « Réglages d'impression » pour la

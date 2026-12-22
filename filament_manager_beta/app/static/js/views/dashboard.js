@@ -215,7 +215,6 @@ export async function render(root) {
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
-      h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
