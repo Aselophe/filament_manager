@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { settingItems } from "../../filament_manager_beta/app/static/js/specs.js";
 import { reserveText, settingsParts, slotLines, specItems } from "../../filament_manager/app/static/js/specs.js";
 
 test("specItems : plages, unités et source (couleur si une des deux valeurs l'est)", () => {
@@ -47,4 +48,11 @@ test("reserveText : neuves en réserve et en commande", () => {
   assert.equal(reserveText({ new: 1, ordered: 0 }), "Réserve : 1 neuve");
   assert.equal(reserveText({ new: 0, ordered: 2 }), "Pas de neuve en réserve · 2 en commande");
   assert.equal(reserveText({ new: 0, ordered: 0 }), "Pas de neuve en réserve");
+});
+
+test("settingItems : une ligne par valeur renseignée, zéro compris, avec son unité", () => {
+  assert.deepEqual(settingItems({ nozzle_temp_c: 245, bed_temp_c: null, chamber_temp_c: 0, k_factor: 0.021, note: "" }), [
+    { label: "Température buse", text: "245 °C" }, { label: "Température caisson", text: "0 °C" },
+    { label: "Facteur K", text: "0.021" }]);
+  assert.deepEqual(settingItems(null), []); // aucun réglage pour la buse montée
 });

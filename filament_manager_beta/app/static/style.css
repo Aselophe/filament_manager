@@ -673,7 +673,7 @@ p.value-count { margin-top: -4px; }
 .source.couleur { background: var(--primary); color: var(--primary-text); }
 .spec-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 0 0 10px; }
 .spec-item dt { color: var(--muted); font-size: 0.85rem; }
-.spec-item dd { margin: 0; font-weight: 600; }
+.spec-item dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .setting-text { display: flex; flex-wrap: wrap; gap: 2px 12px; font-weight: 600; }
 .setting-part { white-space: nowrap; }
 .line-swatches { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }

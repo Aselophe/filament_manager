@@ -1,6 +1,6 @@
 // Fenêtres de saisie de la fiche fabricant et des réglages par buse, pour une gamme ou une couleur.
 import { parseDecimal } from "./parse.js";
-import { SPEC_RANGES, specItems, settingsParts } from "./specs.js";
+import { SPEC_RANGES, settingItems, specItems, settingsParts } from "./specs.js";
 import { field, formModal, h, numberInput, readNumber } from "./ui.js";
 
 const MAX = { fan_min_pct: 100, fan_max_pct: 100, flow_ratio: 2, k_factor: 2 };
@@ -68,7 +68,13 @@ export function sourceTag(source) {
 
 /** Fiche fabricant affichée : une ligne par valeur, avec sa source si `withSource`. */
 export function specList(effective, sources, withSource) {
-  const items = specItems(effective, sources);
+  return itemList(specItems(effective, sources), withSource);
+}
+
+/** Réglages d'une buse affichés comme la fiche fabricant, une ligne par valeur. */
+export const settingList = (st) => itemList(settingItems(st), false);
+
+function itemList(items, withSource) {
   if (!items.length) return null;
   return h("dl", { class: "spec-list" }, items.map((x) => h("div", { class: "spec-item" },
     h("dt", {}, x.label),
