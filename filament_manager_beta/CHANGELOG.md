@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.7.0-beta.5
+
+- Références : les bobines commandées ont leur pastille, « 2 en commande », sous celle du stock.
+
 ## 0.7.0-beta.4
 
 - Références : cochez « Regrouper par marque » pour une liste plus légère, en cascade : marque, matière, modèle s'il y en a

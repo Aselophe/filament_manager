@@ -1,7 +1,7 @@
 name: Gestion filaments (bêta)
 description: Stock, restant, réglages et comptabilité des bobines de filament
 slug: filament_manager_beta
-version: "0.7.0-beta.4"
+version: "0.7.0-beta.5"
 stage: experimental
 arch:
   - aarch64
