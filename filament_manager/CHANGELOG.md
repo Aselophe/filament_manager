@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.5.7
+
+- Liste des bobines : la bulle d'une bobine vendue est plus petite. Elle indique « Vendue », la date dessous, puis
+  le prénom et le nom du client, sans « Vendue le » ni « Client : ».
+
 ## 0.5.6
 
 - Bobine vendue : le client est indiqué en haut de sa fiche (« Client : Jean Dupont », le nom ouvre la fiche
