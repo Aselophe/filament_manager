@@ -164,7 +164,7 @@ export const EN = {
   "vide": "empty",
   "{0} : vide, mettre une bobine": "{0}: empty, load a spool",
   "Changer ou retirer : {0}": "Change or remove: {0}",
-  "Changer, retirer, terminée…": "Change, remove, finished…",
+  "Changer, retirer, réglages, fiche fabricant…": "Change, remove, settings, manufacturer data…",
   "Pas de réglage pour la buse montée": "No settings for the mounted nozzle",
   "Réserve : {0} neuve{1}": "Spare: {0} new",
   "Réserve : {0}": "Spare: {0}",

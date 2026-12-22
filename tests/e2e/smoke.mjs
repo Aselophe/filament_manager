@@ -1018,6 +1018,26 @@ try {
     await open("/reglages");
   });
 
+  step("(aoc) ⇄ d'une place sans buse montée : la fenêtre des réglages mène à la page Buses", async () => {
+    if (!BETA) return; // nouveauté de la bêta
+    const label = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).find((x) => x.spool).label;
+    // accueil sans buse montée : simulé, l'application n'a pas de bouton « Démonter »
+    await page.route("**/api/dashboard", async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: { ...(await r.json()), mounted_nozzle: null } });
+    });
+    try {
+      await open("/");
+      await page.getByRole("button", { name: `Changer ou retirer : ${label}`, exact: true }).click();
+      await page.getByRole("button", { name: "Réglages d'impression" }).click();
+      await page.getByRole("dialog", { name: "Réglages d'impression" }).getByRole("link", { name: "Choisir la buse montée" }).click();
+      await page.locator("h1", { hasText: "Buses" }).waitFor();
+      assert.equal(await page.locator("dialog").count(), 0);
+    } finally {
+      await page.unroute("**/api/dashboard");
+    }
+  });
+
   step("(ap) accueil : place vide → mettre une bobine ; ⇄ → ranger", async () => {
     await open("/");
     const empty = page.locator("button.slot.empty").first();

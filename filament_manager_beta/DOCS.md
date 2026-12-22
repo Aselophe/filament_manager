@@ -29,9 +29,9 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` en
 externes, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
 première **bobine** de cette référence.
 
-**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS : retirer 50, 100 ou 250 g, changer de
-bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la fiche d'une bobine, le restant se note en %, en grammes, ou en poids
-lu sur la balance (la bobine vide est déduite).
+**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS ou un support externe : retirer 50, 100 ou
+250 g, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
+fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

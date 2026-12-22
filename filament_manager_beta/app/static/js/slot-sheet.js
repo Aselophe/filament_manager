@@ -132,26 +132,28 @@ export async function openLoadSheet(slot, current = null) {
 }
 
 /** Fenêtre de lecture ouverte depuis une place : la bobine, `content`, puis le lien vers sa référence, où tout
- *  se modifie. Résout true si ce lien est suivi, null si on revient à la place. */
+ *  se modifie. `content(close)` ; résout true si un lien est suivi, null si on revient à la place. */
 function infoSheet(title, s, content) {
   return modal(title, (close) => h("div", { class: "sheet-body" },
     h("div", { class: "sheet-spool" }, ring(s, "md"), h("span", { class: "row-title" }, s.label)),
-    content,
+    content(close),
     h("div", { class: "actions" },
       h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir la référence"))));
 }
 
 /** Réglages de la référence pour la buse montée. */
 function openSettings(s, nozzle) {
-  return infoSheet("Réglages d'impression", s, nozzle
+  return infoSheet("Réglages d'impression", s, (close) => (nozzle
     ? [h("p", { class: "muted" }, `Buse montée : ${nozzle.label}`),
       settingList(s.settings) || h("p", { class: "muted" }, "Aucun réglage pour cette buse.")]
-    : h("p", { class: "muted" }, "Aucune buse montée"));
+    : h("p", { class: "muted" }, "Aucune buse montée. ",
+      h("a", { href: "#/buses", onclick: () => close(true) }, "Choisir la buse montée"))));
 }
 
 /** Fiche fabricant de la référence (gamme comprise). */
 function openSpec(s) {
-  return infoSheet("Fiche fabricant", s, specList(s.spec, null, false) || h("p", { class: "muted" }, "Rien de renseigné."));
+  return infoSheet("Fiche fabricant", s,
+    () => specList(s.spec, null, false) || h("p", { class: "muted" }, "Rien de renseigné."));
 }
 
 /** Bobine présente dans `slot` : retirer ce qui est imprimé, changer, remettre au stock, terminer, fiche,
