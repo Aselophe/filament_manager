@@ -1497,6 +1497,33 @@ try {
     await page.waitForLoadState("networkidle");
   });
 
+  step("(bk) Paramètres : chaque onglet replié dit à quoi il sert, en français et en anglais (bêta)", async () => {
+    if (!BETA) return;
+    await open("/");
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/#/parametres`);
+    const cards = page.locator(".fold-card");
+    await cards.first().waitFor();
+    const count = await cards.count();
+    const french = await page.locator(".fold-card:not(.open) > .fold-about").allInnerTexts();
+    assert.equal(french.length, count);
+    for (let i = 0; i < count; i++) assert.ok(await cards.nth(i).locator(".fold-about").isVisible());
+    assert.ok(french.every((t) => t.length > 20) && new Set(french).size === count);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "parametres-390.png"), fullPage: true });
+    // toucher la phrase ouvre aussi l'onglet
+    await page.locator("#section-types-de-buse > .fold-about").click();
+    await page.getByLabel("Nouveau type de buse").waitFor();
+    const en = await browser.newPage({ locale: "en-GB" });
+    try {
+      await en.goto(`${BASE}/#/parametres`);
+      await en.locator(".fold-card").first().waitFor();
+      await en.waitForFunction(() => document.documentElement.lang === "en");
+      const english = (await en.locator(".fold-about").allInnerTexts());
+      assert.deepEqual(english.filter((t) => french.includes(t)), []); // tout est traduit
+    } finally { await en.close(); }
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

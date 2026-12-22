@@ -1151,12 +1151,12 @@ button.slot.empty:hover .slot-hole { border-color: var(--primary); color: var(--
 .parcel-icon { font-size: 1.3rem; }
 .delivery .btn { margin-bottom: 4px; }
 
-/* Paramètres : sections repliables (titre seul ; un toucher l'ouvre) */
+/* Paramètres : sections repliables (titre et phrase d'explication ; un toucher l'ouvre) */
 .fold-card { padding-top: 4px; padding-bottom: 4px; }
 .fold-card > h2 { margin: 0; }
-.fold-card:not(.open) > :not(h2) { display: none !important; }
+.fold-card:not(.open) > :not(h2, .fold-about) { display: none !important; }
 .fold-card.open { padding-bottom: 14px; }
-.fold-card.open > h2 { margin-bottom: 8px; }
+.fold-about { margin: -8px 34px 10px 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; cursor: pointer; }
 .fold-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
   min-height: 52px; padding: 0; border: 0; background: none; cursor: pointer;

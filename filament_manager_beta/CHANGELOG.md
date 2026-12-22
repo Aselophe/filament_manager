@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.7.0-beta.6
+
+- Paramètres : sous chaque titre, une phrase dit à quoi sert l'onglet, sans avoir à l'ouvrir.
+
 ## 0.7.0-beta.5
 
 - Références : les bobines commandées ont leur pastille, « 2 en commande », sous celle du stock.

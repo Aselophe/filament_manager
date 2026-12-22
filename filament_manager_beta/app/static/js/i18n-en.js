@@ -743,8 +743,8 @@ export const EN = {
   "Supprimer l'alerte pour « {0} » ?": "Delete the alert for \"{0}\"?",
   "Alerte supprimée": "Alert deleted",
   "Alertes de stock": "Stock alerts",
-  "Être prévenu sur l'accueil quand il est temps de racheter : par matière ou par référence, en grammes ou en bobines neuves.":
-    "Get notified on the dashboard when it is time to buy again: by material or by product, in grams or in new spools.",
+  "Par matière ou par référence, en grammes ou en bobines neuves. L'alerte s'affiche sur l'accueil.":
+    "By material or by product, in grams or in new spools. The alert is shown on Home.",
   "Alerte ajoutée": "Alert added",
 
   // ---------- Paramètres ----------
@@ -1110,8 +1110,36 @@ export const EN = {
     "Are you sure? What you entered in the beta will be replaced. The normal add-on is not changed.",
   "Données copiées": "Data copied",
   "Copier les données dans la bêta": "Copy the data into the beta",
-  "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal.":
-    "To try the beta with your real spools. Nothing is changed in the normal add-on.",
+
+  // Paramètres : à quoi sert chaque section
+  "La langue, les couleurs et le mode clair ou sombre de l'application.":
+    "The language, colours and light or dark mode of the app.",
+  "Les réglages d'impression affichés sur l'accueil pour chaque bobine en place : tous, les températures seulement, ou aucun.":
+    "The print settings Home shows for each loaded spool: all, temperatures only, or none.",
+  "Comment la liste des commandes est rangée, et si celles dont il ne reste aucune bobine sont grisées, masquées ou affichées.":
+    "How the order list is grouped, and whether orders with no spools left are greyed out, hidden or shown.",
+  "La monnaie affichée pour les prix, et le fuseau horaire des dates (celui de Home Assistant).":
+    "The currency shown for prices, and the time zone of dates (taken from Home Assistant).",
+  "Vos AMS, vos supports externes et vos lieux de rangement : tous les endroits où mettre une bobine.":
+    "Your AMS units, external holders and storage places: everywhere a spool can go.",
+  "Être prévenu quand il est temps de racheter un filament.":
+    "Be told when it is time to buy a filament again.",
+  "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.":
+    "The filament types (PLA, PETG, ASA…) to choose from when you create a product.",
+  "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.":
+    "Your filament makers, with the weight of their empty spool, used to work out the remaining filament when you weigh a spool.",
+  "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.":
+    "The shops you buy from, to choose in an order, with their website and contact details.",
+  "Les sortes de buses (laiton, acier trempé…) à choisir quand vous ajoutez une buse.":
+    "The kinds of nozzle (brass, hardened steel…) to choose from when you add a nozzle.",
+  "Vos rappels, comme « Appliquer de la colle » : cochez-les sur un filament, ils s'affichent quand vous le chargez.":
+    "Your reminders, such as “Apply glue”: tick them on a filament and they appear when you load it.",
+  "Garder toutes vos données dans un fichier, ou les remettre à partir d'un fichier.":
+    "Keep all your data in a file, or put it back from a file.",
+  "Une copie de vos données chaque jour, sans rien faire. Choisissez où la garder, désactivez-la, ou revenez à un jour précédent.":
+    "A copy of your data every day, with nothing to do. Choose where to keep it, turn it off, or go back to an earlier day.",
+  "Essayer la bêta avec vos vraies bobines, copiées du module normal. Remplace les données de la bêta ; le module normal n'est pas modifié.":
+    "Try the beta with your real spools, copied from the normal add-on. Replaces the beta's data; the normal add-on is not changed.",
   "Le module normal n'a pas répondu jusqu'au bout. Réessayez.": "The normal add-on stopped responding. Try again.",
   "Données du module normal introuvables : démarrez le module normal, puis réessayez":
     "Normal add-on data not found: start the normal add-on, then try again",

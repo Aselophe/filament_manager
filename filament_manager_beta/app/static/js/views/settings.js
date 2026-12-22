@@ -84,8 +84,26 @@ function saveOpen(set) {
   try { sessionStorage.setItem(OPEN_KEY, JSON.stringify([...set])); } catch { /* gardé pour cette page seulement */ }
 }
 
-/** Chaque carte devient repliable : seul son titre se voit, un toucher l'ouvre ou la ferme. Les cartes ouvertes
- *  sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
+// À quoi sert chaque section, pour qui découvre l'application : clé du titre (slug) -> phrase, lue sans rien ouvrir.
+const ABOUT = {
+  "apparence": "La langue, les couleurs et le mode clair ou sombre de l'application.",
+  "accueil": "Les réglages d'impression affichés sur l'accueil pour chaque bobine en place : tous, les températures seulement, ou aucun.",
+  "commandes": "Comment la liste des commandes est rangée, et si celles dont il ne reste aucune bobine sont grisées, masquées ou affichées.",
+  "devise-et-heure": "La monnaie affichée pour les prix, et le fuseau horaire des dates (celui de Home Assistant).",
+  "mon-installation": "Vos AMS, vos supports externes et vos lieux de rangement : tous les endroits où mettre une bobine.",
+  "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
+  "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
+  "marques": "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.",
+  "fournisseurs": "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.",
+  "types-de-buse": "Les sortes de buses (laiton, acier trempé…) à choisir quand vous ajoutez une buse.",
+  "avertissements": "Vos rappels, comme « Appliquer de la colle » : cochez-les sur un filament, ils s'affichent quand vous le chargez.",
+  "sauvegarde": "Garder toutes vos données dans un fichier, ou les remettre à partir d'un fichier.",
+  "sauvegarde-automatique": "Une copie de vos données chaque jour, sans rien faire. Choisissez où la garder, désactivez-la, ou revenez à un jour précédent.",
+  "donnees-du-module-normal": "Essayer la bêta avec vos vraies bobines, copiées du module normal. Remplace les données de la bêta ; le module normal n'est pas modifié.",
+};
+
+/** Chaque carte devient repliable : seuls son titre et sa phrase d'explication se voient, un toucher
+ *  l'ouvre ou la ferme. Les cartes ouvertes sont retenues le temps de la visite ; « ?ouvrir=<section> » (lien d'une autre page) en ouvre une d'office.
  */
 function foldSections(root, openKey) {
   const opened = openSet();
@@ -102,6 +120,12 @@ function foldSections(root, openKey) {
     h2.replaceChildren(button);
     // le titre reste le premier enfant de la carte (le reste est masqué quand elle est repliée)
     card.prepend(h2);
+    if (ABOUT[key]) {
+      // la phrase s'ouvre au toucher comme le titre ; au clavier, le bouton du titre suffit
+      const about = h("p", { class: "fold-about", id: `a-quoi-sert-${key}`, onclick: () => button.click() }, ABOUT[key]);
+      button.setAttribute("aria-describedby", about.id);
+      h2.after(about);
+    }
     const setOpen = (open) => {
       card.classList.toggle("open", open);
       button.setAttribute("aria-expanded", String(open));
@@ -192,8 +216,7 @@ async function alertsCard(app) {
   await refresh();
   return h("section", { class: "card" },
     h("h2", {}, "Alertes de stock"),
-    h("p", { class: "hint" }, "Être prévenu sur l'accueil quand il est temps de racheter : "
-      + "par matière ou par référence, en grammes ou en bobines neuves."),
+    h("p", { class: "hint" }, "Par matière ou par référence, en grammes ou en bobines neuves. L'alerte s'affiche sur l'accueil."),
     list,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", onclick: async () => {
@@ -639,7 +662,6 @@ function normalCard() {
   } }, "Copier les données dans la bêta");
   return h("section", { class: "card" },
     h("h2", {}, "Données du module normal"),
-    h("p", {}, "Pour essayer la bêta avec vos vraies bobines. Rien n'est changé dans le module normal."),
     from,
     h("div", { class: "actions" }, button));
 }
