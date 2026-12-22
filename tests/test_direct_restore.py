@@ -110,13 +110,14 @@ def test_copy_from_running_normal_module(env, normal_server, monkeypatch):
     client, _, _ = env
     monkeypatch.setenv("NORMAL_URL", normal_server)
     _add(client, "De la bêta")
-    client.put("/api/settings", json={"auto_backup_target": "both"})
+    client.put("/api/settings", json={"auto_backup_target": "both", "references_view": "groupes"})
     assert client.get("/api/backup/normal").json() == {"source": "module", "version": "0.5.3", "date": None}
     r = client.post("/api/backup/normal")
     assert r.status_code == 200, r.text
     assert "Du normal" in _brands(client) and "De la bêta" not in _brands(client)
     # réglages propres à cette installation de la bêta : gardés
     assert client.get("/api/settings").json()["auto_backup_target"] == "both"
+    assert client.get("/api/settings").json()["references_view"] == "groupes"
 
 
 def test_copy_from_shared_folder_when_normal_module_is_stopped(env, tmp_path):

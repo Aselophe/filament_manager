@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.0-beta.3).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.0-beta.4).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :

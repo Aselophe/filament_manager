@@ -7,7 +7,7 @@ import { groupOrders, SIMPLE_UP_TO } from "../orders-grouping.js";
 import { stateLabel, stateSummary } from "../spool-state.js";
 import { toReceive } from "../order-receipt.js";
 import { parseAmountToCents } from "../parse.js";
-import { attempt, backLink, confirmBox, field, go, h, modal, numberInput, readNumber, select, toast } from "../ui.js";
+import { attempt, backLink, confirmBox, field, foldGroup, go, h, modal, numberInput, readNumber, select, toast } from "../ui.js";
 import { emptyState } from "../icons.js";
 import { currencySymbol } from "../format.js";
 import { contactLinks } from "../contact.js";
@@ -60,20 +60,9 @@ let expandAll = false; // case « Tout déplier », conservée le temps de la se
 /** Groupe repliable ; par défaut seule l'année en cours est ouverte. */
 function orderGroup(key, level, defaultOpen, node, content) {
   const n = node.count;
-  const details = h("details", { class: `group group-${level}`,
-    open: expandAll || (openGroups.has(key) ? openGroups.get(key) : defaultOpen) },
-  h("summary", {},
+  return foldGroup(openGroups, key, level, { expandAll, defaultOpen }, [
     h("span", { class: "group-title" }, node.title),
-    h("span", { class: "group-total num" }, `${n} commande${n > 1 ? "s" : ""} · ${chf(node.total_cents)}`)),
-  content);
-  // « toggle » part aussi, en différé, pour l'ouverture à la création : seuls les vrais changements comptent
-  let state = details.open;
-  details.addEventListener("toggle", () => {
-    if (details.open === state) return;
-    state = details.open;
-    openGroups.set(key, state);
-  });
-  return details;
+    h("span", { class: "group-total num" }, `${n} commande${n > 1 ? "s" : ""} · ${chf(node.total_cents)}`)], content);
 }
 
 function orderRow(o) {

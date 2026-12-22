@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.0-beta.4
+
+- Références : cochez « Regrouper par marque » pour une liste plus légère, en cascade : marque, matière, modèle s'il y en a
+  un, puis couleur. Tout est ouvert de base et chaque niveau se replie d'un toucher. Sans la case, la liste ne change pas.
+
 ## 0.7.0-beta.3
 
 - Couleurs : « translucide » n'est plus écrit deux fois quand le nom de la couleur le dit déjà

@@ -1,4 +1,7 @@
 """Réglages d'affichage de la liste des commandes."""
+import os
+
+import pytest
 
 
 def test_defaults(client):
@@ -31,7 +34,6 @@ def test_old_threshold_field_ignored(client):
 
 def test_home_print_info_setting(client):
     """Accueil : réglages d'impression dans les places d'AMS (tout, températures, rien) ; bêta seulement."""
-    import pytest
     if "home_print_info" not in client.get("/api/settings").json():
         pytest.skip("réglage absent de ce module")
     assert client.get("/api/settings").json()["home_print_info"] == "tout"
@@ -42,7 +44,6 @@ def test_home_print_info_setting(client):
 
 def test_currency_setting_and_csv_headers(client):
     """Devise : CHF par défaut ; au choix (sans conversion) ; les en-têtes des exports CSV la suivent."""
-    import pytest
     if "currency" not in client.get("/api/settings").json():
         pytest.skip("devise absente de ce module")
     assert client.get("/api/settings").json()["currency"] == "CHF"
@@ -55,7 +56,6 @@ def test_currency_setting_and_csv_headers(client):
 
 def test_timezone_shown(client, monkeypatch):
     """Paramètres : fuseau horaire de Home Assistant (variable TZ), affiché en lecture seule."""
-    import pytest
     if "timezone" not in client.get("/api/settings").json():
         pytest.skip("fuseau horaire absent de ce module")
     monkeypatch.setenv("TZ", "Europe/Zurich")
@@ -64,7 +64,6 @@ def test_timezone_shown(client, monkeypatch):
 
 def test_supplier_contact_and_order_tracking(client):
     """Fournisseur : site, téléphone, e-mail. Commande : lien et colis (transporteur, n° et lien de suivi)."""
-    import pytest
     s = client.post("/api/suppliers", json={"name": "Boutique", "website": "www.boutique.ch",
                                             "phone": " +41 21 000 00 00 ", "email": "info@boutique.ch"}).json()
     if "website" not in s:
@@ -87,3 +86,13 @@ def test_supplier_contact_and_order_tracking(client):
     assert len(client.put(f"/api/orders/{o['id']}", json=body).json()["parcels"]) == 2
     assert len(client.put(f"/api/orders/{o['id']}", json={**body, "parcels": [{"tracking_number": "A1"}]}).json()["parcels"]) == 1
     assert client.delete(f"/api/orders/{o['id']}").status_code == 200  # ses colis partent avec elle
+
+
+def test_references_view_setting(client):
+    """Références : liste simple au départ, groupes repliables si on le choisit."""
+    if "beta" not in os.environ.get("ADDON", ""):
+        pytest.skip("absent de ce module")
+    assert client.get("/api/settings").json()["references_view"] == "liste"
+    assert client.put("/api/settings", json={"references_view": "groupes"}).json()["references_view"] == "groupes"
+    assert client.get("/api/settings").json()["references_view"] == "groupes"
+    assert client.put("/api/settings", json={"references_view": "autre"}).status_code == 400

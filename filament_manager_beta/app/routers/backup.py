@@ -32,8 +32,8 @@ UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
 # réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
 INSTALL_SETTINGS = ("notify_target", "notify_lang")
-# copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes
-KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly")
+# copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes et la vue des références
+KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly", "references_view")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde
 SAFETY_NAME = re.compile(r"avant-import-(\d{8})-(\d{6})(?:-(\d{1,4}))?\.zip")
 

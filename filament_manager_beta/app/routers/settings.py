@@ -24,6 +24,8 @@ class AppSettings(BaseModel):
     # liste des commandes : ordre des regroupements, commandes dont toutes les bobines sont consommées
     orders_grouping: Literal["annee-fournisseur-mois", "annee-mois-fournisseur"] | None = None
     consumed_orders: Literal["gris", "masquer", "normal"] | None = None
+    # références : liste simple, ou groupes repliables marque > matière > modèle > couleur
+    references_view: Literal["liste", "groupes"] | None = None
     # sauvegarde automatique : où (module, dossier partagé, les deux, désactivée), sauvegardes mensuelles gardées
     auto_backup_target: Literal["module", "share", "both", "off"] | None = None
     auto_backup_monthly: Literal["all", "12"] | None = None
@@ -49,8 +51,9 @@ class AppSettings(BaseModel):
 ORDER_DISPLAY_DEFAULTS = {"orders_grouping": "annee-fournisseur-mois", "consumed_orders": "gris"}
 AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "12"}
 HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
+REFERENCES_DEFAULTS = {"references_view": "liste"}
 NOTIFY_DEFAULTS = {"notify_target": "off", "notify_lang": "fr"}
-CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **NOTIFY_DEFAULTS}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS}
 
 
 def timezone_name() -> str:
