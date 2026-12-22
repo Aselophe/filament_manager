@@ -54,7 +54,7 @@ def test_migration_v7_moves_existing_finished_spools(tmp_path):
 
 @beta_only
 def test_restoring_an_old_backup_moves_finished_spools(client):
-    """Sauvegarde d'avant la version 7 : une bobine terminée y est encore dans l'AMS ; elle ne doit pas bloquer la place."""
+    """Comme dans une sauvegarde d'avant la version 7 : une bobine terminée est encore dans l'AMS ; elle ne doit pas bloquer la place."""
     f = make_filament(client, nominal_net_g=1000)
     mk = lambda loc: client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-12-01",
                                                       "location": loc}).json()["id"]
