@@ -184,7 +184,7 @@ function deliveryCard(o) {
   if (!o.order_url && !contact && !o.parcels?.length) return null;
   return h("section", { class: "card delivery" },
     h("h2", {}, "Livraison et contact"),
-    o.order_url ? h("p", {}, h("a", { class: "btn", href: o.order_url, target: "_blank", rel: "noopener" }, "Ouvrir la commande chez le fournisseur")) : null,
+    o.order_url ? h("p", {}, h("a", { class: "btn", href: o.order_url, target: "_blank", rel: "noopener" }, "Ouvrir chez le fournisseur")) : null,
     contact ? h("div", { class: "field" }, h("span", { class: "field-label" }, o.supplier || "Fournisseur"), contact) : null,
     o.parcels?.length ? h("ul", { class: "list parcels-list" }, o.parcels.map((p, i) => h("li", { class: "row parcel-line" },
       h("span", { class: "parcel-icon", "aria-hidden": "true" }, "📦"),

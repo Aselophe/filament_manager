@@ -122,7 +122,8 @@ Supervised (la boutique des modules complémentaires). Architectures : `amd64` e
 
 ### À la main
 
-1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**.
+1. Dans Home Assistant : **Paramètres → Modules complémentaires → Boutique des modules complémentaires**
+   (**Apps** ou **Applications** depuis Home Assistant 2026.2).
 2. Menu **⋮** (en haut à droite) → **Dépôts**, ajoutez :
    ```
    https://github.com/Aselophe/filotheque
@@ -207,7 +208,7 @@ pip install -r filament_manager/requirements.txt pytest httpx
 python -m pytest tests                              # API, module normal
 ADDON=filament_manager_beta python -m pytest tests  # API, bêta
 
-node --test tests/js                                # calculs de l'interface
+node --test tests/js/*.mjs                             # calculs de l'interface
 
 npm install                                         # playwright-core
 PYTHON=$(which python) node tests/e2e/smoke.mjs     # parcours complets dans Chrome

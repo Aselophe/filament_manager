@@ -1,5 +1,24 @@
 # Journal des modifications
 
+## 0.6.0-beta.1
+
+- Recherche : plusieurs mots dans n'importe quel ordre, avec ou sans accents (« foret polymaker » trouve « Polymaker …
+  Vert forêt »). Dans Bobines, elle cherche aussi le fournisseur, le client et le numéro (« #12 »).
+- Comptabilité : une bobine vendue sans prix d'achat ne compte plus comme du bénéfice ; le nombre de ventes laissées de
+  côté est indiqué. Le prix moyen au kg ne compte plus les frais des bobines sans prix.
+- Bobine vendue : le bénéfice est aussi sur sa fiche. À la vente, l'application prévient s'il est inconnu.
+- Nouvelle référence, nouvelle commande : un bouton « + » ajoute la marque, la matière ou le fournisseur manquant sans
+  quitter le formulaire.
+- Un lien en haut de chaque fiche (bobine, référence, commande, client) ramène à sa liste.
+- Application vide : l'accueil propose les trois premières étapes.
+- Boutons « −50 g » : un double toucher par erreur n'est envoyé qu'une fois.
+- Restauration d'une sauvegarde : la devise affichée est aussitôt celle de la sauvegarde.
+- Mots unifiés : « Accueil » (au lieu de « Tableau de bord »), « Bénéfice » (au lieu de « Résultat », aussi dans l'export
+  CSV des sorties) ; dans Bobines, le menu État affiche « Actives » (commandées, neuves et entamées), qui n'est plus coupé.
+- Présentation : nombres et ponctuation ne se coupent plus en fin de ligne, milliers séparés dans les montants, cases à la
+  couleur de l'application, points du menu « Plus » plus visibles, liens de contact plus faciles à toucher, pluriels exacts.
+- Documentation : un guide « Au quotidien ». Traitement des photos mis à jour (Pillow 13).
+
 ## 0.5.9-beta.1
 
 - Clients : le bénéfice total de chaque client est indiqué dans la liste des clients et en haut de sa fiche, sous le

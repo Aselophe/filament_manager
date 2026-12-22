@@ -56,7 +56,7 @@ Puis ouvrez http://localhost:8099 (mode téléphone des outils de développement
 ```bash
 pip install pytest httpx
 ADDON=filament_manager_beta python -m pytest tests        # API
-node --test tests/js                                      # calculs de l'interface
+node --test tests/js/*.mjs                                   # calculs de l'interface
 npm install                                               # playwright-core
 ADDON=filament_manager_beta PYTHON=$(which python) node tests/e2e/smoke.mjs   # parcours dans Chrome
 ```

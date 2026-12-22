@@ -56,7 +56,7 @@ Filothèque is a **Home Assistant add-on**: you need Home Assistant OS or Superv
 
 Or by hand:
 
-1. **Settings → Add-ons → Add-on store**, menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
+1. **Settings → Add-ons → Add-on store** (**Apps** since Home Assistant 2026.2), menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
 2. Open **Gestion filaments** (the app is called Filothèque), click **Install**, then **Start**.
 3. Turn on **Show in sidebar**.
 

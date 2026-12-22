@@ -2,14 +2,14 @@
 # Génère l'add-on bêta (filament_manager_beta/) à partir du dossier
 # filament_manager/ d'une référence git (branche, tag ou commit).
 #
-#   scripts/make-beta.sh <ref> [version] [dossier-cible]
+#   scripts/make-beta.sh <ref> <version> [dossier-cible]
 #
-# Par défaut : version 0.4.0-beta.1, dossier-cible filament_manager_beta
+# Exemple de version : 0.6.0-beta.1. Dossier-cible par défaut : filament_manager_beta
 # à la racine du dépôt. Le dossier cible est remplacé entièrement.
 set -euo pipefail
 
-ref="${1:?usage: make-beta.sh <ref> [version] [dossier-cible]}"
-version="${2:-0.4.0-beta.1}"
+ref="${1:?usage: make-beta.sh <ref> <version> [dossier-cible]}"
+version="${2:?usage: make-beta.sh <ref> <version> [dossier-cible]}"
 root="$(git rev-parse --show-toplevel)"
 target="${3:-$root/filament_manager_beta}"
 
@@ -48,8 +48,8 @@ docs="$target/DOCS.md"
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
-> Rien de ce que vous faites dans la bêta ne touche le module normal. En revanche, ne restaurez
-> pas une sauvegarde de la bêta dans le module normal : ses emplacements de stock y sont inconnus.
+> Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
+> voir « Passer ses données d'un module à l'autre » plus bas.
 
 EOF
   cat "$docs"

@@ -1,4 +1,4 @@
-> **Version d'essai (0.5.9-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.6.0-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines,
 > cliquez « Télécharger une sauvegarde » dans les Paramètres du module normal, puis
 > « Restaurer une sauvegarde » dans les Paramètres de la bêta.
@@ -17,11 +17,39 @@ Ce module (l'application Filothèque) suit votre stock de bobines de filament : 
 4. Une fois l'installation terminée, cliquez sur **Démarrer**.
 5. Activez **Afficher dans la barre latérale**. Le module apparaît alors sous le nom « Filaments bêta » dans le menu de gauche.
 
-Les intitulés exacts des menus de Home Assistant peuvent varier légèrement selon la version.
+Depuis Home Assistant 2026.2, les modules complémentaires s'appellent « Apps » (« Applications ») : si le menu
+**Modules complémentaires** n'existe pas chez vous, ouvrez celui-là. Les intitulés exacts peuvent varier selon la version.
 
 ### Installation locale (sans dépôt)
 
 Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` entier dans le dossier `addons` de Home Assistant (avec le module « Samba share » ou « Terminal & SSH »), de façon à obtenir `addons/filament_manager_beta/config.yaml`. Dans la boutique, menu **⋮** > **Rechercher des mises à jour** : le module apparaît dans **Modules complémentaires locaux**.
+
+## Au quotidien
+
+**Premiers pas.** L'accueil d'une application vide propose les trois étapes : votre installation (AMS, supports
+externes, lieux de rangement), une première **référence** (le produit : marque, modèle, matière, couleur), puis une
+première **bobine** de cette référence.
+
+**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS : retirer 50, 100 ou 250 g, changer de
+bobine, la ranger ou la marquer terminée. Sur la fiche d'une bobine, le restant se note en %, en grammes, ou en poids
+lu sur la balance (le support vide est déduit).
+
+**Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
+bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**
+sur une seule. Les frais sont répartis sur les bobines selon leur prix : c'est leur **coût réel**.
+
+**Quand une bobine part.** Sur sa fiche, **Sortir du stock** : vendue (avec un client si vous voulez), donnée ou
+jetée. Le **bénéfice** est le prix de vente moins le coût réel du filament restant ; il reste vide (—) si la bobine n'a
+pas de prix d'achat.
+
+**Ne plus tomber à court.** **Paramètres > Alertes de stock** (ou « Créer une alerte » sur une référence) : l'accueil
+affiche « À racheter » dès que le stock passe sous le seuil choisi.
+
+**Réglages d'impression.** Dans **Réglages filament**, remplissez une seule fois la fiche d'une **gamme** (marque,
+modèle et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
+
+**Retrouver.** La recherche accepte plusieurs mots dans n'importe quel ordre, avec ou sans accents
+(« foret polymaker »). Dans Bobines, elle cherche aussi la note, le fournisseur, le client et le numéro (« #12 »).
 
 ## Langue
 

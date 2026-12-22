@@ -217,7 +217,7 @@ export async function render(root) {
       h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
-      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Comptabilité")),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
     ...(filaments.length ? [] : [firstStepsCard()]),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
