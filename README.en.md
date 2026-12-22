@@ -65,7 +65,7 @@ Or by hand:
 
 1. **Settings → Apps → Install app** opens the **App store** (before Home Assistant 2026.2: **Settings → Add-ons →
    Add-on store**). Menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
-2. Open **Gestion filaments** (the app is called Filothèque), click **Install**, then **Start**.
+2. Open **Gestion filaments** (the app is called Filothèque; reload the page if it isn't listed), click **Install**, then **Start**.
 3. Turn on **Show in sidebar**.
 
 First steps: **Settings → My setup** (your AMS units, external holders, storage places), then brands and

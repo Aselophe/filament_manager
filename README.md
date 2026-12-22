@@ -139,7 +139,7 @@ continuez à l'étape 3 ci-dessous.
    https://github.com/Aselophe/filotheque
    ```
 3. Dans le magasin, le module **Gestion filaments** apparaît (l'application s'appelle Filothèque).
-   Cliquez sur **Installer**, puis **Démarrer**.
+   S'il n'apparaît pas, rechargez la page. Cliquez sur **Installer**, puis **Démarrer**.
 4. Activez **Afficher dans la barre latérale** : l'entrée « Filaments » ouvre l'application.
 
 ### Premiers pas
@@ -157,7 +157,8 @@ La documentation complète (données, sauvegardes, caméra, heure, mise à jour)
 
 ## Mise à jour
 
-**Magasin d'applications → ⋮ → Rechercher des mises à jour**, puis **Mettre à jour** sur le module.
+**Paramètres → Applications → Installer une application**, menu **⋮ → Rechercher des mises à jour**, puis
+**Mettre à jour** sur le module.
 Les données sont conservées ; la base se met à jour toute seule au premier démarrage.
 Téléchargez une sauvegarde (Paramètres de l'application) avant une mise à jour importante.
 
