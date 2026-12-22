@@ -35,12 +35,24 @@ def _started_later(seen: dict, now: dict) -> bool | None:
     return gap.total_seconds() > ANOTHER_AFTER_S
 
 
-def _restarted(seen: dict, now: dict) -> bool:
+def _less(now: float | None, seen: float | None) -> bool:
+    return now is not None and seen is not None and now < seen
+
+
+def _another(seen: dict, now: dict) -> bool:
+    """La lecture parle d'une autre impression que celle qu'on suit."""
     later = _started_later(seen, now)
-    if later is not None:
-        return later
+    if later:
+        return True
+    if not _same_name(seen, now):
+        # un nom peut changer en route (« plate_1 » puis le vrai titre) : même poids, et rien ne repart de plus bas
+        if _less(now["progress"], seen["progress"]) or _less(now["length"], seen["length"]):
+            return True
+        if now["total"] and seen["total"]:
+            return abs(now["total"] - seen["total"]) > max(1, 0.02 * seen["total"])
+        return later is None and not (now["total"] or seen["total"])
     # avancement à 0 ou inconnu : peut-être Home Assistant qui redémarre
-    return bool(now["progress"]) and (seen["progress"] or 0) - now["progress"] >= DROP_PERCENT
+    return later is None and bool(now["progress"]) and (seen["progress"] or 0) - now["progress"] >= DROP_PERCENT
 
 
 def _merged(now: dict, seen: dict | None) -> dict:
@@ -59,6 +71,8 @@ def _parts(job: dict) -> dict[str, float | None]:
     ha-bambulab lui donne le poids entier."""
     if not job["total"] or not (job["ams"] or job["external"]):
         return dict.fromkeys(job["sources"])
+    if not job["ams"] and any(not _is_external(p) for p in job["sources"]):
+        return dict.fromkeys([*job["external"], *(p for p in job["sources"] if not _is_external(p))])  # partage jamais donné
     if not job["external"]:
         return dict(job["ams"])
     rest = job["total"] - sum(job["ams"].values())
@@ -82,18 +96,14 @@ def _missed(seen: dict) -> dict:
 
 def _ended(seen: dict, now: dict) -> dict | None:
     """L'impression qui vient de finir ; None si rien n'a été imprimé."""
-    has_figures = now["total"] > 0 or bool(now["trays"]) or bool(now["length"])
-    renamed = not _same_name(seen, now)
-    if renamed and has_figures and (now["status"] == "done" or now["status"] == "stopped" and now["progress"]):
-        job = _merged(now, None)  # une autre impression s'est faite sans être vue : ses chiffres
-        progress = now["progress"]
-    else:
-        # ce qui a été vu pendant l'impression compte plus que la dernière lecture, parfois déjà vidée
-        job = {**seen, **{k: now[k] for k in KEPT if not seen[k] and not renamed}}
-        if not (seen["ams"] or seen["external"] or seen["sources"]) and not renamed:
-            job |= {k: v for k, v in _merged(now, None).items() if k in ("ams", "external", "sources")}
-        job["length"] = max(seen["length"] or 0, 0 if renamed else now["length"] or 0) or None
-        progress = max((p for p in (seen["progress"], job["progress"], None if renamed else now["progress"]) if p is not None), default=None)
+    if now["status"] == "idle" and not _same_name(seen, now):  # au repos, déjà sur le fichier suivant
+        now = {**now, **dict.fromkeys(KEPT), "trays": {}, "active": None}
+    # ce qui a été vu pendant l'impression compte plus que la dernière lecture, parfois déjà vidée
+    job = {**seen, **{k: now[k] for k in KEPT if not seen[k]}}
+    if not (seen["ams"] or seen["external"] or seen["sources"]):
+        job |= {k: v for k, v in _merged(now, None).items() if k in ("ams", "external", "sources")}
+    job["length"] = max(seen["length"] or 0, now["length"] or 0) or None
+    progress = max((p for p in (seen["progress"], now["progress"]) if p is not None), default=None)
     completed = now["status"] == "done" or (now["status"] == "idle" and (progress or 0) >= DONE_PERCENT)
     # avancement inconnu : tout le poids prévu, à corriger
     part = 1 if completed or progress is None else min(progress, 100) / 100
@@ -102,23 +112,35 @@ def _ended(seen: dict, now: dict) -> dict | None:
     return _result(job, part, completed=completed)
 
 
+def leftover(ended: dict | None, now: dict) -> bool:
+    """L'imprimante démarre, mais montre encore le nom et l'avancement de l'impression d'avant (`ended` : dernière lecture finie)."""
+    return bool(ended and now["status"] in ACTIVE and now["progress"]
+                and (now["job"], now["progress"]) == (ended["job"], ended["progress"]))
+
+
 def follow(seen: dict | None, now: dict) -> tuple[dict | None, list[dict]]:
     """(impression encore suivie, impressions qui viennent de finir). `seen` : ce que `follow` a rendu la fois d'avant."""
     if now["status"] in ACTIVE:
-        if seen and _restarted(seen, now):
+        if seen and now["progress"] is None and seen["progress"] is not None and not _same_name(seen, now) \
+                and not _started_later(seen, now):
+            return seen, []  # nouveau nom, avancement pas encore connu : la lecture suivante dira
+        if seen and _another(seen, now):
             return _merged(now, None), [_missed(seen)]
         return _merged(now, seen), []
     if seen is None or now["status"] not in ENDED:  # hors ligne, en préparation : on attend de savoir
         return seen, []
-    if now["status"] != "idle" and _started_later(seen, now):
+    if now["status"] != "idle" and _another(seen, now):
         last = _ended(_merged(now, None), now)
         return None, [_missed(seen)] + ([last] if last else [])
     job = _ended(seen, now)
     return None, [job] if job else []
 
 
-def needed(job: dict) -> dict[str | None, float]:
-    """Grammes prévus pour toute l'impression en cours : par place, ou { None : total } si la place est inconnue."""
+def needed(job: dict, has_ams: bool = False) -> dict[str | None, float]:
+    """Grammes prévus pour toute l'impression en cours : par place, ou { None : total } si la place est inconnue.
+    `has_ams` : le poids entier donné au support externe est peut-être partagé avec l'AMS, on ne sait pas encore."""
     job = _merged(job, job)
+    if has_ams and job["external"] and not job["ams"]:
+        return {}
     parts = {p: g for p, g in _parts(job).items() if g}
     return parts or ({None: job["total"]} if job["total"] else {})

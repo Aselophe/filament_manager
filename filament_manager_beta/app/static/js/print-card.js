@@ -7,15 +7,17 @@ import { errorLine, h, toast, whileBusy } from "./ui.js";
 
 const SHOWN = 3; // au-delà, repliées
 
-// pourquoi le retrait automatique a préféré demander
+// ce qui est incertain ; les premières valent aussi quand l'application ne retire jamais toute seule
 const REASONS = {
   fin_non_vue: "Sa fin n'a pas été vue, une autre impression a commencé : vérifiez avant de retirer.",
+  non_suivie: "Son début n'a pas été vu : vérifiez les bobines avant de retirer.",
+  changee: "Une bobine a été changée pendant l'impression : vérifiez laquelle a servi.",
+  ecart: "L'imprimante a vu une autre bobine que celle notée, ou une place vide : vérifiez avant de retirer.",
   arretee: "Pas retiré tout seul : impression arrêtée, le poids est estimé selon l'avancement.",
   poids: "Pas retiré tout seul : le poids de chaque bobine n'est pas connu.",
   bobine: "Pas retiré tout seul : une place n'a pas de bobine notée.",
+  place: "Pas retiré tout seul : l'imprimante ne dit pas quelle place a servi.",
   partage: "Pas retiré tout seul : une partie du poids n'a pas de place connue.",
-  ecart: "Pas retiré tout seul : l'imprimante voit une autre bobine que celle notée.",
-  changee: "Pas retiré tout seul : une bobine a été changée pendant l'impression.",
   pesee: "Pas retiré tout seul : un restant a été modifié pendant l'impression.",
   vide: "Pas retiré tout seul : une bobine serait vide.",
 };

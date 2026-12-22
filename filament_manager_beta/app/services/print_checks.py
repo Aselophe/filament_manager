@@ -5,6 +5,7 @@ on peut être en train de changer la bobine. « C'est normal » le fait taire ta
 import json
 import re
 
+from ..locations import printer_units
 from ..routers.spools import spool_out_by_id
 from .print_job import needed
 from .print_places import place_code, printer_places
@@ -82,6 +83,12 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
     return out
 
 
+def still_doubtful(conn, keys: list[str]) -> list[str]:
+    """Parmi des doutes vus pendant l'impression, ceux que personne n'a déclarés normaux depuis."""
+    accepted = _accepted(conn)
+    return [k for k in keys if k not in accepted]
+
+
 def _accepted(conn) -> list[str]:
     row = conn.execute("SELECT value FROM settings WHERE key = ?", (ACCEPTED_KEY,)).fetchone()
     try:
@@ -102,7 +109,7 @@ def shortages(conn, printer_id: int, job: dict) -> list[dict]:
     names = printer_places(conn, printer_id)
     in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
     out = []
-    for place, grams in needed(job).items():
+    for place, grams in needed(job, bool(printer_units(conn, printer_id))).items():
         # place inconnue : sûr seulement s'il n'y a qu'une bobine
         code = place_code(conn, printer_id, place) if place else next(iter(in_place)) if len(in_place) == 1 else None
         if code not in in_place:

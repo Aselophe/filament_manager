@@ -76,6 +76,12 @@ test("fichier sans filament, d'une autre sorte ou abîmé : dit clairement", asy
   await fails(file("projet.3mf", zip([["3D/3dmodel.model", "x"]])), /pas encore découpé/);
   await fails(file("a.3mf", "pas un zip"), /Fichier illisible/);
   await fails(file("a.bgcode", "GCDE"), /Fichier illisible/);
+  // abîmé : plein de zéros, ou un bloc de métadonnées sans fin ; refusé tout de suite, sans lire tout le fichier
+  const magic = Buffer.from("GCDE\x01\0\0\0\x01\0", "latin1");
+  const began = Date.now();
+  await fails(file("zeros.bgcode", magic, Buffer.alloc(4e6)), /Fichier illisible/);
+  await fails(file("gros.bgcode", magic, Buffer.from([3, 0, 0, 0, 0, 0, 0x20, 0, 0, 0]), Buffer.alloc(4e6)), /Fichier illisible/);
+  assert.ok(Date.now() - began < 1000);
   await fails(file("a.stl", "solid"), /\.gcode/);
   await fails(file("vide.gcode"), /n'indique pas le filament/);
 });

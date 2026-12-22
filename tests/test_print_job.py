@@ -102,9 +102,48 @@ def test_figures_lost_during_the_print_are_kept():
     assert (job["name"], job["total"], job["parts"]) == ("Casque", 40, {A2: 40})
 
 
-def test_next_print_already_done_uses_its_own_figures():
-    job = one(now(progress=50, total=30, trays={A2: 30}, job="A"), now("done", 100, 12, {A4: 12}, job="B"))
-    assert (job["name"], job["parts"]) == ("B", {A4: 12})
+def ends(*readings):
+    out, seen = run(*readings)
+    return [(j["name"], j["missed"], j["total"], j["length"] and round(j["length"])) for j in out], seen
+
+
+@pytest.mark.parametrize("a,b", [((50, 30), (100, 12)), ((80, 0), (100, 0))])
+def test_next_print_already_done_without_a_start_time(a, b):
+    """Imprimantes sans heure de début : le nom distingue les deux impressions, aucune n'est perdue."""
+    assert ends(now(progress=a[0], total=a[1], job="A"), now("done", b[0], b[1], job="B")) \
+        == ([("A", True, a[1], None), ("B", False, b[1], None)], None)
+
+
+@pytest.mark.parametrize("a,b", [(20, 5), (80, 0), (80, 1), (50, 55)])
+def test_next_print_running_without_a_start_time(a, b):
+    out, seen = ends(now(progress=a, length=5000, job="A"), now(progress=b, length=b * 10, job="B"))
+    assert [(n, m) for n, m, _, _ in out] == [("A", True)]
+    assert (seen["job"], seen["progress"], seen["length"]) == ("B", b, b * 10)
+
+
+def test_each_print_is_counted_once():
+    out, _ = ends(now(progress=80, total=30, job="A"), now(progress=0, total=12, job="B"), now(progress=1, total=12, job="B"),
+                  now("done", 100, 12, job="B"))
+    assert out == [("A", True, 30, None), ("B", False, 12, None)]
+
+
+def test_next_print_started_soon_after():
+    out, seen = ends(now(progress=90, total=30, job="A", start=T0), now(progress=2, total=12, job="B", start="2026-12-22T10:08:00+00:00"))
+    assert [o[0] for o in out] == ["A"] and seen["job"] == "B"
+
+
+def test_new_name_without_progress_waits():
+    out, seen = ends(now(progress=80, total=30, job="A"), now(progress=None, total=0, job="B"))
+    assert out == [] and (seen["job"], seen["progress"]) == ("A", 80)
+
+
+def test_renamed_at_the_very_end_is_the_same_print():
+    assert ends(now(progress=80, total=30, job="plate_1"), now("done", 100, 30, job="Vase"))[0] == [("plate_1", False, 30, None)]
+
+
+def test_external_then_ams_without_its_weight_is_not_split():
+    job = one(now(progress=10, total=50, trays={EXT: 50}, active=EXT), now(progress=60, total=50, active=A2), now("done", 100, 50))
+    assert job["parts"] == {EXT: None, A2: None}
 
 
 def test_end_not_seen_then_next_print_running():

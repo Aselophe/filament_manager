@@ -13,8 +13,8 @@ from pathlib import Path
 
 from ..db import connect
 from . import ha_printers, notify, print_log
-from .print_checks import doubts, shortages
-from .print_job import follow
+from .print_checks import doubts, shortages, still_doubtful
+from .print_job import follow, leftover
 from .print_places import place_code
 
 log = logging.getLogger(__name__)
@@ -99,33 +99,41 @@ class _Messages:
                    f"filotheque_fin_{printer['id']}")
 
 
-def _look(conn, printer, state: dict | None, now: dict, auto: bool, messages: _Messages) -> tuple[dict, int]:
-    """Une lecture d'une imprimante : (état à garder, nombre d'impressions qui viennent d'être enregistrées)."""
+def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int]]:
+    """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées)."""
     before = state["seen"] if state else None
+    ended = state.get("ended") if state else None
+    if before is None and leftover(ended, now):
+        return {**state, "at": time.time(), "now": now}, []
     seen, jobs = follow(before, now)
-    current = doubts(conn, printer["id"], now)
-    previous = set(state["doubts"]) if state else set()
-    doubtful = any(d["key"] in previous for d in current)
-    recorded = 0
+    current = [d["key"] for d in doubts(conn, printer["id"], now)]
+    shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
+    doubtful = {*(before or {}).get("doubtful", []), *shown}
+    recorded = []
     for job in jobs:
-        # l'impression manquée est la première : ce qu'on sait du début est à elle
-        start = {int(k): v for k, v in (before or {}).get("start_left", {}).items()} if job is jobs[0] else {}
-        print_id = print_log.record(conn, printer, job, start, doubtful or bool((before or {}).get("doubtful")), auto)
-        conn.commit()
-        if print_id is not None:
-            recorded += 1
-            messages.ended(conn, printer, print_id)
+        # la première est celle qu'on suivait : ce qu'on sait du début est à elle
+        start = before.get("start_places") if before and job is jobs[0] else None
+        recorded.append(print_log.record(conn, printer, job, start, bool(still_doubtful(conn, list(doubtful))), auto))
+    conn.commit()
     if seen is not None:
-        same = before if not jobs else None
-        spools = print_log.loaded_spools(conn, printer["id"]).values()
-        seen["start_left"] = same["start_left"] if same else {s: print_log._left(conn, s) for s in spools}
-        seen["doubtful"] = doubtful
-        seen["warned"] = bool(same and same.get("warned"))
-        if now["status"] in ha_printers.ACTIVE and not seen["warned"]:
-            missing = shortages(conn, printer["id"], seen)
-            seen["warned"] = bool(missing) and messages.short(printer, seen, missing)
-    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "doubts": [d["key"] for d in current],
-            "shown": [d["key"] for d in current if d["key"] in previous]}, recorded
+        same = before if before and not jobs else {}
+        seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
+        seen["doubtful"] = sorted(doubtful if same else shown)
+        seen["warned"] = same.get("warned", [])
+    if now["status"] in ha_printers.ENDED:
+        ended = {"job": now["job"], "progress": now["progress"]}
+    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
+            "shown": shown}, [i for i in recorded if i is not None]
+
+
+def _warn(conn, printer, state: dict, messages: _Messages) -> None:
+    """Un message par bobine insuffisante, une seule fois par impression."""
+    seen = state["seen"]
+    if seen is None or state["now"]["status"] not in ha_printers.ACTIVE:
+        return
+    missing = [m for m in shortages(conn, printer["id"], seen) if m["spool_id"] not in seen["warned"]]
+    if missing and messages.short(printer, seen, missing):
+        seen["warned"] = seen["warned"] + [m["spool_id"] for m in missing]
 
 
 def watch_prints(data_dir: Path) -> int:
@@ -152,11 +160,16 @@ def watch_prints(data_dir: Path) -> int:
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
             if watch["device"] in readings:
-                state, recorded = _look(conn, printer, state, readings[watch["device"]], auto, messages)
-                count += recorded
-            if state:
+                state, recorded = _look(conn, printer, state, readings[watch["device"]], auto)
                 kept[str(printer_id)] = state
-            _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
+                # avant les messages, qui peuvent être lents : arrêté là, le module n'enregistrerait pas deux fois l'impression
+                _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
+                for print_id in recorded:
+                    messages.ended(conn, printer, print_id)
+                _warn(conn, printer, state, messages)
+                count += len(recorded)
+            elif state:
+                kept[str(printer_id)] = state
         _save(path, kept)
         return count
     finally:

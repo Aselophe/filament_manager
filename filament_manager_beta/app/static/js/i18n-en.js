@@ -1241,9 +1241,13 @@ export const EN = {
   "Pas retiré tout seul : le poids de chaque bobine n'est pas connu.": "Not removed automatically: the weight of each spool is not known.",
   "Pas retiré tout seul : une place n'a pas de bobine notée.": "Not removed automatically: one place has no recorded spool.",
   "Pas retiré tout seul : une partie du poids n'a pas de place connue.": "Not removed automatically: part of the weight has no known place.",
-  "Pas retiré tout seul : l'imprimante voit une autre bobine que celle notée.":
-    "Not removed automatically: the printer sees a different spool from the recorded one.",
-  "Pas retiré tout seul : une bobine a été changée pendant l'impression.": "Not removed automatically: a spool was changed during the print.",
+  "L'imprimante a vu une autre bobine que celle notée, ou une place vide : vérifiez avant de retirer.":
+    "The printer saw another spool than the recorded one, or an empty place: check before removing.",
+  "Une bobine a été changée pendant l'impression : vérifiez laquelle a servi.":
+    "A spool was changed during the print: check which one was used.",
+  "Son début n'a pas été vu : vérifiez les bobines avant de retirer.": "Its start was not seen: check the spools before removing.",
+  "Pas retiré tout seul : l'imprimante ne dit pas quelle place a servi.":
+    "Not removed automatically: the printer does not say which place was used.",
   "Pas retiré tout seul : un restant a été modifié pendant l'impression.":
     "Not removed automatically: a remaining weight was changed during the print.",
   "Pas retiré tout seul : une bobine serait vide.": "Not removed automatically: a spool would be empty.",

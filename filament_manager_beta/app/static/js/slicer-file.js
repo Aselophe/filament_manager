@@ -67,19 +67,23 @@ function fromSliceInfo(xml) {
   }));
 }
 
+const MAX_BLOCKS = 100;
+
 /** Métadonnées d'un .bgcode (blocs avant le G-code), sous forme de texte. */
 async function binaryText(file) {
   const head = await view(file.slice(0, 10));
   if (head.byteLength < 10 || head.getUint32(0, true) !== 0x45444347) throw new Error(UNREADABLE); // « GCDE »
   const checksum = head.getUint16(8, true) ? 4 : 0;
   let text = "";
-  for (let at = 10; at + 8 <= file.size;) {
+  for (let at = 10, n = 0; at + 8 <= file.size; n++) {
+    if (n === MAX_BLOCKS) throw new Error(UNREADABLE); // abîmé : un vrai fichier en a une dizaine
     const block = await view(file.slice(at, at + 12));
     const type = block.getUint16(0, true), compression = block.getUint16(2, true);
     if (type === 1 || type > 5) break; // le G-code lui-même
     const size = block.getUint32(compression ? 8 : 4, true);
     const from = at + (compression ? 12 : 8) + (type === 5 ? 6 : 2);
     if (type !== 5 && compression <= 1) {
+      if (size > EDGE) throw new Error(UNREADABLE);
       const data = file.slice(from, from + size);
       text += `${compression ? await inflate(data, "deflate") : await data.text()}\n`;
     }

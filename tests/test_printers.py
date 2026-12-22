@@ -178,3 +178,18 @@ def test_normal_module_finds_its_external_places(client):
     add(client, "Mini")
     assert conn.execute("SELECT value FROM settings WHERE key = 'external_slots'").fetchone()[0] == "2"  # son maximum
     conn.close()
+
+
+def test_backup_can_go_to_the_normal_module_and_come_back(client):
+    """Le module normal n'a que deux supports externes : au-delà, la bobine y arrive dans le stock ; la bêta la remet en place."""
+    add(client)
+    add(client, "Mini")
+    second, third = spool(client, "EXT2"), spool(client, "EXT3")
+    data = client.get("/api/backup").content
+    payload = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("backup.json"))
+    assert {s["id"]: s["location"] for s in payload["tables"]["spools"]} == {second: "EXT2", third: "STOCK"}
+    where = lambda: [client.get(f"/api/spools/{i}").json()["location"] for i in (second, third)]
+    restore(client, lambda t: None)
+    assert where() == ["EXT2", "EXT3"]
+    restore(client, without_printers)  # sans ces places : la bobine reste dans le stock
+    assert where()[0] == "EXT2"

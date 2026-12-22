@@ -14,6 +14,7 @@ if not (ADDON_DIR / "app" / "services" / "prints.py").is_file():
     pytest.skip("module sans suivi des impressions", allow_module_level=True)
 
 from app.db import SCHEMA_VERSION, connect  # noqa: E402
+from app.services import notify  # noqa: E402
 from app.services.prints import watch_prints  # noqa: E402
 from ha_sensors import OTHER, PRINTER, klipper, prusalink, sensors  # noqa: E402
 
@@ -395,7 +396,18 @@ def test_undo_gives_the_grams_back(client, follow):
     assert client.post(f"/api/prints/{pid}/undo").status_code == 409
 
 
-@pytest.mark.parametrize("after", ["weighed", "sold", "reading_deleted"])
+def test_undo_forgets_the_spool_added_by_hand(client, follow):
+    """Proposée sur A, validée sur B, annulée : la proposition d'origine revient, pas les deux."""
+    a, b = spool(client, "AMS1-2"), spool(client, "STOCK", "Blanc")
+    finished(follow, total=40, trays={A2: 40})
+    pid = prints(client)[0]["id"]
+    apply(client, pid, (b, 40))
+    assert client.post(f"/api/prints/{pid}/undo").status_code == 200
+    assert [(l["spool_id"], l["grams"]) for l in prints(client)[0]["lines"]] == [(a["id"], 40)]
+    assert remaining(client, b) == 1000
+
+
+@pytest.mark.parametrize("after", ["weighed", "sold", "reading_deleted", "reading_corrected"])
 def test_undo_refused_once_the_spool_moved_on(client, follow, after):
     a, b = spool(client, "AMS1-2"), spool(client, "AMS1-4", "Blanc")
     finished(follow, trays=TWO)
@@ -405,6 +417,9 @@ def test_undo_refused_once_the_spool_moved_on(client, follow, after):
         client.post(f"/api/spools/{a['id']}/remaining", json={"mode": "net", "value": 900})
     elif after == "sold":
         client.post(f"/api/spools/{a['id']}/exit", json={"type": "donnee"})
+    elif after == "reading_corrected":
+        event = get(client, f"/api/spools/{a['id']}/events")[-1]
+        assert client.put(f"/api/events/{event['id']}", json={"at": event["at"], "remaining_g": 700}).status_code == 200
     else:
         event = get(client, f"/api/spools/{a['id']}/events")[-1]["id"]
         assert client.delete(f"/api/events/{event}").status_code == 200
@@ -469,7 +484,29 @@ def _mismatch(client, follow):
     follow(sensors("finish", 100, 40, {A2: 40}, parts=parts))
 
 
+def _known_spool_moved_in(client, follow):
+    other = spool(client, "AMS1-4", "Blanc")
+    follow(sensors("running", 50, 40, {A2: 40}))
+    client.put(f"/api/spools/{other['id']}/location", json={"location": "AMS1-2"})
+    follow(sensors("finish", 100, 40, {A2: 40}))
+
+
+def _ran_out_then_refilled(client, follow):
+    tray = lambda empty: [("P1S_1_AMS_1", {"slot": 2, "active": True, "empty": empty})]
+    follow(sensors("running", 50, 40, {A2: 40}, parts=tray(False)))
+    follow(sensors("pause", 50, 40, {A2: 40}, parts=tray(True)))
+    follow(sensors("pause", 50, 40, {A2: 40}, parts=tray(True)))
+    follow(sensors("running", 60, 40, {A2: 40}, parts=tray(False)))
+    follow(sensors("running", 70, 40, {A2: 40}, parts=tray(False)))
+    follow(sensors("finish", 100, 40, {A2: 40}, parts=tray(False)))
+
+
+def _which_place(client, follow):
+    finished(follow, total=40)
+
+
 @pytest.mark.parametrize("scene,reason", [
+    (_known_spool_moved_in, "changee"), (_ran_out_then_refilled, "ecart"), (_which_place, "place"),
     (_stopped, "arretee"), (_no_spool, "bobine"), (_place_unknown, "partage"), (_would_empty, "vide"), (_swapped, "changee"),
     (_weighed, "pesee"), (_not_seen, "fin_non_vue"), (_mismatch, "ecart")])
 def test_automatic_removal_asks_when_in_doubt(client, follow, scene, reason):
@@ -478,6 +515,87 @@ def test_automatic_removal_asks_when_in_doubt(client, follow, scene, reason):
     scene(client, follow)
     p, = prints(client)
     assert p["reason"] == reason and recent(client) == []
+
+
+@pytest.mark.parametrize("scene,reason", [(_swapped, "changee"), (_mismatch, "ecart"), (_not_seen, "fin_non_vue"), (_stopped, None),
+                                          (_weighed, None), (_which_place, None)])
+def test_a_proposal_also_says_what_is_doubtful(client, follow, scene, reason):
+    spool(client, "AMS1-2")
+    scene(client, follow)
+    assert prints(client)[0]["reason"] == reason
+
+
+def test_doubt_said_normal_no_longer_blocks(client, follow):
+    spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    parts = [("P1S_1_AMS_1", {"slot": 2, "active": True, "empty": False, "type": "PETG", "color": "#000000FF", "colors": 1})]
+    follow(sensors("running", 50, 40, {A2: 40}, parts=parts))
+    follow(sensors("running", 60, 40, {A2: 40}, parts=parts))
+    key = get(client, "/api/prints/live")[0]["doubts"][0]["key"]
+    client.post("/api/prints/doubts/ok", json={"key": key})
+    follow(sensors("finish", 100, 40, {A2: 40}, parts=parts))
+    assert prints(client) == [] and len(recent(client)) == 1
+
+
+def test_missed_print_and_the_next_one_already_done(client, follow):
+    a = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    follow(sensors("running", 80, 30, {A2: 30}, name="A"))
+    assert follow(sensors("finish", 100, 12, {A2: 12}, name="B")) == 2
+    assert [(p["name"], p["reason"]) for p in prints(client)] == [("B", "non_suivie"), ("A", "fin_non_vue")]
+    assert remaining(client, a) == 1000
+
+
+@pytest.mark.parametrize("end,progress", [("finish", 100), ("failed", 60)])
+def test_figures_of_the_last_print_shown_when_the_next_starts(client, follow, end, progress):
+    """Au départ, l'imprimante montre encore un instant le nom et l'avancement d'avant : pas une impression de plus."""
+    spool(client, "AMS1-2")
+    follow(sensors("running", 60, 30, {A2: 30}, name="A"))
+    assert follow(sensors(end, progress, 30, {A2: 30}, name="A")) == 1
+    assert follow(sensors("running", progress, 30, {A2: 30}, name="A")) == 0
+    assert follow(sensors("running", progress, 30, {A2: 30}, name="A")) == 0
+    assert follow(sensors("running", 0, 12, {A2: 12}, name="B")) == 0
+    assert follow(sensors("running", 40, 12, {A2: 12}, name="B")) == 0
+    assert follow(sensors("finish", 100, 12, {A2: 12}, name="B")) == 1
+    assert [p["name"] for p in prints(client)] == ["B", "A"]
+
+
+def test_state_is_saved_before_any_message(client, follow, monkeypatch):
+    """Arrêté pendant l'envoi d'un message : l'impression n'est pas proposée deux fois."""
+    spool(client, "AMS1-2")
+    settings(client, print_notify="tout", notify_target="notify.mobile_app_x")
+    follow(sensors("running", 60, 30, {A2: 30}))
+
+    def killed(*a):
+        raise KeyboardInterrupt
+    with monkeypatch.context() as m:
+        m.setattr(notify, "send", killed)
+        with pytest.raises(KeyboardInterrupt):
+            follow(sensors("finish", 100, 30, {A2: 30}))
+    follow(sensors("finish", 100, 30, {A2: 30}))
+    assert len(prints(client)) == 1
+
+
+def test_external_spool_is_not_said_short_when_an_ams_may_share(client, follow, ha):
+    """X2D : tant que le support externe sert, ha-bambulab lui donne le poids entier. Et chaque bobine a son propre message."""
+    settings(client, print_notify="manque", notify_target="notify.mobile_app_x")
+    spool(client, "EXT", initial_net_g=200)
+    b = spool(client, "AMS1-2", "Blanc", initial_net_g=100)
+    follow(sensors("running", 5, 300, {"External Spool": 300}))
+    assert get(client, "/api/prints/live")[0]["short"] == [] and ha.sent == []
+    follow(sensors("running", 10, 300, {A2: 250}))
+    assert [s["spool_id"] for s in get(client, "/api/prints/live")[0]["short"]] == [b["id"]] and len(ha.sent) == 1
+
+
+def test_second_short_spool_is_told_too(client, follow, ha):
+    settings(client, print_notify="manque", notify_target="notify.mobile_app_x")
+    spool(client, "AMS1-2", initial_net_g=10)
+    spool(client, "AMS1-4", "Blanc", initial_net_g=5)
+    follow(sensors("running", 5, 40, {A2: 40}))
+    follow(sensors("running", 6, 50, {A2: 40, A4: 10}))
+    follow(sensors("running", 7, 50, {A2: 40, A4: 10}))
+    assert len(ha.sent) == 2 and "Blanc" in ha.sent[1] and "Noir" not in ha.sent[1]
+
 
 
 # ---------- En ce moment, bobine insuffisante ----------

@@ -139,6 +139,11 @@ def sync_external_setting(conn: sqlite3.Connection) -> None:
                  " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(min(NORMAL_EXTERNAL_MAX, max(numbers, default=0))),))
 
 
+def beyond_normal(code: str) -> bool:
+    """Place que le module normal ne connaît pas (troisième bobine posée sur une imprimante, et suivantes)."""
+    return code.startswith("EXT") and _external_number(code) > NORMAL_EXTERNAL_MAX
+
+
 def refuse_if_occupied(conn: sqlite3.Connection, codes: list[str], name: str) -> None:
     """Refus (409) « Impossible : N bobines dans <nom> (n° a, b, …) » si une bobine est à l'un des codes."""
     if not codes:

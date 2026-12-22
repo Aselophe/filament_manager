@@ -257,6 +257,8 @@ CREATE TABLE print_lines (
   left_g INTEGER NULL,
   removed_g INTEGER NULL,
   event_id INTEGER NULL REFERENCES remaining_events(id) ON DELETE SET NULL,
+  after_g INTEGER NULL,
+  added INTEGER NOT NULL DEFAULT 0 CHECK (added IN (0,1)),
   label TEXT NULL,
   color_hex TEXT NULL);
 CREATE INDEX prints_status ON prints(status);

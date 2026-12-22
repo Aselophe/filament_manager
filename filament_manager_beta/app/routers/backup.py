@@ -14,7 +14,7 @@ from starlette.background import BackgroundTask
 
 from ..db import FIRST_PRINTER, connect
 from ..errors import Invalid, NotFound
-from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
+from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations, beyond_normal
 from ..services import auto_backup, normal_module
 from ..services.auto_backup import data_lock
 from ..services.prints import STATE_FILE
@@ -69,7 +69,10 @@ def write_archive(conn: sqlite3.Connection, data_dir: Path, target) -> None:
             kept.append(row)
             present.append(name)
     tables["photos"] = kept
-    payload = {"format": FORMAT, "version": VERSION, "tables": tables}
+    # le module normal refuserait une place qu'il n'a pas : ces bobines y arrivent dans le stock, et la bêta les remet en place
+    places = {str(s["id"]): s["location"] for s in tables.get("spools", []) if beyond_normal(s["location"])}
+    tables["spools"] = [{**s, "location": "STOCK"} if str(s["id"]) in places else s for s in tables.get("spools", [])]
+    payload = {"format": FORMAT, "version": VERSION, "tables": tables, "places": places}
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("backup.json", json.dumps(payload, ensure_ascii=False))
         for name in present:
@@ -159,7 +162,15 @@ def _restore_printers(conn: sqlite3.Connection, printers: list[dict], places: li
         conn.execute("UPDATE printers SET name = :name, ha = :ha", printers[0])
 
 
-def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> None:
+def _put_back(conn: sqlite3.Connection, places) -> None:
+    """Bobines dont la place n'existe que dans la bêta (voir write_archive)."""
+    known = {l["code"] for l in all_locations(conn) if beyond_normal(l["code"])}
+    for spool_id, code in places.items() if isinstance(places, dict) else ():
+        if isinstance(code, str) and code in known and spool_id.isdigit():
+            conn.execute("UPDATE spools SET location = ? WHERE id = ? AND location = 'STOCK'", (code, int(spool_id)))
+
+
+def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str], places: dict) -> None:
     conn.execute("BEGIN IMMEDIATE")
     try:
         here = [[dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in ("printers", "printer_places")]
@@ -179,6 +190,7 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> N
             _restore_printers(conn, *here)
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise Invalid(UNRECOGNIZED)
+        _put_back(conn, places)
         # sauvegarde d'avant la version 7 : bobines terminées encore dans l'AMS, remises en STOCK comme par la migration
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND "
                      "(SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id "
@@ -244,7 +256,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
                 raise
             try:
                 _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
-                _replace_data(conn, tables, names)
+                _replace_data(conn, tables, names, payload.get("places"))
             except BaseException:  # rien n'a été remplacé : cette copie ne doit pas en chasser une utile
                 safety.unlink(missing_ok=True)
                 raise

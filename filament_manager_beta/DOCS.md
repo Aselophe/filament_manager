@@ -59,6 +59,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 - **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.
 - Une impression arrêtée est estimée selon son avancement : vérifiez les grammes.
 - Quand un AMS passe tout seul à une deuxième bobine identique, tout est compté sur la première : corrigez, ou annulez le retrait.
+- Imprimante sans AMS qui ne dit pas quelle bobine sert (plusieurs bobines posées dessus) : choisissez-la à la fin.
 - Le module doit tourner pendant l'impression. Sans suivi, tout le reste marche normalement.
 
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les

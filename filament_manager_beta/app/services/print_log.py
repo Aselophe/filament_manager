@@ -53,10 +53,10 @@ def _lines(conn, printer_id: int, job: dict) -> tuple[list[dict], float]:
         lines = []
         for place, grams in job["parts"].items():
             code = place_code(conn, printer_id, place)
-            lines.append({"place": names.get(code) or place_name(place), "spool_id": loaded.get(code), "grams": grams})
+            lines.append({"code": code, "place": names.get(code) or place_name(place), "spool_id": loaded.get(code), "grams": grams})
     else:  # place inconnue : les bobines notées sur l'imprimante, ou une à choisir
-        lines = [{"place": names[c], "spool_id": loaded[c], "grams": None} for c in names if c in loaded] \
-            or [{"place": None, "spool_id": None, "grams": None}]
+        lines = [{"code": c, "place": names[c], "spool_id": loaded[c], "grams": None} for c in names if c in loaded] \
+            or [{"code": None, "place": None, "spool_id": None, "grams": None}]
     total = job["total"] or sum(l["grams"] or 0 for l in lines)
     if not total and job["length"]:
         total = length_grams(conn, lines[0]["spool_id"], job["length"])
@@ -66,36 +66,47 @@ def _lines(conn, printer_id: int, job: dict) -> tuple[list[dict], float]:
     return [{**l, "grams": l["grams"] and _round(l["grams"])} for l in lines if l["grams"] is None or _round(l["grams"])], total
 
 
-def _reason(conn, job: dict, lines: list[dict], total: int, start: dict, doubtful: bool) -> str | None:
-    """Pourquoi demander au lieu de retirer tout seul ; None si tout est sûr. `start` : { bobine : restant } au début."""
+def start_places(conn, printer_id: int) -> dict[str, list[int]]:
+    """{ emplacement : [bobine, restant] } au début de l'impression."""
+    return {code: [spool_id, _left(conn, spool_id)] for code, spool_id in loaded_spools(conn, printer_id).items()}
+
+
+def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, start: dict | None, doubtful: bool, auto: bool) -> str | None:
+    """Ce qui est incertain ; None si tout est sûr. `start` : voir start_places, None si le début n'a pas été vu."""
     if job["missed"]:
         return "fin_non_vue"
+    if start is None:
+        return "non_suivie"
+    if any(l["code"] and (start.get(l["code"]) or [None])[0] != l["spool_id"] for l in lines):
+        return "changee"
+    if doubtful:
+        return "ecart"
+    if not auto:  # la suite se voit déjà dans la proposition
+        return None
     if not job["completed"]:
         return "arretee"
     if any(l["grams"] is None for l in lines):
         return "poids"
     if any(l["spool_id"] is None for l in lines):
         return "bobine"
+    if not job["parts"] and len(printer_places(conn, printer_id)) > 1:
+        return "place"
     if total - sum(l["grams"] for l in lines) > len(lines):
         return "partage"
-    if doubtful:
-        return "ecart"
-    if any(l["spool_id"] not in start for l in lines):
-        return "changee"
-    left = {l["spool_id"]: _left(conn, l["spool_id"]) for l in lines}
-    if any(start[s] != g for s, g in left.items()):
+    left = {l["code"]: _left(conn, l["spool_id"]) for l in lines}
+    if any(start[code][1] != g for code, g in left.items()):
         return "pesee"
-    if any(l["grams"] >= left[l["spool_id"]] for l in lines):
+    if any(l["grams"] >= left[l["code"]] for l in lines):
         return "vide"
     return None
 
 
-def record(conn, printer: sqlite3.Row, job: dict, start: dict[int, int], doubtful: bool, auto: bool) -> int | None:
+def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | None, doubtful: bool, auto: bool) -> int | None:
     """Enregistre une impression finie (voir print_job), et la retire du stock si `auto` et que tout est sûr."""
     lines, total = _lines(conn, printer["id"], job)
     if not lines:
         return None
-    reason = _reason(conn, job, lines, _round(total), start, doubtful) if auto else "fin_non_vue" if job["missed"] else None
+    reason = _reason(conn, printer["id"], job, lines, _round(total), start, doubtful, auto)
     print_id = conn.execute(
         "INSERT INTO prints(name, printer_id, printer, started_at, ended_at, completed, total_g, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (job["name"], printer["id"], printer["name"], job["start"], now_at(), int(job["completed"]), _round(total) or None, reason)).lastrowid
@@ -108,11 +119,14 @@ def record(conn, printer: sqlite3.Row, job: dict, start: dict[int, int], doubtfu
     return print_id
 
 
-def add_line(conn, print_id: int, spool_id: int | None, grams: int | None, place: str | None = None) -> int:
+def add_line(conn, print_id: int, spool_id: int | None, grams: int | None, place: str | None = None,
+             added: bool = False) -> int:
+    """`added` : bobine ajoutée en validant, absente de la proposition ; annuler l'oublie."""
     spool = spool_out_by_id(conn, spool_id) if spool_id is not None else None
-    return conn.execute("INSERT INTO print_lines(print_id, place, spool_id, grams, left_g, label, color_hex) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    return conn.execute("INSERT INTO print_lines(print_id, place, spool_id, grams, left_g, label, color_hex, added)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (print_id, place, spool_id, grams, spool and spool["remaining_g"], spool and spool["label"],
-                         spool and spool["color_hex"])).lastrowid
+                         spool and spool["color_hex"], int(added))).lastrowid
 
 
 # ---------- Retirer, annuler, ignorer ----------
@@ -136,15 +150,16 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
         spool = require_spool(conn, spool_id)
         out = spool_out_by_id(conn, spool_id)
         removed, event_id = min(out["remaining_g"], grams), None
+        after = out["remaining_g"] - removed
         if removed:
             # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
-            add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), out["remaining_g"] - removed)
+            add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), after)
             event_id = conn.execute("SELECT MAX(id) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
             _expect(conn, spool_id, -removed)
         ids = free.get(spool_id) or free.get(None) or []
-        line_id = ids.pop(0) if ids else add_line(conn, print_id, spool_id, None)
-        conn.execute("UPDATE print_lines SET spool_id = ?, removed_g = ?, event_id = ?, label = ?, color_hex = ? WHERE id = ?",
-                     (spool_id, removed, event_id, out["label"], out["color_hex"], line_id))
+        line_id = ids.pop(0) if ids else add_line(conn, print_id, spool_id, None, added=True)
+        conn.execute("UPDATE print_lines SET spool_id = ?, removed_g = ?, event_id = ?, after_g = ?, label = ?, color_hex = ? WHERE id = ?",
+                     (spool_id, removed, event_id, after, out["label"], out["color_hex"], line_id))
     conn.execute("UPDATE prints SET status = 'retiree', auto = ? WHERE id = ?", (int(auto), print_id))
 
 
@@ -163,7 +178,8 @@ def _blocked(conn, print_id: int) -> str | None:
             return f"« {l['label']} » n'est plus en stock"
         last = conn.execute("SELECT id FROM remaining_events WHERE spool_id = ? ORDER BY at DESC, id DESC LIMIT 1",
                             (l["spool_id"],)).fetchone()
-        if l["event_id"] is None or last["id"] not in ours:
+        own = conn.execute("SELECT remaining_g FROM remaining_events WHERE id = ?", (l["event_id"],)).fetchone()
+        if own is None or own["remaining_g"] != l["after_g"] or last["id"] not in ours:
             return f"le restant de « {l['label']} » a changé depuis"
     return None
 
@@ -178,6 +194,7 @@ def undo(conn, print_id: int) -> None:
         for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND event_id IS NOT NULL ORDER BY id DESC", (print_id,)).fetchall():
             conn.execute("DELETE FROM remaining_events WHERE id = ?", (l["event_id"],))
             _expect(conn, l["spool_id"], l["removed_g"])
+        conn.execute("DELETE FROM print_lines WHERE print_id = ? AND added = 1", (print_id,))
         conn.execute("UPDATE print_lines SET grams = COALESCE(grams, removed_g), removed_g = NULL WHERE print_id = ?", (print_id,))
     conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))
 
