@@ -107,6 +107,7 @@ export const EN = {
   "{0} Ko": "{0} KB",
   "{0} Mo": "{0} MB",
   "{0} translucide": "{0} translucent",
+  "{0} Translucide": "{0} Translucent",
   "translucide": "translucent",
   "Translucide": "Translucent",
 
