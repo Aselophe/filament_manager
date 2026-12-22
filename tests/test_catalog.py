@@ -165,3 +165,12 @@ def test_update_without_model_field_refused(client):
                                                       "color_name": "Rouge"})
     assert r.status_code in (400, 422)
     assert client.get(f"/api/filaments/{f['id']}").json()["model"] == "PLA Basic"
+
+
+@pytest.mark.parametrize("name, shown", [("Translucide", "Translucide"), ("bleu translucide", "bleu translucide"),
+                                         ("Translucent Red", "Translucent Red"), ("Transparent", "Transparent"), ("Bleu", "Bleu translucide")])
+def test_translucent_not_repeated_in_label(client, name, shown):
+    if "beta" not in os.environ.get("ADDON", ""):
+        pytest.skip("absent de ce module")
+    f = make_filament(client, name, brand="PolyLite", model="", material="PC", translucent=True)
+    assert f["label"] == f"PolyLite PC {shown}"

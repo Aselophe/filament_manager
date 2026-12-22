@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.7.0-beta.3
+
+- Couleurs : « translucide » n'est plus écrit deux fois quand le nom de la couleur le dit déjà
+  (« PolyLite PC Translucide »), ni ajouté à « Transparent ».
+- Références : après « Enregistrer », la fiche remonte en haut pour montrer le nom à jour.
+
 ## 0.7.0-beta.2
 
 - Références : le modèle est facultatif. Pour un filament qui n'en a pas, comme l'ASA de Bambu Lab, laissez le champ vide :

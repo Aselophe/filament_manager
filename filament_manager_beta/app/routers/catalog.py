@@ -245,11 +245,18 @@ def kind_text(model: str, material: str) -> str:
     return " ".join(p for p in (model, None if named else material) if p)
 
 
+def color_text(name: str, translucent) -> str:
+    """Nom de la couleur, suivi de « translucide » s'il ne le dit pas déjà (« Translucide », « Transparent »)."""
+    if not translucent or re.search(r"translucid|translucent|transparent", name or "", re.IGNORECASE):
+        return name
+    return f"{name} translucide"
+
+
 def filament_label(brand: str, model: str, material: str, color_name: str, translucent) -> str:
     """« Bambu Lab PLA Basic Noir » : la matière n'est pas répétée quand le modèle la nomme déjà
     (« PLA Basic », « PLA+ », « PETG »), mais reste pour « PCTG » avec la matière PC."""
-    parts = [brand, kind_text(model, material), color_name]
-    return " ".join(p for p in parts if p) + (" translucide" if translucent else "")
+    parts = [brand, kind_text(model, material), color_text(color_name, translucent)]
+    return " ".join(p for p in parts if p)
 
 
 def _filament_out(conn, row: sqlite3.Row) -> dict:

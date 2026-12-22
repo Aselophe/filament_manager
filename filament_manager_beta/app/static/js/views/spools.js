@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
 import { facetMenus } from "../facet-menus.js";
-import { chf, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, h, select, swatch } from "../ui.js";
@@ -76,7 +76,7 @@ function groupedList(rows, summaries, expandAll) {
         const mk = `${bk}|m:${m.material}`;
         return m.colors.map((c) => group(`${mk}|c:${c.key}`, "color", expandAll,
           [swatch(c.hex, "", c.translucent),
-            h("span", { class: "group-title" }, c.name || "Sans nom", c.translucent ? " translucide" : ""),
+            h("span", { class: "group-title" }, colorText(c.name, c.translucent)),
             h("span", { class: "material-tag" }, m.material),
             countBadge(c.count)],
           c.references.map(referenceBlock)));

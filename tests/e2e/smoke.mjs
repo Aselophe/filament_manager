@@ -1425,6 +1425,23 @@ try {
     assert.equal(await page.locator(`a.ref-title[href="#/reference/${id}"]`).textContent(), "ASA");
   });
 
+  step("(bh) référence modifiée : retour en haut de la fiche, nouveau nom visible, « translucide » écrit une fois (bêta)", async () => {
+    if (!BETA) return;
+    const pc = (await api("GET", "api/materials")).find((m) => m.name === "PC");
+    const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite PC", material_id: pc.id,
+      color_name: "Translucide", color_hex: "#E8DFC8", translucent: true });
+    await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-01-01` });
+    await open(`/reference/${f.id}`);
+    await page.getByRole("heading", { name: "Modifier la référence" }).click();
+    await page.getByLabel("Modèle").fill("");
+    await page.locator(".edit-card").getByRole("button", { name: "Enregistrer", exact: true }).click();
+    const title = page.getByRole("heading", { name: "Polymaker PC Translucide", exact: true });
+    await title.waitFor();
+    await page.waitForFunction(() => window.scrollY === 0);
+    await open("/bobines");
+    assert.equal(await page.getByText(/translucide translucide/i).count(), 0);
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();
