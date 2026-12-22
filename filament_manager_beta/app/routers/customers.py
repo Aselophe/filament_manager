@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..db import DB
 from ..errors import Invalid
+from ..services.ledger import exit_costs
 from ._common import require_row
 
 router = APIRouter(tags=["clients"])
@@ -58,13 +59,18 @@ def customer_out(row) -> dict:
 
 
 def _sales(conn: sqlite3.Connection, customer_id: int) -> list[dict]:
+    """Ventes au client, la plus récente d'abord. Bénéfice = prix de vente − coût de sortie (restant vendu, au
+    coût réel de la bobine), comme le « Résultat » de la compta ; None si le prix d'achat est inconnu."""
     from .catalog import filament_label  # import tardif : catalog importe déjà ce module indirectement
     rows = conn.execute(
-        "SELECT s.id, s.exit_at, s.sale_price_cents, b.name AS brand, f.model, m.name AS material, f.color_name,"
+        "SELECT s.id, s.exit_at, s.sale_price_cents, s.price_cents, b.name AS brand, f.model, m.name AS material, f.color_name,"
         " f.translucent FROM spools s JOIN filaments f ON f.id = s.filament_id JOIN brands b ON b.id = f.brand_id"
         " JOIN materials m ON m.id = f.material_id WHERE s.sale_customer_id = ? AND s.exit_type = 'vendue'"
         " ORDER BY s.exit_at DESC, s.id DESC", (customer_id,)).fetchall()
+    costs = exit_costs(conn) if rows else {}
     return [{"spool_id": r["id"], "at": r["exit_at"], "sale_price_cents": r["sale_price_cents"],
+             "purchase_price_cents": r["price_cents"], "exit_cost_cents": costs[r["id"]],
+             "profit_cents": None if r["price_cents"] is None else r["sale_price_cents"] - costs[r["id"]],
              "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"])}
             for r in rows]
 

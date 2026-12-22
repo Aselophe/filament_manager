@@ -1130,6 +1130,29 @@ try {
     await page.getByRole("searchbox", { name: "Rechercher un client" }).fill("rossi");
     await page.locator("a.row", { hasText: "Léa Rossi" }).click();
     await page.getByText(`n° ${sp.id}`).waitFor();
+    // prix d'achat et bénéfice de chaque bobine vendue (0.5.8)
+    const custId = Number(page.url().split("/").pop());
+    if ("profit_cents" in (await api("GET", `api/customers/${custId}`)).sales[0]) {
+      const sell = async (price, sale, remaining) => {
+        const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: "2026-12-01", price_cents: price, initial_net_g: 1000 });
+        if (remaining) await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: remaining });
+        await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: sale, customer_id: custId });
+        return s.id;
+      };
+      const [gain, loss, started, unpriced] = [await sell(2000, 2500), await sell(2000, 1500), await sell(2000, 1200, 500), await sell(null, 1000)];
+      await page.reload();
+      const sale = (id) => page.locator("a.row", { hasText: `n° ${id} ` });
+      await sale(gain).getByText("Achat : 20.00 CHF").waitFor();
+      await sale(gain).getByText("Bénéfice : 5.00 CHF").waitFor();
+      await sale(loss).locator(".low-text", { hasText: "Bénéfice : -5.00 CHF" }).waitFor();
+      await sale(started).getByText("Coût du restant vendu : 10.00 CHF").waitFor();
+      await sale(started).getByText("Bénéfice : 2.00 CHF").waitFor();
+      await sale(unpriced).getByText("Achat : —").waitFor();
+      await sale(unpriced).getByText("Bénéfice : —").waitFor();
+      assert.equal(await sale(gain).getByText("Coût du restant vendu").count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fiche client trop large");
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "client-benefice-390.png"), fullPage: true });
+    } else if (ADDON.endsWith("_beta")) assert.fail("bénéfice par client absent de la bêta");
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

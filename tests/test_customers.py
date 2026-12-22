@@ -1,7 +1,7 @@
 """Clients : liste, recherche, fiche avec ses ventes ; client d'une vente (sortie du stock « vendue »)."""
 import pytest
 
-from conftest import make_filament
+from conftest import ADDON_DIR, make_filament
 
 
 @pytest.fixture
@@ -47,3 +47,32 @@ def test_sale_with_customer(customers_api):
     c.put(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500, "customer_id": cust2["id"]})
     c.delete(f"/api/spools/{sid}/exit")
     assert c.get(f"/api/customers/{cust2['id']}").json()["sales_count"] == 0
+
+
+def test_customer_sales_purchase_price_and_profit(customers_api):
+    """Fiche client : prix d'achat et bénéfice de chaque vente, le même que le « Résultat » de la compta."""
+    c = customers_api
+    f = make_filament(c)
+    cust = c.post("/api/customers", json={"last_name": "Rossi"}).json()
+
+    def sell(price, sale, remaining=None):
+        sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price,
+                                          "initial_net_g": 1000}).json()["id"]
+        if remaining is not None:
+            assert c.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": remaining}).status_code == 200
+        assert c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": sale,
+                                                        "customer_id": cust["id"]}).status_code == 200
+        return sid
+
+    new, loss, started, unpriced = sell(2000, 2500), sell(2000, 1500), sell(2000, 1200, 500), sell(None, 1000)
+    sales = {s["spool_id"]: s for s in c.get(f"/api/customers/{cust['id']}").json()["sales"]}
+    if "profit_cents" not in sales[new]:
+        assert ADDON_DIR.name != "filament_manager_beta"
+        pytest.skip("bénéfice par client absent de ce module")
+    got = {k: (s["purchase_price_cents"], s["exit_cost_cents"], s["profit_cents"]) for k, s in sales.items()}
+    assert got[new] == (2000, 2000, 500)
+    assert got[loss] == (2000, 2000, -500)
+    assert got[started] == (2000, 1000, 200)  # à moitié utilisée : seul le restant vendu compte
+    assert got[unpriced] == (None, 0, None)  # prix d'achat inconnu : pas de bénéfice inventé
+    results = {x["spool_id"]: x["result_cents"] for x in c.get("/api/stats/exits").json()}
+    assert all(results[k] == got[k][2] for k in (new, loss, started))

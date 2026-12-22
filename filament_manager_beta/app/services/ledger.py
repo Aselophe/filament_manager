@@ -86,6 +86,12 @@ def exit_cost_preview(group: Group, spool_id: int, at: str) -> int:
     return next(round_cents(cost) for o, cost in moves if o.spool_id == spool_id and o.kind == "preview")
 
 
+def exit_costs(conn: sqlite3.Connection) -> dict[int, int]:
+    """Coût de sortie (centimes arrondis) de chaque bobine sortie du stock : son restant, à son coût réel."""
+    return {o.spool_id: round_cents(cost) for g in load_groups(conn).values()
+            for o, cost in group_movements(g) if o.kind != "conso"}
+
+
 def in_period(at: str, start: str | None, end: str | None) -> bool:
     """`at` (date ou instant) appartient-il à [start, end) ? Comparaison sur la partie date YYYY-MM-DD.
 

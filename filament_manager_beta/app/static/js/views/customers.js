@@ -45,6 +45,15 @@ async function renderList(root) {
   await refresh();
 }
 
+/** Prix d'achat et bénéfice d'une vente ; le coût du restant vendu s'il diffère du prix d'achat
+ *  (bobine déjà entamée, frais de commande) : c'est lui qui compte dans le bénéfice. */
+const saleMoney = (s) => h("span", { class: "row-sub sale-money" },
+  h("span", { class: "num" }, `Achat : ${chf(s.purchase_price_cents)}`),
+  s.purchase_price_cents !== null && s.exit_cost_cents !== s.purchase_price_cents
+    ? h("span", { class: "num" }, `Coût du restant vendu : ${chf(s.exit_cost_cents)}`) : null,
+  h("span", { class: `num ${s.profit_cents === null ? "" : s.profit_cents < 0 ? "low-text" : "profit"}` },
+    `Bénéfice : ${chf(s.profit_cents)}`));
+
 const initials = (c) => ((c.first_name || "")[0] || "") + ((c.last_name || "")[0] || "") || "?";
 
 async function renderCustomer(root, id) {
@@ -75,7 +84,8 @@ async function renderCustomer(root, id) {
         c.sales.length ? h("ul", { class: "list" }, c.sales.map((s) => h("li", {}, h("a", { class: "row", href: `#/bobine/${s.spool_id}` },
           h("span", { class: "row-main" },
             h("span", { class: "row-title" }, s.label),
-            h("span", { class: "row-sub" }, `n° ${s.spool_id} · ${dateFr(s.at)}`)),
+            h("span", { class: "row-sub" }, `n° ${s.spool_id} · ${dateFr(s.at)}`),
+            saleMoney(s)),
           h("span", { class: "num strong" }, chf(s.sale_price_cents))))))
           : h("p", { class: "muted" }, "Aucun achat pour l'instant.")),
       h("p", {}, h("a", { href: "#/clients" }, "Tous les clients")));
