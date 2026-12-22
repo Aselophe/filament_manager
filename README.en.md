@@ -49,14 +49,22 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 
 ## Installation
 
-Filothèque is a **Home Assistant add-on**: you need Home Assistant OS or Supervised. Architectures: `amd64` and
-`aarch64`.
+Filothèque is a **Home Assistant app** (called an "add-on" before Home Assistant 2026.2): you need Home Assistant
+OS or Supervised. Architectures: `amd64` and `aarch64`.
+
+> [!IMPORTANT]
+> Install Filothèque from the **App store**, not from the **Marketplace** (formerly HACS). If you paste the
+> repository link into the Marketplace, it refuses it with "holds apps, the Marketplace does not install apps".
 
 [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque)
 
+The button opens your Home Assistant with the repository address already filled in: confirm with **Add**, then
+go on to step 2 below.
+
 Or by hand:
 
-1. **Settings → Add-ons → Add-on store** (**Apps** since Home Assistant 2026.2), menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
+1. **Settings → Apps → Install app** opens the **App store** (before Home Assistant 2026.2: **Settings → Add-ons →
+   Add-on store**). Menu **⋮ → Repositories**, add `https://github.com/Aselophe/filotheque`.
 2. Open **Gestion filaments** (the app is called Filothèque), click **Install**, then **Start**.
 3. Turn on **Show in sidebar**.
 
