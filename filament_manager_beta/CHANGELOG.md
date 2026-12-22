@@ -4,7 +4,7 @@
 
 - Fiche d'un client : chaque bobine vendue indique son prix d'achat et le bénéfice, en plus du prix de vente (en
   rouge si la vente est à perte). Le bénéfice est le même que le « Résultat » de la Compta : pour une bobine entamée
-  ou avec des frais de commande, le coût du restant vendu est aussi indiqué. Sans prix d'achat, il reste vide (—).
+  ou avec des frais de commande, le coût réel du restant est aussi indiqué. Sans prix d'achat, le bénéfice reste vide (—).
 
 ## 0.5.7-beta.1
 

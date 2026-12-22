@@ -1,4 +1,7 @@
 """Clients : liste, recherche, fiche avec ses ventes ; client d'une vente (sortie du stock « vendue »)."""
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from conftest import ADDON_DIR, make_filament
@@ -55,16 +58,18 @@ def test_customer_sales_purchase_price_and_profit(customers_api):
     f = make_filament(c)
     cust = c.post("/api/customers", json={"last_name": "Rossi"}).json()
 
-    def sell(price, sale, remaining=None):
+    def sell(price, sale, remaining=None, order_id=None):
         sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": price,
-                                          "initial_net_g": 1000}).json()["id"]
+                                          "initial_net_g": 1000, "order_id": order_id}).json()["id"]
         if remaining is not None:
             assert c.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": remaining}).status_code == 200
         assert c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": sale,
                                                         "customer_id": cust["id"]}).status_code == 200
         return sid
 
+    order = c.post("/api/orders", json={"order_date": "2026-01-01", "shipping_cents": 300}).json()
     new, loss, started, unpriced = sell(2000, 2500), sell(2000, 1500), sell(2000, 1200, 500), sell(None, 1000)
+    with_fees = sell(2000, 2500, order_id=order["id"])
     sales = {s["spool_id"]: s for s in c.get(f"/api/customers/{cust['id']}").json()["sales"]}
     if "profit_cents" not in sales[new]:
         assert ADDON_DIR.name != "filament_manager_beta"
@@ -74,5 +79,20 @@ def test_customer_sales_purchase_price_and_profit(customers_api):
     assert got[loss] == (2000, 2000, -500)
     assert got[started] == (2000, 1000, 200)  # à moitié utilisée : seul le restant vendu compte
     assert got[unpriced] == (None, 0, None)  # prix d'achat inconnu : pas de bénéfice inventé
+    assert got[with_fees] == (2000, 2300, 200)  # frais de commande compris
     results = {x["spool_id"]: x["result_cents"] for x in c.get("/api/stats/exits").json()}
-    assert all(results[k] == got[k][2] for k in (new, loss, started))
+    assert all(results[k] == got[k][2] for k in (new, loss, started, with_fees))
+
+
+def test_customer_page_with_missing_sale_price(customers_api):
+    """Prix de vente vide dans une ancienne base : la fiche s'ouvre, sans bénéfice."""
+    c = customers_api
+    f = make_filament(c)
+    cust = c.post("/api/customers", json={"last_name": "Rossi"}).json()
+    sid = c.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-01-01", "price_cents": 2000}).json()["id"]
+    c.post(f"/api/spools/{sid}/exit", json={"type": "vendue", "sale_price_cents": 1500, "customer_id": cust["id"]})
+    with closing(sqlite3.connect(c.data_dir / "filaments.db")) as raw, raw:
+        raw.execute("UPDATE spools SET sale_price_cents = NULL WHERE id = ?", (sid,))
+    r = c.get(f"/api/customers/{cust['id']}")
+    assert r.status_code == 200
+    assert r.json()["sales"][0].get("profit_cents") is None

@@ -1142,15 +1142,16 @@ try {
       const [gain, loss, started, unpriced] = [await sell(2000, 2500), await sell(2000, 1500), await sell(2000, 1200, 500), await sell(null, 1000)];
       await page.reload();
       const sale = (id) => page.locator("a.row", { hasText: `n° ${id} ` });
-      await sale(gain).getByText("Achat : 20.00 CHF").waitFor();
+      await sale(gain).getByText("Prix d'achat : 20.00 CHF").waitFor();
       await sale(gain).getByText("Bénéfice : 5.00 CHF").waitFor();
       await sale(loss).locator(".low-text", { hasText: "Bénéfice : -5.00 CHF" }).waitFor();
-      await sale(started).getByText("Coût du restant vendu : 10.00 CHF").waitFor();
+      await sale(started).getByText("Coût réel du restant : 10.00 CHF").waitFor();
       await sale(started).getByText("Bénéfice : 2.00 CHF").waitFor();
-      await sale(unpriced).getByText("Achat : —").waitFor();
+      await sale(unpriced).getByText("Prix d'achat : —").waitFor();
       await sale(unpriced).getByText("Bénéfice : —").waitFor();
-      assert.equal(await sale(gain).getByText("Coût du restant vendu").count(), 0);
+      assert.equal(await sale(gain).getByText("Coût réel du restant").count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fiche client trop large");
+      if (SHOTS) await page.waitForTimeout(600); // fin de l'animation d'ouverture
       if (SHOTS) await page.screenshot({ path: join(SHOTS, "client-benefice-390.png"), fullPage: true });
     } else if (ADDON.endsWith("_beta")) assert.fail("bénéfice par client absent de la bêta");
   });
