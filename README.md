@@ -52,8 +52,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g), changer de
   bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation).
 - Valeur du stock (neuves, entamées, par marque, par matière), stock par matière avec ses couleurs, alertes
-  « À racheter », bobines en commande.
-- Raccourcis : nouvelle bobine, scanner un code-barres, nouvelle commande, dépenses.
+  « À racheter » (aussi par message de Home Assistant, si vous le voulez), bobines en commande.
+- Raccourcis : nouvelle bobine, scanner un code-barres, nouvelle commande, comptabilité.
 
 ### 🧵 Bobines et références
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
@@ -62,7 +62,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
   (vendue, donnée, jetée), duplication.
 - Création de **plusieurs bobines identiques** d'un coup, avec prix par bobine ou pour le lot.
 - Références avec **codes-barres** (scan par caméra ou douchette USB), choix de couleur rapide (palette,
-  couleurs déjà utilisées, nuances), translucide.
+  couleurs déjà utilisées, nuances), translucide. Modèle facultatif ; liste simple ou en cascade.
+- **Étiquettes** avec code QR, à l'unité ou en planche A4 : le scanner ouvre la fiche de la bobine.
 - **Gammes** (marque + modèle + matière) : fiche fabricant (plages de températures, vitesse, séchage…) et
   réglages par buse saisis une fois, repris par chaque couleur.
 

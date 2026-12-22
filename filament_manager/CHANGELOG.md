@@ -17,7 +17,9 @@ Toutes les nouveautés essayées dans la bêta depuis la 0.5.9. Vos données son
 - Recherche : plusieurs mots dans n'importe quel ordre, avec ou sans accents. Dans Bobines, elle cherche aussi le
   fournisseur, le client et le numéro (« #12 »), et signale les bobines terminées ou sorties trouvées.
 - Sauvegardes : un bouton « Restaurer » sur chaque sauvegarde automatique et chaque copie de sécurité.
-- Comptabilité : les ventes mois par mois (nombre, montant, bénéfice).
+- Comptabilité : les ventes mois par mois (nombre, montant, bénéfice). Les ventes, dons et pertes ne sont plus
+  répétés dans le résumé du haut : ils sont plus bas dans la page.
+- Bobine vendue : sa fiche montre le bénéfice. À la vente, un message prévient si le prix d'achat manque.
 - Nouvelle référence, nouvelle commande : un bouton « + » ajoute la marque, la matière ou le fournisseur manquant.
 - Application vide : l'accueil propose les trois premières étapes.
 
@@ -26,8 +28,9 @@ Toutes les nouveautés essayées dans la bêta depuis la 0.5.9. Vos données son
 - Paramètres : trois groupes, et sous chaque titre une phrase qui dit à quoi sert l'onglet.
 - Bobines : chaque ligne ne répète plus la marque, la matière et la couleur, déjà écrites juste au-dessus.
 - Commandes : une simple liste jusqu'à dix commandes ; les niveaux à déplier ne reviennent qu'au-delà.
-- Un lien en haut de chaque fiche ramène à sa liste. Après « Enregistrer », une référence montre son nom à jour.
-- Mots plus clairs : « Accueil » (« Tableau de bord »), « Bénéfice » (« Résultat »), « Type de bobine »
+- Un lien en haut des fiches ramène à la liste. Après « Enregistrer », une référence montre son nom à jour.
+- « Pas de neuve en réserve » n'est plus écrit en rouge. Les grands montants ont un séparateur de milliers.
+- Mots plus clairs : « Compta » (« Dépenses », sur l'accueil), « Accueil » (« Tableau de bord »), « Bénéfice » (« Résultat »), « Type de bobine »
   (« Conditionnement »), « Poids de la bobine vide » (« Support vide »), « Mes bobines » (« Cumul »), « Gammes »
   (« Réglages filament »), « Vendues, données ou jetées » (« Sorties (les 3) »), « Actives » dans le menu État. Les titres
   des colonnes des exports CSV suivent.
