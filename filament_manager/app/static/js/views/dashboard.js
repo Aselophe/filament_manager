@@ -1,7 +1,7 @@
 // Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
-import { chf, dateFr, grams, kg } from "../format.js";
+import { chf, colorText, dateFr, grams, kg } from "../format.js";
 import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
@@ -37,7 +37,7 @@ const splitText = (r) => `Neuves ${chf(r.new_cents)} · Entamées ${chf(r.starte
 function valueNode(r) {
   const head = [
     h("span", { class: "value-name" }, r.hex !== undefined ? swatch(r.hex, "dot", r.translucent) : null,
-      r.translucent ? `${r.name} translucide` : r.name),
+      colorText(r.name, r.translucent)),
     h("span", { class: "num strong" }, chf(r.cents)),
     h("span", { class: "value-split-line" }, splitText(r)),
     h("span", { class: "value-split-line value-count" }, splitCountText(r)),
@@ -58,7 +58,7 @@ function materialRow(m) {
   const base = `#/bobines?material_id=${m.material_id}`;
   // toutes les couleurs : elles passent à la ligne quand il n'y a plus de place
   const dots = m.colors.map((c) => {
-    const name = c.translucent ? `${c.name} translucide` : c.name;
+    const name = colorText(c.name, c.translucent);
     return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
       title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
   });
@@ -159,8 +159,20 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
-    h("div", { class: `slot-reserve${reserve.new ? "" : " none"}` }, reserveText(reserve)),
+    h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
+}
+
+/** Aucune bobine encore : les trois premières choses à faire, dans l'ordre. */
+function firstStepsCard() {
+  const step = (href, title, text) => h("li", {}, h("a", { class: "row", href }, h("span", { class: "row-main" },
+    h("span", { class: "row-title" }, title), h("span", { class: "row-sub" }, text))));
+  return h("section", { class: "card first-steps" },
+    h("h2", {}, "Pour commencer"),
+    h("ol", { class: "list" },
+      step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Vos AMS, supports externes et lieux de rangement."),
+      step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
+      step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
 }
 
 /** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
@@ -198,14 +210,15 @@ export async function render(root) {
     h("div", { class: "mobile-brand" }, logo(), "Filothèque"),
     h("p", { class: "greeting muted" }, greeting()),
     h("div", { class: "page-head" },
-      h("h1", {}, "Tableau de bord"),
+      h("h1", {}, "Accueil"),
       h("a", { class: "chip", href: "#/buses" },
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       h("a", { class: "quick", href: "#/bobine/nouvelle" }, icon("ajouter"), "Nouvelle bobine"),
       quickScan(),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
-      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Dépenses")),
+      h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
+    ...(d.has_spools ? [] : [firstStepsCard()]),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },

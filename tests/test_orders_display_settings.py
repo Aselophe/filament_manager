@@ -1,6 +1,4 @@
 """Réglages d'affichage de la liste des commandes."""
-import os
-
 import pytest
 
 
@@ -90,8 +88,6 @@ def test_supplier_contact_and_order_tracking(client):
 
 def test_references_view_setting(client):
     """Références : liste simple au départ, groupes repliables si on le choisit."""
-    if "beta" not in os.environ.get("ADDON", ""):
-        pytest.skip("absent de ce module")
     assert client.get("/api/settings").json()["references_view"] == "liste"
     assert client.put("/api/settings", json={"references_view": "groupes"}).json()["references_view"] == "groupes"
     assert client.get("/api/settings").json()["references_view"] == "groupes"

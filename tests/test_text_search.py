@@ -1,16 +1,7 @@
 """Recherche : tous les mots, dans n'importe quel ordre, sans tenir compte des accents ni des majuscules."""
-import importlib.util
-
 import pytest
 
-from conftest import ADDON_DIR, make_filament
-
-
-@pytest.fixture(autouse=True)
-def _needs_text_search():
-    if importlib.util.find_spec("app.text_search") is None:
-        assert ADDON_DIR.name != "filament_manager_beta"
-        pytest.skip("recherche par mots absente de ce module")
+from conftest import make_filament
 
 
 @pytest.fixture

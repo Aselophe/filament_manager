@@ -1,14 +1,11 @@
 """Prix d'achat inconnu : ni bénéfice inventé sur une vente, ni prix au kg faussé."""
 import pytest
 
-from conftest import ADDON_DIR, make_filament
+from conftest import make_filament
 
 
 @pytest.fixture
 def shop(client):
-    if "sales_unknown_count" not in client.get("/api/stats/summary").json():
-        assert ADDON_DIR.name != "filament_manager_beta"
-        pytest.skip("ventes sans prix d'achat non distinguées dans ce module")
     f = make_filament(client)
 
     def add(price, sale=None, order_id=None):

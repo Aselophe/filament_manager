@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from ..db import DB
 from ..errors import Invalid
 from ..services.ledger import exit_costs
+from ..text_search import matcher
 from ._common import require_row
 
 router = APIRouter(tags=["clients"])
@@ -58,9 +59,9 @@ def customer_out(row) -> dict:
     return d
 
 
-def _profit(row, costs: dict[int, int]) -> Optional[int]:
+def sale_profit(row, costs: dict[int, int]) -> Optional[int]:
     """Bénéfice d'une vente = prix de vente − coût de sortie (restant vendu, au coût réel de la bobine), comme le
-    « Résultat » de la compta ; None si l'un des prix est inconnu."""
+    « Bénéfice » de la compta ; None si l'un des prix est inconnu."""
     if row["price_cents"] is None or row["sale_price_cents"] is None:
         return None
     return row["sale_price_cents"] - costs[row["id"]]
@@ -85,7 +86,7 @@ def _sales(conn: sqlite3.Connection, customer_id: int) -> list[dict]:
     costs = exit_costs(conn) if rows else {}
     return [{"spool_id": r["id"], "at": r["exit_at"], "sale_price_cents": r["sale_price_cents"],
              "purchase_price_cents": r["price_cents"], "exit_cost_cents": costs[r["id"]],
-             "profit_cents": _profit(r, costs),
+             "profit_cents": sale_profit(r, costs),
              "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"])}
             for r in rows]
 
@@ -98,12 +99,11 @@ def list_customers(conn: DB, q: Optional[str] = None):
     costs = exit_costs(conn) if sold else {}
     sales: dict[int, list] = {}
     for r in sold:
-        sales.setdefault(r["sale_customer_id"], []).append((r["sale_price_cents"], _profit(r, costs)))
-    words = [w.casefold() for w in (q or "").split() if w]
+        sales.setdefault(r["sale_customer_id"], []).append((r["sale_price_cents"], sale_profit(r, costs)))
+    found = matcher(q)
     out = []
     for r in conn.execute("SELECT * FROM customers"):
-        hay = " ".join(str(r[c] or "") for c in ("first_name", "last_name", "email", "phone", "address")).casefold()
-        if all(w in hay for w in words):
+        if found([r[c] for c in ("first_name", "last_name", "email", "phone", "address")]):
             d = customer_out(r)
             d.update(_totals(sales.get(r["id"], [])))
             out.append(d)

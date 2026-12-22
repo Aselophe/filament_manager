@@ -8,7 +8,7 @@ Module complémentaire pour Home Assistant pour gérer son stock de bobines de f
 - Commandes avec répartition des frais, coût réel par bobine, comptabilité et exports CSV.
 - Clients : fiche, recherche, client facultatif à chaque vente et historique des achats.
 - Sauvegarde, restauration et sauvegarde automatique.
-- Interface en français, téléphone d'abord ; mode clair ou sombre, couleur d'accent au choix.
+- Interface en français et en anglais, téléphone d'abord ; mode clair ou sombre, couleur d'accent au choix.
 
 Architectures prises en charge : `amd64` et `aarch64`.
 

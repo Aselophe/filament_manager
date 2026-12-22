@@ -200,6 +200,7 @@ def dashboard(conn: DB):
 
     return {
         "groups": sections,
+        "has_spools": bool(spools),
         "restock": [a for a in list_alerts(conn) if a["triggered"]],
         # total = neuves + entamées telles qu'affichées (les terminées et sorties valent 0)
         "stock_value_cents": round_cents(value_by["neuve"]) + round_cents(value_by["entamee"]),
@@ -251,35 +252,6 @@ def _with_tracking(conn, ordered: list[dict]) -> list[dict]:
             "SELECT carrier, tracking_number, tracking_url FROM order_parcels WHERE order_id = ? ORDER BY id",
             (o["order_id"],))]
     return ordered
-
-
-# ---------- Dépenses ----------
-
-def _spending(conn, year: int) -> dict:
-    months = {f"{year:04d}-{m:02d}": {"month": f"{year:04d}-{m:02d}", "spools_cents": 0,
-                                      **{c: 0 for c in FEE_COLS}} for m in range(1, 13)}
-    prefix = f"{year:04d}-"
-    for r in conn.execute("SELECT purchase_date, price_cents FROM spools WHERE substr(purchase_date, 1, 5) = ?",
-                          (prefix,)):
-        months[r["purchase_date"][:7]]["spools_cents"] += r["price_cents"] or 0
-    for r in conn.execute("SELECT * FROM orders WHERE substr(order_date, 1, 5) = ?", (prefix,)):
-        for c in FEE_COLS:
-            months[r["order_date"][:7]][c] += r[c]
-    rows = list(months.values())
-    amount_cols = ("spools_cents",) + FEE_COLS
-    for row in rows:
-        row["total_cents"] = sum(row[c] for c in amount_cols)
-    totals = {c: sum(row[c] for row in rows) for c in amount_cols + ("total_cents",)}
-    return {"year": year, "months": rows, "totals": totals}
-
-
-YearQuery = Query(default=None, ge=1, le=9999)
-
-
-@router.get("/stats/spending")
-def spending(conn: DB, year: Optional[int] = YearQuery):
-    """Prix des bobines au mois de leur date d'achat ; frais au mois de la date de commande."""
-    return _spending(conn, year or date.today().year)
 
 
 # ---------- Par mois (ou par année) sur une période ----------
@@ -391,7 +363,7 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
     spent: dict[str, int] = {}
     grams: dict[str, int] = {}
     cost: dict[str, Fraction] = {}
-    bought: dict[str, list[int]] = {}  # [nombre de bobines, poids initial] achetés dans la période
+    bought: dict[str, list[int]] = {}  # [nombre de bobines, poids initial, coût réel] achetés dans la période
     ids: dict[str, Optional[int]] = {}
     for sid, r in rows.items():
         ids.setdefault(key_of(r), r[BREAKDOWN_IDS[by]])
@@ -399,9 +371,10 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
             k = key_of(r)
             spent[k] = spent.get(k, 0) + costs[sid]["real_cost_cents"]
             if r["price_cents"] is not None:  # sans prix : ne fausse pas le prix au kg
-                b = bought.setdefault(k, [0, 0])
+                b = bought.setdefault(k, [0, 0, 0])
                 b[0] += 1
                 b[1] += r["initial_net_g"]
+                b[2] += costs[sid]["real_cost_cents"]
     groups, moves = _ledger(conn)
     for gkey, group in groups.items():
         # grammes physiques de la période, par clé
@@ -426,12 +399,12 @@ def breakdown(conn: DB, by: str = "brand", start: Optional[str] = None, end: Opt
             cost[k] = cost.get(k, Fraction(0)) + group_cost * share
     out = []
     for k in sorted(set(spent) | set(grams) | set(cost), key=str.casefold):
-        count, bought_g = bought.get(k, (0, 0))
+        count, bought_g, priced_cents = bought.get(k, (0, 0, 0))
         row = {"key": k, "id": ids.get(k), "spent_cents": spent.get(k, 0), "consumed_g": grams.get(k, 0),
                "consumed_cost_cents": round_cents(cost.get(k, Fraction(0))),
                "spool_count": count, "bought_g": bought_g,
-               # prix moyen au kg des bobines achetées dans la période (coût réel / poids initial)
-               "price_per_kg_cents": round_cents(Fraction(spent.get(k, 0) * 1000, bought_g)) if bought_g else None}
+               # prix moyen au kg des bobines au prix connu achetées dans la période (coût réel / poids initial)
+               "price_per_kg_cents": round_cents(Fraction(priced_cents * 1000, bought_g)) if bought_g else None}
         if row["spent_cents"] or row["consumed_g"] or cost.get(k, 0):
             out.append(row)
     return out
@@ -479,6 +452,11 @@ def _spent_cents(conn, start: Optional[str], end: Optional[str]) -> int:
     return prices + fees
 
 
+def _sale_known(row) -> bool:
+    """Bénéfice calculable : prix d'achat et prix de vente connus (même règle que la fiche client)."""
+    return row["price_cents"] is not None and row["sale_price_cents"] is not None
+
+
 def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
     rows = _spool_rows(conn)
     costs = spool_costs(conn)
@@ -486,6 +464,8 @@ def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
     consumed_g = 0
     by_kind = {k: Fraction(0) for k in ("conso", "vendue", "donnee", "jetee")}
     sales = 0
+    # bénéfice : seulement les ventes dont le prix d'achat et le prix de vente sont connus
+    known_sales, known_cost, known_count, unknown_count = 0, Fraction(0), 0, 0
     for ms in moves.values():
         for o, c in ms:
             if not in_period(o.at, start, end):
@@ -494,7 +474,14 @@ def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
             if o.kind == "conso":
                 consumed_g += o.grams
             elif o.kind == "vendue":
-                sales += rows[o.spool_id]["sale_price_cents"] or 0
+                r = rows[o.spool_id]
+                sales += r["sale_price_cents"] or 0
+                if _sale_known(r):
+                    known_sales += r["sale_price_cents"]
+                    known_cost += c
+                    known_count += 1
+                else:
+                    unknown_count += 1
     sold_cost = round_cents(by_kind["vendue"])
     return {
         "consumed_g": consumed_g,
@@ -503,7 +490,8 @@ def _summary(conn, start: Optional[str], end: Optional[str]) -> dict:
         "spent_cents": _spent_cents(conn, start, end),
         "sales_cents": sales,
         "sold_cost_cents": sold_cost,
-        "sales_result_cents": sales - sold_cost,
+        "sales_result_cents": known_sales - round_cents(known_cost) if known_count or not unknown_count else None,
+        "sales_unknown_count": unknown_count,
         "given_cost_cents": round_cents(by_kind["donnee"]),
         "discarded_cost_cents": round_cents(by_kind["jetee"]),
     }
@@ -527,7 +515,7 @@ def exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
                         "customer": customer_names.get(r["sale_customer_id"]) if o.kind == "vendue" else None,
                         "customer_id": r["sale_customer_id"] if o.kind == "vendue" else None,
                         "grams": o.grams, "exit_cost_cents": exit_cost, "sale_price_cents": sale,
-                        "result_cents": None if sale is None else sale - exit_cost})
+                        "result_cents": sale - exit_cost if o.kind == "vendue" and _sale_known(r) else None})
     out.sort(key=lambda x: (x["at"], x["spool_id"]))
     return out
 
@@ -592,14 +580,14 @@ CSV_EN = {
     "Référence": "Product", "N° bobine": "Spool no.", "Marque": "Brand", "Matière": "Material", "Couleur": "Colour",
     "Fournisseur": "Supplier", "Date d'achat": "Purchase date", "Prix (CHF)": "Price (CHF)",
     "Quote-part des frais (CHF)": "Share of fees (CHF)", "Coût réel (CHF)": "Real cost (CHF)",
-    "Coût au kg (CHF)": "Cost per kg (CHF)", "Poids initial (g)": "Initial weight (g)", "Conditionnement": "Packaging",
+    "Coût au kg (CHF)": "Cost per kg (CHF)", "Poids initial (g)": "Initial weight (g)", "Type de bobine": "Spool type",
     "Restant (g)": "Remaining (g)", "Statut": "Status", "Emplacement": "Location", "Sortie": "Removal",
     "Date de sortie": "Removal date", "Prix de vente (CHF)": "Sale price (CHF)", "Note": "Note", "Mois": "Month",
     "Bobines (CHF)": "Spools (CHF)", "Port (CHF)": "Shipping (CHF)", "Douane (CHF)": "Customs (CHF)",
     "Taxes (CHF)": "Taxes (CHF)", "Autres (CHF)": "Other (CHF)", "Total (CHF)": "Total (CHF)", "Période": "Period",
     "Consommé (g)": "Used (g)", "Coût utilisé (CHF)": "Cost used (CHF)", "Date": "Date",
     "N° de commande": "Order number", "Bobines": "Spools", "Prix des bobines (CHF)": "Spool prices (CHF)",
-    "Poids (g)": "Weight (g)", "Coût de sortie (CHF)": "Exit cost (CHF)", "Résultat (CHF)": "Result (CHF)",
+    "Poids (g)": "Weight (g)", "Coût de sortie (CHF)": "Exit cost (CHF)", "Bénéfice (CHF)": "Profit (CHF)",
     "Client": "Customer", "Inconnu": "Unknown", "Total": "Total", "Commandée": "Ordered", "Neuve": "New", "Entamée": "Started", "Terminée": "Finished",
     "Sortie du stock": "Out of stock", "Vendue": "Sold", "Donnée": "Given away", "Jetée": "Thrown away",
     "vendue": "sold", "donnée": "given away", "jetée": "thrown away", "commandée": "ordered", "neuve": "new",
@@ -614,7 +602,7 @@ def _csv_response(rows: list[list], filename: str, currency: str = "CHF", lang: 
     """CSV « ; » ; les en-têtes « (CHF) » prennent la devise choisie dans Paramètres ; lang="en" : en anglais."""
     if lang == "en":
         rows = [[CSV_EN.get(c, c) if isinstance(c, str) else c for c in row] for row in rows]
-        filename = CSV_NAMES_EN.get(filename, filename.replace("depenses-", "spending-"))
+        filename = CSV_NAMES_EN.get(filename, filename)
     if rows and currency != "CHF":
         rows = [[c.replace("(CHF)", f"({currency})") if isinstance(c, str) else c for c in rows[0]], *rows[1:]]
     buf = io.StringIO()
@@ -628,7 +616,7 @@ SUPPORT_FR = {"marque": "Livrée avec sa bobine", "personnel": "Recharge"}
 SPOOLS_CSV_HEADER = [
     "Référence", "N° bobine", "Marque", "Matière", "Couleur", "Fournisseur", "Date d'achat",
     "Prix (CHF)", "Quote-part des frais (CHF)", "Coût réel (CHF)", "Coût au kg (CHF)",
-    "Poids initial (g)", "Conditionnement", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
+    "Poids initial (g)", "Type de bobine", "Restant (g)", "Statut", "Emplacement", "Sortie", "Date de sortie",
     "Prix de vente (CHF)", "Note"]
 
 
@@ -646,20 +634,6 @@ def export_spools(conn: DB, lang: str = "fr"):
             labels.get(s["location"], s["location"]), EXIT_FR.get(s["exit_type"], ""), s["exit_at"] or "",
             _chf(s["sale_price_cents"]), s["note"] or ""])
     return _csv_response(out, "bobines.csv", _currency(conn), lang)
-
-
-SPENDING_CSV_HEADER = ["Mois", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
-                       "Total (CHF)"]
-SPENDING_AMOUNTS = ("spools_cents",) + FEE_COLS + ("total_cents",)
-
-
-@router.get("/export/spending.csv")
-def export_spending(conn: DB, year: Optional[int] = YearQuery, lang: str = "fr"):
-    d = _spending(conn, year or date.today().year)
-    out = [SPENDING_CSV_HEADER]
-    out += [[m["month"]] + [_chf(m[c]) for c in SPENDING_AMOUNTS] for m in d["months"]]
-    out.append(["Total"] + [_chf(d["totals"][c]) for c in SPENDING_AMOUNTS])
-    return _csv_response(out, f"depenses-{d['year']}.csv", _currency(conn), lang)
 
 
 PERIODS_CSV_HEADER = ["Période", "Bobines (CHF)", "Port (CHF)", "Douane (CHF)", "Taxes (CHF)", "Autres (CHF)",
@@ -697,7 +671,7 @@ def export_orders(conn: DB, lang: str = "fr"):
 
 
 EXITS_CSV_HEADER = ["Date", "N° bobine", "Référence", "Sortie", "Poids (g)", "Coût de sortie (CHF)",
-                    "Prix de vente (CHF)", "Résultat (CHF)", "Client"]
+                    "Prix de vente (CHF)", "Bénéfice (CHF)", "Client"]
 
 
 @router.get("/export/exits.csv")

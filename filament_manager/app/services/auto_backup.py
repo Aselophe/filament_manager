@@ -8,12 +8,16 @@ qui contiennent déjà les données elles-mêmes.
 """
 import logging
 import re
+import threading
 from datetime import date
 from pathlib import Path
 
 from ..db import connect
 
 log = logging.getLogger(__name__)
+
+# une seule restauration ou sauvegarde automatique à la fois : base et photos sont remplacées en deux temps
+data_lock = threading.Lock()
 
 AUTO_NAME = re.compile(r"auto-(\d{4})-(\d{2})-(\d{2})\.zip")
 RECENT_DAYS = 31
@@ -87,6 +91,11 @@ def _prune(folder: Path, today: date, monthly: str) -> None:
 
 
 def run_auto_backup(data_dir: Path, share_dir: Path | None, today: date) -> dict[str, str]:
+    with data_lock:
+        return _run(data_dir, share_dir, today)
+
+
+def _run(data_dir: Path, share_dir: Path | None, today: date) -> dict[str, str]:
     """Écrit la sauvegarde du jour là où elle manque, puis applique la conservation.
     Résultat par endroit choisi : « ok », « inaccessible » ou « erreur »."""
     data_dir = Path(data_dir)

@@ -40,8 +40,8 @@ export function openCustomerDialog(c = null, prefill = "") {
 export function customerContact(c) {
   if (!c.email && !c.phone && !c.address) return null;
   return h("span", { class: "contact-links", translate: "no" },
-    c.phone ? h("a", { href: `tel:${c.phone.replace(/[^+\d]/g, "")}` }, "📞 ", c.phone) : null,
-    c.email ? h("a", { href: `mailto:${c.email}` }, "✉️ ", c.email) : null,
+    c.phone ? h("a", { translate: "no", href: `tel:${c.phone.replace(/[^+\d]/g, "")}` }, "📞 ", c.phone) : null,
+    c.email ? h("a", { translate: "no", href: `mailto:${c.email}` }, "✉️ ", c.email) : null,
     c.address ? h("span", { class: "muted address" }, "📍 ", c.address.replace(/\n/g, ", ")) : null);
 }
 

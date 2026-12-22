@@ -1,5 +1,47 @@
 # Journal des modifications
 
+## 0.7.0
+
+Toutes les nouveautés essayées dans la bêta depuis la 0.5.9. Vos données sont gardées telles quelles.
+
+**Nouveau**
+
+- Étiquettes : chaque bobine a la sienne, avec un code QR à coller dessus. « Scanner » ouvre alors directement sa fiche.
+  Une étiquette seule (bouton « Étiquette » de la fiche) ou une planche A4 à découper (bouton « Étiquettes » de la page
+  Bobines).
+- Alertes « À racheter » : l'application peut aussi vous envoyer un message par Home Assistant, sur votre téléphone par
+  exemple. À activer dans Paramètres > Alertes de stock. Le module demande pour cela l'accès à Home Assistant.
+- Références : le modèle est facultatif, pour un filament qui n'en a pas (« Bambu Lab ASA Noir »).
+- Références : cochez « Regrouper par marque » pour une liste en cascade, repliable : marque, matière, modèle, couleur.
+- Références : les bobines commandées ont leur pastille, « 2 en commande », sous celle du stock.
+- Recherche : plusieurs mots dans n'importe quel ordre, avec ou sans accents. Dans Bobines, elle cherche aussi le
+  fournisseur, le client et le numéro (« #12 »), et signale les bobines terminées ou sorties trouvées.
+- Sauvegardes : un bouton « Restaurer » sur chaque sauvegarde automatique et chaque copie de sécurité.
+- Comptabilité : les ventes mois par mois (nombre, montant, bénéfice).
+- Nouvelle référence, nouvelle commande : un bouton « + » ajoute la marque, la matière ou le fournisseur manquant.
+- Application vide : l'accueil propose les trois premières étapes.
+
+**Plus simple**
+
+- Paramètres : trois groupes, et sous chaque titre une phrase qui dit à quoi sert l'onglet.
+- Bobines : chaque ligne ne répète plus la marque, la matière et la couleur, déjà écrites juste au-dessus.
+- Commandes : une simple liste jusqu'à dix commandes ; les niveaux à déplier ne reviennent qu'au-delà.
+- Un lien en haut de chaque fiche ramène à sa liste. Après « Enregistrer », une référence montre son nom à jour.
+- Mots plus clairs : « Accueil » (« Tableau de bord »), « Bénéfice » (« Résultat »), « Type de bobine »
+  (« Conditionnement »), « Poids de la bobine vide » (« Support vide »), « Mes bobines » (« Cumul »), « Gammes »
+  (« Réglages filament »), « Vendues, données ou jetées » (« Sorties (les 3) »), « Actives » dans le menu État. Les titres
+  des colonnes des exports CSV suivent.
+
+**Corrigé**
+
+- Une bobine vendue sans prix d'achat ne compte plus comme du bénéfice. Le prix moyen au kg ne compte plus les frais des
+  bobines sans prix.
+- « translucide » n'est plus écrit deux fois quand le nom de la couleur le dit déjà.
+- Boutons « −50 g » : un double toucher par erreur n'est envoyé qu'une fois.
+- Une sauvegarde refusée ne fait plus disparaître une ancienne copie de sécurité ; la devise suit la sauvegarde restaurée.
+- Anglais complété ; nombres et ponctuation ne se coupent plus en fin de ligne.
+- Entretien : système de base Debian 13, traitement des photos Pillow 13.
+
 ## 0.5.9
 
 - Fiche d'un client : chaque bobine vendue indique son prix d'achat et le bénéfice, en plus du prix de vente (en

@@ -41,7 +41,7 @@ async function waitServer() {
 }
 
 const BETA = ADDON.endsWith("_beta");
-const OUT = BETA ? "Vendues, données ou jetées" : "Sorties (les 3)";
+const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
 const YEAR = new Date().getFullYear();
 const LAST = YEAR - 1;
@@ -208,11 +208,11 @@ try {
 
   step("(e) fiche référence : bloc Cumul", async () => {
     await open(`/reference/${galaxy.id}`);
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: BETA ? "Mes bobines" : "Cumul" }) });
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mes bobines" }) });
     await card.waitFor();
-    assert.match(await card.innerText(), BETA ? /Neuves\s*1/ : /1 neuve/);
+    assert.match(await card.innerText(), /Neuves\s*1/);
     assert.match(await card.innerText(), /750 g/);
-    if (BETA) assert.equal(await card.getByText("Jetées").count(), 0); // états absents : pas affichés
+    assert.equal(await card.getByText("Jetées").count(), 0); // états absents : pas affichés
   });
 
   step("(f) PC : liste des bobines", async () => {
@@ -225,7 +225,7 @@ try {
 
   step("(j) conditionnement : champ « Conditionnement », « Recharge » dans la liste", async () => {
     await open(`/bobine/nouvelle?filament_id=${galaxy.id}`);
-    await page.getByLabel(BETA ? "Type de bobine" : "Conditionnement").selectOption({ label: "Recharge" });
+    await page.getByLabel("Type de bobine").selectOption({ label: "Recharge" });
     await page.getByRole("button", { name: /Créer|Enregistrer/ }).click();
     await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
     await open("/bobines");
@@ -374,7 +374,7 @@ try {
   step("(u) bobines : menus État et Lieu", async () => {
     await open("/bobines");
     const etat = page.getByLabel("État", { exact: true });
-    assert.deepEqual(await etat.locator("option").allInnerTexts(), [ADDON.endsWith("_beta") ? "Actives" : "Commandées, neuves et entamées", "Toutes", "Commandée", "Neuve", "Entamée",
+    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Actives", "Toutes", "Commandée", "Neuve", "Entamée",
       "Terminée", OUT, "Vendue", "Donnée", "Jetée"]);
     assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
     const lieu = page.getByLabel("Lieu", { exact: true });
@@ -388,7 +388,7 @@ try {
     await etat.selectOption({ label: OUT });
     await page.getByText("Aucune bobine ne correspond.").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
-    await etat.selectOption({ label: ADDON.endsWith("_beta") ? "Actives" : "Commandées, neuves et entamées" });
+    await etat.selectOption({ label: "Actives" });
     await lieu.selectOption({ label: "Tous" });
   });
 
@@ -429,15 +429,13 @@ try {
     const done = await api("POST", "api/orders", { order_date: `${LAST}-03-04`, supplier_id: sup.id });
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${LAST}-03-04`, order_id: done.id });
     await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
-    if (BETA) {
-      // dix commandes au plus : une simple liste, rien à déplier
-      await open("/commandes");
-      await page.locator(`a[href="#/commande/${done.id}"].consumed`).waitFor();
-      assert.equal(await page.locator("details.group").count(), 0);
-      assert.equal(await page.getByLabel("Tout déplier").count(), 0);
-      extraOrders = await Promise.all(Array.from({ length: 11 }, (_, i) => api("POST", "api/orders",
-        { order_date: `${LAST}-04-${String(i + 1).padStart(2, "0")}`, supplier_id: sup.id })));
-    }
+    // dix commandes au plus : une simple liste, rien à déplier
+    await open("/commandes");
+    await page.locator(`a[href="#/commande/${done.id}"].consumed`).waitFor();
+    assert.equal(await page.locator("details.group").count(), 0);
+    assert.equal(await page.getByLabel("Tout déplier").count(), 0);
+    extraOrders = await Promise.all(Array.from({ length: 11 }, (_, i) => api("POST", "api/orders",
+      { order_date: `${LAST}-04-${String(i + 1).padStart(2, "0")}`, supplier_id: sup.id })));
     await open("/commandes");
     const lastYear = page.locator("details.group-year", { has: page.locator("summary", { hasText: String(LAST) }) });
     assert.equal(await lastYear.getAttribute("open"), null); // années passées repliées
@@ -459,8 +457,7 @@ try {
     assert.equal(await page.locator("details.group-year", { has: page.locator("summary", { hasText: String(LAST) }) }).locator(`a[href="#/commande/${done.id}"]`).count(), 0);
     const thisYear = page.locator("details.group-year").first();
     assert.equal(await thisYear.getAttribute("open"), ""); // année en cours ouverte
-    if (BETA) await thisYear.locator(":scope > ul a.row").first().waitFor(); // peu de commandes cette année : pas de niveaux
-    else assert.match(await thisYear.locator("details > summary").first().innerText(), /Décembre/);
+    await thisYear.locator(":scope > ul a.row").first().waitFor(); // peu de commandes cette année : pas de niveaux
     await api("PUT", "api/settings", { orders_grouping: "annee-fournisseur-mois", consumed_orders: "gris" });
   });
 
@@ -741,7 +738,7 @@ try {
 
   step("(aj) seuil bas retiré : ni encadré sur l'accueil, ni carte « Règles » dans Paramètres", async () => {
     await open("/");
-    await page.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Accueil" : "Tableau de bord" }).waitFor();
+    await page.getByRole("heading", { name: "Accueil" }).waitFor();
     assert.equal(await page.getByText("Alertes de seuil bas").count(), 0);
     await open("/parametres");
     await page.getByRole("heading", { name: "Alertes de stock" }).waitFor();
@@ -914,7 +911,7 @@ try {
     const white = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id: petg.material_id,
       color_name: "Blanc", color_hex: "#FFFFFF" });
     await open("/reglages");
-    await page.locator("h1", { hasText: BETA ? "Gammes" : "Réglages filament" }).waitFor();
+    await page.locator("h1", { hasText: "Gammes" }).waitFor();
     await page.locator("a.line-row", { hasText: "PolyLite" }).click();
     await page.locator("h1", { hasText: "Polymaker PolyLite" }).waitFor();
     const spec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
@@ -978,10 +975,9 @@ try {
     if (SHOTS) await slot.screenshot({ path: join(SHOTS, "ams-place-390.png") });
   });
 
-  step("(ap) accueil : place vide → mettre une bobine ; ⇄ → ranger (bêta)", async () => {
+  step("(ap) accueil : place vide → mettre une bobine ; ⇄ → ranger", async () => {
     await open("/");
     const empty = page.locator("button.slot.empty").first();
-    if (!(await empty.count())) return; // module sans fenêtres rapides
     const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01` });
     const slotName = (await empty.getAttribute("aria-label")).split(" : ")[0];
     await empty.click();
@@ -1001,10 +997,9 @@ try {
     assert.equal((await api("GET", `api/spools/${sp.id}`)).location, "STOCK");
   });
 
-  step("(aq) avis sur une référence : statut, note, commentaire ; visibles dans la liste (bêta)", async () => {
+  step("(aq) avis sur une référence : statut, note, commentaire ; visibles dans la liste", async () => {
     await open(`/reference/${galaxy.id}`);
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon avis" }) });
-    if (!(await card.count())) return; // module sans avis
     await card.getByRole("radio", { name: "Pas compatible" }).click();
     await card.getByRole("radio", { name: "7 sur 10" }).click();
     await card.getByLabel("Commentaire ou recommandation").fill("Trop cassant pour l'AMS");
@@ -1020,10 +1015,9 @@ try {
     await api("PUT", `api/filaments/${galaxy.id}/review`, { rating: null, review: "", usage_status: "ok" });
   });
 
-  step("(ar) avertissements : créés dans Paramètres, cochés sur une référence, rappelés à la mise dans l'AMS (bêta)", async () => {
+  step("(ar) avertissements : créés dans Paramètres, cochés sur une référence, rappelés à la mise dans l'AMS", async () => {
     await open("/parametres");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
-    if (!(await card.count())) return; // module sans avertissements
     await card.getByRole("textbox").first().fill("Appliquer de la colle");
     await card.getByRole("button", { name: "Ajouter" }).click();
     await card.getByText("Appliquer de la colle").waitFor();
@@ -1056,17 +1050,16 @@ try {
     await api("PUT", `api/filaments/${galaxy.id}/warnings`, { ids: [] });
   });
 
-  step("(as) interface en anglais : navigateur en anglais, puis choix dans Apparence (bêta)", async () => {
+  step("(as) interface en anglais : navigateur en anglais, puis choix dans Apparence", async () => {
     const en = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "en-US" });
     try {
       await en.goto(`${BASE}/#/`);
       await en.waitForSelector(".view");
-      if (await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Accueil" : "Tableau de bord" }).count()) return; // module sans anglais
-      await en.getByRole("heading", { name: ADDON.endsWith("_beta") ? "Home" : "Dashboard" }).waitFor();
+      await en.getByRole("heading", { name: "Home" }).waitFor();
       await en.getByRole("link", { name: "Spools" }).first().waitFor();
       const placed = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, location: "COMMANDE" });
       await en.goto(`${BASE}/#/bobine/${placed.id}`);
-      if (ADDON.endsWith("_beta")) await en.locator(".spool-head", { hasText: "· Ordered" }).waitFor();
+      await en.locator(".spool-head", { hasText: "· Ordered" }).waitFor();
       await api("DELETE", `api/spools/${placed.id}`);
       await en.goto(`${BASE}/#/bobine/nouvelle`);
       await en.getByLabel("Purchase price (CHF)").waitFor();
@@ -1081,13 +1074,12 @@ try {
     }
   });
 
-  step("(at) Paramètres repliables : sections fermées, sommaire qui ouvre, lien direct vers une section (bêta)", async () => {
+  step("(at) Paramètres repliables : sections fermées, sommaire qui ouvre, lien direct vers une section", async () => {
     await page.goto("about:blank");
     await page.evaluate(() => {}).catch(() => {});
     await page.goto(`${BASE}/#/parametres`);
     await page.waitForSelector(".view");
     const head = page.getByRole("button", { name: "Fournisseurs", exact: true }).last();
-    if (!(await page.locator(".fold-head").count())) return; // module sans sections repliables
     await page.evaluate(() => sessionStorage.clear());
     await page.reload();
     await page.waitForSelector(".fold-head");
@@ -1096,31 +1088,25 @@ try {
     await head.click();
     await card.getByText("Nouveau fournisseur").waitFor();
     // trois groupes, et leurs pastilles en haut
-    if (BETA) {
-      assert.deepEqual(await page.locator(".index-chip").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
-      assert.deepEqual(await page.locator(".settings-group").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
-      await page.locator(".index-chip", { hasText: "Sauvegardes" }).click();
-      await page.waitForFunction(() => {
-        const box = [...document.querySelectorAll(".settings-group")].at(-1).getBoundingClientRect();
-        return box.top >= 0 && box.bottom <= window.innerHeight;
-      });
-    } else {
-      await page.locator(".index-chip", { hasText: "Avertissements" }).click();
-      await page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) }).getByText("Nouvel avertissement").waitFor();
-    }
+    assert.deepEqual(await page.locator(".index-chip").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
+    assert.deepEqual(await page.locator(".settings-group").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
+    await page.locator(".index-chip", { hasText: "Sauvegardes" }).click();
+    await page.waitForFunction(() => {
+      const box = [...document.querySelectorAll(".settings-group")].at(-1).getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= window.innerHeight;
+    });
     // lien direct depuis une autre page
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(`${BASE}/#/parametres?ouvrir=marques`);
     await page.locator("section.card", { has: page.locator("h2", { hasText: /^Marques$/ }) }).getByText("Nouvelle marque").waitFor();
   });
 
-  step("(au) commande : recevoir une seule bobine et choisir son emplacement (bêta)", async () => {
+  step("(au) commande : recevoir une seule bobine et choisir son emplacement", async () => {
     const order = await api("POST", "api/orders", { order_date: `${YEAR}-12-14` });
     const a = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, purchase_date: `${YEAR}-12-14`, location: "COMMANDE" });
     const b = await api("POST", "api/spools", { filament_id: galaxy.id, order_id: order.id, purchase_date: `${YEAR}-12-14`, location: "COMMANDE" });
     await open(`/commande/${order.id}`);
     const one = page.getByRole("button", { name: `Bobine n° ${a.id} reçue : choisir où la ranger` });
-    if (!(await one.count())) return; // module sans réception bobine par bobine
     await one.click();
     await page.getByRole("dialog", { name: `Bobine n° ${a.id} reçue` }).getByRole("button", { name: "Stock", exact: true }).click();
     await page.getByText(`Bobine n° ${a.id} reçue, rangée : Stock`).waitFor();
@@ -1134,13 +1120,12 @@ try {
     assert.equal((await api("GET", `api/spools/${b.id}`)).location, "COMMANDE");
   });
 
-  step("(av) vente avec client : recherche, nouveau client créé depuis la vente, page Clients (bêta)", async () => {
+  step("(av) vente avec client : recherche, nouveau client créé depuis la vente, page Clients", async () => {
     const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, price_cents: 2000 });
     await open(`/bobine/${sp.id}`);
     await page.getByRole("button", { name: "Sortir du stock" }).click();
     const dlg = page.getByRole("dialog", { name: "Sortir du stock" });
     const search = dlg.getByRole("searchbox", { name: "Rechercher un client" });
-    if (!(await search.count())) { await dlg.getByRole("button", { name: "Annuler" }).click(); return; } // module sans clients
     await search.fill("Léa Rossi");
     await dlg.getByRole("button", { name: /Ajouter « Léa Rossi »/ }).click();
     const nc = page.getByRole("dialog", { name: "Nouveau client" });
@@ -1208,11 +1193,10 @@ try {
       await page.locator("a.row", { hasText: "Léa Rossi" }).getByText(total).waitFor();
       if (SHOTS) await page.waitForTimeout(600);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, "clients-benefice-390.png") });
-    } else if (ADDON.endsWith("_beta")) assert.fail("bénéfice par client absent de la bêta");
+    } else assert.fail("bénéfice par client absent");
   });
 
-  step("(aw) recherche par mots, sans accents, dans Références et Bobines (bêta)", async () => {
-    if (!BETA) return;
+  step("(aw) recherche par mots, sans accents, dans Références et Bobines", async () => {
     const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyTerra", material_id: pla.id,
       color_name: "Vert forêt", color_hex: "#0B6623" });
     const s = await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-12-01` });
@@ -1227,8 +1211,7 @@ try {
     await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
   });
 
-  step("(ax) « −50 g » : un double toucher ne part qu'une fois (bêta)", async () => {
-    if (!BETA) return;
+  step("(ax) « −50 g » : un double toucher ne part qu'une fois", async () => {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
     await open(`/bobine/${s.id}`);
     let sent = 0;
@@ -1243,8 +1226,7 @@ try {
     assert.equal(sent, 1);
   });
 
-  step("(ay) lien de retour en haut des fiches ; bobine vendue : bénéfice sur sa fiche (bêta)", async () => {
-    if (!BETA) return;
+  step("(ay) lien de retour en haut des fiches ; bobine vendue : bénéfice sur sa fiche", async () => {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, price_cents: 2000, initial_net_g: 1000 });
     await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 2500 });
     const order = await api("POST", "api/orders", { order_date: `${YEAR}-12-01` });
@@ -1272,8 +1254,7 @@ try {
     await page.getByRole("dialog").getByText("Bénéfice inconnu : cette bobine n'a pas de prix d'achat.").waitFor();
   });
 
-  step("(az) marque, matière et fournisseur créés sans quitter le formulaire (bêta)", async () => {
-    if (!BETA) return;
+  step("(az) marque, matière et fournisseur créés sans quitter le formulaire", async () => {
     const add = async (button, name) => {
       await page.getByRole("button", { name: button, exact: true }).click();
       const dlg = page.getByRole("dialog");
@@ -1293,8 +1274,7 @@ try {
     assert.equal(await page.getByLabel("Fournisseur", { exact: true }).locator("option:checked").innerText(), "Boutique test");
   });
 
-  step("(ba) application vide : les premiers pas sur l'accueil (bêta)", async () => {
-    if (!BETA) return;
+  step("(ba) application vide : les premiers pas sur l'accueil", async () => {
     const dash = await api("GET", "api/dashboard");
     await page.route("**/api/dashboard", (r) => r.fulfill({ json: { ...dash, has_spools: false } }));
     try {
@@ -1308,8 +1288,7 @@ try {
     assert.equal(await page.getByRole("heading", { name: "Pour commencer" }).count(), 0);
   });
 
-  step("(bb) devise : celle de la sauvegarde restaurée s'affiche aussitôt (bêta)", async () => {
-    if (!BETA) return;
+  step("(bb) devise : celle de la sauvegarde restaurée s'affiche aussitôt", async () => {
     const { currency } = await api("GET", "api/settings");
     await api("PUT", "api/settings", { currency: "EUR" });
     const zip = Buffer.from(await (await fetch(`${BASE}/api/backup`)).arrayBuffer());
@@ -1324,8 +1303,7 @@ try {
     await api("PUT", "api/settings", { currency });
   });
 
-  step("(bc) étiquette : image lue par le lecteur de l'application, planche PDF, fiche ouverte (bêta)", async () => {
-    if (!BETA) return;
+  step("(bc) étiquette : image lue par le lecteur de l'application, planche PDF, fiche ouverte", async () => {
     const s = (await api("GET", "api/spools"))[0];
     await open(`/bobine/${s.id}`);
     await page.getByRole("button", { name: "Étiquette", exact: true }).click();
@@ -1350,8 +1328,7 @@ try {
     await page.getByText("Bobine n° 99999 introuvable").waitFor();
   });
 
-  step("(bd) comptabilité : ventes par mois, une seule fois les ventes à l'écran (bêta)", async () => {
-    if (!BETA) return;
+  step("(bd) comptabilité : ventes par mois, une seule fois les ventes à l'écran", async () => {
     await open("/compta");
     await page.getByRole("group", { name: "Période" }).getByRole("button", { name: "Tout", exact: true }).click();
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Ventes par mois" }) });
@@ -1364,13 +1341,12 @@ try {
   });
 
   step("(be) sauvegarde automatique restaurée en un bouton ; données du module normal copiées (bêta)", async () => {
-    if (!BETA) return;
     const kept = await api("GET", "api/backup/auto");
     assert.ok(kept.backups.length);
     // un « module normal » arrêté, dont la sauvegarde est dans le dossier partagé
     await api("POST", "api/brands", { name: "Marque du normal" });
     mkdirSync(join(shareDir, "filament_manager"), { recursive: true });
-    writeFileSync(join(shareDir, "filament_manager", `auto-${YEAR}-12-20.zip`),
+    if (BETA) writeFileSync(join(shareDir, "filament_manager", `auto-${YEAR}-12-20.zip`),
       Buffer.from(await (await fetch(`${BASE}/api/backup`)).arrayBuffer()));
     const names = async () => (await api("GET", "api/brands")).map((b) => b.name);
     await open("/parametres?ouvrir=sauvegarde-automatique");
@@ -1381,6 +1357,16 @@ try {
     await page.getByRole("dialog").getByRole("button", { name: "Oui, restaurer" }).click();
     await page.getByText("Sauvegarde restaurée").waitFor();
     assert.ok(!(await names()).includes("Marque du normal"));
+    if (!BETA) { // le module normal ne se copie pas lui-même : pas de carte
+      await open("/parametres");
+      await page.getByRole("heading", { name: "Sauvegarde automatique" }).waitFor();
+      assert.equal(await page.getByRole("heading", { name: "Données du module normal" }).count(), 0);
+      // la copie de sécurité remet les données d'avant la restauration
+      const [copy] = await api("GET", "api/backup/safety-copies");
+      await api("POST", `api/backup/safety-copies/${copy.name}/restore`);
+      assert.ok((await names()).includes("Marque du normal"));
+      return;
+    }
     await open("/parametres?ouvrir=donnees-du-module-normal");
     await page.getByText(`Le module normal est arrêté : sa sauvegarde du 20.12.${YEAR} sera copiée.`).waitFor();
     await page.getByRole("button", { name: "Copier les données dans la bêta" }).click();
@@ -1390,8 +1376,7 @@ try {
     assert.ok((await names()).includes("Marque du normal"));
   });
 
-  step("(bf) alertes : sans Home Assistant, le choix reste possible et la page le dit (bêta)", async () => {
-    if (!BETA) return;
+  step("(bf) alertes : sans Home Assistant, le choix reste possible et la page le dit", async () => {
     await open("/parametres?ouvrir=alertes-de-stock");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Alertes de stock" }) });
     await card.getByText(/Home Assistant ne répond pas/).waitFor();
@@ -1404,8 +1389,7 @@ try {
     await api("PUT", "api/settings", { notify_target: "off" });
   });
 
-  step("(bg) référence sans modèle : la matière en tient lieu dans la fiche, la gamme et la liste (bêta)", async () => {
-    if (!BETA) return;
+  step("(bg) référence sans modèle : la matière en tient lieu dans la fiche, la gamme et la liste", async () => {
     await open("/reference/nouvelle");
     await page.getByLabel("Marque").selectOption({ label: "Bambu Lab" });
     await page.getByLabel("Matière").selectOption({ label: "ASA" });
@@ -1425,8 +1409,7 @@ try {
     assert.equal(await page.locator(`a.ref-title[href="#/reference/${id}"]`).textContent(), "ASA");
   });
 
-  step("(bh) référence modifiée : retour en haut de la fiche, nouveau nom visible, « translucide » écrit une fois (bêta)", async () => {
-    if (!BETA) return;
+  step("(bh) référence modifiée : retour en haut de la fiche, nouveau nom visible, « translucide » écrit une fois", async () => {
     const pc = (await api("GET", "api/materials")).find((m) => m.name === "PC");
     const f = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite PC", material_id: pc.id,
       color_name: "Translucide", color_hex: "#E8DFC8", translucent: true });
@@ -1442,8 +1425,7 @@ try {
     assert.equal(await page.getByText(/translucide translucide/i).count(), 0);
   });
 
-  step("(bi) références en cascade : au choix, ouvertes de base, repliables, choix gardé (bêta)", async () => {
-    if (!BETA) return;
+  step("(bi) références en cascade : au choix, ouvertes de base, repliables, choix gardé", async () => {
     await open("/references");
     const box = page.getByLabel("Regrouper par marque");
     assert.equal(await box.isChecked(), false);
@@ -1476,8 +1458,7 @@ try {
     assert.equal((await api("GET", "api/settings")).references_view, "liste");
   });
 
-  step("(bj) références : « 2 en commande » sous le stock, dans la liste et en cascade (bêta)", async () => {
-    if (!BETA) return;
+  step("(bj) références : « 2 en commande » sous le stock, dans la liste et en cascade", async () => {
     const asa = (await api("GET", "api/materials")).find((m) => m.name === "ASA");
     const add = (color_name) => api("POST", "api/filaments", { brand_id: poly.id, model: "", material_id: asa.id, color_name });
     const [none, waiting, both] = [await add("Gris"), await add("Bleu"), await add("Vert")];
@@ -1497,8 +1478,7 @@ try {
     await page.waitForLoadState("networkidle");
   });
 
-  step("(bk) Paramètres : chaque onglet replié dit à quoi il sert, en français et en anglais (bêta)", async () => {
-    if (!BETA) return;
+  step("(bk) Paramètres : chaque onglet replié dit à quoi il sert, en français et en anglais", async () => {
     await open("/");
     await page.evaluate(() => sessionStorage.clear());
     await page.goto("about:blank");

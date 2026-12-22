@@ -43,3 +43,20 @@ export function currentRange(state, today = new Date()) {
   if (state.preset === "custom") return { from: state.from, to: state.to };
   return presetRange(state.preset, today);
 }
+
+/** Ventes par mois, le plus récent d'abord, à partir des sorties de stock (api/stats/exits). `result_cents` : bénéfice
+ *  des ventes au prix d'achat connu (null si aucune ne l'est) ; `unknown` : nombre de ventes non comptées dedans. */
+export function salesByMonth(exits) {
+  const months = new Map();
+  for (const x of exits) {
+    if (x.type !== "vendue") continue;
+    const key = x.at.slice(0, 7);
+    const m = months.get(key) ?? { key, count: 0, sales_cents: 0, result_cents: null, unknown: 0 };
+    months.set(key, m);
+    m.count += 1;
+    m.sales_cents += x.sale_price_cents || 0;
+    if (x.result_cents === null) m.unknown += 1;
+    else m.result_cents = (m.result_cents || 0) + x.result_cents;
+  }
+  return [...months.values()].sort((a, b) => b.key.localeCompare(a.key));
+}

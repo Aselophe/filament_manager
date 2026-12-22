@@ -2,19 +2,21 @@
 // d'impression par buse, « Copier depuis… », « Ajouter une bobine »), création.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { grams, settingsText } from "../format.js";
+import { colorText, grams, settingsText } from "../format.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
-import { lineHref } from "./lines.js";
+import { lineHref, lineName } from "./lines.js";
 import { facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule } from "../alerts.js";
-import { cumulText } from "../grouping.js";
+import { cumulRows, cumulText, groupReferences } from "../grouping.js";
 import { PALETTE } from "../palette.js";
 import { parseGrams } from "../parse.js";
+import { selectWithAdd } from "../quick-create.js";
+import { matcher } from "../text-search.js";
 import {
-  attempt, confirmBox, field, formModal, go, h, numberInput, readNumber, select, swatch, toast,
+  attempt, backLink, confirmBox, field, foldGroup, formModal, go, h, numberInput, readNumber, select, swatch, toast,
 } from "../ui.js";
 import { reviewBadges, reviewCard } from "../review.js";
 import { filamentWarningsCard } from "../warnings.js";
@@ -30,27 +32,36 @@ export async function render(root, [id], query) {
 
 let search = ""; // conservée le temps de la session (retour depuis une fiche)
 let facets = { brand_id: "", material_id: "", color: "" }; // idem, menus Marque / Matière / Couleur
-
-/** Recherche sur le libellé et les codes-barres ; `needle` déjà en minuscules. */
-function matches(f, needle) {
-  return !needle || f.label.toLowerCase().includes(needle) || f.barcodes.some((c) => c.toLowerCase().includes(needle));
-}
+const openGroups = new Map(); // idem, groupes repliés : clé -> ouvert
 
 async function renderList(root) {
-  const [filaments, brands, materials, summaries] = await Promise.all(
-    [api.get("api/filaments"), api.get("api/brands"), api.get("api/materials"), api.get("api/filaments/summary")]);
+  const [filaments, brands, materials, summaries, settings] = await Promise.all([api.get("api/filaments"),
+    api.get("api/brands"), api.get("api/materials"), api.get("api/filaments/summary"), api.get("api/settings")]);
+  let grouped = settings.references_view === "groupes";
   stockById = new Map(summaries.map((r) => [r.filament_id, r]));
-  const list = h("ul", { class: "list spool-list" });
+  const list = h("div", {});
   const count = h("p", { class: "muted count" });
 
   function refresh() {
-    const needle = search.trim().toLowerCase();
-    const rows = filaments.filter((f) => matches(f, needle) && matchesFacets(f, facets));
+    const found = matcher(search);
+    const rows = filaments.filter((f) => found([f.label, ...f.barcodes]) && matchesFacets(f, facets));
     count.textContent = rows.length === 1 ? "1 référence" : `${rows.length} références`;
-    list.replaceChildren(...(rows.length ? rows.map(filamentRow)
-      : [h("li", { class: "muted empty-list" },
-        filaments.length ? "Aucune référence ne correspond." : "Aucune référence pour l'instant.")]));
+    if (grouped && rows.length) {
+      // recherche ou menu choisi : tout ouvert, pour ne cacher aucun résultat
+      const expandAll = Boolean(search.trim()) || Object.values(facets).some(Boolean);
+      list.replaceChildren(h("div", { class: "spool-groups ref-groups" }, groupedRows(groupReferences(rows, { brands, materials }), expandAll)));
+      return;
+    }
+    list.replaceChildren(h("ul", { class: "list spool-list" }, rows.length ? rows.map((f) => filamentRow(f))
+      : h("li", { class: "muted empty-list" },
+        filaments.length ? "Aucune référence ne correspond." : "Aucune référence pour l'instant.")));
   }
+
+  const groupBox = h("input", { type: "checkbox", checked: grouped, onchange: () => {
+    grouped = groupBox.checked;
+    refresh();
+    attempt(() => api.put("api/settings", { references_view: grouped ? "groupes" : "liste" }));
+  } });
 
   // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
   const input = acceptScanner(h("input", { type: "search", placeholder: "Rechercher (marque, modèle, couleur, code-barres)",
@@ -65,32 +76,51 @@ async function renderList(root) {
         h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Nouvelle référence"))),
     h("div", { class: "searchbar" }, input),
     facetMenus(filaments, facets, { brands, materials }, refresh),
+    h("div", { class: "list-tools" }, h("label", { class: "check" }, groupBox, "Regrouper par marque")),
     count,
     list);
   refresh();
 }
 
-let stockById = new Map();
+const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 référence" : `${n} références` }, String(n));
 
-/** Pastille de stock : bobines neuves et entamées de la référence, ou « aucune ». */
-function stockPill(f) {
-  const c = stockById.get(f.id)?.counts || {};
-  const n = (c.neuve || 0) + (c.entamee || 0);
-  return h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? `${c.neuve || 0} neuve(s), ${c.entamee || 0} entamée(s)` : "Aucune bobine en stock" },
-    n ? `${n} en stock` : "aucune");
+/** Marque > matière > modèle (s'il y en a un) > couleur : ouverts de base, repliables. */
+function groupedRows(tree, expandAll) {
+  const fold = (key, level, title, count, content) => foldGroup(openGroups, key, level, { expandAll, defaultOpen: true },
+    [h("span", { class: "group-title" }, title), countBadge(count)], content);
+  const colors = (refs) => h("ul", { class: "list spool-list" }, refs.map((f) => filamentRow(f, true)));
+  return tree.map((b) => fold(`${b.id}`, "brand", b.brand, b.count, b.materials.map((m) =>
+    fold(`${b.id}|${m.id}`, "material", m.material, m.count, [
+      m.references.length ? colors(m.references) : null,
+      ...m.models.map((x) => fold(`${b.id}|${m.id}|${x.key}`, "model", x.model, x.count, colors(x.references)))]))));
 }
 
-function filamentRow(f) {
+let stockById = new Map();
+
+/** Pastilles : bobines neuves et entamées de la référence, ou « aucune » ; dessous, celles en commande. */
+function stockPills(f) {
+  const c = stockById.get(f.id)?.counts || {};
+  const n = (c.neuve || 0) + (c.entamee || 0);
+  return h("span", { class: "stock-pills" },
+    h("span", { class: `stock-pill${n ? "" : " none"}`, title: n ? cumulText({ neuve: c.neuve, entamee: c.entamee }) : "Aucune bobine en stock" },
+      n ? `${n} en stock` : "aucune"),
+    c.commandee ? h("span", { class: "stock-pill ordered" }, `${c.commandee} en commande`) : null);
+}
+
+/** Une référence ; `colorOnly` : sous ses groupes, seule la couleur est écrite (le nom entier reste dit aux lecteurs d'écran). */
+function filamentRow(f, colorOnly = false) {
   const sub = [`${f.diameter_mm} mm`, grams(f.nominal_net_g),
-    f.barcodes.length ? `${f.barcodes.length} code(s)-barres` : null].filter(Boolean).join(" · ");
+    f.barcodes.length ? (f.barcodes.length === 1 ? "1 code-barres" : `${f.barcodes.length} codes-barres`) : null].filter(Boolean).join(" · ");
   return h("li", { class: "row-with-warn" }, h("a", { class: `row${f.usage_status === "bloquee" || f.usage_status === "incompatible" ? " avoided" : ""}`,
     href: `#/reference/${f.id}` },
     swatch(f.color_hex, "", f.translucent),
     h("span", { class: "row-main" },
-      h("span", { class: "row-title" }, f.label),
+      colorOnly ? [h("span", { class: "visually-hidden" }, f.label),
+        h("span", { class: "row-title", "aria-hidden": "true" }, colorText(f.color_name, f.translucent))]
+        : h("span", { class: "row-title" }, f.label),
       h("span", { class: "row-sub" }, sub),
       reviewBadges(f.rating, f.usage_status)),
-    stockPill(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
+    stockPills(f)), warnButton(f.label, stockById.get(f.id)?.warnings));
 }
 
 // ---------- Formulaire (création et édition) ----------
@@ -109,7 +139,7 @@ function colorChips(label, colors, onPick) {
     h("span", { class: "hint" }, label),
     h("div", { class: "color-chips", role: "group", "aria-label": label },
       colors.map((c) => {
-        const name = c.translucent ? `${c.name} translucide` : c.name;
+        const name = colorText(c.name, c.translucent);
         return h("button", { type: "button", class: "color-chip", title: name, "aria-label": name,
           onclick: () => onPick(c) }, swatch(c.hex, "sm", c.translucent));
       })));
@@ -175,7 +205,7 @@ function colorCodeField(input) {
 /** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
 function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
-  const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "PLA Basic", autocomplete: "off" });
+  const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "Ex. : PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
   const colorNameIn = h("input", { type: "text", value: f?.color_name ?? "", placeholder: "Rouge", autocomplete: "off" });
   // Code couleur : champ texte compact (#RRGGBB) avec aperçu et nuances ; le grand sélecteur du système
@@ -220,10 +250,9 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
   drawCodes();
 
   const el = h("div", { class: "form-grid" },
-    field("Marque", brandSel, brands.length ? null
-      : h("span", { class: "hint" }, "Aucune marque : ", h("a", { href: "#/parametres?ouvrir=marques" }, "ajoutez-en dans les Paramètres"), ".")),
-    field("Modèle", modelIn),
-    field("Matière", materialSel),
+    selectWithAdd("Marque", brandSel, "api/brands", "Nouvelle marque"),
+    field("Modèle (facultatif)", modelIn, "Laissez vide si la bobine n'indique que la matière, par exemple « ASA »."),
+    selectWithAdd("Matière", materialSel, "api/materials", "Nouvelle matière"),
     field("Diamètre", diamSel),
     field("Nom de la couleur", colorNameIn),
     chips,
@@ -246,7 +275,6 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     if (!materialSel.value) throw new Error("Choisissez une matière");
     const model = modelIn.value.trim();
     const colorName = colorNameIn.value.trim();
-    if (!model) throw new Error("Indiquez le modèle");
     if (!colorName) throw new Error("Indiquez le nom de la couleur");
     const nominal = readNumber(nominalIn, parseGrams, "Poids net nominal");
     if (nominal === null || nominal <= 0) throw new Error("Poids net nominal : nombre de grammes positif attendu");
@@ -316,7 +344,7 @@ async function renderNew(root, query) {
               }
             }
             if (failedCopies) {
-              toast(`Référence créée, mais ${failedCopies} réglage(s) ou valeur(s) de fiche n'ont pas pu être copiés`);
+              toast(`Référence créée, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés (${failedCopies})`);
               go(`#/reference/${created.id}`);
               return;
             }
@@ -343,6 +371,7 @@ async function renderFilament(root, id) {
     const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
+      backLink("#/references", "Références"),
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
@@ -375,16 +404,14 @@ async function renderFilament(root, id) {
   await draw();
 }
 
-const CUMUL_ROWS = [["commandee", "Commandées"], ["neuve", "Neuves"], ["entamee", "Entamées"], ["terminee", "Terminées"],
-  ["vendue", "Vendues"], ["donnee", "Données"], ["jetee", "Jetées"]];
-
 function cumulCard(sum) {
   const counts = sum?.counts ?? {};
+  const rows = cumulRows(counts);
   return h("section", { class: "card" },
-    h("h2", {}, "Cumul"),
-    h("p", { class: "strong" }, cumulText(counts), " · ", `${grams(sum?.remaining_g ?? 0)} restants`),
-    h("dl", { class: "cumul-grid" }, CUMUL_ROWS.map(([k, label]) => h("div", {},
-      h("dt", {}, label), h("dd", { class: "num" }, String(counts[k] ?? 0))))));
+    h("h2", {}, "Mes bobines"),
+    rows.length ? h("dl", { class: "cumul-grid" }, rows.map(([label, n]) => h("div", {},
+      h("dt", {}, label), h("dd", { class: "num" }, String(n))))) : null,
+    h("p", { class: "strong" }, rows.length ? `${grams(sum?.remaining_g ?? 0)} restants` : cumulText(counts)));
 }
 
 function barcodesCard(f) {
@@ -398,7 +425,7 @@ function barcodesCard(f) {
 /** Lien vers la gamme de la référence (marque + modèle + matière). */
 function lineLink(spec) {
   const l = spec.line;
-  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${l.model}`);
+  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${lineName(l)}`);
 }
 
 function specCard({ f, spec, reload }) {
@@ -502,6 +529,7 @@ function editCard({ f, lists, reload }) {
           await api.put(`api/filaments/${f.id}`, form.read());
           toast("Référence enregistrée", "ok");
           await reload();
+          window.scrollTo(0, 0); // le nom, en haut de la fiche, a pu changer
         });
       },
     },

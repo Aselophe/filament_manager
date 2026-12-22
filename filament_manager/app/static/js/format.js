@@ -19,18 +19,17 @@ export function setCurrency(code) {
 /** Symbole de la devise : « CHF », « € »… (libellés de champs, axes). */
 export const currencySymbol = () => symbol;
 
-/** Centimes → « 1234.50 CHF » (ou « 1234.50 € »… selon la devise). */
+/** Centimes → « 1 234.50 CHF » (ou « 1 234.50 € »… selon la devise). */
 export function chf(cents) {
   if (cents === null || cents === undefined) return DASH;
   const a = Math.abs(cents);
-  const s = `${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")} ${symbol}`;
-  return cents < 0 ? `-${s}` : s;
+  return `${cents < 0 ? "-" : ""}${groupThousands(Math.floor(a / 100))}.${String(a % 100).padStart(2, "0")} ${symbol}`;
 }
 
 /** Centimes → « 1234.50 » (pour pré-remplir un champ de saisie). */
 export function amountInput(cents) {
   if (cents === null || cents === undefined) return "";
-  return chf(cents).replace(` ${symbol}`, "");
+  return (cents / 100).toFixed(2);
 }
 
 function groupThousands(n) {
@@ -73,6 +72,12 @@ export function nowLocalInput() {
 /** Date du jour « AAAA-MM-JJ », heure locale. */
 export function todayInput() {
   return nowLocalInput().slice(0, 10);
+}
+
+/** Nom d'une couleur, suivi de « translucide » s'il ne le dit pas déjà ; même règle que color_text du serveur. */
+export function colorText(name, translucent) {
+  const text = name || "Sans nom";
+  return translucent && !/translucid|translucent|transparent/i.test(text) ? `${text} translucide` : text;
 }
 
 export const STATUS_LABELS = { commandee: "Commandée", neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
