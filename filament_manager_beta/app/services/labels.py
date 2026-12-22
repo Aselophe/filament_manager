@@ -9,7 +9,7 @@ from pathlib import Path
 import segno
 from PIL import Image, ImageDraw, ImageFont
 
-from ..routers.catalog import kind_text
+from ..routers.catalog import color_text, kind_text
 
 DPI = 300
 
@@ -83,7 +83,7 @@ def label_image(spool: dict) -> Image.Image:
     x = x0 + size + 4 * scale  # marge blanche exigée autour du code
     width = w - MARGIN - x
     kind = kind_text(spool["model"], spool["material"])
-    color = (spool["color_name"] or "Sans nom") + (" translucide" if spool["translucent"] else "")
+    color = color_text(spool["color_name"] or "Sans nom", spool["translucent"])
     number = f"n° {spool['id']}"
     draw.text((x, MARGIN), number, font=fitted_font(number, 54, width), fill=0)
     y = MARGIN + 73

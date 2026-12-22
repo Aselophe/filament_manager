@@ -1,7 +1,7 @@
 // Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
-import { chf, dateFr, grams, kg } from "../format.js";
+import { chf, colorText, dateFr, grams, kg } from "../format.js";
 import { reserveText, slotLines } from "../specs.js";
 import { openReceiveDialog } from "../receive-dialog.js";
 import { countKgText, splitCountText } from "../stock-text.js";
@@ -37,7 +37,7 @@ const splitText = (r) => `Neuves ${chf(r.new_cents)} · Entamées ${chf(r.starte
 function valueNode(r) {
   const head = [
     h("span", { class: "value-name" }, r.hex !== undefined ? swatch(r.hex, "dot", r.translucent) : null,
-      r.translucent ? `${r.name} translucide` : r.name),
+      colorText(r.name, r.translucent)),
     h("span", { class: "num strong" }, chf(r.cents)),
     h("span", { class: "value-split-line" }, splitText(r)),
     h("span", { class: "value-split-line value-count" }, splitCountText(r)),
@@ -58,7 +58,7 @@ function materialRow(m) {
   const base = `#/bobines?material_id=${m.material_id}`;
   // toutes les couleurs : elles passent à la ligne quand il n'y a plus de place
   const dots = m.colors.map((c) => {
-    const name = c.translucent ? `${c.name} translucide` : c.name;
+    const name = colorText(c.name, c.translucent);
     return h("a", { class: "dot-link", href: `${base}&color=${encodeURIComponent(c.name)}`,
       title: name, "aria-label": `${m.material} ${name}` }, swatch(c.hex, "dot", c.translucent));
   });

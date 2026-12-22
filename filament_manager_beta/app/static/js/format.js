@@ -74,6 +74,12 @@ export function todayInput() {
   return nowLocalInput().slice(0, 10);
 }
 
+/** Nom d'une couleur, suivi de « translucide » s'il ne le dit pas déjà ; même règle que color_text du serveur. */
+export function colorText(name, translucent) {
+  const text = name || "Sans nom";
+  return translucent && !/translucid|translucent|transparent/i.test(text) ? `${text} translucide` : text;
+}
+
 export const STATUS_LABELS = { commandee: "Commandée", neuve: "Neuve", entamee: "Entamée", terminee: "Terminée", sortie: "Sortie du stock" };
 /** Conditionnement (champ « support » en base). */
 export const SUPPORT_LABELS = { marque: "Livrée avec sa bobine", personnel: "Recharge" };

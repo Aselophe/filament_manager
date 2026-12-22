@@ -2,7 +2,7 @@
 // d'impression par buse, « Copier depuis… », « Ajouter une bobine »), création.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { grams, settingsText } from "../format.js";
+import { colorText, grams, settingsText } from "../format.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
 import { lineHref, lineName } from "./lines.js";
@@ -106,7 +106,7 @@ function colorChips(label, colors, onPick) {
     h("span", { class: "hint" }, label),
     h("div", { class: "color-chips", role: "group", "aria-label": label },
       colors.map((c) => {
-        const name = c.translucent ? `${c.name} translucide` : c.name;
+        const name = colorText(c.name, c.translucent);
         return h("button", { type: "button", class: "color-chip", title: name, "aria-label": name,
           onclick: () => onPick(c) }, swatch(c.hex, "sm", c.translucent));
       })));
@@ -496,6 +496,7 @@ function editCard({ f, lists, reload }) {
           await api.put(`api/filaments/${f.id}`, form.read());
           toast("Référence enregistrée", "ok");
           await reload();
+          window.scrollTo(0, 0); // le nom, en haut de la fiche, a pu changer
         });
       },
     },
