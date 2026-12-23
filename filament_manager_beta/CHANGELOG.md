@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.7.4-beta.1
+
+- Accueil : chaque place montre ce que l'imprimante y voit (matière, couleur, et le reste quand l'AMS le connaît).
+- Place vide dans l'application, occupée dans l'imprimante : « Choisir la bobine » propose d'abord celles de votre stock qui
+  correspondent, matière et couleur. Pareil avec « Changer de bobine ». Rien ne change sans votre choix.
+- Impression en cours : les bobines utilisées et les grammes prévus sont affichés.
+- Pendant une impression suivie, le bouton « Impression » montre celle en cours au lieu d'une fenêtre vide. À la fin, ses
+  grammes sont proposés : pas besoin de la noter.
+- Un AMS que l'imprimante a et que vous n'avez pas déclaré est signalé ; « C'est normal » le fait taire.
+
 ## 0.7.3-beta.1
 
 - Poids exact : à côté de −50, −100 et −250 g, un champ pour taper les grammes donnés par votre logiciel d'impression.

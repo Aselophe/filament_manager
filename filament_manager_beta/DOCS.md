@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.3-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.4-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -54,6 +54,9 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 | Prusa, OctoPrint | PrusaLink, OctoPrint | la fin de l'impression : vous tapez les grammes, ou vous donnez le fichier |
 | Autre | n'importe laquelle | choisissez vous-même les capteurs dans « Capteurs lus » |
 
+- **Ce que voit l'imprimante** (Bambu Lab) : chaque place de l'accueil montre la matière, la couleur, et le reste si la bobine a
+  une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
+- Une impression suivie n'est pas à noter : ses grammes sont proposés à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
 - **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.

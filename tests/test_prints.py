@@ -685,12 +685,6 @@ def test_place_that_does_not_match(client, follow, more, kind):
     assert doubts(client) == ([(kind, "AMS 1 · 2")] if kind else [])
 
 
-def test_spool_in_the_printer_but_not_in_the_app(client, follow):
-    for _ in range(2):
-        follow(sensors("idle", parts=_parts()))
-    assert doubts(client) == [("inconnue", "AMS 1 · 2")]
-
-
 def test_its_normal_stays_quiet_until_the_place_changes(client, follow):
     spool(client, "AMS1-2", filament={"color_hex": "#101010"})
     look = lambda **more: [follow(sensors("idle", parts=_parts(**more))) for _ in range(2)]
@@ -789,3 +783,79 @@ def test_weight_of_a_length(client):
     a = spool(client, filament={"material": "ABS"})
     assert get(client, f"/api/prints/weight?spool_id={a['id']}&mm=10000") == {"grams": 25}
     assert client.get("/api/prints/weight?spool_id=99&mm=10").status_code == 404
+
+
+# ---------- Ce que l'imprimante voit dans chaque place ----------
+
+def tray(slot, **more):
+    return ("P1S_1_AMS_1", {"slot": slot, "active": False, "empty": False, "type": "PLA", "color": "#1C1C1CFF", "colors": 1, **more})
+
+
+def test_live_shows_what_is_in_each_place_even_at_rest(client, follow):
+    follow(sensors("idle", parts=[tray(1, remain=62, remain_enabled=True, tag_uid="2E1E33A300000100"),
+                                  tray(2, empty=True, type="Empty", color="#00000000"), tray(3, type="", unknown=True),
+                                  ("P1S_1_ExternalSpool", {"empty": True, "type": "Empty"})]))
+    l, = get(client, "/api/prints/live")
+    assert l["trays"] == {
+        "AMS1-1": {"empty": False, "type": "PLA", "color": "#1C1C1C", "percent": 62, "grams": None},
+        "AMS1-2": {"empty": True, "type": None, "color": None, "percent": None, "grams": None},
+        "AMS1-3": {"empty": False, "type": None, "color": None, "percent": None, "grams": None}}  # l'externe non réglé : rien à dire
+    assert l["doubts"] == []
+
+
+def test_ams_not_declared_is_told(client, follow):
+    follow(sensors("idle", parts=[("P1S_1_AMS_128", {"slot": 1, "empty": False, "type": "PLA"}), ("P1S_1_AMS_3", {"slot": 1, "empty": False}),
+                                  ("P1S_1_AMS_3", {"slot": 2, "empty": False}), ("P1S_1_AMS_4", {"slot": 2, "empty": True})]))
+    assert doubts(client) == [("absente", "AMS 3"), ("absente", "AMS HT 1")]
+    key = get(client, "/api/prints/live")[0]["doubts"][0]["key"]
+    client.post("/api/prints/doubts/ok", json={"key": key})  # laissé de côté exprès : ne plus en parler
+    assert doubts(client) == [("absente", "AMS HT 1")]
+
+
+def test_place_without_a_recorded_spool_is_no_longer_a_warning(client, follow):
+    for _ in range(2):
+        follow(sensors("idle", parts=[tray(1)]))
+    assert get(client, "/api/prints/live")[0]["doubts"] == []
+
+
+def matches(client, location="AMS1-1"):
+    return get(client, f"/api/prints/matches?location={location}")
+
+
+def test_matching_spools_closest_color_first(client, follow):
+    client.post("/api/materials", json={"name": "PLA-CF"})
+    new = lambda color, hex_, material="PLA", location="STOCK": spool(client, location, color, {"color_hex": hex_, "material": material})["id"]
+    grey, black, plus = new("Gris foncé", "#404040"), new("Noir", "#1C1C1C"), new("Noir", "#1C1C1C", "PLA-CF")
+    new("Blanc", "#FFFFFF"), new("Noir", "#1C1C1C", "PETG"), new("Noir", "#1C1C1C", location="AMS1-4")
+    follow(sensors("idle", parts=[tray(1), tray(2, colors=3), tray(3, empty=True)]))
+    client.post(f"/api/spools/{plus}/remaining", json={"mode": "net", "value": 500})
+    assert matches(client) == [plus, black, grey]  # à couleur égale, l'entamée d'abord
+    assert len(matches(client, "AMS1-2")) == 4  # plusieurs couleurs : la matière seulement
+    assert matches(client, "AMS1-3") == [] and matches(client, "AMS1-4") == [] and matches(client, "STOCK") == []
+
+
+# ---------- Ce que l'impression en cours utilise ----------
+
+def uses(client):
+    return [(u["place"], u["label"] and u["label"].split()[-1], u["grams"]) for u in get(client, "/api/prints/live")[0]["uses"]]
+
+
+def test_live_tells_which_spools_are_used_and_the_planned_grams(client, follow):
+    spool(client, "AMS1-2")
+    follow(sensors("running", 12, 49.8, TWO))
+    assert uses(client) == [("AMS 1 · 2", "Noir", 42), ("AMS 1 · 4", None, 8)]
+    follow(sensors("finish", 100, 49.8, TWO))
+    assert uses(client) == []
+
+
+def test_live_names_the_spool_in_use_when_the_weight_is_unknown(client, follow):
+    spool(client, "AMS1-2")
+    follow(sensors("running", 12, 0, parts=[tray(2, active=True)]))
+    assert uses(client) == [("AMS 1 · 2", "Noir", None)]
+
+
+def test_live_with_a_length_only_names_the_only_spool(client, follow):
+    client.put(f"/api/printers/{first_printer(client)}", json={"name": "Voron", "ams4": 0, "external": 1})
+    spool(client, "EXT")
+    follow(klipper("printing", 40, "piece.gcode", 4))
+    assert uses(client) == [("Voron", "Noir", None)]

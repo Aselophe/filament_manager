@@ -9,13 +9,24 @@ const EVERY_MS = 30_000;
 /** Phrase d'un doute : ce que l'imprimante voit, ce qui est noté. */
 export function doubtText(d) {
   const noted = `« ${d.label} » y est notée.`;
+  if (d.kind === "absente") return `L'imprimante a aussi : ${d.place}.`;
   if (d.kind === "vide") return `${d.place} : l'imprimante voit la place vide, ${noted}`;
-  if (d.kind === "inconnue") return `${d.place} : l'imprimante y voit une bobine${d.seen_type ? ` (${d.seen_type})` : ""}, aucune n'est notée.`;
   if (d.kind === "matiere") return `${d.place} : l'imprimante y voit du ${d.seen_type}, ${noted}`;
   return `${d.place} : l'imprimante y voit une autre couleur, ${noted}`;
 }
 
-const isPrinting = (l) => l.status === "printing" || l.status === "paused";
+/** Contenu d'une place d'après l'imprimante : « vide », « PLA · 62 % », « PLA · 340 g ». */
+export function trayText(t) {
+  if (t.empty) return "vide";
+  const left = t.grams !== null ? grams(t.grams) : t.percent !== null ? `${t.percent} %` : null;
+  return [t.type || "bobine non reconnue", left].filter(Boolean).join(" · ");
+}
+
+/** Le même avec sa pastille de couleur. */
+export const trayLine = (t) => [t.color ? swatch(t.color, "dot") : null, h("span", {}, trayText(t))];
+
+/** Une impression est-elle en cours ? */
+export const isPrinting = (l) => l.status === "printing" || l.status === "paused";
 
 function progressBar(percent) {
   const p = Math.max(0, Math.min(100, Math.round(percent)));
@@ -32,7 +43,8 @@ function printerBlock(l, refresh) {
     }) }, "C'est normal");
     return h("li", { class: "live-warning" },
       d.kind === "couleur" && d.seen_color ? swatch(d.seen_color, "dot") : null,
-      h("span", {}, doubtText(d)), ok);
+      h("span", {}, doubtText(d),
+        d.kind === "absente" ? [" ", h("a", { href: "#/parametres?ouvrir=mon-installation" }, "L'ajouter à mon installation")] : null), ok);
   };
   const warnings = [...l.short.map((s) => h("li", { class: "live-warning strong" },
     h("span", {}, `Bobine insuffisante : il faut ${grams(s.grams)} de « ${s.label} », il en reste ${grams(s.remaining_g)}.`))),
@@ -43,6 +55,11 @@ function printerBlock(l, refresh) {
         l.name ? [l.status === "paused" ? " · " : null, h("span", { translate: "no" }, l.printer)] : null) : null,
       isPrinting(l) && l.progress !== null ? h("span", { class: "num strong live-percent" }, `${Math.round(l.progress)} %`) : null),
     isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null,
+    l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", {},
+      u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
+      h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
+        h("span", { class: "row-sub" }, u.place)),
+      u.grams ? h("span", { class: "num" }, `${grams(u.grams)} prévus`) : null))) : null,
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }
 
@@ -61,10 +78,29 @@ function busy(root) {
   return root.dataset.touched === "1";
 }
 
+/** Écrit sur chaque place de l'accueil ce que l'imprimante y voit. */
+function showTrays(root, seen) {
+  for (const place of root.querySelectorAll("[data-place]")) {
+    const t = seen(place.dataset.place), line = place.querySelector(".slot-seen");
+    line.hidden = !t;
+    if (t) line.replaceChildren(...[h("span", { class: "slot-seen-by" }, "Imprimante : "), ...trayLine(t)].filter(Boolean));
+    if (place.matches(".slot.empty")) {
+      const there = t && !t.empty;
+      place.classList.toggle("occupied", Boolean(there));
+      const name = place.querySelector(".slot-loc").textContent;
+      place.setAttribute("aria-label", there ? `${name} : ${trayText(t)}, choisir la bobine` : `${name} : vide, mettre une bobine`);
+    }
+  }
+  // des places vides en une ligne compacte : seulement si l'imprimante n'y voit rien non plus
+  for (const group of root.querySelectorAll(".slot-group[data-empty]")) group.classList.toggle("all-empty", !group.querySelector(".occupied"));
+}
+
 /** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine l'accueil. */
 export function livePart(root, live, prints, refresh) {
   const holder = h("div", { class: "live-holder" });
+  const seen = (code) => live.map((l) => l.trays[code]).find(Boolean) || null;
   const mark = () => {
+    showTrays(root, seen);
     const active = new Set(live.map((l) => l.active).filter(Boolean));
     for (const el of root.querySelectorAll("[data-place]")) el.classList.toggle("feeding", active.has(el.dataset.place));
   };
@@ -93,5 +129,5 @@ export function livePart(root, live, prints, refresh) {
       } catch { /* module qui redémarre : on réessaie au tour suivant */ }
     }, EVERY_MS);
   }
-  return { el: holder, mark };
+  return { el: holder, mark, seen };
 }

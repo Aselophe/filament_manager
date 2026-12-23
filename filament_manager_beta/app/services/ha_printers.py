@@ -62,7 +62,8 @@ TEMPLATE = """
         {%- set found.numbers = found.numbers + [[key, value]] -%}
       {%- endfor -%}
     {%- endif -%}
-    {%- for key in ['active', 'empty', 'unknown', 'type', 'color', 'slot', 'file'] if key in a -%}
+    {%- for key in ['active', 'empty', 'unknown', 'type', 'color', 'slot', 'file', 'remain', 'remain_enabled',
+                    'remaining_weight_g', 'tag_uid'] if key in a -%}
       {%- if a[key] is string or a[key] is number -%}{%- set found.more = dict(found.more, **{key: a[key]}) -%}{%- endif -%}
     {%- endfor -%}
     {%- if a.get('cols') is iterable and a.get('cols') is not string -%}
@@ -170,6 +171,13 @@ def _part_place(part: str | None, slot, dual: bool) -> str | None:
     return None
 
 
+def _left(more: dict) -> dict:
+    """Reste d'une bobine selon l'AMS : grammes, ou pourcentage. Sans puce RFID, le pourcentage ne veut rien dire (0 ou -1)."""
+    percent, grams = number(more.get("remain")), number(more.get("remaining_weight_g"))
+    known = more.get("remain_enabled") is True and str(more.get("tag_uid") or "").strip("0") and percent is not None and percent <= 100
+    return {"percent": round(percent) if known else None, "grams": None if grams is None else round(grams)}
+
+
 def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
     weight = next((r for r in rows if r.get("unit") == "g" and not r["options"]), None)
     if weight:
@@ -181,7 +189,7 @@ def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
         place = _part_place(r.get("part"), more.get("slot"), dual)
         if place is None:
             continue
-        reading["loaded"][place] = {k: more.get(k) for k in ("empty", "unknown", "type", "color", "colors")}
+        reading["loaded"][place] = {k: more.get(k) for k in ("empty", "unknown", "type", "color", "colors")} | _left(more)
         if more.get("active") is True:
             reading["active"] = place
 
