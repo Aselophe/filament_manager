@@ -812,6 +812,33 @@ def test_ams_not_declared_is_told(client, follow):
     assert doubts(client) == [("absente", "AMS HT 1")]
 
 
+def test_accepting_an_ams_on_one_printer_keeps_it_for_the_other(client):
+    from app.db import connect
+    from app.services import print_trays
+    reading = {"loaded": {"AMS 3 Tray 1": {"empty": False, "type": "PLA"}}}
+    conn = connect(client.app.state.data_dir)
+    try:
+        first, second = (print_trays.undeclared(conn, i, reading)[0]["key"] for i in (1, 2))
+        assert first != second
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("state", ["offline", "unavailable", "unknown"])
+def test_nothing_is_shown_of_a_printer_that_is_off(client, follow, state):
+    follow(sensors(state, parts=[tray(1, remain=62, remain_enabled=True, tag_uid="2E1E33A300000100"), ("P1S_1_AMS_3", {"slot": 1, "empty": False})]))
+    for l in get(client, "/api/prints/live"):
+        assert l["trays"] == {} and l["doubts"] == []
+    assert matches(client) == []
+
+
+def test_translucent_spools_match_after_the_right_colors(client, follow):
+    new = lambda color, hex_, **more: spool(client, "STOCK", color, {"color_hex": hex_, "material": "PLA", **more})["id"]
+    clear, black = new("Fumé", "#FFFFFF", translucent=True), new("Noir", "#1C1C1C")
+    follow(sensors("idle", parts=[tray(1)]))
+    assert matches(client) == [black, clear]  # leur couleur notée ne dit pas grand-chose : proposées, mais en dernier
+
+
 def test_place_without_a_recorded_spool_is_no_longer_a_warning(client, follow):
     for _ in range(2):
         follow(sensors("idle", parts=[tray(1)]))

@@ -2,8 +2,8 @@
 import json
 import re
 
-from ..locations import is_printer, location_kind
-from ..routers.spools import spool_out_by_id
+from ..locations import all_locations, is_printer
+from ..routers._common import spool_state
 from .print_checks import COLOR_GAP, accepted_doubts, color_gap, family
 from .print_places import place_code, unit_name
 
@@ -38,25 +38,26 @@ def undeclared(conn, printer_id: int, reading: dict) -> list[dict]:
     units = {unit_name(place) for place, seen in reading["loaded"].items()
              if seen.get("empty") is False and place_code(conn, printer_id, place) is None}
     accepted = accepted_doubts(conn)
-    found = [{"key": json.dumps([u, "absente"]), "kind": "absente", "place": u} for u in sorted(u for u in units if u)]
+    found = [{"key": json.dumps([printer_id, u, "absente"]), "kind": "absente", "place": u} for u in sorted(u for u in units if u)]
     return [d for d in found if d["key"] not in accepted]
 
 
 def matches(conn, tray: dict | None) -> list[int]:
     """Bobines en stock qui peuvent être celle de la place : même famille de matière, couleur proche, pas déjà sur une
-    imprimante ; la plus proche d'abord, entamée avant neuve."""
+    imprimante ; la plus proche d'abord, entamée avant neuve. Les translucides en dernier : leur couleur notée ne se compare pas."""
     wanted = family(tray["type"]) if tray and tray["type"] else None
     if wanted is None:
         return []
-    found = []
-    for r in conn.execute("SELECT s.id, s.location, m.name AS material, f.color_hex FROM spools s JOIN filaments f ON f.id = s.filament_id"
+    in_use, found = {l["code"] for l in all_locations(conn) if is_printer(l["kind"])}, []
+    for r in conn.execute("SELECT s.*, m.name AS material, f.color_hex, f.translucent FROM spools s JOIN filaments f ON f.id = s.filament_id"
                           " JOIN materials m ON m.id = f.material_id WHERE s.exit_at IS NULL").fetchall():
-        if family(r["material"]) != wanted or is_printer(location_kind(conn, r["location"])):
+        if family(r["material"]) != wanted or r["location"] in in_use:
             continue
-        gap = color_gap(tray["color"], r["color_hex"]) if tray["color"] and _HEX.fullmatch(r["color_hex"] or "") else 0
+        comparable = tray["color"] and not r["translucent"] and _HEX.fullmatch(r["color_hex"] or "")
+        gap = color_gap(tray["color"], r["color_hex"]) if comparable else 0
         if gap > COLOR_GAP:
             continue
-        status = spool_out_by_id(conn, r["id"])["status"]
+        status = spool_state(conn, r).status
         if status in ("neuve", "entamee"):
-            found.append((round(gap), status == "neuve", r["id"]))
+            found.append((bool(r["translucent"]), round(gap), status == "neuve", r["id"]))
     return [i for *_, i in sorted(found)]

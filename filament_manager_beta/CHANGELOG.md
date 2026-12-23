@@ -6,8 +6,8 @@
 - Place vide dans l'application, occupée dans l'imprimante : « Choisir la bobine » propose d'abord celles de votre stock qui
   correspondent, matière et couleur. Pareil avec « Changer de bobine ». Rien ne change sans votre choix.
 - Impression en cours : les bobines utilisées et les grammes prévus sont affichés.
-- Pendant une impression suivie, le bouton « Impression » montre celle en cours au lieu d'une fenêtre vide. À la fin, ses
-  grammes sont proposés : pas besoin de la noter.
+- Pendant une impression suivie, le bouton « Impression » montre celle en cours au lieu d'une fenêtre vide. Pas besoin de
+  la noter : elle y apparaît à la fin.
 - Un AMS que l'imprimante a et que vous n'avez pas déclaré est signalé ; « C'est normal » le fait taire.
 
 ## 0.7.3-beta.1

@@ -11,7 +11,7 @@ import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
 import { warnButton } from "../warnings.js";
 import { printsCard } from "../print-card.js";
-import { isPrinting, livePart } from "../print-live.js";
+import { livePart } from "../print-live.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -227,9 +227,7 @@ export async function render(root) {
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       quickScan(),
-      // impression suivie en cours : la montrer, plutôt que d'ouvrir une fenêtre vide où la noter une deuxième fois
-      now.some(isPrinting) ? h("a", { class: "quick", href: "#/impressions", "aria-label": "Impression en cours" }, icon("impressions"), "Impression")
-        : h("a", { class: "quick", href: "#/impressions?noter=1", "aria-label": "Noter une impression" }, icon("impressions"), "Impression"),
+      h("a", { class: "quick quick-print" }, icon("impressions"), "Impression"), // adresse : voir print-live.js
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
     ...(d.has_spools ? [] : [firstStepsCard()]),

@@ -1272,10 +1272,9 @@ export const EN = {
   "L'ajouter à mon installation": "Add it to my setup",
   "{0} prévus": "{0} planned",
   "Impression en cours": "Current print",
-  "À la fin, les grammes de cette impression vous seront proposés ici : pas besoin de la noter.":
-    "When it ends, the grams of this print will be suggested here: no need to log it.",
-  "Pour une autre impression : celle en cours est déjà suivie, ses grammes vous seront proposés à la fin.":
-    "For another print: the current one is already followed, its grams will be suggested when it ends.",
+  "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter.": "Already followed: it will appear here when it ends, no need to log it.",
+  "Pour une autre impression : celle en cours est déjà suivie et apparaîtra ici à la fin.":
+    "For another print: the current one is already followed and will appear here when it ends.",
   "{0} : l'imprimante y voit du {1}, « {2} » y est notée.": "{0}: the printer sees {1} there, \"{2}\" is recorded.",
   "{0} : l'imprimante y voit une autre couleur, « {1} » y est notée.": "{0}: the printer sees another color there, \"{1}\" is recorded.",
   "C'est normal": "That's fine", "Noté : plus d'avertissement pour cette place": "Noted: no more warning for this place",

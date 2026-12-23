@@ -64,11 +64,12 @@ function printerBlock(l, refresh) {
 }
 
 /** Carte, ou null si aucune imprimante n'imprime et que tout correspond. */
-function liveCard(live, refresh) {
+function liveCard(live, refresh, hint) {
   const shown = live.filter((l) => isPrinting(l) || l.doubts.length);
   if (!shown.length) return null;
   return h("section", { class: "card live" }, h("h2", {}, shown.some(isPrinting) ? "En ce moment" : "À vérifier"),
-    shown.map((l) => printerBlock(l, refresh)));
+    shown.map((l) => printerBlock(l, refresh)),
+    hint && shown.some(isPrinting) ? h("p", { class: "hint" }, hint) : null);
 }
 
 /** Quelqu'un est en train de taper ou une fenêtre est ouverte : redessiner l'accueil effacerait son travail. */
@@ -76,6 +77,17 @@ function busy(root) {
   if (document.querySelector("dialog[open]")) return true;
   if (root.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return true;
   return root.dataset.touched === "1";
+}
+
+/** Une impression à valider est en train d'être corrigée. */
+const touch = (e) => { if (e.target.closest(".print-block")) e.currentTarget.dataset.touched = "1"; };
+
+/** Bouton « Impression » de l'accueil : l'impression suivie en cours, plutôt qu'une fenêtre vide où la noter une deuxième fois. */
+function showShortcut(root, printing) {
+  const link = root.querySelector(".quick-print");
+  if (!link) return;
+  link.href = printing ? "#/impressions" : "#/impressions?noter=1";
+  link.setAttribute("aria-label", printing ? "Impression en cours" : "Noter une impression");
 }
 
 /** Écrit sur chaque place de l'accueil ce que l'imprimante y voit. */
@@ -92,32 +104,36 @@ function showTrays(root, seen) {
     }
   }
   // des places vides en une ligne compacte : seulement si l'imprimante n'y voit rien non plus
-  for (const group of root.querySelectorAll(".slot-group[data-empty]")) group.classList.toggle("all-empty", !group.querySelector(".occupied"));
+  for (const group of root.querySelectorAll(".slot-group[data-empty]")) {
+    const there = group.querySelector(".occupied"), count = group.querySelector(".slot-count");
+    group.classList.toggle("all-empty", !there);
+    count.textContent = there ? `0/${group.querySelectorAll("[data-place]").length}` : "vide";
+  }
 }
 
-/** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine l'accueil. */
-export function livePart(root, live, prints, refresh) {
+/** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine la page,
+ *  `hint` : phrase montrée sous une impression en cours. */
+export function livePart(root, live, prints, refresh, hint = null) {
   const holder = h("div", { class: "live-holder" });
   const seen = (code) => live.map((l) => l.trays[code]).find(Boolean) || null;
   const mark = () => {
     showTrays(root, seen);
+    showShortcut(root, live.some(isPrinting));
     const active = new Set(live.map((l) => l.active).filter(Boolean));
     for (const el of root.querySelectorAll("[data-place]")) el.classList.toggle("feeding", active.has(el.dataset.place));
   };
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
   const draw = () => {
-    const card = liveCard(live, reload);
+    const card = liveCard(live, reload, hint);
     holder.replaceChildren(...(card ? [card] : []));
     mark();
   };
   draw();
   if (prints.watching) {
-    root.addEventListener("input", (e) => { if (e.target.closest(".print-block")) root.dataset.touched = "1"; });
+    root.addEventListener("input", touch); // la même fonction : ajoutée une seule fois, même si la page est redessinée
     const ids = (p) => [...p.pending, ...p.recent].map((x) => `${x.id}${x.status}`).join();
-    let seen = false;
     const timer = setInterval(async () => {
-      if (holder.isConnected) seen = true;
-      else if (seen) { clearInterval(timer); return; } // autre page
+      if (!holder.isConnected) { clearInterval(timer); return; } // autre page, ou page redessinée
       if (document.hidden) return;
       try {
         const before = JSON.stringify(live);

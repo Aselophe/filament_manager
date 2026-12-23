@@ -56,7 +56,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 
 - **Ce que voit l'imprimante** (Bambu Lab) : chaque place de l'accueil montre la matière, la couleur, et le reste si la bobine a
   une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
-- Une impression suivie n'est pas à noter : ses grammes sont proposés à la fin.
+- Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
 - **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.

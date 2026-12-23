@@ -1787,25 +1787,26 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
 
   step("(ce) ce que l'imprimante voit : sur chaque place, bobine proposée ; bouton Impression pendant une impression (bêta)", async () => {
     if (!BETA) return;
-    const [ams] = await api("GET", "api/ams-units"), at = `AMS${ams.number}-3`;
+    const taken = (await api("GET", "api/spools")).map((x) => x.location); // des parcours précédents ont rempli des places
+    const { code: at, label: where } = (await api("GET", "api/locations")).find((l) => l.kind === "ams" && !taken.includes(l.code));
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
     const t = { empty: false, type: "PETG", color: "#112233", percent: 62, grams: null };
     const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Roulettes", progress: 12, active: at, short: [],
-      doubts: [{ key: "k", kind: "absente", place: "AMS HT 1" }], trays: { [at]: t }, uses: [{ place: `${ams.name} · 3`, spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 45 }] };
+      doubts: [{ key: "k", kind: "absente", place: "AMS HT 1" }], trays: { [at]: t }, uses: [{ place: where, spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 45 }] };
     await page.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
     await page.route("**/api/prints/matches*", (r) => r.fulfill({ json: [s.id] }));
     await open("/");
-    await page.getByText(/L'imprimante a aussi : AMS HT 1/).waitFor();
+    await page.getByText(/L'imprimante a aussi\s:\sAMS HT 1/).waitFor();
     await page.locator(".live-uses", { hasText: "45 g prévus" }).waitFor();
     const place = page.locator(`button[data-place="${at}"]`);
     assert.match(await place.innerText(), /PETG · 62 %\s*Choisir la bobine/);
-    assert.match(await place.getAttribute("aria-label"), /PETG · 62 %, choisir la bobine/);
+    assert.match(await place.getAttribute("aria-label"), /PETG · 62\s%, choisir la bobine/);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "places-vues-390.png"), fullPage: true });
     await place.click();
     const sheet = page.getByRole("dialog");
     await sheet.getByText("L'imprimante y voit").waitFor();
     if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "bobine-proposee-390.png") });
-    assert.equal(await sheet.locator(".pick-title").first().innerText(), "Correspondent (1)");
+    assert.match(await sheet.locator(".pick-title").first().innerText(), /^correspondent \(1\)$/i);
     await sheet.locator(".pick-row").first().click();
     await page.locator(`.slot-wrap[data-place="${at}"]`, { hasText: "PETG · 62 %" }).waitFor();
     assert.equal((await api("GET", `api/spools/${s.id}`)).location, at);
@@ -1818,6 +1819,53 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.unroute("**/api/prints/live");
     await page.unroute("**/api/prints/matches*");
     await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(cf) page laissée ouverte : tout se met à jour, rien ne tourne après l'avoir quittée (bêta)", async () => {
+    if (!BETA) return;
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const units = await api("GET", "api/ams-units"), full = `AMS${units.at(-1).number}`;
+    const live = { printer_id: 1, printer: "X2D", status: "idle", name: null, progress: null, active: null, short: [], doubts: [], trays: {}, uses: [] };
+    const ended = (id) => ({ id, name: `Pièce ${id}`, printer: "X2D", status: "a_valider", ended_at: `${YEAR}-01-02T10:00:00`, completed: true, manual: false,
+      auto: false, reason: null, can_undo: false, removed_g: 0, cost_cents: null, lines: [{ id, place: null, grams: 5, removed_g: 0, spool_id: null, label: null, color_hex: null }] });
+    let pending = [ended(901)], asked = 0;
+    await own.route("**/api/prints/live", (r) => { asked++; return r.fulfill({ json: [live] }); });
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending, recent: [] } }));
+    await own.route("**/api/prints/90*/ignore", (r) => { pending = []; return r.fulfill({ json: { ok: true } }); });
+    await own.clock.install();
+    const tick = async () => { await own.clock.runFor(31_000); await own.waitForTimeout(200); };
+    try {
+      await own.goto(`${BASE}/#/`);
+      const link = own.locator(".quick-print");
+      assert.equal(await link.getAttribute("href"), "#/impressions?noter=1");
+      Object.assign(live, { status: "printing", name: "Roulettes", progress: 3,
+        trays: { [`${full}-1`]: { empty: false, type: "PLA", color: "#112233", percent: null, grams: null } } });
+      await tick();
+      await own.getByText("En ce moment").waitFor();
+      assert.equal(await link.getAttribute("href"), "#/impressions");
+      const group = own.locator(".slot-group", { has: own.locator(`[data-place="${full}-1"]`) });
+      assert.match(await group.locator(".slot-count").innerText(), /^\d\/\d$/); // pas « vide » au-dessus d'une place occupée
+      // Impressions : une correction tapée puis l'impression ignorée, la suivante arrive quand même
+      await own.evaluate(() => { location.hash = "#/impressions"; });
+      await own.getByText("Déjà suivie").waitFor();
+      await own.locator(".print-block input").first().fill("7");
+      await own.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
+      await own.locator(".print-block").waitFor({ state: "detached" });
+      pending = [ended(902)];
+      Object.assign(live, { status: "idle", name: null, trays: {} });
+      await own.evaluate(() => document.activeElement?.blur());
+      await tick();
+      await own.getByText("Pièce 902").first().waitFor();
+      assert.equal(await own.getByText("Déjà suivie").count(), 0);
+      // ailleurs : au plus un dernier tour, puis plus aucune demande
+      await own.evaluate(() => { location.hash = "#/bobines"; });
+      await own.locator("h1", { hasText: "Bobines" }).waitFor();
+      await tick();
+      asked = 0;
+      await tick();
+      assert.equal(asked, 0);
+    } finally { await own.close(); }
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

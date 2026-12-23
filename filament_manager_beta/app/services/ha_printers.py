@@ -29,6 +29,7 @@ _STATES = {
 }
 STATUS = {word: status for status, words in _STATES.items() for word in words.split()}
 UNKNOWN = ("", "unknown", "unavailable", "none")
+OFF = (*UNKNOWN, "offline")
 MM = {"mm": 1, "cm": 10, "m": 1000, "km": 1_000_000, "in": 25.4, "ft": 304.8, "yd": 914.4}
 GRAMS = {"mg": 0.001, "g": 1, "kg": 1000, "oz": 28.349523, "lb": 453.59237}
 PAPER = {"idle", "printing", "stopped"}  # états d'une imprimante à papier (intégration IPP)
@@ -236,6 +237,8 @@ def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | No
                "active": None, "start": _start(rows), "loaded": {}, "sensors": sensors}
     if _is_bambu(rows):
         _bambu_details(reading, rows, parts)
+        if raw in OFF:  # ce qui y était la dernière fois n'est peut-être plus là
+            reading["loaded"], reading["active"] = {}, None
     else:
         _other_details(reading, rows, by_entity.get(sensors["filament"]))
     return reading

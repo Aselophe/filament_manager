@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { chf, dateTimeFr, grams, kg } from "../format.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
-import { isPrinting, livePart } from "../print-live.js";
+import { livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
 import { openNoteDialog } from "../print-note.js";
 import { attempt, h, swatch } from "../ui.js";
@@ -55,6 +55,7 @@ export async function render(root, _params, query = {}) {
     const y = window.scrollY, page = h("div", {});
     await fill(page);
     root.replaceChildren(...page.childNodes);
+    delete root.dataset.touched; // plus rien de tapé dans une impression à valider
     window.scrollTo(0, y);
   };
   const noteOne = () => attempt(async () => { if (await openNoteDialog()) await refresh(); });
@@ -74,8 +75,7 @@ export async function render(root, _params, query = {}) {
     target.append(
       h("div", { class: "page-head" }, h("h1", {}, "Impressions"),
         h("button", { type: "button", class: "btn primary", onclick: noteOne }, "Noter une impression")),
-      livePart(root, live, prints, refresh).el,
-      ...(live.some(isPrinting) ? [h("p", { class: "hint" }, "À la fin, les grammes de cette impression vous seront proposés ici : pas besoin de la noter.")] : []),
+      livePart(root, live, prints, refresh, "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter.").el,
       ...(card ? [card] : []),
       ...(history.months.length ? [monthsCard(history.months)] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length ? list
