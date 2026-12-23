@@ -1,7 +1,7 @@
 name: Gestion filaments (bêta)
 description: Stock, restant, réglages et comptabilité des bobines de filament
 slug: filament_manager_beta
-version: "0.7.2-beta.1"
+version: "0.7.3-beta.1"
 stage: experimental
 arch:
   - aarch64
@@ -20,7 +20,7 @@ backup: cold
 backup_exclude:
   - backups/auto
   - backups/auto/*
-# alertes « À racheter » annoncées dans Home Assistant (choix dans Paramètres > Alertes de stock)
+# alertes « À racheter » annoncées dans Home Assistant, et suivi des impressions (choix dans Paramètres)
 homeassistant_api: true
 map:
   - share:rw

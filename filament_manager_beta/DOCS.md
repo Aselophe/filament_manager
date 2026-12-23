@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.2-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.3-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -25,13 +25,45 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` en
 
 ## Au quotidien
 
-**Premiers pas.** L'accueil d'une application vide propose les trois étapes : votre installation (AMS, supports
-externes, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
+**Premiers pas.** L'accueil d'une application vide propose les trois étapes : votre installation (imprimantes, AMS si
+vous en avez, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
 première **bobine** de cette référence.
 
-**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une place d'AMS ou un support externe : retirer 50, 100 ou
-250 g, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
+**Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une bobine en place : retirer 50, 100 ou
+250 g, ou le poids exact donné par votre logiciel d'impression, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
 fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
+
+**Vos imprimantes.** **Paramètres > Mon installation** : une ligne par imprimante, de n'importe quelle marque. Indiquez
+combien de bobines sont posées dessus, et vos boîtiers (AMS, AMS HT, CFS, ACE…) seulement si vous en avez.
+
+**Noter une impression.** Bouton **Impression** de l'accueil. Choisissez le fichier de votre logiciel d'impression
+(`.gcode`, `.gcode.3mf` ou `.bgcode`) : les grammes se remplissent, il reste à vérifier la bobine. Sans fichier, tapez
+les grammes. Le fichier est lu sur votre appareil, il n'est jamais envoyé. Ceci marche sans rien d'autre.
+
+**Suivre les impressions (facultatif).** Si votre imprimante est déjà dans Home Assistant, choisissez-la dans
+**Paramètres > Suivi des impressions**. L'accueil montre alors l'impression en cours et prévient si la bobine ne suffira pas
+ou si l'imprimante voit une autre bobine que celle notée. À la fin, une carte propose les grammes à retirer : corrigez,
+puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
+
+| Imprimante | Intégration | Ce que l'application reçoit |
+| --- | --- | --- |
+| Bambu Lab, avec ou sans AMS | ha-bambulab | les grammes de chaque bobine |
+| Klipper (Voron, Creality K1, Sovol…) | Moonraker | la longueur utilisée, convertie en grammes |
+| Creality | Creality (K1, K2…) | la longueur utilisée, convertie en grammes |
+| Elegoo | Elegoo | les grammes ou la longueur, selon le modèle |
+| Prusa, OctoPrint | PrusaLink, OctoPrint | la fin de l'impression : vous tapez les grammes, ou vous donnez le fichier |
+| Autre | n'importe laquelle | choisissez vous-même les capteurs dans « Capteurs lus » |
+
+- **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
+  demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
+- **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.
+- Une impression arrêtée est estimée selon son avancement : vérifiez les grammes.
+- Quand un AMS passe tout seul à une deuxième bobine identique, tout est compté sur la première : corrigez, ou annulez le retrait.
+- Imprimante sans AMS qui ne dit pas quelle bobine sert (plusieurs bobines posées dessus) : choisissez-la à la fin.
+- Le module doit tourner pendant l'impression. Sans suivi, tout le reste marche normalement.
+
+**La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
+grammes sur les bobines, tant que leur restant n'a pas été modifié depuis.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

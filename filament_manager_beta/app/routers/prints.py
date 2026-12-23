@@ -1,0 +1,94 @@
+"""Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, Field, field_validator
+
+from ..db import DB
+from ..services import print_checks, print_log, prints
+from ._common import require_row
+
+router = APIRouter(prefix="/prints", tags=["impressions"])
+
+
+class LineBody(BaseModel):
+    spool_id: int
+    grams: int = Field(ge=0, le=100_000)
+
+
+class ApplyBody(BaseModel):
+    lines: list[LineBody] = Field(max_length=100)
+
+    def pairs(self) -> list[tuple[int, int]]:
+        return [(l.spool_id, l.grams) for l in self.lines]
+
+
+class NoteBody(ApplyBody):
+    name: str | None = Field(default=None, max_length=200)
+    printer_id: int | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
+
+
+class DoubtBody(BaseModel):
+    key: str = Field(max_length=500)
+
+
+@router.get("")
+def home_prints(conn: DB):
+    return print_log.home(conn)
+
+
+@router.get("/live")
+def live_prints(request: Request, conn: DB):
+    return prints.live(conn, request.app.state.data_dir)
+
+
+@router.get("/history")
+def print_history(conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
+    return print_log.history(conn, before, limit)
+
+
+@router.get("/weight")
+def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_nan=False)):
+    """Grammes d'une longueur de ce filament (fichier d'impression qui ne donne que la longueur)."""
+    require_row(conn, "spools", spool_id, "Bobine")
+    return {"grams": round(print_log.length_grams(conn, spool_id, mm))}
+
+
+@router.post("")
+def note_print(body: NoteBody, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs())}
+
+
+@router.post("/doubts/ok")
+def accept_doubt(body: DoubtBody, conn: DB):
+    """« C'est normal » : ne plus le signaler tant que rien ne change à cette place."""
+    print_checks.accept(conn, body.key)
+    return {"ok": True}
+
+
+# BEGIN IMMEDIATE : de deux demandes en même temps, la seconde trouve l'impression déjà traitée
+
+@router.post("/{print_id}/apply")
+def apply_print(print_id: int, body: ApplyBody, conn: DB):
+    """Retire les grammes validés (tout ou rien)."""
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.remove(conn, print_id, body.pairs())
+    return {"ok": True}
+
+
+@router.post("/{print_id}/undo")
+def undo_print(print_id: int, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.undo(conn, print_id)
+    return {"ok": True}
+
+
+@router.post("/{print_id}/ignore")
+def ignore_print(print_id: int, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.ignore(conn, print_id)
+    return {"ok": True}

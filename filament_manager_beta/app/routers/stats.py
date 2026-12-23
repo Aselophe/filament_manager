@@ -28,7 +28,7 @@ from .catalog import NOZZLE_SELECT, _nozzle_out
 from .lines import get_filament_spec, settings_list, warning_names
 from .customers import customer_name
 from .catalog import filament_label
-from ..locations import ORDERED, all_locations
+from ..locations import ORDERED, all_locations, place_sections
 from .spools import SPOOL_SELECT, _spool_out
 from .alerts import list_alerts
 
@@ -155,18 +155,12 @@ def dashboard(conn: DB):
                 "spec": get_filament_spec(spool["filament_id"], conn)["effective"],
                 "reserve": {"new": r["new"] - own_new, "ordered": r["ordered"]}}
 
-    # une section par unité d'AMS déclarée, puis les supports externes (aucune section s'il n'y en a pas)
+    # une section par AMS, puis les bobines posées sur les imprimantes (aucune section s'il n'y a pas de place)
     by_location = {s["location"]: s for s in active}
-    sections: list[dict] = []
-    for loc in all_locations(conn):
-        if loc["kind"] not in ("ams", "external"):
-            continue
-        title = loc["unit_name"] if loc["kind"] == "ams" else "Supports externes"
-        if not sections or sections[-1]["title"] != title:
-            sections.append({"title": title, "slots": []})
-        spool = by_location.get(loc["code"])
-        sections[-1]["slots"].append({"location": loc["code"], "label": loc["label"],
-                                      "spool": with_settings(spool) if spool else None})
+    sections = [{"title": g["title"], "slots": [
+        {"location": l["code"], "label": l["label"], "printer_id": l["printer_id"],
+         "spool": with_settings(by_location[l["code"]]) if l["code"] in by_location else None} for l in g["places"]]}
+        for g in place_sections(conn)]
     # stock par matière : restant, nombre de bobines neuves, couleurs présentes (neuves et entamées)
     by_material: dict[int, dict] = {}
     for s in active:

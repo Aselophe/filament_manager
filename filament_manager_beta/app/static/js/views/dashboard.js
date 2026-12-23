@@ -10,6 +10,8 @@ import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
 import { warnButton } from "../warnings.js";
+import { printsCard } from "../print-card.js";
+import { livePart } from "../print-live.js";
 
 /** « À racheter » : seulement s'il y a au moins une alerte déclenchée (Paramètres > Alertes de stock). */
 function restockCard(restock) {
@@ -127,7 +129,7 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   const title = h("div", { class: "slot-loc" }, slot.label);
   if (!s) {
     // place vide : un toucher propose d'y mettre une bobine
-    return h("button", { type: "button", class: "slot empty", "aria-label": `${slot.label} : vide, mettre une bobine`,
+    return h("button", { type: "button", class: "slot empty", "data-place": slot.location, "aria-label": `${slot.label} : vide, mettre une bobine`,
       onclick: async () => { if (await openLoadSheet(slot)) await refreshHome(); } },
     h("span", { class: "slot-hole", "aria-hidden": "true" }, icon("ajouter")), title,
     h("div", { class: "slot-empty" }, "Vide"));
@@ -147,7 +149,7 @@ function slotCard(slot, nozzle, printInfo = "tout") {
     title: "Changer, retirer, réglages, fiche fabricant…",
     onclick: async () => { if (await openSlotSheet(slot, nozzle)) await refreshHome(); } },
   h("span", { "aria-hidden": "true" }, "⇄"));
-  return h("div", { class: "slot-wrap" }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
+  return h("div", { class: "slot-wrap", "data-place": slot.location }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
 }
 
 function slotLink(s, title, lines, reserve) {
@@ -171,7 +173,7 @@ function firstStepsCard() {
   return h("section", { class: "card first-steps" },
     h("h2", {}, "Pour commencer"),
     h("ol", { class: "list" },
-      step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Vos AMS, supports externes et lieux de rangement."),
+      step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Votre imprimante, avec ou sans AMS, et vos lieux de rangement."),
       step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
       step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
 }
@@ -197,8 +199,12 @@ export async function render(root) {
     await render(root);
     window.scrollTo(0, y);
   };
-  const [d, app] = await Promise.all([api.get("api/dashboard"), api.get("api/settings")]);
-  // une section par AMS déclaré, puis les supports externes (Paramètres > Mon installation)
+  delete root.dataset.touched; // plus rien de tapé dans une impression à valider
+  const [d, app, prints, now] = await Promise.all([api.get("api/dashboard"), api.get("api/settings"), api.get("api/prints"),
+    api.get("api/prints/live")]);
+  const printed = await printsCard(prints, () => refreshHome());
+  const live = livePart(root, now, prints, () => refreshHome());
+  // une section par AMS, puis les bobines posées sur les imprimantes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
   const group = (g) => {
     const used = g.slots.filter((slot) => slot.spool).length;
@@ -216,9 +222,12 @@ export async function render(root) {
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       quickScan(),
+      h("a", { class: "quick", href: "#/impressions?noter=1", "aria-label": "Noter une impression" }, icon("impressions"), "Impression"),
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
     ...(d.has_spools ? [] : [firstStepsCard()]),
+    live.el,
+    ...(printed ? [printed] : []),
     ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
     h("div", { class: "grid-2" },
@@ -246,4 +255,5 @@ export async function render(root) {
       await render(root);
       window.scrollTo(0, y);
     })] : []));
+  live.mark();
 }
