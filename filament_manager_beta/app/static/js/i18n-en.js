@@ -498,6 +498,11 @@ export const EN = {
   "Réglages — {0}": "Settings — {0}",
   "Pour cette couleur seulement. Champ vide = non renseigné.": "For this colour only. Empty field = not set.",
   "Réglages enregistrés": "Settings saved",
+  "Reprendre ces réglages": "Reuse these settings", "Ce sont déjà les réglages de ce filament": "These are already this filament's settings",
+  "Choisissez d'abord la buse montée, dans Buses": "Choose the mounted nozzle first, in Nozzles",
+  "Rempli avec l'impression du {0}. Vérifiez, puis enregistrez : ces valeurs remplaceront les réglages de ce filament.":
+    "Filled in from the print of {0}. Check, then save: these values will replace this filament's settings.",
+  "Attention : elle utilisait une buse de {0} mm.": "Careful: it used a {0} mm nozzle.",
   "Copier vers {0}": "Copy to {0}",
   "Copier les réglages de la buse": "Copy the nozzle settings",
   "Les réglages actuels de cette buse seront remplacés.": "The current settings of this nozzle will be replaced.",

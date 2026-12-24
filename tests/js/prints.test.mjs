@@ -193,6 +193,22 @@ test("réglages gardés en une ligne, pour comparer les impressions d'une bobine
   assert.equal(shortText({ conditions: null, settings: null }), null);
 });
 
+test("réglages gardés à reprendre pour le filament : ce que l'imprimante a utilisé passe avant ce qui était noté", () => {
+  const { reusable } = trace;
+  const noted = { nozzle_temp_c: 215, k_factor: 0.025, flow_ratio: 0.98 };
+  assert.deepEqual(reusable(CONDITIONS, { k: 0.02, noted }), { nozzle_temp_c: 220, bed_temp_c: 60, k_factor: 0.02, flow_ratio: 0.98 }); // caisson seulement mesuré
+  assert.deepEqual(reusable({ ...CONDITIONS, chamber_set: true }, null), { nozzle_temp_c: 220, bed_temp_c: 60, chamber_temp_c: 38 });
+  const two = { ...CONDITIONS, nozzles: [...CONDITIONS.nozzles, { side: "right", temp: 250, mm: 0.4 }] };
+  assert.equal("nozzle_temp_c" in reusable(two, null), false); // deux buses : laquelle ?
+  assert.deepEqual(reusable(null, null), {});
+});
+
+test("réglages repris : les valeurs de la gamme restent à la gamme, la note et le reste sont gardés", () => {
+  const st = { own_values: { nozzle_temp_c: 230, speed_mm_s: 150, note: "sec" }, gamme: { bed_temp_c: 60, flow_ratio: 0.98 } };
+  assert.deepEqual(trace.reused({ nozzle_temp_c: 220, bed_temp_c: 60 }, st), { nozzle_temp_c: 220, speed_mm_s: 150, note: "sec", bed_temp_c: null });
+  assert.deepEqual(trace.reused({ nozzle_temp_c: 220 }, undefined), { nozzle_temp_c: 220 });
+});
+
 test("anglais : réglages gardés", () => {
   for (const [fr, en] of [["Vitesse max", "Max speed"], ["Couches", "Layers"], ["Durée", "Duration"], ["mesuré", "measured"],
     ["Réglages notés : K 0.025 · Débit 0.98", "Saved settings: K 0.025 · Flow 0.98"], ["K 0.02 (imprimante)", "K 0.02 (printer)"],

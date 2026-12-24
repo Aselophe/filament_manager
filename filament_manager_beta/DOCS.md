@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.22-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.23-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -83,6 +83,8 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   par impression, pour comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
   - Température : celle réglée le plus longtemps. Vitesse : le mode et son pourcentage, Home Assistant ne donne pas de mm/s.
   - « Réglages notés » : ceux de l'application pour ce filament et la buse montée, copiés à la fin de l'impression.
+  - **Reprendre ces réglages** remplit les réglages du filament, pour la buse montée, avec ceux de l'impression : vérifiez, puis
+    enregistrez. Rien n'est envoyé à l'imprimante. Avec plusieurs bobines, le bouton n'apparaît pas ; avec deux buses, la température de buse reste à remplir.
   - Les impressions d'avant la 0.7.22 n'ont que leur début et leur durée, si elles étaient suivies.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
