@@ -1825,6 +1825,14 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const mine = stats.locator("li.row", { hasText: `n° ${s.id})` });
     assert.match(await mine.innerText(), /1 ratée sur 2 impressions.*200 g.*50 g.*25 %/s);
     if (SHOTS) await stats.screenshot({ path: join(SHOTS, "compta-ratees-390.png") });
+    // graphique : barre affichée au départ, à cacher
+    const chart = page.locator("section.chart-card");
+    await chart.locator("svg .bar.sfail").first().waitFor();
+    await chart.locator(".chart-detail").getByText(/Ratées.*CHF.*50\sg/).waitFor();
+    await chart.getByRole("button", { name: "Ratées" }).click();
+    assert.equal(await chart.locator("svg .bar.sfail").count(), 0);
+    await chart.getByText("Voir les chiffres").click(); // tableau large : la page ne déborde pas
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await api("DELETE", `api/spools/${s.id}`);
   });
 

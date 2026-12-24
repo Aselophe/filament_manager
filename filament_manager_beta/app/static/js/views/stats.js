@@ -7,7 +7,7 @@ import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h, select, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
-import { currentLang } from "../i18n.js";
+import { currentLang, tr } from "../i18n.js";
 import { failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
@@ -18,7 +18,7 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand",
-  chart: { series: ["buy", "use"], unit: "chf", material_id: "", brand_id: "", key: null } };
+  chart: { series: ["buy", "use", "fail"], unit: "chf", material_id: "", brand_id: "", key: null } };
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -131,6 +131,9 @@ function valueText(v, unit) {
   return unit === "kg" ? `${Number(v.toFixed(2))} kg` : chf(Math.round(v * 100));
 }
 
+/** Mot traduit à l'avance, pour une phrase composée de plusieurs. */
+const say = (text) => (currentLang() === "en" ? tr(text) : text);
+
 /** Graphique en barres groupées, dessiné à la largeur réelle de la carte (redessiné si elle change). */
 function drawChart(box, d, onPick) {
   const c = state.chart;
@@ -163,7 +166,7 @@ function drawChart(box, d, onPick) {
       const v = values[i][k];
       if (v <= 0) return;
       const bx = x0 + (groupW - inner) / 2 + k * (barW + gap);
-      parts.push(svg("path", { class: `bar s${SERIES.indexOf(x) + 1}`, d: barPath(bx, barW, y(v), y(0)) }));
+      parts.push(svg("path", { class: `bar s${x.slot}`, d: barPath(bx, barW, y(v), y(0)) }));
     });
     if ((n - 1 - i) % step === 0) { // étiquettes comptées depuis la dernière période (la plus récente)
       parts.push(svg("text", { class: "tick", x: x0 + groupW / 2, y: height - 8, "text-anchor": "middle" },
@@ -176,7 +179,7 @@ function drawChart(box, d, onPick) {
   });
   parts.push(svg("line", { class: "axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
   box.replaceChildren(svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`,
-    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
+    role: "img", "aria-label": `${say("Graphique")} ${shown.map((x) => say(x.label)).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
 }
 
 function chartDetail(d) {
@@ -193,22 +196,23 @@ function chartDetail(d) {
   return h("div", { class: "chart-detail" },
     h("strong", {}, periodLabel(r.key, d.unit)),
     h("ul", { class: "chart-values" }, shown.map((x) => h("li", {},
-      h("span", { class: `key s${SERIES.indexOf(x) + 1}`, "aria-hidden": "true" }),
-      `${x.label} : `, h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
+      h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }),
+      x.label, " : ", h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
       x.key === "buy" ? buyParts : "",
-      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : ""))));
+      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : "",
+      x.key === "fail" && c.unit === "chf" ? ` · ${weight(r.failed_g)}` : ""))));
 }
 
 function chartTable(d) {
   const c = state.chart;
   return h("details", { class: "fold" }, h("summary", {}, "Voir les chiffres"),
-    h("table", { class: "table" },
+    h("div", { class: "table-scroll", tabindex: "0", role: "group", "aria-label": "Chiffres du graphique" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, d.unit === "year" ? "Année" : "Mois"),
         SERIES.map((x) => h("th", { class: "right" }, x.label)))),
       h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", {}, periodLabel(r.key, d.unit)),
         SERIES.map((x) => h("td", { class: "num right" }, valueText(seriesValue(r, x.key, c.unit), c.unit)))))),
       h("tfoot", {}, h("tr", {}, h("th", {}, "Total"),
-        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit)))))));
+        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit))))))));
 }
 
 /** Carte « Graphique » : séries, unité et filtres règlent l'affichage ; seul un filtre redemande les données. */
@@ -249,8 +253,8 @@ function fillChart(card, d, lists, reload, redraw) {
     redraw();
   };
   const seriesButtons = h("div", { class: "actions wrap chart-series", role: "group", "aria-label": "Séries" },
-    SERIES.map((x, i) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
-      onclick: () => toggle(x.key) }, h("span", { class: `key s${i + 1}`, "aria-hidden": "true" }), x.label)));
+    SERIES.map((x) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
+      onclick: () => toggle(x.key) }, h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }), x.label)));
   const unitButtons = h("div", { class: "tabs unit-tabs", role: "group", "aria-label": "Unité" },
     [["chf", currencySymbol()], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
       "aria-pressed": String(c.unit === u), onclick: () => { if (c.unit !== u) { c.unit = u; redraw(); } } }, label)));
@@ -270,7 +274,7 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;

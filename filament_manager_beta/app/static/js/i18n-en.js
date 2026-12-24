@@ -903,7 +903,7 @@ export const EN = {
   "Autres ({0} références)": "Others ({0} products)",
   "Graphique": "Chart",
   "Séries": "Series",
-  "Voir les chiffres": "Show figures",
+  "Voir les chiffres": "Show figures", "Chiffres du graphique": "Chart figures",
   "Touchez une période pour ses chiffres.": "Tap a period to see its figures.",
   "Aucune donnée dans la période.": "No data in the period.",
   "Seulement : {0}": "Only: {0}",
@@ -950,10 +950,10 @@ export const EN = {
   "{0}/kg": "{0}/kg",
   "{0} bobine{1} · {2}/kg": "{0} spool{1} · {2}/kg",
   "Graphique {0} ({1})": "Chart {0} ({1})",
-  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Dons et pertes : au coût de sortie.":
-    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Gifts and losses: at exit cost.",
-  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Dons et pertes : au coût de sortie.":
-    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Gifts and losses: at exit cost.",
+  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.":
+    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Failed: filament of failed prints, in the month of the print. Gifts and losses: at exit cost.",
+  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.":
+    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Failed: filament of failed prints, in the month of the print. Gifts and losses: at exit cost.",
   "Bobines achetées dans la période : coût réel (prix et frais) divisé par leur poids. Du moins cher au plus cher.":
     "Spools bought in the period: real cost (price and fees) divided by their weight. From cheapest to most expensive.",
   "Part de chaque référence dans le filament consommé de la période. Touchez une référence pour sa fiche.":

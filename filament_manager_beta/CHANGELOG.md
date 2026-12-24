@@ -6,6 +6,12 @@
 - Les images sont gardées jusqu'à ce que la bobine soit finie, et toujours pour les 30 dernières impressions ; 300 au plus.
   Une impression faite avant la 0.7.6, notée à la main, ou dont l'image a déjà été supprimée, n'en a pas.
 
+## 0.7.10-beta.1
+
+- Comptabilité : le graphique montre aussi les impressions ratées, mois par mois, en argent ou en kg. Elles suivent les
+  filtres Matière et Marque ; touchez « Ratées » pour les cacher.
+- Sur téléphone, « Voir les chiffres » ne fait plus déborder la page : le tableau défile seul.
+
 ## 0.7.9-beta.1
 
 - Impressions réussies et ratées : la Comptabilité montre leur nombre, leurs grammes, leur part et leur coût pour la période

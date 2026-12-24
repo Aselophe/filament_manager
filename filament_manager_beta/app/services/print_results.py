@@ -70,6 +70,13 @@ def for_period(conn, start: str | None, end: str | None) -> dict:
     return {**_figures(rows, failed, costs), "spools": spools}
 
 
+def failed_lines(conn) -> list[tuple[str, int | None, int, int]]:
+    """(fin, bobine, grammes, coût) de chaque retrait d'une impression ratée ; coût 0 si le prix est inconnu."""
+    failed, costs = failed_ids(conn), known_costs(conn)
+    return [(r["ended_at"], r["spool_id"], r["removed_g"], line_cost(r["removed_g"], r["spool_id"], costs) or 0)
+            for r in _removed(conn) if r["id"] in failed]
+
+
 def for_spool(conn, spool_id: int) -> dict:
     """Chiffres d'une bobine et ses impressions, la plus récente d'abord ; grammes et coût de cette bobine seule."""
     rows, failed = _removed(conn, spool_id), failed_ids(conn)

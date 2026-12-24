@@ -16,6 +16,7 @@
   --danger: #b3261e;
   --ok: #1d6b35;
   --low: #b3261e;
+  --fail: #b3261e;
   --bar-bg: #ebeaf2;
   --bar-fill: #22a06b;
   --nav-bg: #ffffff;
@@ -48,6 +49,7 @@
     --danger: #ff8a80;
     --ok: #7fd49a;
     --low: #ff8a80;
+    --fail: #c2254a;
     --bar-bg: #2d2c38;
     --bar-fill: #4cc78f;
     --nav-bg: #15151c;
@@ -71,6 +73,7 @@
     --danger: #ff8a80;
     --ok: #7fd49a;
     --low: #ff8a80;
+    --fail: #c2254a;
     --bar-bg: #2d2c38;
     --bar-fill: #4cc78f;
     --nav-bg: #15151c;
@@ -595,7 +598,7 @@ p.value-count { margin-top: -4px; }
 .legend .hbar { flex: none; width: 18px; }
 .hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
 .hbar.used .hbar-fill { background: #2e7d32; }
-.hbar.failed .hbar-fill { background: var(--low); }
+.hbar.failed .hbar-fill { background: var(--fail); }
 .preset-row .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
 .summary-line { margin: 2px 0; }
 .summary-line .big { font-size: 1.6rem; }
@@ -627,6 +630,7 @@ p.value-count { margin-top: -4px; }
 .key.s2, .bar.s2 { background: var(--s2); fill: var(--s2); }
 .key.s3, .bar.s3 { background: var(--s3); fill: var(--s3); }
 .key.s4, .bar.s4 { background: var(--s4); fill: var(--s4); }
+.key.sfail, .bar.sfail { background: var(--fail); fill: var(--fail); } /* impressions ratées : rouge qui reste distinct des quatre autres */
 .chart-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 12px; align-items: end; }
 .chart-controls .field { margin: 0; }
 .unit-tabs { margin: 0; align-self: end; }
@@ -641,6 +645,7 @@ p.value-count { margin-top: -4px; }
 .chart .picked { fill: var(--bar-bg); opacity: 0.6; }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart-detail { margin: 8px 0; }
+.table-scroll { overflow-x: auto; } /* cinq colonnes : le tableau défile, pas la page */
 .chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
 .chart-filter-note { margin: 6px 0 0; }
 
