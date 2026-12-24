@@ -19,23 +19,25 @@ def _percent(remaining: int, initial: int) -> int:
     return (2 * remaining * 100 + initial) // (2 * initial)  # demi vers le haut
 
 
-def compute_state(initial_g: int, events: list[tuple[str, int]],
+def compute_state(initial_g: int, events: list[tuple[str, int, bool]],
                   exit_at: str | None = None) -> SpoolState:
+    """`events` : (instant, restant, à confirmer). Un restant à 0 g à confirmer ne termine pas la bobine : le poids de départ
+    est souvent approximatif."""
     evs = sorted(events, key=lambda e: e[0])  # tri stable : égalité -> ordre d'entrée
     remaining = evs[-1][1] if evs else initial_g
     if exit_at:
         status = "sortie"
-    elif remaining == 0:
+    elif remaining == 0 and not (evs and evs[-1][2]):
         status = "terminee"
     elif remaining < initial_g:
         status = "entamee"
     else:
         status = "neuve"
-    opened_at = next((at for at, r in evs if r < initial_g), None)
+    opened_at = next((at for at, r, _ in evs if r < initial_g), None)
     finished_at = None
-    if evs and evs[-1][1] == 0:
+    if evs and evs[-1][1] == 0 and not evs[-1][2]:
         i = len(evs) - 1
-        while i > 0 and evs[i - 1][1] == 0:
+        while i > 0 and evs[i - 1][1] == 0 and not evs[i - 1][2]:
             i -= 1
         finished_at = evs[i][0]
     return SpoolState(remaining, status, opened_at, finished_at, _percent(remaining, initial_g))

@@ -56,7 +56,7 @@ AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "
 HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
 REFERENCES_DEFAULTS = {"references_view": "liste"}
 NOTIFY_DEFAULTS = {"notify_target": "off", "notify_lang": "fr"}
-PRINT_DEFAULTS = {"print_mode": "proposer", "print_notify": "manque"}
+PRINT_DEFAULTS = {"print_mode": "auto", "print_notify": "manque"}
 CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS,
                    **PRINT_DEFAULTS}
 

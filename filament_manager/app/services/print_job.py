@@ -2,8 +2,10 @@
 
 Aucun accès à la base ni à Home Assistant : voir ha_printers pour la forme d'une lecture.
 
-Une impression finie : { name, start, completed, missed, total, parts, length }
+Une impression finie : { name, start, completed, missed, total, parts, length, guessed, resumed }
 - missed : sa fin n'a pas été vue (une autre a commencé), les chiffres sont ceux prévus ;
+- resumed : peut-être la suite d'une impression déjà enregistrée (voir continues) ;
+- guessed : arrêtée sans qu'on sache où elle en était, tout le poids prévu est donné ;
 - total : grammes, 0 si l'imprimante n'en donne pas ; length : millimètres consommés, ou None ;
 - parts : { place : grammes, ou None si le partage est inconnu } ; vide si aucune place n'est connue.
 """
@@ -83,7 +85,7 @@ def _parts(job: dict) -> dict[str, float | None]:
 
 def _result(job: dict, part: float = 1, **more) -> dict:
     return {"name": job["job"], "start": job["start"], "total": job["total"] * part, "length": job["length"] or None,
-            "parts": {p: None if g is None else g * part for p, g in _parts(job).items()}, "missed": False, **more}
+            "parts": {p: None if g is None else g * part for p, g in _parts(job).items()}, "missed": False, "guessed": False, "resumed": False, **more}
 
 
 def _missed(seen: dict) -> dict:
@@ -109,7 +111,17 @@ def _ended(seen: dict, now: dict) -> dict | None:
     part = 1 if completed or progress is None else min(progress, 100) / 100
     if part == 0 and not job["length"]:
         return None
-    return _result(job, part, completed=completed)
+    return _result(job, part, completed=completed, guessed=not completed and progress is None and bool(job["total"] or not job["length"]))
+
+
+def continues(last: dict | None, seen: dict) -> bool:
+    """L'impression suivie reprend peut-être la dernière enregistrée : une erreur, puis « Reprendre », ou une fin revue. Même
+    nom, et vue dès le début au moins aussi avancée que l'autre à sa fin. `last` et `seen["first"]` : { job, start, progress,
+    length }, de la dernière à sa fin et de celle-ci à ses premiers chiffres."""
+    if not last or not _same_name(last, seen) or _started_later(last, seen):
+        return False
+    first = seen["first"]
+    return any(last[k] and first[k] is not None and first[k] >= last[k] for k in ("progress", "length"))
 
 
 def leftover(ended: dict | None, now: dict) -> bool:

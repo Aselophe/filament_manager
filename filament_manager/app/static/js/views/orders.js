@@ -196,17 +196,24 @@ function orderForm(o, suppliers) {
     placeholder: "https://boutique.ch/mon-compte/commandes/…" });
   const parcels = parcelsEditor(o?.parcels ?? []);
 
+  const feeField = ([, label, input]) => field(`${label} (${currencySymbol()})`, input);
+  const [shipping, ...otherFees] = feeIns;
+  // le reste, plus rare, est replié ; ouvert s'il est déjà rempli
+  const more = h("details", { class: "fold span-2 more-details", open: Boolean(o && (o.order_url || o.note || o.parcels?.length || o.customs_cents || o.taxes_cents || o.other_cents)) },
+    h("summary", {}, "Colis, douane, lien, note"),
+    h("div", { class: "form-grid" },
+      h("div", { class: "span-2" }, parcels.el),
+      h("div", { class: "span-2" }, field("Lien de la commande", urlIn, "Page de la commande chez le fournisseur (facultatif).")),
+      otherFees.map(feeField),
+      h("div", { class: "span-2" }, field("Note", noteIn))));
+
   const el = h("div", { class: "form-grid" },
     selectWithAdd("Fournisseur", supplierSel, "api/suppliers", "Nouveau fournisseur"),
     field("Date de commande", dateIn),
     field("Numéro de commande", numberIn),
-    h("div", { class: "span-2" }, field("Lien de la commande", urlIn, "Page de la commande chez le fournisseur (facultatif).")),
-    h("div", { class: "span-2" }, parcels.el),
-    feeIns.map(([, label, input]) => field(`${label} (${currencySymbol()})`, input)),
-    h("p", { class: "hint span-2" },
-      "Frais filament uniquement. Les taxes sont celles ajoutées à l'importation (TVA d'importation…). "
-      + "Le total des frais est réparti sur les bobines au prorata de leur prix d'achat."),
-    h("div", { class: "span-2" }, field("Note", noteIn)));
+    feeField(shipping),
+    h("p", { class: "hint span-2" }, "Les frais (port, douane, taxes…) sont partagés entre les bobines selon leur prix."),
+    more);
 
   function read() {
     if (!dateIn.value) throw new Error("Indiquez la date de commande");
@@ -225,7 +232,16 @@ function orderForm(o, suppliers) {
     }
     return body;
   }
-  return { el, read };
+  /** Enregistre avec `send(corps)` ; refusé alors que la partie repliée est remplie : elle s'ouvre, l'erreur y est peut-être. */
+  async function submit(send) {
+    try {
+      return await send(read());
+    } catch (e) {
+      if ([...more.querySelectorAll("input, textarea")].some((i) => i.value.trim())) more.open = true;
+      throw e;
+    }
+  }
+  return { el, submit };
 }
 
 // ---------- Création ----------
@@ -243,7 +259,7 @@ async function renderNew(root) {
         attempt(async () => {
           save.disabled = true;
           try {
-            const created = await api.post("api/orders", form.read());
+            const created = await form.submit((body) => api.post("api/orders", body));
             toast("Commande créée", "ok");
             go(`#/commande/${created.id}`);
           } finally {
@@ -282,13 +298,13 @@ function summaryCard(o) {
   const spoolsTotal = o.spools.reduce((t, s) => t + (s.price_cents || 0), 0);
   const rows = [
     ["Prix des bobines", spoolsTotal],
-    ...FEES.map(([key, label]) => [label, o[key]]),
+    ...FEES.filter(([key]) => o[key]).map(([key, label]) => [label, o[key]]), // sans les frais à zéro
   ];
   return h("section", { class: "card" },
     h("h2", {}, "Montants"),
     h("table", { class: "table" }, h("tbody", {},
       rows.map(([label, cents]) => h("tr", {}, h("td", {}, label), h("td", { class: "num right" }, chf(cents)))),
-      h("tr", { class: "subtotal" }, h("td", {}, "Total des frais"), h("td", { class: "num right" }, chf(o.fees_total_cents))),
+      rows.length > 2 ? h("tr", { class: "subtotal" }, h("td", {}, "Total des frais"), h("td", { class: "num right" }, chf(o.fees_total_cents))) : null,
       h("tr", { class: "total" }, h("td", {}, "Total de la commande"),
         h("td", { class: "num right" }, chf(spoolsTotal + o.fees_total_cents))))),
     o.note ? h("p", { class: "order-note" }, o.note) : null);
@@ -341,23 +357,23 @@ function spoolsCard(o, reload) {
     h("p", { class: "state-summary" }, stateSummary(o.spools)),
     receiveBox(o, reload),
     h("p", { class: "hint" }, o.spools.every((s) => !s.price_cents)
-      ? "Tous les prix sont nuls : les frais sont répartis à parts égales."
-      : "Frais répartis au prorata du prix d'achat. Coût réel = prix + quote-part des frais."),
+      ? "Bobines sans prix : les frais sont partagés à parts égales."
+      : "Les frais sont partagés entre les bobines selon leur prix. Coût réel = prix + part des frais."),
     h("div", { class: "table-wrap" }, h("table", { class: "table order-spools" },
       h("thead", {}, h("tr", {},
-        h("th", {}, "Bobine"), h("th", { class: "right" }, "Prix"), h("th", { class: "right" }, "Quote-part des frais"),
+        h("th", {}, "Bobine"), h("th", { class: "right" }, "Prix"), h("th", { class: "right" }, "Part des frais"),
         h("th", { class: "right" }, "Coût réel"), h("th", { class: "right" }, "Coût au kg"))),
       h("tbody", {}, o.spools.map((s) => h("tr", {},
         h("td", { "data-label": "Bobine" }, h("div", { class: "spool-cell" },
           h("a", { href: `#/bobine/${s.id}` }, `n° ${s.id} — ${s.label}`), spoolStateLine(s, reload))),
         h("td", { class: "num right", "data-label": "Prix" }, chf(s.price_cents)),
-        h("td", { class: "num right fee-share", "data-label": "Quote-part des frais" }, chf(s.fee_share_cents)),
+        h("td", { class: "num right fee-share", "data-label": "Part des frais" }, chf(s.fee_share_cents)),
         h("td", { class: "num right", "data-label": "Coût réel" }, chf(s.real_cost_cents)),
         h("td", { class: "num right", "data-label": "Coût au kg" }, chf(s.cost_per_kg_cents))))),
       h("tfoot", {}, h("tr", { class: "total" },
         h("td", {}, "Total"),
         h("td", { class: "num right", "data-label": "Prix" }, chf(sum("price_cents"))),
-        h("td", { class: "num right", "data-label": "Quote-part des frais" }, chf(sum("fee_share_cents"))),
+        h("td", { class: "num right", "data-label": "Part des frais" }, chf(sum("fee_share_cents"))),
         h("td", { class: "num right", "data-label": "Coût réel" }, chf(sum("real_cost_cents"))),
         h("td", {}))))),
     h("div", { class: "actions wrap" }, add));
@@ -369,7 +385,6 @@ function receiveBox(o, reload) {
   const waiting = o.spools.filter((s) => s.status === "commandee").length;
   if (!waiting) return null;
   const received = o.spools.length - waiting;
-  const all = waiting === 1 ? "la bobine" : `les ${waiting} bobines`;
   const receive = h("button", { type: "button", class: "btn primary", onclick: async () => {
     const place = await choosePlace("Tout recevoir", null,
       waiting === 1 ? "Où ranger la bobine encore en commande ?" : `Où ranger les ${waiting} bobines encore en commande ?`);
@@ -393,8 +408,7 @@ function receiveBox(o, reload) {
   return h("div", { class: "receive-box" },
     h("p", { class: "strong" }, `${received} sur ${o.spools.length} reçue${received > 1 ? "s" : ""}`,
       ` · ${waiting} en commande`),
-    h("p", { class: "hint" }, `Les bobines en commande ne comptent pas dans le stock. Une bobine arrivée : « Reçue → ranger… »
-      sur sa ligne. Tout est arrivé : « Tout recevoir », puis confirmez pour ${all}.`.replace(/\s+/g, " ")),
+    h("p", { class: "hint" }, "Pas encore dans votre stock. Si une seule est arrivée, touchez « Reçue → ranger… » sur sa ligne."),
     h("div", { class: "actions wrap" }, receive));
 }
 
@@ -406,7 +420,7 @@ function editCard(o, suppliers, reload) {
       onsubmit: (e) => {
         e.preventDefault();
         attempt(async () => {
-          await api.put(`api/orders/${o.id}`, form.read());
+          await form.submit((body) => api.put(`api/orders/${o.id}`, body));
           toast("Commande enregistrée", "ok");
           await reload();
         });

@@ -21,7 +21,16 @@ export function linesToApply(rows) {
   return used.map((r) => ({ spool_id: r.spool_id, grams: r.grams }));
 }
 
-/** Éditeur : { el, add(ligne), clear(), read() }. Ligne : { place, spool_id, label, color_hex, grams, mm, changed, remaining_g }.
+/** Ce qui arrivera à une bobine où il reste `left` grammes si on en retire `g`, ou null ; `ranOut` : l'AMS l'a vue se vider. */
+export function lineWarning(g, left, ranOut) {
+  if (!(g > 0) || left === undefined) return null;
+  if (ranOut) return g >= left ? "L'AMS a vu cette bobine se vider : elle passera à « Terminée »."
+    : `L'AMS a vu cette bobine se vider, mais il en resterait ${grams(left - g)} selon l'appli. Si elle est finie, marquez-la « Terminée ».`;
+  if (left === 0) return "Déjà à 0 g selon l'appli : notez d'abord son vrai restant.";
+  return g >= left ? `Il n'en reste que ${grams(left)} selon l'appli : elle sera à vérifier.` : null;
+}
+
+/** Éditeur : { el, add(ligne), clear(), read() }. Ligne : { place, spool_id, label, color_hex, grams, mm, changed, remaining_g, ran_out }.
  *  Sans spool_id, la bobine se choisit dans `spools` ; `onTotal(grammes)` à chaque changement. */
 export function linesEditor(spools, onTotal) {
   const list = h("ul", { class: "list" });
@@ -33,9 +42,9 @@ export function linesEditor(spools, onTotal) {
     for (const r of rows) {
       const g = parseGrams(r.input.value) || 0;
       total += Math.max(0, g);
-      const left = r.spool()?.remaining_g;
-      r.warning.hidden = !(g > 0 && left !== undefined && g >= left);
-      if (!r.warning.hidden) setText(r.warning, `Il n'en reste que ${grams(left)} selon l'appli : elle passera à « Terminée ».`);
+      const s = r.spool(), text = lineWarning(g, s?.remaining_g, Boolean(r.l.ran_out) && s?.id === r.l.spool_id);
+      r.warning.hidden = !text;
+      if (text) setText(r.warning, text);
     }
     onTotal(total);
   }

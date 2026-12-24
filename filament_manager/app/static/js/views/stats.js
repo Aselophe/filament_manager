@@ -1,13 +1,16 @@
 // Comptabilité : un seul choix de période en haut, puis résumé (avec comparaison), dépenses et consommation par mois
-// (ou par année), prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
+// (ou par année), impressions réussies et ratées, prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
 // stock ; exports CSV de la période.
 import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
-import { field, h, select, toast } from "../ui.js";
+import { explain } from "../explain.js";
+import { foldCard } from "../fold-card.js";
+import { field, h, select, svg, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
-import { currentLang } from "../i18n.js";
+import { currentLang, tr } from "../i18n.js";
+import { allPrints, failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -17,7 +20,8 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand",
-  chart: { series: ["buy", "use"], unit: "chf", material_id: "", brand_id: "", key: null } };
+  chart: { series: ["buy", "use", "good", "fail"], unit: "chf", material_id: "", brand_id: "", key: null, filters: false } };
+const opened = new Set(); // cartes dépliées
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -50,6 +54,12 @@ function hbar(pct, kind = "spent") {
     h("span", { class: "hbar-fill", style: { width: `${pct}%` } }));
 }
 
+/** Carte secondaire : repliée, sauf si elle a été ouverte pendant la visite. */
+function folded(key, card) {
+  foldCard(card, opened.has(key), (open) => { if (open) opened.add(key); else opened.delete(key); });
+  return card;
+}
+
 // ---------- Période ----------
 
 function periodCard(onChange) {
@@ -75,8 +85,9 @@ function periodCard(onChange) {
   to.addEventListener("change", typed);
   return h("section", { class: "card period" },
     h("div", { class: "actions wrap preset-row", role: "group", "aria-label": "Période" }, buttons),
-    h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
-    h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite."));
+    h("details", { class: "fold", open: state.preset === "custom" }, h("summary", {}, "Choisir les dates"),
+      h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
+      h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite.")));
 }
 
 // ---------- Résumé ----------
@@ -100,24 +111,12 @@ function summaryCard(s) {
     h("dl", { class: "stats" },
       stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
       stat("En commande", chf(s.ordered_cents))),
-    h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
+    explain("D'où viennent ces chiffres ?", "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
       + "Utilisés : coût réel du filament consommé pour imprimer ; les bobines vendues, données ou jetées "
-      + "n'y sont pas (voir Sorties de stock)."));
+      + "n'y sont pas (voir Ventes, dons et pertes)."));
 }
 
 // ---------- Graphique ----------
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function svg(tag, attrs = {}, ...children) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
-    else if (v !== null && v !== undefined) el.setAttribute(k, v);
-  }
-  for (const c of children.flat()) if (c !== null && c !== undefined) el.append(c);
-  return el;
-}
 
 /** Barre au sommet arrondi (4 px), posée sur la ligne de base. */
 function barPath(x, w, yTop, yBase) {
@@ -129,6 +128,9 @@ function barPath(x, w, yTop, yBase) {
 function valueText(v, unit) {
   return unit === "kg" ? `${Number(v.toFixed(2))} kg` : chf(Math.round(v * 100));
 }
+
+/** Mot traduit à l'avance, pour une phrase composée de plusieurs. */
+const say = (text) => (currentLang() === "en" ? tr(text) : text);
 
 /** Graphique en barres groupées, dessiné à la largeur réelle de la carte (redessiné si elle change). */
 function drawChart(box, d, onPick) {
@@ -144,8 +146,8 @@ function drawChart(box, d, onPick) {
   const scale = niceScale(Math.max(0, ...values.flat()));
   const y = (v) => pad.top + plotH - (v / scale.max) * plotH;
   const groupW = plotW / n;
-  const gap = 2;
-  const barW = Math.max(2, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
+  const gap = groupW < 16 ? 0.5 : 2; // deux ans sur téléphone : les barres restent dans leur mois
+  const barW = Math.max(1.5, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
   const step = labelStep(n, plotW);
   // mois sur plusieurs années : année courte gardée (« Déc. 25 », « Janv. 26 »)
   const multiYear = d.unit === "month" && d.rows[0].key.slice(0, 4) !== d.rows[n - 1].key.slice(0, 4);
@@ -162,7 +164,7 @@ function drawChart(box, d, onPick) {
       const v = values[i][k];
       if (v <= 0) return;
       const bx = x0 + (groupW - inner) / 2 + k * (barW + gap);
-      parts.push(svg("path", { class: `bar s${SERIES.indexOf(x) + 1}`, d: barPath(bx, barW, y(v), y(0)) }));
+      parts.push(svg("path", { class: `bar s${x.slot}`, d: barPath(bx, barW, y(v), y(0)) }));
     });
     if ((n - 1 - i) % step === 0) { // étiquettes comptées depuis la dernière période (la plus récente)
       parts.push(svg("text", { class: "tick", x: x0 + groupW / 2, y: height - 8, "text-anchor": "middle" },
@@ -175,7 +177,7 @@ function drawChart(box, d, onPick) {
   });
   parts.push(svg("line", { class: "axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
   box.replaceChildren(svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`,
-    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
+    role: "img", "aria-label": `${say("Graphique")} ${shown.map((x) => say(x.label)).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
 }
 
 function chartDetail(d) {
@@ -192,22 +194,24 @@ function chartDetail(d) {
   return h("div", { class: "chart-detail" },
     h("strong", {}, periodLabel(r.key, d.unit)),
     h("ul", { class: "chart-values" }, shown.map((x) => h("li", {},
-      h("span", { class: `key s${SERIES.indexOf(x) + 1}`, "aria-hidden": "true" }),
-      `${x.label} : `, h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
+      h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }),
+      x.label, " : ", h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
       x.key === "buy" ? buyParts : "",
-      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : ""))));
+      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : "",
+      x.key === "good" && c.unit === "chf" ? ` · ${weight(r.success_g)}` : "",
+      x.key === "fail" && c.unit === "chf" ? ` · ${weight(r.failed_g)}` : ""))));
 }
 
 function chartTable(d) {
   const c = state.chart;
   return h("details", { class: "fold" }, h("summary", {}, "Voir les chiffres"),
-    h("table", { class: "table" },
+    h("div", { class: "table-scroll", tabindex: "0", role: "group", "aria-label": "Chiffres du graphique" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, d.unit === "year" ? "Année" : "Mois"),
         SERIES.map((x) => h("th", { class: "right" }, x.label)))),
       h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", {}, periodLabel(r.key, d.unit)),
         SERIES.map((x) => h("td", { class: "num right" }, valueText(seriesValue(r, x.key, c.unit), c.unit)))))),
       h("tfoot", {}, h("tr", {}, h("th", {}, "Total"),
-        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit)))))));
+        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit))))))));
 }
 
 /** Carte « Graphique » : séries, unité et filtres règlent l'affichage ; seul un filtre redemande les données. */
@@ -248,8 +252,8 @@ function fillChart(card, d, lists, reload, redraw) {
     redraw();
   };
   const seriesButtons = h("div", { class: "actions wrap chart-series", role: "group", "aria-label": "Séries" },
-    SERIES.map((x, i) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
-      onclick: () => toggle(x.key) }, h("span", { class: `key s${i + 1}`, "aria-hidden": "true" }), x.label)));
+    SERIES.map((x) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
+      onclick: () => toggle(x.key) }, h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }), x.label)));
   const unitButtons = h("div", { class: "tabs unit-tabs", role: "group", "aria-label": "Unité" },
     [["chf", currencySymbol()], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
       "aria-pressed": String(c.unit === u), onclick: () => { if (c.unit !== u) { c.unit = u; redraw(); } } }, label)));
@@ -263,13 +267,16 @@ function fillChart(card, d, lists, reload, redraw) {
   card.replaceChildren(
     h("h2", {}, "Graphique"),
     seriesButtons,
-    h("div", { class: "chart-controls" }, unitButtons,
-      filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id")),
+    unitButtons,
+    h("details", { class: "fold chart-filters", open: c.filters || chosen.length > 0, ontoggle: (e) => { c.filters = e.target.open; } },
+      h("summary", {}, "Filtrer (matière, marque)"),
+      h("div", { class: "grid-2" }, filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id"))),
     ...[chosen.length ? h("p", { class: "chart-filter-note muted" }, `Seulement : ${chosen.join(" · ")}`) : null,
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
-      h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
+      explain("Que montre ce graphique ?", `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts, "
+        + "les tests et celles sans réponse sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;
@@ -324,11 +331,12 @@ function priceCard(rows, onBy) {
       + "Du moins cher au plus cher."));
 }
 
-function breakdownCard(rows) {
+function breakdownCard(rows, onBy) {
   const shown = rows.filter((r) => r.spent_cents || r.consumed_g).sort((a, b) => b.spent_cents - a.spent_cents);
   const max = Math.max(0, ...shown.map((r) => r.spent_cents));
   return h("section", { class: "card" },
-    h("h2", {}, `Répartition ${BY_WORDS[state.by]}`),
+    h("h2", {}, `Dépenses ${BY_WORDS[state.by]}`),
+    byChoice(onBy),
     shown.length
       ? h("ul", { class: "list bar-list" }, shown.map((r) => h("li", {},
         h("div", { class: "bar-row" },
@@ -371,7 +379,7 @@ function pieSvg(slices) {
 function topCard(top) {
   const slices = pieSlices(top.filaments);
   return h("section", { class: "card" },
-    h("h2", {}, "Les plus consommées"),
+    h("h2", {}, "Les plus utilisés"),
     slices.length
       ? h("div", { class: "pie-wrap" }, pieSvg(slices),
         h("ol", { class: "pie-legend" }, slices.map((x) => h("li", {},
@@ -380,8 +388,32 @@ function topCard(top) {
             x.id ? h("a", { href: `#/reference/${x.id}` }, x.label) : x.label,
             h("span", { class: "row-sub num" }, `${grams(x.grams)} · ${pctText(x.pct)}`))))))
       : h("p", { class: "muted" }, "Aucune consommation dans la période."),
-    h("p", { class: "hint" }, "Part de chaque référence dans le filament consommé de la période. "
-      + "Touchez une référence pour sa fiche."));
+    h("p", { class: "hint" }, "Part de chaque filament dans ce que vous avez utilisé sur la période. "
+      + "Touchez un filament pour sa fiche."));
+}
+
+// ---------- Résultat des impressions ----------
+
+function printSpoolRow(s) {
+  const all = allPrints(s), total = all.grams, count = printCount(all.count);
+  return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
+    h("span", { class: "row-main" },
+      s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, `${s.label} (supprimée)`),
+      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : s.sans_reponse.count ? count : `${count}, aucune ratée`, ` · ${weight(total)}`)),
+    h("span", { class: "print-figures num" }, h("strong", {}, weight(s.ratee.grams)), h("span", { class: "muted" }, shareText(s.ratee.grams, total))));
+}
+
+function printsCard(p) {
+  const any = allPrints(p).count > 0;
+  return h("section", { class: "card print-results" },
+    h("h2", {}, "Résultat des impressions"),
+    any ? resultRows(p) : h("p", { class: "muted" }, "Aucune impression dans la période."),
+    any ? h("details", { class: "fold" }, h("summary", {}, `Détail par bobine (${p.spools.length})`),
+      h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
+      h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
+    explain("D'où viennent ces chiffres ?", "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
+      + "choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine."),
+    h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions"));
 }
 
 // ---------- Sorties de stock ----------
@@ -390,7 +422,7 @@ function exitsCard(exits, s) {
   const td = (label, value, cls = "") => h("td", { class: cls, "data-label": label }, value);
   const moneyTd = (label, cents) => td(label, cents === null ? "" : chf(cents), "num right");
   return h("section", { class: "card" },
-    h("h2", {}, "Sorties de stock"),
+    h("h2", {}, "Ventes, dons et pertes"),
     h("dl", { class: "stats" },
       h("div", { class: "stat" }, h("dt", {}, "Ventes"), h("dd", { class: "num" }, chf(s.sales_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Coût des ventes"), h("dd", { class: "num" }, chf(s.sold_cost_cents))),
@@ -461,7 +493,7 @@ function exportsCard() {
   const withLang = (href) => (currentLang() === "en" ? `${href}${href.includes("?") ? "&" : "?"}lang=en` : href);
   const link = (href, label) => h("a", { class: "btn", href: withLang(href), download: "" }, label);
   return h("section", { class: "card" },
-    h("h2", {}, "Exports"),
+    h("h2", {}, "Fichiers pour un tableur"),
     h("div", { class: "actions wrap" },
       link("api/export/spools.csv", "Bobines"),
       link("api/export/orders.csv", "Commandes"),
@@ -508,8 +540,8 @@ export async function render(root) {
   }
 
   function setBreakdown(rows) {
-    const p = priceCard(rows, loadBreakdown);
-    const b = breakdownCard(rows);
+    const p = folded("price", priceCard(rows, loadBreakdown));
+    const b = folded("split", breakdownCard(rows, loadBreakdown));
     if (price?.isConnected) price.replaceWith(p);
     if (split?.isConnected) split.replaceWith(b);
     price = p;
@@ -544,27 +576,30 @@ export async function render(root) {
         api.get(`api/stats/breakdown?by=${by}&${q}`),
         api.get(`api/stats/top?${q}&limit=1000`),
         api.get(`api/stats/exits?${q}`),
+        api.get(`api/stats/prints?${q}`),
       ]);
     } catch (e) {
       if (t === token) body.replaceChildren(h("p", { class: "error-box" }, e.message));
       return;
     }
     if (t !== token) return;
-    const [summary, periods, breakdown, top, exits] = data;
+    const [summary, periods, breakdown, top, exits, prints] = data;
     chart?.stop();
     chart = chartCard(periods, lists, loadChart);
     price = null;
     split = null;
     setBreakdown(breakdown);
+    const sales = salesCard(exits);
     body.replaceChildren(...[
       summaryCard(summary),
+      printsCard(prints),
       chart,
       price,
       split,
-      topCard(top),
-      exitsCard(exits, summary),
-      salesCard(exits),
-      exportsCard()].filter(Boolean));
+      folded("top", topCard(top)),
+      folded("exits", exitsCard(exits, summary)),
+      sales && folded("sales", sales),
+      folded("exports", exportsCard())].filter(Boolean));
     // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
     if (chartQuery().toString() !== chartQ) loadChart();
     if (state.by !== by) loadBreakdown();

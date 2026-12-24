@@ -279,3 +279,49 @@ CREATE TABLE spool_chips (
   chip TEXT PRIMARY KEY,
   spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE);
 CREATE INDEX spool_chips_spool ON spool_chips(spool_id);
+
+-- Bobines à 0 g à confirmer (version 14)
+-- unsure_empty : relevés à 0 g calculés ou tapés, que personne n'a confirmés ; un relevé à 0 g qui n'y est pas = bobine
+-- terminée. ran_out_lines : lignes d'impression et leur bobine que l'AMS a vue se vider. Tables à part : voir version 13.
+CREATE TABLE unsure_empty (event_id INTEGER PRIMARY KEY REFERENCES remaining_events(id) ON DELETE CASCADE);
+CREATE TABLE ran_out_lines (
+  line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE);
+CREATE INDEX ran_out_lines_spool ON ran_out_lines(spool_id);
+
+-- Impressions ratées (version 15)
+-- Impressions terminées que la personne a marquées ratées ; une impression arrêtée l'est toujours, sans y être (voir
+-- services/print_results). Table à part : voir version 13.
+CREATE TABLE failed_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);
+
+-- Résultat des impressions (version 16)
+-- Impressions terminées dont le résultat n'est pas « réussie » : remplace failed_prints, dont les lignes sont reprises.
+CREATE TABLE print_results (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  result TEXT NOT NULL CHECK (result IN ('defauts', 'ratee', 'test')));
+INSERT INTO print_results SELECT print_id, 'ratee' FROM failed_prints;
+DROP TABLE failed_prints;
+
+-- Réglages de chaque impression (version 17)
+-- Ce que l'imprimante a utilisé, et par bobine les réglages notés à ce moment-là ; data : JSON, voir services/print_trace.
+-- Tables à part : voir version 13.
+CREATE TABLE print_conditions (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  data TEXT NOT NULL);
+CREATE TABLE print_line_settings (
+  line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
+  data TEXT NOT NULL);
+
+-- Message de fin rangé (version 18)
+-- Impressions retirées toutes seules dont la personne a rangé le message de fin : l'accueil ne les montre plus.
+-- Table à part : voir version 13.
+CREATE TABLE seen_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);
+
+-- Notes sur les impressions et questions sans réponse (version 19)
+-- Tables à part : voir version 13.
+CREATE TABLE print_notes (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  note TEXT NULL,
+  score INTEGER NULL CHECK (score BETWEEN 1 AND 10));
+-- Impressions terminées et retirées toutes seules dont la personne n'a pas donné le résultat : ni réussies ni ratées.
+CREATE TABLE unanswered_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);

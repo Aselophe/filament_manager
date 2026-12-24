@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.7.5-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.8.0-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -34,7 +34,7 @@ Home Assistant :
 - un **tableau de bord** qui montre chaque place de vos AMS et supports externes, avec le restant de la bobine et
   les réglages à utiliser ;
 - un **suivi du restant** en pourcentage, en grammes ou en pesant la bobine (le support vide est déduit) ;
-- des **références** (marque, modèle, matière, couleur) avec leurs réglages par buse, votre avis et vos
+- vos **filaments** (marque, modèle, matière, couleur) avec leurs réglages par buse, votre avis et vos
   avertissements ;
 - les **commandes**, la répartition des frais de port, le **coût réel** de chaque bobine et une **comptabilité**.
 
@@ -59,28 +59,31 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 ### 🖨️ Imprimantes et impressions
 - Imprimantes de **toutes marques**, une ou plusieurs, avec ou sans AMS.
 - **Noter une impression** à la main ou d'après le fichier du logiciel d'impression (`.gcode`, `.gcode.3mf`, `.bgcode`) ;
-  historique, filament utilisé et coût par mois.
+  historique avec filtres, filament utilisé, coût et réglages gardés avec chaque impression.
+- **Résultat** de chaque impression : réussie, avec défauts, ratée ou test, avec leur part dans la comptabilité, vos **notes**
+  et une évaluation de 1 à 10.
 - **Suivi facultatif** par Home Assistant (Bambu Lab, Klipper, Creality, Elegoo, Prusa, OctoPrint…) : impression en cours,
-  bobine insuffisante, grammes à retirer proposés à la fin.
+  bobine insuffisante, grammes retirés à la fin. Avec une Bambu Lab : image de la pièce, heure de fin,
+  températures, humidité des AMS, caméra (en direct quand l'imprimante le permet) et photo de la pièce finie.
 - **Bobines Bambu Lab reconnues** par leur puce : mises dans l'AMS, elles sont notées toutes seules à la bonne place.
 
-### 🧵 Bobines et références
+### 🧵 Bobines et filaments
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
-  cumul par référence (neuves, entamées, terminées, restant, coût).
+  cumul par filament (neuves, entamées, terminées, restant, coût).
 - Fiche bobine : restant (%, g net ou poids brut), historique des relevés, emplacement, photos, sortie du stock
   (vendue, donnée, jetée), duplication.
 - Création de **plusieurs bobines identiques** d'un coup, avec prix par bobine ou pour le lot.
-- Références avec **codes-barres** (scan par caméra ou douchette USB), choix de couleur rapide (palette,
+- Filaments avec **codes-barres** (scan par caméra ou douchette USB), choix de couleur rapide (palette,
   couleurs déjà utilisées, nuances), translucide. Modèle facultatif ; liste simple ou en cascade.
 - **Étiquettes** avec code QR, à l'unité ou en planche A4 : le scanner ouvre la fiche de la bobine.
-- **Gammes** (marque + modèle + matière) : fiche fabricant (plages de températures, vitesse, séchage…) et
-  réglages par buse saisis une fois, repris par chaque couleur.
+- **Réglages communs à toutes les couleurs** d'un même filament : fiche fabricant (plages de températures,
+  vitesse, séchage…) et réglages par buse, saisis une seule fois.
 
 ### ⭐ Mon avis et ⚠ avertissements
-- Sur chaque référence : **note de 1 à 10**, commentaire, statut **OK / Plus livrable / Bloquée / Pas
+- Sur chaque filament : **note de 1 à 10**, commentaire, statut **OK / Plus livrable / Bloqué / Pas
   compatible**, visibles partout où on choisit une bobine.
-- **Avertissements** que vous définissez (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés sur une
-  gamme ou une référence : rappelés chaque fois qu'une de ces bobines est mise sur l'imprimante, et toujours
+- **Avertissements** que vous définissez (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés sur un
+  filament, pour une couleur ou pour toutes : rappelés chaque fois qu'une de ces bobines est mise sur l'imprimante, et toujours
   consultables via un triangle ⚠.
 
 ### 🧾 Commandes et comptabilité
@@ -89,8 +92,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - **Clients** : fiche (nom, adresse, e-mail, téléphone), recherche, client facultatif à chaque vente
   (sinon « client inconnu ») et historique de ses achats, avec le bénéfice.
 - Comptabilité par période : dépensé, consommé, prix moyen au kg, répartition par marque / matière /
-  fournisseur, graphique, références les plus consommées, sorties du stock, **exports CSV**.
-- Alertes de stock par matière, couleur ou référence, en grammes ou en bobines neuves.
+  fournisseur, graphique, filaments les plus consommés, sorties du stock, **exports CSV**.
+- Alertes de stock par matière, couleur ou filament, en grammes ou en bobines neuves.
 
 ### 🎨 Interface
 - Pensée **téléphone d'abord**, confortable sur PC (barre latérale).
@@ -109,7 +112,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/ams.png" width="200"> | <img src="docs/images/fenetre-rapide.png" width="200"> | <img src="docs/images/mettre-bobine.png" width="200"> | <img src="docs/images/rappel.png" width="200"> |
 
-| Bobines | Références | Mon avis | Mode sombre |
+| Bobines | Filaments | Mon avis | Mode sombre |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/bobines.png" width="200"> | <img src="docs/images/references.png" width="200"> | <img src="docs/images/avis.png" width="200"> | <img src="docs/images/sombre.png" width="200"> |
 
@@ -158,7 +161,8 @@ continuez à l'étape 3 ci-dessous.
 2. **Paramètres** : marques (avec le poids du support vide), matières, fournisseurs, types de buse, et si vous le
    souhaitez vos avertissements.
 3. **Buses** : ajoutez vos buses et indiquez celle qui est montée.
-4. **Références → Nouvelle référence**, puis **Ajouter une bobine** (ou une commande avec plusieurs bobines).
+4. **Bobines → Ajouter une bobine**, puis **Nouveau filament** : le filament et sa bobine sont créés ensemble. Pour
+   plusieurs bobines achetées d'un coup, passez par une commande.
 5. Sur l'accueil, touchez une place vide de l'AMS pour y mettre une bobine.
 
 La documentation complète (données, sauvegardes, caméra, heure, mise à jour) est dans l'onglet
@@ -210,7 +214,7 @@ filament_manager/            module normal (Dockerfile, config.yaml, DOCS.md, CH
   app/
     main.py                  application FastAPI, fichiers de l'interface
     schema.sql, db.py        schéma et migrations automatiques (version de la base dans PRAGMA user_version)
-    routers/                 API : bobines, références, gammes, commandes, statistiques, sauvegardes…
+    routers/                 API : bobines, filaments, commandes, statistiques, sauvegardes…
     static/                  interface : index.html, style.css, js/ (une vue par page)
 filament_manager_beta/       même chose, version bêta
 scripts/make-beta.sh         génère la bêta à partir d'une version du module normal

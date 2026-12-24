@@ -15,6 +15,7 @@ from .db import connect
 from .errors import register_error_handlers
 from .services.auto_backup import run_auto_backup
 from .services.notify import notify_alerts
+from .services import print_retention
 from .services.prints import watch_prints
 from .routers import alerts, backup, catalog, customers, installation, labels, lines, notifications, orders, photos, printers, prints, settings, spools, stats
 
@@ -40,12 +41,17 @@ log = logging.getLogger(__name__)
 
 
 async def _auto_backup_loop(app: FastAPI) -> None:
-    """Au démarrage puis toutes les heures : sauvegarde du jour là où elle manque (voir services/auto_backup)."""
+    """Au démarrage puis toutes les heures : sauvegarde du jour là où elle manque (voir services/auto_backup),
+    puis impressions et images trop anciennes (voir services/print_retention)."""
     while True:
         try:
             await asyncio.to_thread(run_auto_backup, app.state.data_dir, app.state.share_dir, date.today())
         except Exception:  # la tâche ne doit jamais s'arrêter
             log.exception("Sauvegarde automatique : échec")
+        try:  # après la sauvegarde du jour : ce qui part aujourd'hui y est encore
+            await asyncio.to_thread(print_retention.apply, app.state.data_dir)
+        except Exception:
+            log.exception("Impressions : échec du nettoyage")
         await asyncio.sleep(AUTO_BACKUP_EVERY_S)
 
 

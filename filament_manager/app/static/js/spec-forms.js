@@ -61,9 +61,11 @@ export function editValues({ title, fields, values, placeholders = null, hint, s
     hint ? h("p", { class: "hint" }, hint) : null], () => save(readFields(fields, inputs)));
 }
 
-/** Étiquette de source : « gamme » (gris) ou « couleur ». */
+const SOURCES = { gamme: "toutes les couleurs", couleur: "cette couleur" };
+
+/** Étiquette de source : valeur commune à toutes les couleurs (gris), ou propre à celle-ci. */
 export function sourceTag(source) {
-  return source ? h("span", { class: `source ${source}` }, source) : null;
+  return source ? h("span", { class: `source ${source}` }, SOURCES[source]) : null;
 }
 
 /** Fiche fabricant affichée : une ligne par valeur, avec sa source si `withSource`. */

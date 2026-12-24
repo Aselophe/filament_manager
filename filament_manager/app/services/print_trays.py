@@ -84,8 +84,7 @@ def settle(conn, printer_id: int, reading: dict, before: dict[str, dict]) -> dic
 
 
 def _in_stock(conn, spool_id: int) -> bool:
-    return conn.execute("SELECT 1 FROM spools WHERE id = ? AND exit_at IS NULL", (spool_id,)).fetchone() is not None \
-        and spool_out_by_id(conn, spool_id)["remaining_g"] > 0
+    return spool_out_by_id(conn, spool_id)["status"] not in ("sortie", "terminee")
 
 
 def undeclared(conn, printer_id: int, reading: dict) -> list[dict]:

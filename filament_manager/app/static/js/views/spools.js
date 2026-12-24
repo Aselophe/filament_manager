@@ -2,12 +2,14 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { facetMenus } from "../facet-menus.js";
+import { clearFilters, facetPills } from "../facet-menus.js";
 import { foldColor } from "../facets.js";
 import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { toCheck } from "../spool-state.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
-import { bar, field, foldGroup, h, select, swatch } from "../ui.js";
+import { emptyState } from "../icons.js";
+import { bar, foldGroup, h, swatch } from "../ui.js";
 import { reviewBadges } from "../review.js";
 import { warnButton } from "../warnings.js";
 
@@ -16,8 +18,8 @@ const NO_FILTERS = { q: "", material_id: "", color: "", brand_id: "", status: ""
 const filters = { ...NO_FILTERS };
 let fromLink = false; // sélection posée par un lien (tableau de bord, comptabilité)
 
-/** Menu « État » : "" = actives : commandées, neuves et entamées (par défaut), « @all » = toutes ; sorties ensemble ou par type. */
-const STATE_OPTIONS = [["", "Actives"], ["@all", "Toutes"],
+/** Filtre « État » : sans choix, les actives (commandées, neuves et entamées) ; « @all » = toutes ; sorties ensemble ou par type. */
+const STATE_OPTIONS = [["@all", "Toutes, même finies"],
   ["commandee", STATUS_LABELS.commandee], ["neuve", STATUS_LABELS.neuve], ["entamee", STATUS_LABELS.entamee], ["terminee", STATUS_LABELS.terminee],
   ["sortie", "Vendues, données ou jetées"], ...Object.entries(EXIT_LABELS)];
 
@@ -84,7 +86,7 @@ function spoolRow(s) {
     h("span", { class: "row-main" },
       // marque, modèle, matière et couleur sont déjà dans les titres au-dessus : dits seulement aux lecteurs d'écran
       h("span", { class: "visually-hidden" }, s.label),
-      h("span", { class: "row-title" }, `n° ${s.id} · ${STATUS_LABELS[s.status] || s.status}`),
+      h("span", { class: "row-title" }, `n° ${s.id} · ${toCheck(s) ? "À vérifier" : STATUS_LABELS[s.status] || s.status}`),
       h("span", { class: "row-sub" }, sub),
       h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),
@@ -128,6 +130,7 @@ export async function render(root, _params, query = {}) {
 
   async function refresh() {
     const t = ++token;
+    clear.update(filters);
     const p = new URLSearchParams();
     for (const k of ["q", "material_id", "brand_id", "status", "location"]) if (filters[k]) p.set(k, filters[k]);
     // recherche dans « Actives » : les terminées et sorties trouvées sont signalées sous la liste
@@ -152,45 +155,48 @@ export async function render(root, _params, query = {}) {
     const expandAll = expandAllBox || Boolean(filters.q.trim()) || ["material_id", "color", "brand_id", "status", "location"]
       .some((k) => filters[k]);
     list.replaceChildren(...(rows.length ? groupedList(rows, summaries, expandAll)
-      : [h("p", { class: "muted empty-list" }, owned.length ? "Aucune bobine ne correspond." : "Aucune bobine pour l'instant."),
+      : [h("p", { class: "muted empty-list" }, "Aucune bobine ne correspond."),
         // un lieu ne contient que des bobines présentes : terminées et sorties n'y sont plus
         filters.location && filters.status && !["", "neuve", "entamee", "commandee"].includes(filters.status)
-          ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : choisissez « Tous » dans Lieu.")
+          ? h("p", { class: "hint" }, "Les bobines terminées ou sorties du stock ne sont plus dans un lieu : enlevez le filtre « Lieu ».")
           : null].filter(Boolean)));
     if (hidden) list.append(h("button", { type: "button", class: "btn", onclick: () => {
-      stateSel.value = "@all";
-      stateSel.dispatchEvent(new Event("change"));
+      filters.status = "@all";
+      pills.update();
+      refresh();
     } }, hidden === 1 ? "Afficher 1 bobine terminée ou sortie du stock"
       : `Afficher ${hidden} bobines terminées ou sorties du stock`));
   }
 
   // recherche : la liste est recalculée 250 ms après la dernière touche, pas à chaque lettre
   let typing = null;
-  const bind = (key, el, prop = "value") => {
-    el.addEventListener(el.type === "search" ? "input" : "change", () => {
-      filters[key] = el[prop];
-      if (el.type !== "search") markFilters();
+  // Entrée sur un code-barres (douchette USB) ouvre le filament correspondant.
+  const search = acceptScanner(h("input", { type: "search", placeholder: "Rechercher (marque, couleur, note…)",
+    value: filters.q, "aria-label": "Rechercher", oninput: () => {
+      filters.q = search.value;
       clearTimeout(typing);
-      if (el.type === "search") typing = setTimeout(refresh, 250);
-      else refresh();
-    });
-    return el;
-  };
-
-  // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
-  const search = acceptScanner(bind("q", h("input", { type: "search", placeholder: "Rechercher (marque, couleur, note…)",
-    value: filters.q, "aria-label": "Rechercher" })));
+      typing = setTimeout(refresh, 250);
+    } }));
   const expandBox = h("input", { type: "checkbox", checked: expandAllBox, onchange: () => {
     expandAllBox = expandBox.checked;
     if (!expandAllBox) openGroups.clear(); // retour à l'affichage habituel
     refresh();
   } });
-  // Filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir).
-  const markFilters = () => {};
-  const filtersFold = (content) => h("div", { class: "filters-body" }, content);
-  const stateSel = bind("status", select(STATE_OPTIONS, filters.status));
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
+  const choices = (options) => () => options.filter(([value]) => value).map(([value, text]) => ({ value, text }));
+  // filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir), comme dans l'historique des impressions
+  const pills = facetPills(owned, filters, { brands, materials }, refresh, [
+    { key: "status", label: "État", options: choices(STATE_OPTIONS) }, { key: "location", label: "Lieu", options: choices(places) }]);
+  const clear = clearFilters(() => {
+    clearTimeout(typing);
+    Object.assign(filters, NO_FILTERS);
+    search.value = "";
+    pills.update();
+    refresh();
+  }, () => pills.first());
+  clear.el.classList.add("ghost");
+  pills.bar.append(clear.el);
 
   root.append(
     h("div", { class: "page-head" },
@@ -198,16 +204,14 @@ export async function render(root, _params, query = {}) {
       h("div", { class: "head-actions" },
         scanButton(),
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
-    h("div", { class: "searchbar" }, search),
-    filtersFold([
-      facetMenus(owned, filters, { brands, materials }, () => { markFilters(); refresh(); }),
-      h("div", { class: "facet-grid two" },
-        field("État", stateSel),
-        field("Lieu", bind("location", select(places, filters.location)))),
-      h("div", { class: "list-tools" },
+    ...(owned.length ? [
+      h("div", { class: "searchbar" }, search),
+      pills.el,
+      h("div", { class: "list-tools" }, count,
         h("label", { class: "check" }, expandBox, "Tout déplier"),
-        h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes"))]),
-    count,
-    list);
+        h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes")),
+      list] : [h("section", { class: "card" }, emptyState("bobines",
+      "Aucune bobine pour l'instant. Ajoutez la première avec « Nouvelle bobine » : sa marque, sa matière et sa couleur suffisent."))]));
+  if (!owned.length) return;
   await refresh();
 }

@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { currentLang } from "../i18n.js";
 import { attempt, field, h, select, setText, toast } from "../ui.js";
 
-const MODES = [["proposer", "Me proposer les grammes"], ["auto", "Retirer tout seul quand tout est sûr"]];
+const MODES = [["auto", "Retirer les grammes tout seul"], ["proposer", "Me demander avant de retirer"]];
 const MESSAGES = [["off", "Aucun"], ["manque", "Bobine insuffisante"], ["tout", "Bobine insuffisante et fin d'impression"]];
 const ROLES = [["state", "État"], ["progress", "Avancement"], ["job", "Nom du fichier"], ["filament", "Filament utilisé"]];
 
@@ -77,7 +77,7 @@ export function printsSettingsCard(app) {
   };
   return h("section", { class: "card" }, h("h2", {}, "Suivi des impressions"), holder,
     field("À la fin d'une impression", setting("print_mode", MODES),
-      "Tout seul, l'accueil le montre pendant un jour et vous pouvez annuler. Au moindre doute, il vous demande."),
+      "Tout seul : réussie, ratée ou arrêtée, c'est retiré aussitôt, et vous pouvez toujours corriger. En cas de doute sur la bobine ou le poids, l'accueil vous demande."),
     field("Messages sur mon appareil", setting("print_notify", MESSAGES),
       "Envoyés à l'appareil choisi dans « Alertes de stock » ; rien si aucun n'est choisi."));
 }

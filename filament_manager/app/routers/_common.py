@@ -34,8 +34,9 @@ def refuse_if_used(conn: sqlite3.Connection, checks: list[tuple[str, str, str]],
 
 def spool_state(conn: sqlite3.Connection, spool: sqlite3.Row) -> SpoolState:
     """État calculé d'une bobine (restant, statut…) à partir de ses relevés, dans l'ordre (at, id)."""
-    evs = [(e["at"], e["remaining_g"]) for e in conn.execute(
-        "SELECT at, remaining_g FROM remaining_events WHERE spool_id = ? ORDER BY at, id", (spool["id"],))]
+    evs = [(e["at"], e["remaining_g"], bool(e["unsure"])) for e in conn.execute(
+        "SELECT e.at, e.remaining_g, u.event_id IS NOT NULL AS unsure FROM remaining_events e"
+        " LEFT JOIN unsure_empty u ON u.event_id = e.id WHERE e.spool_id = ? ORDER BY e.at, e.id", (spool["id"],))]
     st = compute_state(spool["initial_net_g"], evs, spool["exit_at"])
     if st.status == "neuve" and spool["location"] == ORDERED:
         st.status = "commandee"  # commandée, pas encore arrivée : hors du stock

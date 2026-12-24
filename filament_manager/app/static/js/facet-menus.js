@@ -1,29 +1,31 @@
-// Menus déroulants Marque / Matière / Couleur des listes Références et Bobines.
-import { facetOptions, FACET_KEYS, foldColor, pruneFacets } from "./facets.js";
-import { field, h } from "./ui.js";
+// Filtres Marque / Matière / Couleur des pages Bobines et Filaments, en petits boutons, et « Effacer les filtres ».
+import { facetOptions, foldColor, matchesFacets, pruneFacets } from "./facets.js";
+import { filterPills } from "./filter-pills.js";
+import { h, swatch } from "./ui.js";
 
-/** Menus Marque / Matière / Couleur qui s'adaptent entre eux (facets.js) ; onChange() après chaque choix.
- *  `state` est l'objet des choix, modifié sur place. */
-export function facetMenus(filaments, state, lists, onChange) {
-  const menus = {};
-  const LABELS = { brand_id: "Marque", material_id: "Matière", color: "Couleur" };
-  function fill() {
-    const opts = facetOptions(filaments, state, lists);
-    for (const k of FACET_KEYS) {
-      menus[k].replaceChildren(...[["", "Toutes"], ...opts[k]].map(([v, t]) => h("option", { value: v }, t)));
-      // couleur : l'option peut être écrite autrement que le choix (lien d'une alerte, « noir » / « Noir »)
-      menus[k].value = k === "color" ? opts[k].find(([v]) => foldColor(v) === foldColor(state[k]))?.[0] ?? "" : state[k];
-    }
-  }
-  for (const k of FACET_KEYS) {
-    menus[k] = h("select", { onchange: () => {
-      Object.assign(state, pruneFacets(filaments, { ...state, [k]: menus[k].value }, k));
-      fill();
-      onChange();
-    } });
-  }
-  // des choix gardés de la session qui ne donnent plus rien (référence supprimée) sont oubliés
+/** Filtres qui s'adaptent entre eux (facets.js), suivis de ceux de `more` ; onChange() après chaque choix. `state` est l'objet
+ *  des choix, modifié sur place. */
+export function facetPills(filaments, state, lists, onChange, more = []) {
+  // des choix gardés de la session qui ne donnent plus rien (filament supprimé) sont oubliés
   Object.assign(state, pruneFacets(filaments, state, null));
-  fill();
-  return h("div", { class: "facet-grid" }, ...FACET_KEYS.map((k) => field(LABELS[k], menus[k])));
+  const options = (key, dot = () => null) => () => facetOptions(filaments, state, lists)[key]
+    .map(([value, text]) => ({ value, text, dot: dot(value) }));
+  const colorDot = (value) => { // la teinte d'un filament qui convient aux autres choix
+    const f = filaments.find((x) => foldColor(x.color_name) === foldColor(value) && matchesFacets(x, state, "color"));
+    return swatch(f.color_hex, "", f.translucent);
+  };
+  return filterPills([
+    { key: "brand_id", label: "Marque", options: options("brand_id") },
+    { key: "material_id", label: "Matière", options: options("material_id") },
+    { key: "color", label: "Couleur", round: true, options: options("color", colorDot) }, ...more], state, (key) => {
+    Object.assign(state, pruneFacets(filaments, state, key));
+    onChange();
+  });
+}
+
+/** Bouton « Effacer les filtres », caché tant que rien n'est choisi : { el, update(choix) }. `clear` remet tout à vide, puis
+ *  `focus` (premier champ de la page) reprend la main, le bouton disparaissant. */
+export function clearFilters(clear, focus) {
+  const el = h("button", { type: "button", class: "btn small", hidden: true, onclick: () => { clear(); focus()?.focus(); } }, "Effacer les filtres");
+  return { el, update(chosen) { el.hidden = !Object.values(chosen).some((v) => String(v ?? "").trim()); } };
 }

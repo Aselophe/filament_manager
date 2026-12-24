@@ -1,4 +1,4 @@
-// Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
+// Tableau de bord : impressions, places d'AMS et supports externes déclarés, à racheter (alertes de stock déclenchées), valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
 import { chf, colorText, dateFr, grams, kg } from "../format.js";
@@ -9,6 +9,7 @@ import { h, swatch, toast } from "../ui.js";
 import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
+import { toCheck } from "../spool-state.js";
 import { warnButton } from "../warnings.js";
 import { printsCard } from "../print-card.js";
 import { livePart } from "../print-live.js";
@@ -144,8 +145,6 @@ function slotCard(slot, nozzle, printInfo = "tout") {
     temps.length ? h("div", { class: "slot-temps" }, temps.join(" · ")) : null,
     printInfo === "tout" && tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
   ].filter(Boolean);
-  // sans buse montée : dit une seule fois, en haut de la page
-  if (printInfo === "tout" && nozzle && !tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
   const reserve = s.reserve || { new: 0, ordered: 0 };
   // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
   const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
@@ -165,12 +164,13 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    toCheck(s) ? h("div", { class: "slot-check" }, "À vérifier : vide ?") : null,
     h("div", { class: "slot-seen", hidden: true }),
     h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
 }
 
-/** Aucune bobine encore : les trois premières choses à faire, dans l'ordre. */
+/** Aucune bobine encore : les deux premières choses à faire, dans l'ordre. */
 function firstStepsCard() {
   const step = (href, title, text) => h("li", {}, h("a", { class: "row", href }, h("span", { class: "row-main" },
     h("span", { class: "row-title" }, title), h("span", { class: "row-sub" }, text))));
@@ -178,8 +178,7 @@ function firstStepsCard() {
     h("h2", {}, "Pour commencer"),
     h("ol", { class: "list" },
       step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Votre imprimante, avec ou sans AMS, et vos lieux de rangement."),
-      step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
-      step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
+      step("#/bobine/nouvelle", "2. Votre première bobine", "Sa marque, sa matière, sa couleur, son prix et où elle est rangée.")));
 }
 
 /** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */
@@ -233,8 +232,8 @@ export async function render(root) {
     ...(d.has_spools ? [] : [firstStepsCard()]),
     live.el,
     ...(printed ? [printed] : []),
-    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
+    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     h("div", { class: "grid-2" },
       h("section", { class: "card hero" },
         h("h2", {}, "Valeur du stock"),
