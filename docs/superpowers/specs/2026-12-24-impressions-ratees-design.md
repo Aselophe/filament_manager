@@ -33,6 +33,22 @@ quelles bobines.
 2. Une colonne sur les impressions : refusée par le module normal quand on y restaure une sauvegarde de la bêta.
 3. Marquer les relevés de restant : couvrirait les retraits rapides, mais ils ne disent pas à quoi le filament a servi.
 
+## Suite : quatre résultats
+
+Demande : « marquer une pièce comme test, comme mal imprimée, et peut-être d'autres choix ou rien ; sur le graphique, les
+pièces réussies aussi ; s'il y en a trop ou si cela devient ambigu, ne le fais pas ».
+
+- Un seul résultat par impression : **Réussie**, **Avec défauts** (« mal imprimée » se confondait avec « ratée » : ici la
+  pièce sert quand même), **Ratée** (à jeter), **Test** (essai, calibrage). Une phrase sous le choix le dit. Pas d'autre choix.
+- Aucun « taux de réussite » à interpréter : chaque résultat a sa ligne et sa part, le tout fait 100 %. « Avec défauts » et
+  « Tests » n'apparaissent que s'il y en a.
+- Une impression arrêtée reste ratée, même un test (règle donnée par la personne).
+- Après coup, une liste déroulante remplace le bouton « Marquer ratée ».
+- Graphique : « Réussies » en plus de « Ratées ». Pas de barre pour les deux autres : huit séries seraient illisibles sur
+  téléphone ; elles restent dans Consommation et dans la carte.
+- Base version 16 : `print_results(print_id, result)` remplace `failed_prints`, dont les lignes sont reprises, y compris
+  depuis une sauvegarde de la 0.7.9 ou de la 0.7.10.
+
 ## Limite connue
 
 Une imprimante qui revient au repos sans dire « terminée » ni donner son avancement est déjà notée « Arrêtée » : elle compte

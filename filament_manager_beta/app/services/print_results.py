@@ -1,31 +1,35 @@
-"""Impressions réussies et ratées : marquer, et compter grammes et coût, par période ou par bobine.
+"""Résultat des impressions : le noter, et compter grammes et coût de chacun, par période ou par bobine.
 
-Une impression arrêtée est toujours ratée ; une impression terminée est réussie, sauf si la personne la marque ratée
-(failed_prints). Seules comptent celles retirées du stock."""
+Une impression arrêtée est toujours ratée ; une impression terminée est réussie, sauf si la personne choisit un autre
+résultat (table print_results). Seules comptent celles retirées du stock."""
 import sqlite3
+from typing import Literal, get_args
 
 from ..errors import Conflict
 from ..routers._common import require_row
 from .ledger import in_period, spool_costs
 
 WHAT = "Impression"  # « … introuvable »
+Result = Literal["reussie", "defauts", "ratee", "test"]  # defauts : terminée, utilisable quand même
+RESULTS = get_args(Result)
 ALWAYS_FAILED = "Une impression arrêtée est toujours ratée"
 
 
-def failed_ids(conn) -> set[int]:
-    """Impressions ratées."""
-    return {r[0] for r in conn.execute("SELECT id FROM prints WHERE completed = 0 UNION SELECT print_id FROM failed_prints")}
+def results(conn) -> dict[int, str]:
+    """{ impression : résultat } de celles qui ne sont pas réussies."""
+    return {**dict(conn.execute("SELECT print_id, result FROM print_results").fetchall()),
+            **{r[0]: "ratee" for r in conn.execute("SELECT id FROM prints WHERE completed = 0")}}
 
 
-def mark(conn, print_id: int, failed: bool) -> None:
-    """Marque une impression terminée ratée ou réussie."""
+def mark(conn, print_id: int, result: Result) -> None:
+    """Note le résultat d'une impression terminée."""
     if not require_row(conn, "prints", print_id, WHAT)["completed"]:
-        if not failed:
+        if result != "ratee":
             raise Conflict(ALWAYS_FAILED)
-    elif failed:
-        conn.execute("INSERT OR IGNORE INTO failed_prints(print_id) VALUES (?)", (print_id,))
-    else:
-        conn.execute("DELETE FROM failed_prints WHERE print_id = ?", (print_id,))
+        return
+    conn.execute("DELETE FROM print_results WHERE print_id = ?", (print_id,))
+    if result != "reussie":
+        conn.execute("INSERT INTO print_results(print_id, result) VALUES (?, ?)", (print_id, result))
 
 
 def known_costs(conn) -> dict[int, int]:
@@ -47,42 +51,42 @@ def _removed(conn, spool_id: int | None = None) -> list[sqlite3.Row]:
         " AND (? IS NULL OR l.spool_id = ?) ORDER BY p.ended_at DESC, p.id DESC, l.id", (spool_id, spool_id)).fetchall()
 
 
-def _figures(rows: list[sqlite3.Row], failed: set[int], costs: dict[int, int]) -> dict:
-    """{ done, failed } : impressions, grammes et coût de ces lignes."""
+def _figures(rows: list[sqlite3.Row], marks: dict[int, str], costs: dict[int, int]) -> dict:
+    """{ résultat : impressions, grammes et coût de ces lignes }, pour chaque résultat."""
     out = {}
-    for key, wanted in (("done", False), ("failed", True)):
-        mine = [r for r in rows if (r["id"] in failed) is wanted]
+    for result in RESULTS:
+        mine = [r for r in rows if marks.get(r["id"], "reussie") == result]
         prices = [line_cost(r["removed_g"], r["spool_id"], costs) for r in mine if r["removed_g"]]
-        out[key] = {"count": len({r["id"] for r in mine}), "grams": sum(r["removed_g"] for r in mine),
-                    "cost_cents": sum(c for c in prices if c is not None), "unknown_cost": None in prices}
+        out[result] = {"count": len({r["id"] for r in mine}), "grams": sum(r["removed_g"] for r in mine),
+                       "cost_cents": sum(c for c in prices if c is not None), "unknown_cost": None in prices}
     return out
 
 
 def for_period(conn, start: str | None, end: str | None) -> dict:
     """Chiffres de la période (`end` exclu), et de chaque bobine : celles qui ont le plus de grammes ratés d'abord."""
-    rows, failed, costs = [r for r in _removed(conn) if in_period(r["ended_at"], start, end)], failed_ids(conn), known_costs(conn)
+    rows, marks, costs = [r for r in _removed(conn) if in_period(r["ended_at"], start, end)], results(conn), known_costs(conn)
     by_spool: dict = {}
     for r in rows:  # bobine supprimée : reconnue à son nom
         by_spool.setdefault(r["spool_id"] or r["label"], []).append(r)
-    spools = [{"spool_id": rs[0]["spool_id"], "label": rs[0]["label"], "color_hex": rs[0]["color_hex"], **_figures(rs, failed, costs)}
+    spools = [{"spool_id": rs[0]["spool_id"], "label": rs[0]["label"], "color_hex": rs[0]["color_hex"], **_figures(rs, marks, costs)}
               for rs in by_spool.values()]
-    spools.sort(key=lambda s: (-s["failed"]["grams"], -s["failed"]["count"], -s["done"]["grams"]))
-    return {**_figures(rows, failed, costs), "spools": spools}
+    spools.sort(key=lambda s: (-s["ratee"]["grams"], -s["ratee"]["count"], -s["reussie"]["grams"]))
+    return {**_figures(rows, marks, costs), "spools": spools}
 
 
-def failed_lines(conn) -> list[tuple[str, int | None, int, int]]:
-    """(fin, bobine, grammes, coût) de chaque retrait d'une impression ratée ; coût 0 si le prix est inconnu."""
-    failed, costs = failed_ids(conn), known_costs(conn)
-    return [(r["ended_at"], r["spool_id"], r["removed_g"], line_cost(r["removed_g"], r["spool_id"], costs) or 0)
-            for r in _removed(conn) if r["id"] in failed]
+def removed_lines(conn) -> list[tuple[str, str, int | None, int, int]]:
+    """(résultat, fin, bobine, grammes, coût) de chaque retrait d'une impression ; coût 0 si le prix est inconnu."""
+    marks, costs = results(conn), known_costs(conn)
+    return [(marks.get(r["id"], "reussie"), r["ended_at"], r["spool_id"], r["removed_g"],
+             line_cost(r["removed_g"], r["spool_id"], costs) or 0) for r in _removed(conn)]
 
 
 def for_spool(conn, spool_id: int) -> dict:
     """Chiffres d'une bobine et ses impressions, la plus récente d'abord ; grammes et coût de cette bobine seule."""
-    rows, failed = _removed(conn, spool_id), failed_ids(conn)
+    rows, marks = _removed(conn, spool_id), results(conn)
     prints: dict[int, dict] = {}
     for r in rows:
         p = prints.setdefault(r["id"], {"id": r["id"], "name": r["name"], "ended_at": r["ended_at"], "completed": bool(r["completed"]),
-                                        "failed": r["id"] in failed, "grams": 0})
+                                        "result": marks.get(r["id"], "reussie"), "grams": 0})
         p["grams"] += r["removed_g"]
-    return {**_figures(rows, failed, known_costs(conn)), "prints": list(prints.values())}
+    return {**_figures(rows, marks, known_costs(conn)), "prints": list(prints.values())}

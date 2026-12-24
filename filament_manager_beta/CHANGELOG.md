@@ -7,6 +7,15 @@
 - Pour Bambu Lab, avec Home Assistant. Il ne donne la valeur K que pour les A1, A2 et P1 : pour les autres, dont la X2D, c'est celle
   notée dans les réglages du filament (« K noté »).
 
+## 0.7.14-beta.1
+
+- Résultat d'une impression : en plus de « Réussie » et « Ratée », choisissez « Avec défauts » (mal imprimée, mais utilisable)
+  ou « Test » (essai, calibrage), en notant ses grammes ou plus tard. Une impression arrêtée reste toujours ratée. L'historique
+  se filtre aussi par ces résultats.
+- Comptabilité et fiche de la bobine : les pièces avec défauts et les tests ont leur propre ligne, quand il y en a. Ils ne
+  comptent ni comme réussis, ni comme ratés.
+- Graphique de la Comptabilité : les réussies sont montrées à côté des ratées, mois par mois.
+
 ## 0.7.13-beta.1
 
 - Page Impressions : l'historique se filtre par matière, couleur, référence, et réussies ou ratées.

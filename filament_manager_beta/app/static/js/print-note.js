@@ -70,7 +70,7 @@ export async function openNoteDialog() {
       h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine"), total),
     result.el,
   ], () => api.post("api/prints", { name: nameIn.value, printer_id: printerSel ? Number(printerSel.value) : null, lines: editor.read(),
-    failed: result.failed() }),
+    result: result.result() }),
   "Retirer du stock");
   if (done) toast("Impression notée", "ok");
   return Boolean(done);

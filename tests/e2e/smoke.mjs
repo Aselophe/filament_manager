@@ -1304,9 +1304,11 @@ try {
     await page.getByRole("button", { name: "Retirer 50 g" }).click();
     await box.getByText("50 g retirés, notés dans vos impressions").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "moins-50-390.png") });
-    await box.getByRole("button", { name: "Marquer ratée" }).click();
-    await box.getByRole("button", { name: "Marquer réussie" }).waitFor();
-    assert.deepEqual((await mine()).map((p) => [p.grams, p.failed]), [[50, true]]);
+    await box.getByLabel("Résultat").selectOption("Test");
+    await page.getByText("Résultat noté : Test").waitFor();
+    assert.equal(await box.getByLabel("Résultat").inputValue(), "test");
+    assert.deepEqual((await mine()).map((p) => [p.grams, p.result]), [[50, "test"]]);
+    if (SHOTS) await box.screenshot({ path: join(SHOTS, "moins-50-resultat-390.png") });
     // annulée : les grammes reviennent, rien ne reste
     await box.getByRole("button", { name: "Annuler" }).click();
     await page.getByText("1 000 g / 1 000 g").waitFor();
@@ -1812,9 +1814,9 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const brown = await api("POST", "api/filaments", { brand_id: petg.brand_id, model: "Essai filtre", material_id: petg.material_id, color_name: "Marron", color_hex: "#6B4226" });
     const [a, b] = [await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` }),
       await api("POST", "api/spools", { filament_id: brown.id, purchase_date: `${YEAR}-02-01` })];
-    const note = (name, s, g, failed = false) => api("POST", "api/prints", { name, printer_id: null, failed, lines: [{ spool_id: s.id, grams: g }] });
+    const note = (name, s, g, result = "reussie") => api("POST", "api/prints", { name, printer_id: null, result, lines: [{ spool_id: s.id, grams: g }] });
     await note("Boîte marron", b, 20);
-    await note("Boîte ratée", b, 5, true);
+    await note("Boîte ratée", b, 5, "ratee");
     await note("Crochet", a, 30);
     await new Promise((r) => setTimeout(r, 1100)); // relevé d'une seconde plus récente que l'impression
     await api("POST", `api/spools/${b.id}/remaining`, { mode: "net", value: 900 });
@@ -1828,11 +1830,11 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await only("Boîte ratée", "Boîte marron");
     await page.getByText("2 impressions · 25 g").waitFor();
     assert.deepEqual(await page.getByLabel("Référence").locator("option").allTextContents(), ["Toutes", b.label]);
-    await page.getByLabel("Résultat").selectOption("ratee");
+    await page.locator(".print-filters").getByLabel("Résultat").selectOption("ratee");
     await only("Boîte ratée");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-filtre-390.png"), fullPage: true });
-    await page.getByLabel("Résultat").selectOption("");
+    await page.locator(".print-filters").getByLabel("Résultat").selectOption("");
     await page.getByLabel("Couleur").selectOption("");
     // une autre bobine avait servi
     const row = rows.filter({ hasText: "Crochet" });
@@ -1864,7 +1866,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/filaments/${brown.id}`);
   });
 
-  if (FAILED) step("(cs) impression ratée : à la validation, à la main, puis sur la fiche ; chiffres dans la Comptabilité", async () => {
+  if (FAILED) step("(cs) résultat d'une impression : à la validation, à la main, puis sur la fiche ; chiffres dans la Comptabilité", async () => {
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, price_cents: 2000 });
     // notée à la main, ratée
     await open("/impressions?noter=1");
@@ -1876,7 +1878,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "noter-ratee-390.png") });
     await sheet.getByRole("button", { name: "Retirer du stock" }).click();
     const row = page.locator(".print-history", { hasText: "Vase raté" });
-    await row.getByText("Ratée", { exact: true }).waitFor();
+    await row.locator("summary").getByText("Ratée", { exact: true }).waitFor();
     // de nouveau à valider : le choix est gardé, et peut changer
     await row.locator("summary").click();
     await row.getByRole("button", { name: "Annuler le retrait" }).click();
@@ -1886,7 +1888,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await block.getByLabel("Réussie").check();
     await block.getByRole("button", { name: "Retirer 50 g" }).click();
     await row.waitFor();
-    assert.equal(await row.getByText("Ratée", { exact: true }).count(), 0);
+    assert.equal(await row.locator("summary").getByText("Ratée", { exact: true }).count(), 0);
     // marquer dans l'historique garde la page : lignes chargées par « Voir plus », poids tapé dans une impression à valider
     const { id } = await api("POST", "api/prints", { name: "Encore à valider", printer_id: null, lines: [{ spool_id: s.id, grams: 5 }] });
     await api("POST", `api/prints/${id}/undo`);
@@ -1897,15 +1899,18 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await typed.fill("7");
     await page.getByRole("button", { name: "Voir plus" }).click();
     await row.locator("summary").click();
+    const result = (el) => el.getByLabel("Résultat");
     const failedOf = async () => (await api("GET", "api/prints/history")).months.reduce((t, m) => t + m.failed, 0);
     const before = await failedOf();
-    await row.getByRole("button", { name: "Marquer ratée" }).click();
-    await row.getByRole("button", { name: "Marquer réussie" }).waitFor();
+    await result(row).selectOption("Ratée");
+    await row.locator("summary").getByText("Ratée", { exact: true }).waitFor();
     assert.equal(await failedOf(), before + 1);
     await page.locator(".row-sub", { hasText: before ? `${before + 1} ratées` : "1 ratée" }).waitFor();
     assert.equal(await typed.inputValue(), "7");
-    await row.getByRole("button", { name: "Marquer réussie" }).click();
-    await row.getByRole("button", { name: "Marquer ratée" }).waitFor();
+    await result(row).selectOption("Avec défauts");
+    await row.locator("summary").getByText("Avec défauts").waitFor();
+    assert.equal(await failedOf(), before); // ne compte pas comme ratée
+    if (SHOTS) await row.screenshot({ path: join(SHOTS, "historique-defauts-390.png") });
     await api("POST", `api/prints/${id}/ignore`);
     await api("DELETE", `api/spools/${extra.id}`);
     // sur la fiche de la bobine
@@ -1913,22 +1918,30 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await open(`/bobine/${s.id}`);
     const card = page.locator("section.card.print-results");
     await card.getByText("Voir les impressions (2)").click();
-    await card.locator("li.row", { hasText: "Vase raté" }).getByRole("button", { name: "Marquer ratée" }).click();
-    await page.getByText("Impression marquée ratée").waitFor();
+    await card.locator("li.row", { hasText: "Vase raté" }).getByLabel("Résultat").selectOption("Ratée");
+    await page.getByText("Résultat noté : Ratée").waitFor();
     await card.locator(".bar-row", { hasText: "Ratées" }).getByText("25 %").waitFor();
     assert.equal((await api("GET", `api/spools/${s.id}`)).remaining_g, 800); // le stock ne bouge pas
-    await card.getByRole("button", { name: "Marquer réussie" }).waitFor(); // liste toujours dépliée
+    await result(card).first().waitFor(); // liste toujours dépliée
+    await api("POST", "api/prints", { name: "Calibrage", printer_id: null, result: "test", lines: [{ spool_id: s.id, grams: 50 }] });
+    await open(`/bobine/${s.id}`);
+    await card.locator(".bar-row", { hasText: "Tests" }).getByText("20 %").waitFor();
+    assert.equal(await card.locator(".bar-row", { hasText: "Avec défauts" }).count(), 0); // aucune : pas de ligne
+    await card.getByText("Voir les impressions (3)").click();
     if (SHOTS) await card.screenshot({ path: join(SHOTS, "fiche-ratees-390.png") });
     // Comptabilité
     await open("/compta");
-    const stats = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions réussies et ratées" }) });
+    const stats = page.locator("section.card", { has: page.locator("h2", { hasText: "Résultat des impressions" }) });
     await stats.getByText(/Détail par bobine/).click();
     const mine = stats.locator("li.row", { hasText: `n° ${s.id})` });
-    assert.match(await mine.innerText(), /1 ratée sur 2 impressions.*200 g.*50 g.*25 %/s);
+    assert.match(await mine.innerText(), /1 ratée sur 3 impressions.*250 g.*50 g.*20 %/s);
     if (SHOTS) await stats.screenshot({ path: join(SHOTS, "compta-ratees-390.png") });
     // graphique : barre affichée au départ, à cacher
     const chart = page.locator("section.chart-card");
     await chart.locator("svg .bar.sfail").first().waitFor();
+    await chart.locator("svg .bar.sgood").first().waitFor();
+    await chart.locator(".chart-detail").getByText(/Réussies.*CHF.*g/).waitFor();
+    if (SHOTS) await chart.screenshot({ path: join(SHOTS, "graphique-resultats-390.png") });
     await chart.locator(".chart-detail").getByText(/Ratées.*CHF.*50\sg/).waitFor();
     await chart.getByRole("button", { name: "Ratées" }).click();
     assert.equal(await chart.locator("svg .bar.sfail").count(), 0);
