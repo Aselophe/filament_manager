@@ -301,3 +301,13 @@ CREATE TABLE print_results (
   result TEXT NOT NULL CHECK (result IN ('defauts', 'ratee', 'test')));
 INSERT INTO print_results SELECT print_id, 'ratee' FROM failed_prints;
 DROP TABLE failed_prints;
+
+-- Réglages de chaque impression (version 17)
+-- Ce que l'imprimante a utilisé, et par bobine les réglages notés à ce moment-là ; data : JSON, voir services/print_trace.
+-- Tables à part : voir version 13.
+CREATE TABLE print_conditions (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  data TEXT NOT NULL);
+CREATE TABLE print_line_settings (
+  line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
+  data TEXT NOT NULL);

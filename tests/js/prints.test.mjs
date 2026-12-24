@@ -5,6 +5,7 @@ import { exactGrams } from "../../filament_manager_beta/app/static/js/minus.js";
 import { isPlain, notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
+import * as trace from "../../filament_manager_beta/app/static/js/print-trace.js";
 import { costText, shareText } from "../../filament_manager_beta/app/static/js/print-results.js";
 import { SERIES, seriesValue } from "../../filament_manager_beta/app/static/js/chart.js";
 import { suggestSpool } from "../../filament_manager_beta/app/static/js/print-note.js";
@@ -156,6 +157,69 @@ test("anglais : réglages de l'impression en cours", () => {
     ["Fin le 26.12 vers 09:00", "Ends on 26.12 around 09:00"], ["réglée : 220 °C", "set to 220 °C"], ["réglé : 60 °C", "set to 60 °C"],
     ["Buse gauche", "Left nozzle"], ["Buse droite", "Right nozzle"], ["Couche", "Layer"], ["Silencieux", "Silent"],
     ["K noté 0.025", "Saved K 0.025"]]) assert.equal(tr(fr), en);
+});
+
+const CONDITIONS = { nozzles: [{ side: "left", temp: 220, mm: 0.4 }], bed: 60, chamber: 38, chamber_set: false, speed: "sport", speed_pct: 124, layers: 353, minutes: 160 };
+
+test("réglages gardés : ce que l'imprimante a utilisé", () => {
+  const { usedItems } = trace;
+  assert.deepEqual(usedItems(CONDITIONS), [["Buse gauche", "220 °C", "0.4 mm"], ["Plateau", "60 °C", null], ["Caisson", "38 °C", "mesuré"],
+    ["Vitesse max", "Sport", "124 %"], ["Couches", "353", null]]);
+  assert.deepEqual(usedItems(null, "2026-12-24T14:10:00", 160), [["Début", "24.12.2026 14:10", null], ["Durée", "2 h 40", null]]);
+  assert.deepEqual(usedItems({}, null, 5), [["Durée", "5 min", null]]);
+  assert.deepEqual(usedItems({ nozzles: [{ side: null, temp: null, mm: 0.4 }], bed: null, chamber: 45, chamber_set: true, speed: null, speed_pct: null, layers: null, minutes: 5 }),
+    [["Buse", "0.4 mm", null], ["Caisson", "45 °C", null]]);
+  assert.deepEqual(usedItems(null), []);
+});
+
+test("réglages gardés d'une bobine : ceux notés, sans répéter ce que l'imprimante a donné", () => {
+  const { notedText } = trace;
+  const settings = { k: null, noted: { nozzle_temp_c: 215, bed_temp_c: 60, speed_mm_s: 200, k_factor: 0.025, flow_ratio: 0.98 } };
+  assert.equal(notedText(settings, CONDITIONS), "Réglages notés : K 0.025 · Débit 0.98 · 200 mm/s");
+  assert.equal(notedText(settings, null), "Réglages notés : Buse 215 °C · Plateau 60 °C · K 0.025 · Débit 0.98 · 200 mm/s");
+  assert.equal(notedText({ k: 0.02, noted: { k_factor: 0.025 } }, CONDITIONS), "K 0.02 (imprimante)");
+  assert.equal(notedText({ k: 0.02, noted: { flow_ratio: 0.98 } }, CONDITIONS), "K 0.02 (imprimante) · Réglages notés : Débit 0.98");
+  assert.equal(notedText({ k: null, noted: { nozzle_temp_c: 215 } }, CONDITIONS), null);
+  assert.equal(notedText(null, null), null);
+});
+
+test("réglages gardés en une ligne, pour comparer les impressions d'une bobine", () => {
+  const { shortText } = trace;
+  const noted = { nozzle_temp_c: 215, bed_temp_c: 55, k_factor: 0.025 };
+  assert.equal(shortText({ conditions: CONDITIONS, minutes: 160, settings: { k: null, noted } }), "Buse 220 °C · Plateau 60 °C · Caisson 38 °C · K 0.025 · Sport · 2 h 40");
+  assert.equal(shortText({ conditions: { ...CONDITIONS, nozzles: [...CONDITIONS.nozzles, { side: "right", temp: 250, mm: 0.4 }] }, settings: null }),
+    "Buses 220 / 250 °C · Plateau 60 °C · Caisson 38 °C · Sport");
+  assert.equal(shortText({ conditions: null, settings: { k: null, noted } }), "Réglages notés : Buse 215 °C · Plateau 55 °C · K 0.025");
+  assert.equal(shortText({ conditions: null, settings: null }), null);
+});
+
+test("anglais : réglages gardés", () => {
+  for (const [fr, en] of [["Vitesse max", "Max speed"], ["Couches", "Layers"], ["Durée", "Duration"], ["mesuré", "measured"],
+    ["Réglages notés : K 0.025 · Débit 0.98", "Saved settings: K 0.025 · Flow 0.98"], ["K 0.02 (imprimante)", "K 0.02 (printer)"],
+    ["Buse 220 °C · Plateau 60 °C · K 0.025", "Nozzle 220 °C · Bed 60 °C · K 0.025"], ["Buses 220 / 250 °C", "Nozzles 220 / 250 °C"]]) assert.equal(tr(fr), en);
+});
+
+test("impression en cours : début, fin et temps restant estimés", () => {
+  const now = new Date(2026, 11, 24, 18, 0), iso = (...d) => new Date(2026, ...d).toISOString();
+  const times = (start, end) => live.timesLine({ start, figures: { end } }, now);
+  assert.deepEqual(times(iso(11, 24, 14, 10), iso(11, 24, 20, 31)), ["Début 14:10", "Fin vers 20:31", "Reste ≈ 2 h 31"]);
+  assert.deepEqual(times(iso(11, 23, 22, 5), iso(11, 25, 2, 5)), ["Début hier 22:05", "Fin demain vers 02:05", "Reste ≈ 8 h 05"]);
+  assert.deepEqual(times(iso(11, 20, 22, 5), null), ["Début le 20.12 22:05"]);
+  assert.deepEqual(times(iso(11, 24, 20, 31), iso(11, 24, 20, 31)), ["Fin vers 20:31", "Reste ≈ 2 h 31"]); // début inconnu
+  assert.deepEqual(times(null, null), []);
+  assert.equal(live.elapsedText({ start: iso(11, 24, 14, 10) }, now), "3 h 50");
+  assert.equal(live.elapsedText({ start: null }, now), null);
+});
+
+test("impression en cours : grammes déjà imprimés, estimés d'après l'avancement", () => {
+  assert.equal(live.printedText({ progress: 39, total_g: 90 }), "≈ 35 / 90 g");
+  assert.equal(live.printedText({ progress: null, total_g: 90 }), null);
+  assert.equal(live.printedText({ progress: 39, total_g: null }), null);
+});
+
+test("anglais : heures de l'impression en cours", () => {
+  for (const [fr, en] of [["Début 14:10", "Started 14:10"], ["Début hier 22:05", "Started yesterday 22:05"], ["Début le 20.12 22:05", "Started on 20.12 22:05"],
+    ["Reste ≈ 2 h 31", "≈ 2 h 31 left"], ["Début", "Start"], ["Temps d'impression", "Print time"], ["≈ 35 / 90 g imprimés", "≈ 35 / 90 g printed"]]) assert.equal(tr(fr), en);
 });
 
 test("historique : total de ce qui est filtré, d'un seul résultat, avec les ignorées à part", async () => {

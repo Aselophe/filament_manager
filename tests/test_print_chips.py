@@ -288,7 +288,7 @@ def test_recognised_spool_is_proposed_first_and_known_ones_left_out(client, see,
 def test_migration_keeps_everything(client):
     s = black(client, "AMS1-1")
     raw = sqlite3.connect(client.data_dir / "filaments.db")
-    raw.executescript("DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; DROP TABLE spool_chips; PRAGMA user_version = 12;")
+    raw.executescript("DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; DROP TABLE spool_chips; PRAGMA user_version = 12;")
     raw.close()
     conn = connect(client.data_dir)
     assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION >= 13

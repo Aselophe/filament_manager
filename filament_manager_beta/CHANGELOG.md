@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.7.22-beta.1
+
+- Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,
+  couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
+  comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
+- Sans imprimante suivie, ce sont les réglages notés dans l'application pour ce filament. Les impressions déjà faites n'en ont pas.
+- Heure de début et durée dans l'historique, aussi pour les impressions déjà suivies avant.
+- « En ce moment » montre l'heure de début, le temps restant et les grammes déjà imprimés (« ≈ 35 / 90 g »), estimés d'après
+  l'avancement. La page Impressions ajoute le temps d'impression.
+
 ## 0.7.21-beta.1
 
 - Paramètres : nouvelle partie « Impressions », avec « Historique et images ». Elle montre combien d'impressions sont gardées et la

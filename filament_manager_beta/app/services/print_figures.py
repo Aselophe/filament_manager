@@ -13,8 +13,8 @@ _PARTS = [(name, re.compile(words, re.IGNORECASE)) for name, words in (
     ("bed", r"\bbed|\blit\b|\bllit\b|podložk|druckbett|βάσης|\bcama\b|piatto|베드|stołu|\bmesa\b|\bbase\b|стола|เตียง|\btabla\b|[热熱]床|سرير|\bplateau"),
     ("chamber", r"chamber|chambre|caisson|carcas|cambra|c[áâ]mara|\bcamera\b|komor|kabine|kammer|druckraum|θαλάμου|챔버|kamer|obudow"
                 r"|compartim|камеры|ห้อง|hazne|打印仓|室|機箱|حجرة"),
-    ("left", r"\bleft|gauche|esquerr?|\blevé|ľav|efterladt|\blink|αριστερ|izquierd|sinistr|남은|왼|lewej|\bлев|ซ้าย|\bsol\b|左|اليسرى"),
-    ("right", r"\bright|droite|dreta|\bprav|højre|\brecht|δεξι|derech|destr|오른|prawej|direit|\bправ|ขวา|\bsağ|右|اليمنى"),
+    ("left", r"\bleft|gauche|esquerr?|\blevé|ľav|efterladt|\blink|αριστερ|izquierd|sinistr|남은|왼|lewej|\blewy|\bлев|ซ้าย|\bsol\b|左|اليسرى"),
+    ("right", r"\bright|droite|dreta|\bprav|højre|\brecht|δεξι|derech|destr|오른|prawej|\bwłaściwy|direit|\bправ|ขวา|\bsağ|右|اليمنى"),
     ("nozzle", r"nozzle|buse|broquet|boquilla|trysk|dýz|dyse|düse|ακροφυσ|ugello|노즐|dysz|\bbico|сопла|หัวฉีด|nozul|[喷噴]嘴|فوهة"))]
 _TARGET = re.compile(TARGET, re.IGNORECASE)
 
@@ -39,11 +39,19 @@ def _number(value) -> int | None:
         return None
 
 
+def _diameter(value) -> float | None:
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(n, 2) if 0 < n < 5 else None
+
+
 def _layer(rows: list[dict]) -> list[int] | None:
     """[couche en cours, nombre de couches] : les deux seuls nombres sans unité à l'icône de buse."""
     found = [int(r["state"]) for r in rows if r.get("icon") == "mdi:printer-3d-nozzle" and not r.get("unit")
              and str(r["state"]).isdecimal()]
-    return sorted(found) if len(found) == 2 and max(found) else None
+    return sorted(found) if len(found) == 2 else None
 
 
 def _end(rows: list[dict]) -> str | None:
@@ -60,10 +68,16 @@ def _end(rows: list[dict]) -> str | None:
 
 
 def read(rows: list[dict]) -> dict:
-    """{ temps: { partie: [mesurée, réglée] }, layer, speed, end } ; ce que Home Assistant ne donne pas est absent ou None."""
+    """{ temps: { partie: [mesurée, réglée] }, mm: { buse: diamètre }, side, layer, speed, speed_pct, end } ; side : buse qui imprime, « left » ou « right » ; ce que Home Assistant ne donne pas est absent ou None."""
     temps: dict[str, list] = {}
     for r in rows:
         if r.get("class") == "temperature" and r.get("unit") == "°C" and (found := kind(_name(r))):
             temps.setdefault(found[0], [None, None])[found[1]] = _number(r["state"])
-    speed = next((r["state"] for r in rows if set(SPEEDS) <= set(r["options"]) and r["state"] in SPEEDS), None)
-    return {"temps": {k: v for k, v in temps.items() if v[0] is not None}, "layer": _layer(rows), "speed": speed, "end": _end(rows)}
+    mode = next((r for r in rows if set(SPEEDS) <= set(r["options"]) and r["state"] in SPEEDS), None)
+    speed, percent = (mode["state"], _number((mode.get("more") or {}).get("modifier"))) if mode else (None, None)
+    side = next((r["state"] for r in rows if set(r["options"]) == {"left", "right"} and r["state"] in r["options"]), None)
+    mm = {}
+    for r in rows:
+        if r.get("class") == "distance" and r.get("unit") == "mm" and (found := kind(_name(r))) and found[0] in ("nozzle", "left", "right"):
+            mm[found[0]] = _diameter(r["state"])
+    return {"side": side, "mm": mm, "temps": {k: v for k, v in temps.items() if v[0] is not None}, "layer": _layer(rows), "speed": speed, "speed_pct": percent, "end": _end(rows)}

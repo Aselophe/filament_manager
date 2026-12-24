@@ -746,7 +746,7 @@ def test_history_comes_by_pages(client):
 def test_migration_from_the_normal_module(client):
     s = spool(client, "AMS1-2")
     raw = sqlite3.connect(client.data_dir / "filaments.db")
-    raw.executescript("DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
+    raw.executescript("DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
                       "DROP TABLE IF EXISTS spool_chips; DROP TABLE print_lines; DROP TABLE prints; DROP TABLE printer_places; DROP TABLE printers;"
                       "UPDATE settings SET value = '2' WHERE key = 'external_slots'; PRAGMA user_version = 11;")
     raw.close()
@@ -768,8 +768,8 @@ def test_backup_keeps_prints_and_older_backup_keeps_the_watch(client, follow):
     assert prints(client)[0]["lines"][0]["spool_id"] == a["id"]
     settings(client, print_mode="auto")
     payload = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read("backup.json"))
-    for t in ("prints", "print_lines", "printers", "printer_places"):
-        del payload["tables"][t]
+    for t in ("prints", "print_lines", "print_conditions", "print_line_settings", "printers", "printer_places"):
+        payload["tables"].pop(t, None)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("backup.json", json.dumps(payload))

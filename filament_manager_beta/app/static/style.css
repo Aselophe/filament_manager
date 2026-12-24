@@ -652,7 +652,7 @@ p.value-count { margin-top: -4px; }
 /* Fiche de la bobine : courbe du consommé, couleur de « Consommation » */
 .use-chart { margin-bottom: 14px; }
 .use-chart .chart-box { min-height: 200px; margin-top: 0; }
-.use-chart .chart { cursor: pointer; }
+.use-chart .chart { cursor: pointer; max-width: 100%; } /* écran devenu plus étroit : pas de débordement avant le nouveau tracé */
 .use-chart .use-line { fill: none; stroke: var(--s2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .use-chart .use-dot { fill: var(--s2); stroke: var(--surface); stroke-width: 2; }
 .use-chart .use-dot.small { stroke: none; }
@@ -1073,10 +1073,12 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .live .bar { display: block; width: 100%; }
 /* un point entre deux valeurs, jamais au début d'une ligne */
 .live-figures, .live-uses .row-sub { display: flex; flex-wrap: wrap; }
-.live-figures { gap: 2px 0; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+.live-figures { gap: 2px 0; margin: 8px 0 0; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 .live-figures span, .live-uses .row-sub span + span { white-space: nowrap; }
 .live-figures span:not(:last-child)::after, .live-uses .row-sub span:not(:last-child)::after { content: "·"; content: "·" / ","; margin: 0 6px; }
 .live-details { margin: 10px 0 0; }
+.print-results .item-row { flex-wrap: wrap; }
+.print-results .live-figures { flex-basis: 100%; margin: 0; color: var(--muted); }
 @media (min-width: 900px) { .live-details { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } }
 .stat .stat-set { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 .live-uses { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

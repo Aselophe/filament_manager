@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { grams } from "./format.js";
 import { icon } from "./icons.js";
 import { cameraView, picture } from "./print-picture.js";
+import { duration, SPEEDS } from "./print-trace.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
 
 const EVERY_MS = 30_000;
@@ -38,15 +39,43 @@ export const isPrinting = (l) => l.status === "printing" || l.status === "paused
 
 const degrees = (t) => `${t} °C`;
 
+const two = (n) => String(n).padStart(2, "0");
+const clock = (at) => `${two(at.getHours())}:${two(at.getMinutes())}`;
+
+/** Jour d'une heure : « » aujourd'hui, « hier », « demain », sinon « le 26.12 ». */
+function dayText(at, now) {
+  const next = (days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days).toDateString();
+  const near = [[0, ""], [-1, " hier"], [1, " demain"]].find(([days]) => at.toDateString() === next(days));
+  return near ? near[1] : ` le ${two(at.getDate())}.${two(at.getMonth() + 1)}`;
+}
+
 /** Fin prévue, à l'heure de l'appareil : « Fin vers 18:42 », « Fin demain vers 02:05 », « Fin le 26.12 vers 09:00 ». */
 export function endText(end, now = new Date()) {
-  if (!end) return null;
-  const at = new Date(end), two = (n) => String(n).padStart(2, "0");
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const day = at.toDateString() === now.toDateString() ? "" : at.toDateString() === tomorrow.toDateString() ? " demain"
-    : ` le ${two(at.getDate())}.${two(at.getMonth() + 1)}`;
-  return `Fin${day} vers ${two(at.getHours())}:${two(at.getMinutes())}`;
+  return end ? `Fin${dayText(new Date(end), now)} vers ${clock(new Date(end))}` : null;
 }
+
+/** Minutes entre deux heures ; null si l'une est inconnue ou si la seconde n'est pas après. */
+function minutesBetween(from, to) {
+  const n = from && to ? Math.round((new Date(to) - new Date(from)) / 60_000) : 0;
+  return n > 0 ? n : null;
+}
+
+/** Depuis quand l'impression tourne, pauses comprises : « 3 h 50 ». */
+export function elapsedText(l, now = new Date()) {
+  const minutes = minutesBetween(l.start, now);
+  return minutes && duration(minutes);
+}
+
+/** Début, fin et temps restant ; un début à venir est l'heure de fin, seule connue de Home Assistant. */
+export function timesLine(l, now = new Date()) {
+  const start = l.start && new Date(l.start), left = minutesBetween(now, l.figures?.end);
+  return [start && start <= now ? `Début${dayText(start, now)} ${clock(start)}` : null, endText(l.figures?.end, now),
+    left && `Reste ≈ ${duration(left)}`].filter(Boolean);
+}
+
+/** Grammes déjà imprimés, d'après l'avancement : « ≈ 35 / 90 g ». */
+export const printedText = (l) => (l.total_g && l.progress !== null
+  ? `≈ ${Math.round((l.total_g * Math.min(100, l.progress)) / 100)} / ${grams(l.total_g)}` : null);
 
 /** Accueil : les températures en une ligne ; avec deux buses, celle qui imprime. */
 export function figuresLine(f) {
@@ -54,26 +83,30 @@ export function figuresLine(f) {
   return [["Buse", t.nozzle], ["Plateau", t.bed], ["Caisson", t.chamber]].filter(([, v]) => v).map(([label, [now]]) => `${label} ${degrees(now)}`);
 }
 
-const SPEEDS = { silent: "Silencieux", standard: "Standard", sport: "Sport", ludicrous: "Ludicrous" };
-
 /** Page Impressions : [[nom, valeur, ce qui est réglé]], sans ce que Home Assistant ne donne pas. */
 export function figureItems(f) {
   const t = f?.temps || {};
   const nozzles = t.left || t.right ? [["Buse gauche", t.left, "réglée"], ["Buse droite", t.right, "réglée"]] : [["Buse", t.nozzle, "réglée"]];
   return [...[...nozzles, ["Plateau", t.bed, "réglé"], ["Caisson", t.chamber, "réglé"]].filter(([, v]) => v)
     .map(([label, [now, target], set]) => [label, degrees(now), target ? `${set} : ${degrees(target)}` : null]),
-  f?.layer ? ["Couche", f.layer.join(" / "), null] : null, f?.speed ? ["Vitesse", SPEEDS[f.speed], null] : null].filter(Boolean);
+  f?.layer?.[1] ? ["Couche", f.layer.join(" / "), null] : null, f?.speed ? ["Vitesse", SPEEDS[f.speed], null] : null].filter(Boolean);
 }
 
 /** Valeur K d'un filament : celle de l'imprimante, ou celle notée dans ses réglages pour la buse montée. */
 export const kText = (u) => (u.k ? `${u.k_noted ? "K noté" : "K"} ${u.k}` : null);
 
+/** [[nom, valeur, précision]] en petite grille ; null si c'est vide. */
+export const figureList = (items) => (items.length ? h("dl", { class: "stats live-details" }, items.map(([label, value, more]) => h("div", { class: "stat" },
+  h("dt", {}, label), h("dd", {}, value), more ? h("dd", { class: "stat-set" }, more) : null))) : null);
+
+/** Valeurs en ligne, séparées par des points, chacune d'un seul tenant ; null sans valeur. */
+export const figuresRow = (parts) => (parts.length ? h("p", { class: "live-figures" }, parts.map((text) => h("span", {}, text))) : null);
+
 function figures(l, detailed) {
-  const end = endText(l.figures?.end), line = [end, ...(detailed ? [] : figuresLine(l.figures))].filter(Boolean);
-  const items = detailed ? figureItems(l.figures) : [];
-  return [line.length ? h("p", { class: "live-figures" }, line.map((text) => h("span", {}, text))) : null,
-    items.length ? h("dl", { class: "stats live-details" }, items.map(([label, value, set]) => h("div", { class: "stat" },
-      h("dt", {}, label), h("dd", {}, value), set ? h("dd", { class: "stat-set" }, set) : null))) : null];
+  if (!isPrinting(l)) return null;
+  const elapsed = elapsedText(l), printed = l.uses.length === 1 ? null : printedText(l); // une seule bobine : à côté de son nom
+  return [figuresRow([...timesLine(l), printed && `${printed} imprimés`].filter(Boolean)), detailed
+    ? figureList([...(elapsed ? [["Temps d'impression", elapsed, null]] : []), ...figureItems(l.figures)]) : figuresRow(figuresLine(l.figures))];
 }
 
 function progressBar(percent) {
@@ -111,7 +144,7 @@ function printerBlock(l, refresh, camera, detailed) {
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
         h("span", { class: "row-sub" }, [u.place, kText(u)].filter(Boolean).map((text) => h("span", {}, text)))),
-      u.grams ? h("span", { class: "num" }, `${grams(u.grams)} prévus`) : null))) : null,
+      u.grams ? h("span", { class: "num" }, (l.uses.length === 1 && l.total_g && printedText({ ...l, total_g: u.grams })) || `${grams(u.grams)} prévus`) : null))) : null,
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }
 
@@ -215,7 +248,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
         if (!holder.isConnected) return;
         live = next;
         if ((ids(now) !== ids(prints) || placed(live) !== shown) && !busy(root)) { clearInterval(timer); await refresh(); return; }
-        if (JSON.stringify(live) !== before) draw();
+        if (JSON.stringify(live) !== before || live.some(isPrinting)) draw(); // le temps restant avance aussi
       } catch { /* module qui redémarre : on réessaie au tour suivant */ }
     }, EVERY_MS);
   }

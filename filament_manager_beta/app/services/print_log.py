@@ -8,6 +8,7 @@ from ..routers._common import now_at, require_row, spool_state
 from ..routers.catalog import filament_label
 from ..routers.lines import get_filament_spec
 from ..routers.spools import add_event, last_event_at, require_spool, spool_out_by_id
+from . import print_trace
 from .ledger import in_period
 from .print_checks import family
 from .print_places import place_code, place_name, printer_places
@@ -104,9 +105,10 @@ def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, sta
 
 
 def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | None, doubtful: set[str], auto: bool,
-           ran_out: tuple[int, ...] = ()) -> int | None:
+           ran_out: tuple[int, ...] = (), held: dict | None = None, on_time: bool = False) -> int | None:
     """Enregistre une impression finie (voir print_job), et la retire du stock si `auto` et que tout est sûr.
-    `ran_out` : bobines que l'AMS a vues se vider pendant cette impression."""
+    `ran_out` : bobines que l'AMS a vues se vider pendant cette impression ; `held` : voir print_trace.sample ;
+    `on_time` : sa fin vient d'avoir lieu."""
     lines, total = _lines(conn, printer["id"], job)
     if not lines:
         return None
@@ -114,8 +116,11 @@ def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | 
     print_id = conn.execute(
         "INSERT INTO prints(name, printer_id, printer, started_at, ended_at, completed, total_g, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (job["name"], printer["id"], printer["name"], job["start"], now_at(), int(job["completed"]), _round(total) or None, reason)).lastrowid
+    used = print_trace.conditions(held or {}, job["start"] if on_time and not job["missed"] else None)
+    print_trace.save_conditions(conn, print_id, used)
+    given = {place_code(conn, printer["id"], place): print_trace.given_k(held or {}, place) for place in job["parts"]}
     for l in lines:
-        line_id = add_line(conn, print_id, l["spool_id"], l["grams"], l["place"])
+        line_id = add_line(conn, print_id, l["spool_id"], l["grams"], l["place"], k=given.get(l["code"]))
         if l["spool_id"] in ran_out:
             conn.execute("INSERT INTO ran_out_lines(line_id, spool_id) VALUES (?, ?)", (line_id, l["spool_id"]))
     if auto and reason is None:
@@ -126,13 +131,15 @@ def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | 
 
 
 def add_line(conn, print_id: int, spool_id: int | None, grams: int | None, place: str | None = None,
-             added: bool = False) -> int:
-    """`added` : bobine ajoutée en validant, absente de la proposition ; annuler l'oublie."""
+             added: bool = False, k: float | None = None) -> int:
+    """`added` : bobine ajoutée en validant, absente de la proposition ; annuler l'oublie. `k` : donnée par l'imprimante."""
     spool = spool_out_by_id(conn, spool_id) if spool_id is not None else None
-    return conn.execute("INSERT INTO print_lines(print_id, place, spool_id, grams, left_g, label, color_hex, added)"
+    line_id = conn.execute("INSERT INTO print_lines(print_id, place, spool_id, grams, left_g, label, color_hex, added)"
                         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (print_id, place, spool_id, grams, spool and spool["remaining_g"], spool and spool["label"],
                          spool and spool["color_hex"], int(added))).lastrowid
+    print_trace.save_settings(conn, line_id, spool_id, k)
+    return line_id
 
 
 # ---------- Retirer, annuler, ignorer ----------
@@ -159,6 +166,9 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
         after = out["remaining_g"] - removed
         ids = free.get(spool_id) or free.get(None) or []
         line_id = ids.pop(0) if ids else add_line(conn, print_id, spool_id, None, added=True)
+        proposed = conn.execute("SELECT spool_id FROM print_lines WHERE id = ?", (line_id,)).fetchone()[0]
+        if proposed != spool_id:
+            print_trace.spool_replaced(conn, line_id, proposed, spool_id, again=True)
         finished = after == 0 and out["status"] != "terminee" and _ran_out(conn, line_id, spool_id)
         if removed or finished:
             # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
@@ -254,7 +264,8 @@ def note(conn, name: str | None, printer_id: int | None, lines: list[tuple[int, 
 def _line_out(conn, line: sqlite3.Row, pending: bool, costs: dict[int, int]) -> dict:
     """La ligne et sa bobine. À valider : bobine à choisir si la place était vide ou si elle n'est plus en stock."""
     out = {k: line[k] for k in ("id", "place", "grams", "removed_g", "spool_id", "label", "color_hex")} | {
-        "changed": False, "translucent": False, "ran_out": _ran_out(conn, line["id"], line["spool_id"])}
+        "changed": False, "translucent": False, "ran_out": _ran_out(conn, line["id"], line["spool_id"]),
+        "settings": print_trace.line_settings(conn, line["id"])}
     spool = spool_out_by_id(conn, line["spool_id"]) if line["spool_id"] is not None else None
     if pending and (spool is None or spool["exit_at"]):
         return {**out, "spool_id": None}
@@ -271,7 +282,9 @@ def print_out(conn, p: sqlite3.Row, costs: dict[int, int], marks: dict[int, str]
     lines = [_line_out(conn, l, pending, costs) for l in
              conn.execute("SELECT * FROM print_lines WHERE print_id = ? ORDER BY id", (p["id"],)).fetchall()]
     used = [l for l in lines if l["removed_g"]]
-    return {**dict(p), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
+    used_settings = print_trace.print_conditions(conn, p["id"])
+    return {**dict(p), **print_trace.times(p, used_settings), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
+            "conditions": print_trace.shown(used_settings),
             "removed_g": sum(l["removed_g"] for l in used),
             "cost_cents": sum(l["cost_cents"] for l in used) if used and all("cost_cents" in l for l in used) else None,
             "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _blocked(conn, p["id"]) is None}

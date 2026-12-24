@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..db import connect
-from . import ha_printers, notify, print_log, print_pictures
+from . import ha_printers, notify, print_log, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
@@ -165,7 +165,8 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         start = before.get("start_places") if before and job is jobs[0] else None
         ran_out = before.get("ran_out", {}) if before and job is jobs[0] else {}
         recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto,
-                                         tuple(ran_out.values())))
+                                         tuple(ran_out.values()), before.get("held") if before and job is jobs[0] else None,
+                                         state is not None and state["now"]["status"] in ha_printers.ACTIVE and time.time() - state["at"] <= GAP_S))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
@@ -177,6 +178,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
         seen["warned"] = same.get("warned", [])
+        seen["held"] = print_trace.sample(same.get("held"), now)
         seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
@@ -295,8 +297,10 @@ def live(conn, data_dir: Path) -> list[dict]:
         now, seen = state["now"], state["seen"]
         active, kept = _printing(state), (state.get("cover") or {}).get("kept")
         shown = set(state.get("shown", []))
+        planned = now.get("figures") or (seen and seen["trays"])  # sinon, des grammes déjà consommés
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
-                    "progress": seen["progress"] if active else None,
+                    "progress": seen["progress"] if active else None, "start": seen["start"] if active else None,
+                    "total_g": round(seen["total"]) or None if active and planned else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
                     "trays": trays(conn, p["id"], now), "spools": print_log.loaded_spools(conn, p["id"]),
                     "humidity": _humidity(conn, p["id"], now),

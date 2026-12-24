@@ -16,7 +16,8 @@ def running(*more, status="running", **of):
 
 
 def figures(client):
-    return get(client, "/api/prints/live")[0]["figures"]
+    shown = get(client, "/api/prints/live")[0]["figures"]  # le reste sert à garder une trace : voir test_print_trace
+    return shown and {k: shown[k] for k in ("temps", "layer", "speed", "end")}
 
 
 def test_two_nozzles_bed_and_chamber(client, follow):
@@ -59,6 +60,22 @@ def test_nothing_at_rest_and_nothing_from_another_brand(client, follow):
     assert figures(client) is None
     follow(klipper("printing", 42, "piece.gcode", 3.5))
     assert figures(client) is None
+
+
+def test_start_and_total_weight(client, follow):
+    follow(running(progress_details()))
+    l, = get(client, "/api/prints/live")
+    assert (l["start"], l["total_g"]) == ("2026-12-24T10:00:00+00:00", 45)
+    follow(running(status="idle"))
+    l, = get(client, "/api/prints/live")
+    assert (l["start"], l["total_g"]) == (None, None)
+
+
+def test_weight_already_used_is_not_a_planned_weight(client, follow):
+    """Autre marque avec un capteur de grammes consommés : rien à estimer."""
+    rows = klipper("printing", 40, "piece.gcode", 3.5)
+    follow([{**r, "unit": "g"} if r["unit"] == "m" else r for r in rows])
+    assert get(client, "/api/prints/live")[0]["total_g"] is None
 
 
 LANGUAGES = {  # [buse, cible, buse gauche, buse droite, lit, cible, chambre, cible], comme dans les traductions de ha-bambulab

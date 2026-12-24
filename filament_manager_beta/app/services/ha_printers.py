@@ -73,7 +73,7 @@ TEMPLATE = """
       {%- endfor -%}
     {%- endif -%}
     {%- for key in ['active', 'empty', 'unknown', 'type', 'color', 'slot', 'file', 'remain', 'remain_enabled',
-                    'remaining_weight_g', 'tag_uid', 'tray_uuid', 'k_value'] if key in a -%}
+                    'remaining_weight_g', 'tag_uid', 'tray_uuid', 'k_value', 'modifier'] if key in a -%}
       {%- if a[key] is string or a[key] is number -%}{%- set found.more = dict(found.more, **{key: a[key]}) -%}{%- endif -%}
     {%- endfor -%}
     {%- if a.get('cols') is iterable and a.get('cols') is not string -%}

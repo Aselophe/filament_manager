@@ -14,6 +14,8 @@ import { minusControls } from "../minus.js";
 import { picture } from "../print-picture.js";
 import { quickPrint } from "../quick-print.js";
 import { resultRows, resultSelect, weight } from "../print-results.js";
+import { figuresRow } from "../print-live.js";
+import { shortText } from "../print-trace.js";
 import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -665,7 +667,7 @@ function printsCard({ prints, open, reload }) {
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
           h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
             p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),
-        resultSelect(p, () => reload()))))));
+        resultSelect(p, () => reload()), figuresRow(shortText(p)?.split(" · ") || []))))));
 }
 
 function historyCard({ spool: s, events, reload }) {
