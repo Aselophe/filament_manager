@@ -1,7 +1,7 @@
 """Résultat des impressions : le noter, et compter grammes et coût de chacun, par période ou par bobine.
 
 Une impression arrêtée est toujours ratée ; une impression terminée est réussie, sauf si la personne choisit un autre
-résultat (table print_results). Seules comptent celles retirées du stock."""
+résultat (table print_results) ou, retirée toute seule, n'a pas répondu (table unanswered_prints). Seules comptent celles retirées du stock."""
 import sqlite3
 from typing import Literal, get_args
 
@@ -12,13 +12,17 @@ from .ledger import in_period, spool_costs
 
 WHAT = "Impression"  # « … introuvable »
 Result = Literal["reussie", "defauts", "ratee", "test"]  # defauts : terminée, utilisable quand même
-RESULTS = get_args(Result)
+UNANSWERED = "sans_reponse"  # terminée, la personne n'a pas dit comment est la pièce
+Shown = Literal[Result, "sans_reponse"]
+RESULTS = (*get_args(Result), UNANSWERED)
+OPEN_QUESTIONS = 3  # messages de fin gardés sur l'accueil
 ALWAYS_FAILED = "Une impression arrêtée est toujours ratée"
 
 
 def results(conn) -> dict[int, str]:
     """{ impression : résultat } de celles qui ne sont pas réussies."""
-    return {**dict(conn.execute("SELECT print_id, result FROM print_results").fetchall()),
+    return {**{r[0]: UNANSWERED for r in conn.execute("SELECT print_id FROM unanswered_prints")},
+            **dict(conn.execute("SELECT print_id, result FROM print_results").fetchall()),
             **{r[0]: "ratee" for r in conn.execute("SELECT id FROM prints WHERE completed = 0")}}
 
 
@@ -29,8 +33,25 @@ def mark(conn, print_id: int, result: Result) -> None:
             raise Conflict(ALWAYS_FAILED)
         return
     conn.execute("DELETE FROM print_results WHERE print_id = ?", (print_id,))
+    answered(conn, print_id)
     if result != "reussie":
         conn.execute("INSERT INTO print_results(print_id, result) VALUES (?, ?)", (print_id, result))
+
+
+def ask(conn, print_id: int) -> None:
+    """Retirée toute seule et terminée : sans réponse jusqu'à ce que la personne en donne une (voir mark)."""
+    conn.execute("INSERT OR IGNORE INTO unanswered_prints(print_id) SELECT id FROM prints WHERE id = ? AND completed = 1", (print_id,))
+
+
+def answered(conn, print_id: int) -> None:
+    conn.execute("DELETE FROM unanswered_prints WHERE print_id = ?", (print_id,))
+
+
+def close_older(conn) -> None:
+    """Ferme pour de bon les questions plus anciennes que les dernières ; celles dont rien n'est encore retiré restent."""
+    conn.execute("INSERT OR IGNORE INTO seen_prints(print_id) SELECT id FROM prints WHERE status = 'retiree' AND auto = 1 AND id NOT IN"
+                 " (SELECT id FROM prints WHERE status = 'attente' OR (status = 'retiree' AND auto = 1"
+                 " AND id NOT IN (SELECT print_id FROM seen_prints)) ORDER BY id DESC LIMIT ?)", (OPEN_QUESTIONS,))
 
 
 def seen(conn, print_id: int) -> None:

@@ -82,9 +82,9 @@ def test_filters_combine_on_one_spool(client):
     note(client, (black, 3), name="essai", result="test")
     assert names(client, "result=test") == ["essai"] and names(client, "result=defauts") == []
     assert names(client, "result=reussie") == ["deux", "noir"]
-    assert get(client, f"/api/prints/history?material_id={hf}")["figures"] | {"defauts": 0, "test": 0} == {
+    assert get(client, f"/api/prints/history?material_id={hf}")["figures"] | {"defauts": 0, "test": 0, "sans_reponse": 0} == {
         "reussie": {"count": 1, "grams": 5, "cost_cents": 0, "unknown_cost": True},
-        "ratee": {"count": 1, "grams": 7, "cost_cents": 0, "unknown_cost": True}, "defauts": 0, "test": 0}
+        "ratee": {"count": 1, "grams": 7, "cost_cents": 0, "unknown_cost": True}, "defauts": 0, "test": 0, "sans_reponse": 0}
     failed = get(client, "/api/prints/history?result=ratee")
     assert failed["found"] == 1
     assert failed["figures"] == history(client)["figures"]  # la part des ratées reste celle de l'ensemble

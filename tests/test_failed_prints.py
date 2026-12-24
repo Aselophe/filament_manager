@@ -12,7 +12,7 @@ from test_unsure_empty import restore  # noqa: E402
 from test_prints import A2, finished, follow, get, ha, history, prints, recent, settings, spool  # noqa: E402,F401 (fixtures)
 
 NONE = {"count": 0, "grams": 0, "cost_cents": 0, "unknown_cost": False}
-EMPTY = {"reussie": NONE, "defauts": NONE, "ratee": NONE, "test": NONE}
+EMPTY = {"reussie": NONE, "defauts": NONE, "ratee": NONE, "test": NONE, **({"sans_reponse": NONE} if SCHEMA_VERSION >= 19 else {})}
 
 
 def note(client, *lines, result=None, name="Vase"):
@@ -243,7 +243,7 @@ def test_tests_and_flawed_prints_are_counted_apart(client):
 
 def back_to(client, version):
     raw = connect(client.data_dir)
-    raw.executescript("DROP TABLE IF EXISTS seen_prints; DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE print_results;" + (
+    raw.executescript("DROP TABLE IF EXISTS print_notes; DROP TABLE IF EXISTS unanswered_prints; DROP TABLE IF EXISTS seen_prints; DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE print_results;" + (
         "CREATE TABLE failed_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);" if version == 15 else "")
         + f"PRAGMA user_version = {version};")
     return raw

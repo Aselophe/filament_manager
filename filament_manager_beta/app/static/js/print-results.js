@@ -8,6 +8,9 @@ import { h, select, toast, whileBusy } from "./ui.js";
 /** Résultats possibles, dans l'ordre des choix. */
 export const RESULTS = [["reussie", "Réussie"], ["defauts", "Avec défauts"], ["ratee", "Ratée"], ["test", "Test"]];
 
+/** Retirée toute seule, sans que la personne ait dit comment est la pièce : ni réussie, ni ratée. */
+export const UNANSWERED = "sans_reponse";
+
 export const resultLabel = (result) => RESULTS.find(([k]) => k === result)[1];
 
 export const weight = (g) => (g < 1000 ? grams(g) : kg(g));
@@ -34,7 +37,8 @@ export function shareText(part, total) {
 let groups = 0;
 
 /** Choix du résultat : { el, result() }. */
-export function resultChoice(result = "reussie") {
+export function resultChoice(noted = "reussie") {
+  const result = noted === UNANSWERED ? "reussie" : noted;
   const name = `resultat-${++groups}`;
   const inputs = RESULTS.map(([value]) => h("input", { type: "radio", name, value, checked: value === result }));
   return { result: () => inputs.find((x) => x.checked).value,
@@ -46,7 +50,7 @@ export function resultChoice(result = "reussie") {
 /** Liste pour changer le résultat d'une impression terminée ; null si elle a été arrêtée : toujours ratée. */
 export function resultSelect(p, refresh) {
   if (!p.completed) return null;
-  const sel = select(RESULTS, p.result);
+  const sel = select(p.result === UNANSWERED ? [[UNANSWERED, "Comment est la pièce ?"], ...RESULTS] : RESULTS, p.result);
   sel.classList.add("result-select");
   sel.setAttribute("aria-label", "Résultat");
   sel.addEventListener("change", async () => {
@@ -64,10 +68,10 @@ export function resultSelect(p, refresh) {
 }
 
 /** Au pluriel, avec la couleur de leur barre. */
-export const RESULT_ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec défauts", "flawed"], ["ratee", "Ratées", "failed"], ["test", "Tests", "test"]];
+export const RESULT_ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec défauts", "flawed"], ["ratee", "Ratées", "failed"], ["test", "Tests", "test"], [UNANSWERED, "Sans réponse", "unanswered"]];
 
 /** Impressions et grammes de tous les résultats. */
-export const allPrints = (figures) => RESULTS.reduce((t, [k]) => ({ count: t.count + figures[k].count, grams: t.grams + figures[k].grams }),
+export const allPrints = (figures) => Object.keys(figures).filter((k) => RESULT_ROWS.some(([r]) => r === k)).reduce((t, k) => ({ count: t.count + figures[k].count, grams: t.grams + figures[k].grams }),
   { count: 0, grams: 0 });
 
 /** « 12 impressions · 340 g · 7.50 CHF » : ensemble, ou un seul résultat (`only`) ; `ignored` : impressions ignorées en plus. */
@@ -78,7 +82,7 @@ export function totalText(figures, only = "", ignored = 0) {
   return [printCount(sum("count")), weight(all.grams), costText(all), ignored ? ignoredCount(ignored) : ""].filter(Boolean).join(" · ");
 }
 
-/** Une ligne par résultat : nombre, coût, grammes et part des grammes ; « Avec défauts » et « Tests » seulement s'il y en a.
+/** Une ligne par résultat : nombre, coût, grammes et part des grammes ; « Avec défauts », « Tests » et « Sans réponse » seulement s'il y en a.
  *  `only` : ce résultat seul, avec sa part de l'ensemble. */
 export function resultRows(figures, only = "") {
   const total = allPrints(figures).grams;
