@@ -172,7 +172,7 @@ function slotLink(s, title, lines, reserve) {
     lines);
 }
 
-/** Aucune bobine encore : les trois premières choses à faire, dans l'ordre. */
+/** Aucune bobine encore : les deux premières choses à faire, dans l'ordre. */
 function firstStepsCard() {
   const step = (href, title, text) => h("li", {}, h("a", { class: "row", href }, h("span", { class: "row-main" },
     h("span", { class: "row-title" }, title), h("span", { class: "row-sub" }, text))));
@@ -180,8 +180,7 @@ function firstStepsCard() {
     h("h2", {}, "Pour commencer"),
     h("ol", { class: "list" },
       step("#/parametres?ouvrir=mon-installation", "1. Votre installation", "Votre imprimante, avec ou sans AMS, et vos lieux de rangement."),
-      step("#/reference/nouvelle", "2. Votre première référence", "La marque, la matière et la couleur d'un filament."),
-      step("#/bobine/nouvelle", "3. Votre première bobine", "Son prix, son poids et où elle est rangée.")));
+      step("#/bobine/nouvelle", "2. Votre première bobine", "Sa marque, sa matière, sa couleur, son prix et où elle est rangée.")));
 }
 
 /** « Bonjour », « Bon après-midi » ou « Bonsoir » selon l'heure. */

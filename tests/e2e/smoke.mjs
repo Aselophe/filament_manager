@@ -45,6 +45,7 @@ const BETA = ADDON.endsWith("_beta");
 const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const FAILED = existsSync(join(ROOT, ADDON, "app/services/print_results.py"));
 const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
+const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
@@ -96,6 +97,8 @@ try {
     if (hash.startsWith("/parametres")) {
       await page.$$eval(".fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
     }
+    // nouvelle bobine : « Plus de détails » ouvert pour les étapes qui y travaillent (voir (cx) pour la page telle quelle)
+    if (hash.startsWith("/bobine/nouvelle")) await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
     // aucun « null » / « undefined » écrit dans la page (valeur absente ajoutée telle quelle)
     const stray = await page.evaluate(() => {
       const walker = document.createTreeWalker(document.querySelector("#main"), NodeFilter.SHOW_TEXT);
@@ -1277,6 +1280,58 @@ try {
     await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
   });
 
+  if (ONE_FORM) step("(cx) bobine d'un nouveau filament : un seul formulaire, référence créée ou reprise", async () => {
+    const count = async () => (await api("GET", "api/filaments")).length;
+    const before = await count();
+    const fill = async (color) => {
+      await open("/bobine/nouvelle");
+      await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
+      await page.getByRole("tab", { name: "Nouveau filament" }).click();
+      assert.equal(await page.getByLabel("Référence", { exact: true }).count(), 0);
+      await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
+      await page.getByLabel("Matière", { exact: true }).selectOption({ label: "PETG" });
+      await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Violet", exact: true }).click();
+      if (color) await page.getByLabel("Nom de la couleur").fill(color);
+      await page.getByLabel("Prix d'achat (CHF)").fill("18");
+    };
+    const create = async () => {
+      await page.getByRole("button", { name: "Créer la bobine" }).click();
+      await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
+      return api("GET", `api/spools/${page.url().split("/").pop()}`);
+    };
+    await fill();
+    assert.equal(await page.getByLabel("Commande", { exact: true }).isVisible(), false); // replié
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "nouvelle-bobine-390.png"), fullPage: true });
+    const first = await create();
+    assert.match(first.label, /Polymaker PETG Violet/);
+    assert.equal(first.price_cents, 1800);
+    assert.equal(await count(), before + 1);
+    // la même, tapée autrement : référence reprise
+    await fill("violet");
+    const second = await create();
+    assert.equal(second.filament_id, first.filament_id);
+    assert.equal(await count(), before + 1);
+    // la bobine est refusée après la création de la référence : un nouvel essai n'en crée pas une seconde
+    await fill("Prune");
+    await page.route("**/api/spools", (r) => r.fulfill({ status: 500, json: { detail: "Essai raté" } }), { times: 1 });
+    await page.getByRole("button", { name: "Créer la bobine" }).click();
+    await page.getByText("Essai raté").waitFor();
+    const third = await create();
+    assert.equal(await count(), before + 2);
+    // un champ replié est faux : il se montre
+    await fill();
+    await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
+    await page.getByLabel("Poids net initial (g)").fill("abc");
+    await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
+    await page.getByRole("button", { name: "Créer la bobine" }).click();
+    await page.getByText("Poids net initial : nombre invalide").waitFor();
+    assert.equal(await page.getByLabel("Poids net initial (g)").isVisible(), true);
+    assert.equal(await count(), before + 2);
+    for (const s of [first, second, third]) await api("DELETE", `api/spools/${s.id}`);
+    for (const id of [first.filament_id, third.filament_id]) await api("DELETE", `api/filaments/${id}`);
+  });
+
   step("(ax) « −50 g » : un double toucher ne part qu'une fois", async () => {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
     await open(`/bobine/${s.id}`);
@@ -1388,7 +1443,7 @@ try {
     try {
       await open("/");
       const card = page.locator("section.card", { has: page.getByRole("heading", { name: "Pour commencer" }) });
-      assert.equal(await card.getByRole("link").count(), 3);
+      assert.equal(await card.getByRole("link").count(), ONE_FORM ? 2 : 3);
     } finally {
       await page.unroute("**/api/dashboard");
     }

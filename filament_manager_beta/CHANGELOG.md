@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.7.13-beta.1
+
+- Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,
+  sa matière et sa couleur ; la référence est créée avec la bobine, ou reprise si elle existe déjà.
+- Commande, date, poids et note sont rangés sous « Plus de détails ».
+
 ## 0.7.12-beta.1
 
 - « −50 g », « −100 g », « −250 g » et le poids exact comptent maintenant comme une impression : elle apparaît dans la page

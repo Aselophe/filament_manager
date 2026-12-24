@@ -127,7 +127,7 @@ function filamentRow(f, colorOnly = false) {
 
 const DIAMETERS = [1.75, 2.85];
 
-async function loadLists() {
+export async function loadLists() {
   const [brands, materials, colors] = await Promise.all([
     api.get("api/brands"), api.get("api/materials"), api.get("api/colors")]);
   return { brands, materials, colors };
@@ -202,8 +202,22 @@ function colorCodeField(input) {
   };
 }
 
-/** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
-function filamentForm(f, { brands, materials, colors }, prefill = {}) {
+/** Nouvelle bobine : l'essentiel d'un nouveau filament ({ main, more }, champs du formulaire et de « Plus de détails ») ;
+ *  read() renvoie le corps de POST api/filaments, sans le poids. */
+export function newFilamentFields(lists) {
+  const { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips } = identityFields(null, { ...lists, colors: [] }); // la palette seule : formulaire court
+  return {
+    main: [selectWithAdd("Marque", brandSel, "api/brands", "Nouvelle marque"),
+      selectWithAdd("Matière", materialSel, "api/materials", "Nouvelle matière"),
+      h("div", { class: "span-2" }, field("Modèle (facultatif)", modelIn)),
+      chips, field("Nom de la couleur", colorNameIn), colorCode.field],
+    more: [colorCode.extras, h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")), field("Diamètre", diamSel)],
+    read: () => readIdentity({ brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel }),
+  };
+}
+
+/** Ce qui distingue une référence d'une autre : marque, modèle, matière, couleur, diamètre. */
+function identityFields(f, { brands, materials, colors }) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
   const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "Ex. : PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
@@ -224,6 +238,29 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     colorChips("Palette", PALETTE, (c) => pick(c, false)));
   const diameters = DIAMETERS.includes(f?.diameter_mm ?? 1.75) ? DIAMETERS : [...DIAMETERS, f.diameter_mm];
   const diamSel = select(diameters.map((d) => [d, `${d} mm`]), f?.diameter_mm ?? 1.75);
+  return { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips };
+}
+
+function readIdentity({ brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel }) {
+  if (!brandSel.value) throw new Error("Choisissez une marque");
+  if (!materialSel.value) throw new Error("Choisissez une matière");
+  const colorName = colorNameIn.value.trim();
+  if (!colorName) throw new Error("Indiquez le nom de la couleur");
+  return {
+    brand_id: Number(brandSel.value),
+    model: modelIn.value.trim(),
+    material_id: Number(materialSel.value),
+    color_name: colorName,
+    color_hex: colorCode.value(),
+    translucent: translucentIn.checked,
+    diameter_mm: Number(diamSel.value),
+  };
+}
+
+/** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
+function filamentForm(f, lists, prefill = {}) {
+  const fields = identityFields(f, lists);
+  const { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips } = fields;
   const nominalIn = numberInput(String(f?.nominal_net_g ?? 1000), "1000");
   const noteIn = h("textarea", { rows: 2 }, f?.note ?? "");
 
@@ -271,22 +308,12 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     h("div", { class: "span-2" }, field("Note", noteIn)));
 
   function read() {
-    if (!brandSel.value) throw new Error("Choisissez une marque");
-    if (!materialSel.value) throw new Error("Choisissez une matière");
-    const model = modelIn.value.trim();
-    const colorName = colorNameIn.value.trim();
-    if (!colorName) throw new Error("Indiquez le nom de la couleur");
+    const identity = readIdentity(fields);
     const nominal = readNumber(nominalIn, parseGrams, "Poids net nominal");
     if (nominal === null || nominal <= 0) throw new Error("Poids net nominal : nombre de grammes positif attendu");
     if (codeIn.value.trim()) addCode(); // code saisi mais pas encore ajouté
     return {
-      brand_id: Number(brandSel.value),
-      model,
-      material_id: Number(materialSel.value),
-      color_name: colorName,
-      color_hex: colorCode.value(),
-      translucent: translucentIn.checked,
-      diameter_mm: Number(diamSel.value),
+      ...identity,
       nominal_net_g: nominal,
       note: noteIn.value.trim() || null,
       barcodes: [...codes],

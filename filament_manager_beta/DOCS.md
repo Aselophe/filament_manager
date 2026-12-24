@@ -25,9 +25,9 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` en
 
 ## Au quotidien
 
-**Premiers pas.** L'accueil d'une application vide propose les trois étapes : votre installation (imprimantes, AMS si
-vous en avez, lieux de rangement), une première **référence** (le produit : marque, modèle s'il y en a un, matière, couleur), puis une
-première **bobine** de cette référence.
+**Premiers pas.** L'accueil d'une application vide propose les deux étapes : votre installation (imprimantes, AMS si
+vous en avez, lieux de rangement), puis une première **bobine**. Avec **Nouveau filament**, sa marque, sa matière et sa couleur se
+tapent dans le même formulaire : la **référence** (le produit) est créée en même temps, ou reprise si vous l'avez déjà.
 
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une bobine en place : retirer 50, 100 ou
 250 g, ou le poids exact donné par votre logiciel d'impression, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
