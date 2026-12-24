@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.27-beta.1
+## 0.7.28-beta.1
 
 - « Effacer les filtres » n'apparaît de nouveau que si un filtre est choisi, à la même place qu'avant la 0.7.26.
 
