@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..costing import allocate_fees, round_cents
 from ..db import DB
 from ..errors import Conflict, Invalid, NotFound
+from ..services import print_chips
 from ..services.ledger import exit_cost_preview, exit_costs, load_groups, spool_costs  # noqa: F401 (spool_costs partagé)
 from .photos import delete_spool_photo_files, photo_filenames
 from ..locations import ORDERED, STOCK, all_locations, is_printer, location_kind
@@ -150,7 +151,8 @@ def spool_out_by_id(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
-    out = {**_spool_out(conn, row, spool_costs(conn)), "warnings": warning_names(conn, row["filament_id"])}
+    out = {**_spool_out(conn, row, spool_costs(conn)), "warnings": warning_names(conn, row["filament_id"]),
+           "chip": print_chips.has_chip(conn, spool_id)}  # puce Bambu Lab retenue : l'AMS la reconnaît
     c = conn.execute("SELECT * FROM customers WHERE id = ?", (row["sale_customer_id"],)).fetchone() \
         if row["sale_customer_id"] else None
     out["sale_customer"] = customer_out(c) if c else None
@@ -190,7 +192,7 @@ def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
         raise Conflict("Seule une bobine pas encore entamée peut aller dans « Commandé »")
 
 
-def _place(conn, spool_id: int, location: str) -> Optional[int]:
+def place_spool(conn, spool_id: int, location: str) -> Optional[int]:
     """Place la bobine ; sur une place d'imprimante, l'occupant éventuel passe en STOCK (son id est renvoyé)."""
     occupant = None
     if is_printer(location_kind(conn, location)):
@@ -300,7 +302,7 @@ def _insert_spool(conn, v: dict) -> int:
 def create_spool(body: SpoolBody, conn: DB):
     _location_kind(conn, body.location)
     spool_id = _insert_spool(conn, _resolve_spool_body(conn, body))
-    moved = _place(conn, spool_id, body.location)
+    moved = place_spool(conn, spool_id, body.location)
     return {**spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
@@ -327,7 +329,7 @@ def create_spools_batch(body: BatchBody, conn: DB):
         prices = [price] * body.quantity
     ids = [_insert_spool(conn, {**v, "price_cents": p}) for p in prices]
     for i in ids:  # quantité > 1 : jamais une place d'imprimante, donc personne n'est délogé
-        _place(conn, i, body.spool.location)
+        place_spool(conn, i, body.spool.location)
     costs = spool_costs(conn)
     rows = [conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (i,)).fetchone() for i in ids]
     return {"spools": [_spool_out(conn, r, costs) for r in rows]}
@@ -348,7 +350,7 @@ def update_spool(spool_id: int, body: SpoolBody, conn: DB):
         raise Invalid(f"Poids initial inférieur à un relevé de restant ({top} g)")
     conn.execute(f"UPDATE spools SET {', '.join(c + ' = ?' for c in SPOOL_COLS)} WHERE id = ?",
                  [v[c] for c in SPOOL_COLS] + [spool_id])
-    moved = _place(conn, spool_id, body.location)
+    moved = place_spool(conn, spool_id, body.location)
     return {**spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
@@ -379,7 +381,7 @@ def duplicate_spool(spool_id: int, conn: DB):
 def set_location(spool_id: int, body: LocationBody, conn: DB):
     spool = require_spool(conn, spool_id)
     _check_move(conn, spool, body.location)
-    moved = _place(conn, spool_id, body.location)
+    moved = place_spool(conn, spool_id, body.location)
     return {"spool": spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
@@ -473,7 +475,7 @@ def _save_exit(conn, spool_id: int, body: ExitBody) -> dict:
         require_row(conn, "customers", customer, "Client")
     conn.execute("UPDATE spools SET exit_type = ?, exit_at = ?, sale_price_cents = ?, sale_customer_id = ? WHERE id = ?",
                  (body.type, at, price, customer, spool_id))
-    _place(conn, spool_id, "STOCK")
+    place_spool(conn, spool_id, "STOCK")
     return spool_out_by_id(conn, spool_id)
 
 

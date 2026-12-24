@@ -26,12 +26,12 @@ sauvegarde de la bêta s'ouvre toujours dans le module normal.
 
 Chacune : test qui échoue, code, test qui passe, commit. Tests Python dans `tests/test_print_chips.py`, ignorés sans le service.
 
-- [ ] 1. Base v13 `spool_chips(chip PRIMARY KEY, spool_id → spools ON DELETE CASCADE)`, sauvegarde ;
+- [x] 1. Base v13 `spool_chips(chip PRIMARY KEY, spool_id → spools ON DELETE CASCADE)`, sauvegarde ;
   `ha_printers` : `loaded[place]["chip"]` (`tray_uuid` en majuscules, None si absent ou tout à zéro).
-- [ ] 2. `print_chips` : `owner(conn, chip) -> int | None`, `link(conn, chip, spool_id)`, `has_chip(conn, spool_id) -> bool` ;
+- [x] 2. `print_chips` : `owner(conn, chip) -> int | None`, `link(conn, chip, spool_id)`, `has_chip(conn, spool_id) -> bool` ;
   `print_trays.settle(conn, printer_id, reading, before: dict[str, str]) -> dict[str, str]` (puces par emplacement, à garder dans
   l'état), appelé par `prints._look` après l'enregistrement, avant `start_places`.
-- [ ] 3. Doute `puce` { recognised } ; `/prints/doubts/ok` associe la puce ; `matches` : la bobine reconnue d'abord, jamais celles
+- [x] 3. Doute `puce` { recognised } ; `/prints/doubts/ok` associe la puce ; `matches` : la bobine reconnue d'abord, jamais celles
   qui ont une autre puce ; `live` : `trays[..].known`, `spools` ; `spool_out_by_id` : `chip`.
-- [ ] 4. Écrans : « reconnue », doute et « C'est bien elle », accueil redessiné si une bobine a bougé, fiche ; anglais ; parcours (cg).
-- [ ] 5. Documentation, journal, 0.7.5-beta.1, relecture, vérification complète.
+- [x] 4. Écrans : « reconnue », doute et « C'est bien elle », accueil redessiné si une bobine a bougé, fiche ; anglais ; parcours (cg).
+- [x] 5. Documentation, journal, 0.7.5-beta.1, relecture, vérification complète.
