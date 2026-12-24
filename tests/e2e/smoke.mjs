@@ -42,6 +42,7 @@ async function waitServer() {
 }
 
 const BETA = ADDON.endsWith("_beta");
+const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
 const YEAR = new Date().getFullYear();
@@ -1866,6 +1867,47 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await tick();
       assert.equal(asked, 0);
     } finally { await own.close(); }
+  });
+
+  step("(cg) bobine reconnue par sa puce : notée pendant que l'accueil est ouvert, désaccord, fiche (bêta)", async () => {
+    if (!CHIPS) return;
+    const taken = (await api("GET", "api/spools")).map((x) => x.location);
+    const { code: at, label: where } = (await api("GET", "api/locations")).find((l) => l.kind === "ams" && !taken.includes(l.code));
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const tray = { empty: false, type: "PETG", color: "#112233", percent: 62, grams: null };
+    const live = { printer_id: 1, printer: "X2D", status: "idle", name: null, progress: null, active: null, short: [], doubts: [],
+      trays: { [at]: tray }, uses: [], spools: {} };
+    let answered = null;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
+    await own.route("**/api/prints/doubts/ok", (r) => { answered = r.request().postDataJSON().key; live.doubts = []; return r.fulfill({ json: { ok: true } }); });
+    await own.clock.install();
+    const tick = async () => { await own.clock.runFor(31_000); await own.waitForTimeout(200); };
+    try {
+      await own.goto(`${BASE}/#/`);
+      await own.locator(`button[data-place="${at}"]`).waitFor();
+      await api("PUT", `api/spools/${s.id}/location`, { location: at }); // ce que fait le module quand l'AMS la reconnaît
+      Object.assign(live, { trays: { [at]: { ...tray, known: true } }, spools: { [at]: s.id } });
+      await tick();
+      await own.locator(`.slot-wrap[data-place="${at}"]`, { hasText: "PETG · 62 % · reconnue" }).waitFor();
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "bobine-reconnue-390.png"), fullPage: true });
+      live.trays = { [at]: tray };
+      live.doubts = [{ key: "k", kind: "puce", place: where, label: s.label, spool_id: s.id, recognised: "Bambu Lab PLA Basic Noir" }];
+      await tick();
+      const warning = own.locator(".live-warning", { hasText: "l'AMS reconnaît" });
+      await warning.waitFor();
+      if (SHOTS) await own.locator(".live").screenshot({ path: join(SHOTS, "puce-desaccord-390.png") });
+      await warning.getByRole("button", { name: "C'est bien elle" }).click();
+      await own.getByText("Noté : l'AMS la reconnaîtra").waitFor();
+      assert.equal(answered, "k");
+      await warning.waitFor({ state: "detached" });
+      await own.route(`**/api/spools/${s.id}`, async (r) => { const a = await r.fetch(); await r.fulfill({ json: { ...(await a.json()), chip: true } }); });
+      await own.evaluate((id) => { location.hash = `#/bobine/${id}`; }, s.id);
+      await own.getByText("Reconnue par l'AMS").waitFor();
+    } finally { await own.close(); }
+    await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

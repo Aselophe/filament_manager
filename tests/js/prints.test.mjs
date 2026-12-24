@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import { remainingAfter } from "../../filament_manager_beta/app/static/js/minus.js";
 import { notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
-import { doubtText } from "../../filament_manager_beta/app/static/js/print-live.js";
+import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
 import { suggestSpool } from "../../filament_manager_beta/app/static/js/print-note.js";
 import { givesText } from "../../filament_manager_beta/app/static/js/views/prints-settings.js";
 import { tr } from "../../filament_manager_beta/app/static/js/i18n.js";
+
+const { doubtText, trayText } = live;
 
 test("poids exact : virgule acceptée, jamais plus que le restant", () => {
   assert.deepEqual(remainingAfter("36,6", 200), { removed: 37, left: 163 });
@@ -61,4 +63,18 @@ test("ce que donne une imprimante, et ses doutes, en français et en anglais", (
   assert.match(givesText({ bambu: false }, { state: null }), /introuvable/);
   const d = { place: "AMS 1 · 2", label: "Polymaker PLA Noir", seen_type: "PETG" };
   for (const kind of ["vide", "matiere", "couleur"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
+});
+
+test("puce Bambu Lab : bobine reconnue, ou autre que celle notée, en français et en anglais", () => {
+  const t = { empty: false, type: "PLA", percent: 62, grams: null };
+  assert.equal(trayText({ ...t, known: true }), "PLA · 62 % · reconnue");
+  assert.equal(trayText(t), "PLA · 62 %");
+  assert.equal(tr("PLA · 62 % · reconnue"), "PLA · 62 % · recognised");
+  const d = { kind: "puce", place: "AMS 1 · 1", label: "Bambu PLA Noir", recognised: "Bambu PLA Blanc" };
+  assert.equal(doubtText(d), "AMS 1 · 1 : l'AMS reconnaît « Bambu PLA Blanc », « Bambu PLA Noir » y est notée.");
+  assert.equal(doubtText({ ...d, recognised: null }), "AMS 1 · 1 : l'AMS y voit une autre bobine Bambu Lab, « Bambu PLA Noir » y est notée.");
+  for (const x of [d, { ...d, recognised: null }]) assert.match(tr(doubtText(x)), /^AMS 1 · 1: the AMS .* is recorded there\.$/);
+  assert.equal(live.doubtAnswer(d).label, "C'est bien elle");
+  assert.equal(live.doubtAnswer({ kind: "couleur" }).label, "C'est normal");
+  for (const x of [d, { kind: "vide" }]) for (const text of Object.values(live.doubtAnswer(x))) assert.notEqual(tr(text), text);
 });
