@@ -209,6 +209,15 @@ def test_chart_starts_early_enough_for_the_first_failed_print(client):
     assert get(client, "/api/stats/periods")["totals"]["failed_g"] == 10
 
 
+def test_print_of_a_deleted_spool_does_not_stretch_the_chart(client):
+    kept, gone = spool(client), spool(client, color="Blanc")
+    for failed in (True, False):
+        move(client, note(client, (gone, 10), failed=failed), "2022-10-04")
+    client.delete(f"/api/spools/{gone['id']}")
+    d = get(client, "/api/stats/periods")
+    assert d["unit"] == "month" and d["rows"][0]["key"] == kept["purchase_date"][:7] and d["totals"]["failed_g"] == 0
+
+
 # ---------- Base ----------
 
 def test_migration_from_v14_keeps_prints(client):

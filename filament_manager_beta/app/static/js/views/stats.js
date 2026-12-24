@@ -7,7 +7,7 @@ import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { field, h, select, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
-import { currentLang } from "../i18n.js";
+import { currentLang, tr } from "../i18n.js";
 import { failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
@@ -131,6 +131,9 @@ function valueText(v, unit) {
   return unit === "kg" ? `${Number(v.toFixed(2))} kg` : chf(Math.round(v * 100));
 }
 
+/** Mot traduit à l'avance, pour une phrase composée de plusieurs. */
+const say = (text) => (currentLang() === "en" ? tr(text) : text);
+
 /** Graphique en barres groupées, dessiné à la largeur réelle de la carte (redessiné si elle change). */
 function drawChart(box, d, onPick) {
   const c = state.chart;
@@ -176,7 +179,7 @@ function drawChart(box, d, onPick) {
   });
   parts.push(svg("line", { class: "axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
   box.replaceChildren(svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`,
-    role: "img", "aria-label": `Graphique ${shown.map((x) => x.label).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
+    role: "img", "aria-label": `${say("Graphique")} ${shown.map((x) => say(x.label)).join(", ")} (${c.unit === "kg" ? "kg" : currencySymbol()})` }, parts));
 }
 
 function chartDetail(d) {
@@ -194,7 +197,7 @@ function chartDetail(d) {
     h("strong", {}, periodLabel(r.key, d.unit)),
     h("ul", { class: "chart-values" }, shown.map((x) => h("li", {},
       h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }),
-      `${x.label} : `, h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
+      x.label, " : ", h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
       x.key === "buy" ? buyParts : "",
       x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : "",
       x.key === "fail" && c.unit === "chf" ? ` · ${weight(r.failed_g)}` : ""))));
@@ -271,7 +274,7 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Ratées : sa part partie dans des impressions ratées. Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;

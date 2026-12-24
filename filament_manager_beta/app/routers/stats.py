@@ -264,8 +264,8 @@ def _month_keys(first: str, last: str) -> list[str]:
 def _periods(conn, start: Optional[str], end: Optional[str],
              material_id: Optional[int] = None, brand_id: Optional[int] = None) -> dict:
     """Par mois de la période (par année au-delà de MAX_MONTHS mois) : achats (prix des bobines au mois
-    d'achat, frais au mois de commande), poids acheté, consommation (g et coût réel), dont impressions ratées, ventes et dons /
-    pertes (montant et grammes sortis). Sans début : depuis la première donnée ; sans fin : jusqu'au mois
+    d'achat, frais au mois de commande), poids acheté, consommation (g et coût réel), impressions ratées,
+    ventes et dons / pertes (montant et grammes sortis). Sans début : depuis la première donnée ; sans fin : jusqu'au mois
     en cours (ou la dernière donnée).
 
     Filtré par matière ou marque : seules ses bobines ; les frais comptent alors par la quote-part de
@@ -273,8 +273,9 @@ def _periods(conn, start: Optional[str], end: Optional[str],
     dates = [r[0] for r in conn.execute(
         "SELECT purchase_date FROM spools UNION ALL SELECT order_date FROM orders"
         " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events"
-        " UNION ALL SELECT substr(exit_at, 1, 10) FROM spools"
-        " UNION ALL SELECT substr(ended_at, 1, 10) FROM prints WHERE status = 'retiree'") if r[0]]
+        " UNION ALL SELECT substr(exit_at, 1, 10) FROM spools") if r[0]]
+    failed = [f for f in failed_lines(conn) if f[1] is not None and f[2]]  # bobine supprimée : hors de la consommation aussi
+    dates += [f[0][:10] for f in failed]
     today = date.today().isoformat()
     first = (start or min(dates, default=today))[:7]
     last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
@@ -326,7 +327,7 @@ def _periods(conn, start: Optional[str], end: Optional[str],
             else:  # donnée ou jetée : au coût de sortie
                 rows[k]["given_lost_g"] += o.grams
                 exact[k]["given_lost"] += c
-    for at, sid, grams, cents in failed_lines(conn):
+    for at, sid, grams, cents in failed:
         k = row_of(at)
         if k and sid in kept:
             rows[k]["failed_g"] += grams
