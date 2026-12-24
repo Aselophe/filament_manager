@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
-from ..services import camera_live, print_checks, print_correct, print_log, print_pictures, print_results, print_retention, prints
+from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_pictures, print_results, print_retention, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -50,6 +50,10 @@ class StorageBody(BaseModel):
     history: Literal[tuple(print_retention.HISTORY)] | None = None  # absent : inchangé
     pictures: Literal[tuple(print_pictures.RULES)] | None = None
     confirmed: int = 0  # ce que la personne a accepté d'effacer
+
+
+class EstimateBody(BaseModel):
+    grams: int = Field(ge=1, le=100_000)  # le chiffre affiché
 
 
 class DoubtBody(BaseModel):
@@ -162,6 +166,19 @@ def spool_prints(spool_id: int, request: Request, conn: DB):
     out = print_results.for_spool(conn, spool_id)
     _add_pictures(request, out["prints"])
     return out
+
+
+@router.get("/estimate/{spool_id}")
+def ams_estimate(spool_id: int, request: Request, conn: DB):
+    """Reste de cette bobine d'après l'AMS ; null s'il n'en dit rien de sûr."""
+    return print_estimate.estimate(conn, request.app.state.data_dir, spool_id)
+
+
+@router.post("/estimate/{spool_id}")
+def take_estimate(spool_id: int, body: EstimateBody, request: Request, conn: DB):
+    """« Corriger » : le restant devient celui que l'AMS estime."""
+    conn.execute("BEGIN IMMEDIATE")
+    return print_estimate.correct(conn, request.app.state.data_dir, spool_id, body.grams)
 
 
 @router.get("/weight")

@@ -1012,6 +1012,9 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .quick-print p { margin: 0; }
 .quick-print .actions { justify-content: flex-start; margin-top: 8px; }
 .empty-check p { margin: 0; }
+.ams-estimate { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; max-width: 560px; }
+.ams-estimate p { margin: 0; }
+.ams-estimate .btn { flex: none; min-height: 40px; }
 .empty-check .minus-exact { flex-wrap: wrap; }
 .empty-check .error-box { margin: 0; }
 .slot-check { font-size: 0.8rem; font-weight: 700; color: var(--low); }

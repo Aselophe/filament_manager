@@ -66,6 +66,10 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   y est notée toute seule, et celle qui y était notée repasse en « Stock ». Une bobine terminée ou sortie du stock ne revient
   jamais toute seule. Si l'AMS en reconnaît une autre que celle notée, l'accueil le dit : **C'est bien elle** associe la puce à
   la bobine notée. Les autres marques n'ont pas cette puce.
+- **Reste estimé par l'AMS** (bobine reconnue par sa puce) : la fiche de la bobine le montre sous le restant. C'est une estimation :
+  le calcul de l'application est en général plus juste, sauf pour une bobine déjà entamée que vous n'avez jamais notée, comptée
+  pleine. **Corriger** reprend le chiffre de l'AMS ; sans rien toucher, rien ne change. Pendant une impression, ou tant qu'elle
+  n'est pas validée, attendez : ses grammes seraient comptés deux fois.
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce et la garde
   dans l'historique et sur la fiche de la bobine, aussi longtemps que vous le choisissez (voir **Historique et images**). La page **Impressions** montre aussi la caméra
