@@ -144,7 +144,7 @@ function printerBlock(l, refresh, camera, detailed) {
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
         h("span", { class: "row-sub" }, [u.place, kText(u)].filter(Boolean).map((text) => h("span", {}, text)))),
-      u.grams ? h("span", { class: "num" }, (l.uses.length === 1 && printedText({ ...l, total_g: u.grams })) || `${grams(u.grams)} prévus`) : null))) : null,
+      u.grams ? h("span", { class: "num" }, (l.uses.length === 1 && l.total_g && printedText({ ...l, total_g: u.grams })) || `${grams(u.grams)} prévus`) : null))) : null,
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }
 

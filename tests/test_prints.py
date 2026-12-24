@@ -768,8 +768,8 @@ def test_backup_keeps_prints_and_older_backup_keeps_the_watch(client, follow):
     assert prints(client)[0]["lines"][0]["spool_id"] == a["id"]
     settings(client, print_mode="auto")
     payload = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read("backup.json"))
-    for t in ("prints", "print_lines", "printers", "printer_places"):
-        del payload["tables"][t]
+    for t in ("prints", "print_lines", "print_conditions", "print_line_settings", "printers", "printer_places"):
+        payload["tables"].pop(t, None)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("backup.json", json.dumps(payload))

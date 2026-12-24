@@ -2178,7 +2178,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.route("**/api/prints/matches*", (r) => r.fulfill({ json: [s.id] }));
     await open("/");
     await page.getByText(/L'imprimante a aussi\s:\sAMS HT 1/).waitFor();
-    await page.locator(".live-uses", { hasText: "/ 45 g" }).waitFor();
+    await page.locator(".live-uses", { hasText: "45 g prévus" }).waitFor();
     const place = page.locator(`button[data-place="${at}"]`);
     assert.match(await place.innerText(), /PETG · 62 %\s*Choisir la bobine/);
     assert.match(await place.getAttribute("aria-label"), /PETG · 62\s%, choisir la bobine/);
