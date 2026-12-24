@@ -1,9 +1,11 @@
 """Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
-from ..services import print_checks, print_log, prints
+from ..errors import NotFound
+from ..services import print_checks, print_log, print_pictures, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -35,14 +37,46 @@ class DoubtBody(BaseModel):
     key: str = Field(max_length=500)
 
 
+# l'adresse de l'image change avec elle
+KEEP = {"Cache-Control": "private, max-age=604800"}
+NO_PICTURE = "Pas d'image"
+
+
 @router.get("")
-def home_prints(conn: DB):
-    return print_log.home(conn)
+def home_prints(request: Request, conn: DB):
+    out = print_log.home(conn)
+    for p in out["pending"]:
+        p["picture"] = print_pictures.print_url(request.app.state.data_dir, p)
+    return out
 
 
 @router.get("/live")
 def live_prints(request: Request, conn: DB):
     return prints.live(conn, request.app.state.data_dir)
+
+
+@router.get("/live/{printer_id}/picture")
+def live_picture(printer_id: int, request: Request, conn: DB):
+    path = prints.live_picture(conn, request.app.state.data_dir, printer_id)
+    if path is None:
+        raise NotFound(NO_PICTURE)
+    return FileResponse(path, media_type="image/png", headers=KEEP)
+
+
+@router.get("/live/{printer_id}/camera")
+def live_camera(printer_id: int, request: Request, conn: DB):
+    still = prints.live_camera(conn, request.app.state.data_dir, printer_id)
+    if still is None:
+        raise NotFound(NO_PICTURE)
+    return Response(still, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/{print_id}/picture")
+def print_picture(print_id: int, request: Request, conn: DB):
+    path = print_pictures.print_file(request.app.state.data_dir, require_row(conn, "prints", print_id, print_log.WHAT))
+    if not path.is_file():
+        raise NotFound(NO_PICTURE)
+    return FileResponse(path, media_type="image/png", headers=KEEP)
 
 
 @router.get("/matches")

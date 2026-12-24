@@ -43,6 +43,7 @@ async function waitServer() {
 
 const BETA = ADDON.endsWith("_beta");
 const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
+const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
 const YEAR = new Date().getFullYear();
@@ -1901,6 +1902,68 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await own.getByText("Reconnue par l'AMS").waitFor();
     } finally { await own.close(); }
     await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(ch) image du modèle, humidité de chaque AMS, caméra sur la page Impressions seulement", async () => {
+    if (!PICTURES) return; // bêta
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const svg = (color) => ({ contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><circle cx="80" cy="45" r="30" fill="${color}"/></svg>` });
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
+      humidity: { "AMS1-1": 18 }, picture: "api/prints/live/1/picture?v=1", camera: "api/prints/live/1/camera" };
+    const pending = [{ id: 901, name: "Support casque", printer: "X2D", status: "attente", ended_at: `${YEAR}-01-02T10:00:00`, completed: true, manual: false,
+      auto: false, reason: null, can_undo: false, removed_g: 0, cost_cents: null, total_g: 5, picture: "api/prints/901/picture?v=1",
+      lines: [{ id: 1, place: null, grams: 5, removed_g: 0, spool_id: null, label: null, color_hex: null }] }];
+    let shots = 0, works = true;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending, recent: [] } }));
+    await own.route("**/api/prints/live/1/picture*", (r) => r.fulfill(svg("#d32f2f")));
+    await own.route("**/api/prints/901/picture*", (r) => r.fulfill(svg("#1e60d0")));
+    await own.route("**/api/prints/live/1/camera*", (r) => { shots++; return works ? r.fulfill(svg("#888")) : r.fulfill({ status: 404 }); });
+    await own.clock.install();
+    const tick = async (ms) => { await own.clock.runFor(ms); await own.waitForTimeout(200); };
+    const shown = (sel) => own.locator(sel).evaluate((i) => i.naturalWidth > 0 && i.getBoundingClientRect().width > 0);
+    try {
+      await own.goto(`${BASE}/#/`);
+      await own.locator(".live .print-picture").waitFor();
+      assert.ok(await shown(".live .print-picture") && await shown(".print-block .print-picture"));
+      const group = own.locator(".slot-group", { has: own.locator('[data-place="AMS1-1"]') });
+      assert.match(await group.locator("h2 .slot-humidity").innerText(), /^18\s%$/);
+      assert.equal(await own.locator(".slot-humidity").count(), 1);
+      assert.equal(await own.locator(".live-camera").count() + shots, 0); // l'accueil reste léger
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "image-humidite-390.png"), fullPage: true });
+      // plus d'humidité ni d'image : plus rien à leur place
+      Object.assign(live, { humidity: {}, picture: null });
+      await tick(31_000);
+      await own.locator(".live .print-picture").waitFor({ state: "detached" });
+      assert.equal(await own.locator(".slot-humidity").count(), 0);
+      // page Impressions : la caméra, tenue à jour
+      await own.evaluate(() => { location.hash = "#/impressions"; });
+      await own.locator("h1", { hasText: "Impressions" }).waitFor();
+      await tick(100);
+      await own.locator(".live-camera img").waitFor();
+      assert.ok(await shown(".live-camera img"));
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-390.png"), fullPage: true });
+      const before = shots;
+      await tick(11_000);
+      assert.equal(shots, before + 1);
+      works = false; // une image arrêtée ferait croire que tout va bien
+      await tick(11_000);
+      await own.getByText("La caméra ne répond pas pour l'instant.").waitFor();
+      assert.equal(await own.locator(".live-camera img").isVisible(), false);
+      works = true;
+      await tick(31_000);
+      await own.locator(".live-camera img").waitFor();
+      // page quittée : plus aucune demande
+      await own.evaluate(() => { location.hash = "#/bobines"; });
+      await own.locator("h1", { hasText: "Bobines" }).waitFor();
+      await tick(31_000);
+      shots = 0;
+      await tick(61_000);
+      assert.equal(shots, 0);
+    } finally { await own.close(); }
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

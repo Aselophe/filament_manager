@@ -3,6 +3,7 @@
 import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
+import { picture } from "./print-picture.js";
 import { errorLine, h, toast, whileBusy } from "./ui.js";
 
 const SHOWN = 3; // au-delà, repliées
@@ -65,10 +66,10 @@ function printBlock(p, spools, several, refresh) {
       await refresh();
     });
   } },
-  h("h3", { class: "print-name" }, printName(p)),
+  h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)),
   h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée",
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
-    p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]),
+    p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]))),
   notes(p).map((n) => h("p", { class: "hint" }, n)),
   editor.el, more, err,
   h("div", { class: "actions" }, ignore, remove));
