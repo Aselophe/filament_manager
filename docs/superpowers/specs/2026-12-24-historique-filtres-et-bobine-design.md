@@ -25,6 +25,10 @@ filtre », avec la période « aujourd'hui, semaine, mois, année », « le tout
 - Au-dessus de la liste : le total, puis une ligne par résultat, les mêmes que dans la Comptabilité et sur la fiche de la
   bobine. Un résultat choisi montre sa seule ligne, avec sa part de l'ensemble : 100 % ne dirait rien.
 - Les impressions ignorées sont comptées à part, sans grammes. « Filament utilisé », par mois, ne suit pas les filtres.
+- Les menus Matière, Couleur et Référence proposent tout ce qui a servi, quelle que soit la période : ils ne changent pas sous
+  la main quand on passe d'une période à l'autre.
+- « Effacer les filtres » (« un bouton pour supprimer tous les filtres, comme sur Références et Bobines ») : il n'existait nulle
+  part, donc ajouté aux trois pages. Il efface aussi la recherche, et n'apparaît que s'il y a quelque chose à effacer.
 - Écarté : une carte séparée (loin des filtres), un graphique (la Comptabilité en a déjà un).
 
 ## Changer la bobine

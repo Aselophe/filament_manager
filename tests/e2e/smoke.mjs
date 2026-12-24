@@ -2041,8 +2041,26 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await rows.locator(".result-select").selectOption("ratee");
     await page.getByText("1 impression · 5 g").waitFor();
     await rows.locator("summary").click();
-    await page.getByRole("button", { name: "Tout", exact: true }).click();
-    await only("Boîte ratée");
+    const clear = page.getByRole("button", { name: "Effacer les filtres" });
+    await clear.click();
+    await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
+    assert.ok(await clear.isHidden());
+    assert.deepEqual(await page.locator(".print-filters select").evaluateAll((l) => l.map((x) => x.value)), ["", "", "", ""]);
+    assert.equal(await page.locator('.print-filters [aria-pressed="true"]').textContent(), "Tout");
+    // même bouton sur Bobines et Références, recherche comprise
+    for (const path of ["/bobines", "/references"]) {
+      await open(path);
+      assert.ok(await clear.isHidden());
+      await page.getByLabel("Couleur", { exact: true }).selectOption("Marron");
+      await page.locator(".searchbar input").fill("zzz");
+      await page.locator(".empty-list").waitFor();
+      await clear.click();
+      await page.locator(".empty-list").waitFor({ state: "detached" });
+      assert.equal(await page.locator(".searchbar input").inputValue() + await page.getByLabel("Couleur", { exact: true }).inputValue(), "");
+      assert.ok(await clear.isHidden());
+      if (SHOTS) { await page.locator(".searchbar input").fill("PETG"); await clear.waitFor(); await page.screenshot({ path: join(SHOTS, `effacer${path.replace("/", "-")}-390.png`) }); await clear.click(); }
+    }
+    await open("/impressions");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-filtre-390.png"), fullPage: true });
     await page.locator(".print-filters").getByLabel("Résultat").selectOption("");

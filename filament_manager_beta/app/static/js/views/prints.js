@@ -1,7 +1,7 @@
 // Page « Impressions » : noter une impression, celles à valider, total par mois et historique.
 import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
-import { facetMenus } from "../facet-menus.js";
+import { clearFilters, facetMenus } from "../facet-menus.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { livePart } from "../print-live.js";
@@ -83,6 +83,7 @@ export async function render(root, _params, query = {}) {
   };
 
   async function fill(target) {
+    const chosen = historyUrl(); // un choix fait pendant le chargement est repris à la fin
     const [prints, history, live] = await Promise.all([api.get("api/prints"), api.get(historyUrl()), api.get("api/prints/live")]);
     const card = await printsCard({ ...prints, recent: [] }, refresh, false);
     const list = h("ul", { class: "list" });
@@ -93,9 +94,15 @@ export async function render(root, _params, query = {}) {
       const next = historyRow(p, history.several, refresh, marked, true);
       row.replaceWith(next);
       next.querySelector(".result-select").focus();
-      const mine = asked, fresh = await api.get(historyUrl({ limit: 1 }));
+      const mine = asked, change = ++marks;
+      // déjà enregistré : des chiffres en retard ne sont pas une erreur
+      const fresh = await api.get(historyUrl({ limit: 1 })).catch(() => null);
+      if (!fresh || change !== marks) return;
       if (mine === asked) count(fresh);
-      const card = monthsCard(fresh.months);
+      if (JSON.stringify(fresh.months) === JSON.stringify(history.months)) return;
+      history.months = fresh.months;
+      const card = monthsCard(fresh.months), fold = card.querySelector("details");
+      if (fold) fold.open = months.querySelector("details")?.open ?? false;
       months.replaceWith(card);
       months = card;
     };
@@ -114,12 +121,19 @@ export async function render(root, _params, query = {}) {
       count(first);
       more.hidden = !first.more;
     };
+    let marks = 0;
     let asked = 0; // seule la réponse au dernier choix compte
     const refilter = () => attempt(async () => {
       const mine = ++asked;
       more.hidden = true; // la suite de l'ancienne liste
-      const first = await api.get(historyUrl());
-      if (mine === asked) show(first);
+      clear.update(filters);
+      try {
+        const first = await api.get(historyUrl());
+        if (mine === asked) show(first);
+      } catch (e) { // les chiffres d'avant sembleraient être ceux de ce choix
+        if (mine === asked) { found.replaceChildren(); figures.replaceChildren(); list.replaceChildren(); }
+        throw e;
+      }
     });
     const more = h("button", { type: "button", class: "btn", onclick: () => attempt(async () => {
       const mine = asked, next = await api.get(historyUrl({ before: last.prints.at(-1).id }));
@@ -129,16 +143,25 @@ export async function render(root, _params, query = {}) {
       more.hidden = !last.more;
     }) }, "Voir plus");
     show(history);
-    const periods = PERIODS.map(([value, label]) => h("button", { type: "button", class: "btn small", "aria-pressed": String(value === filters.period), onclick: () => {
+    const markPeriod = () => periods.forEach((b, i) => b.setAttribute("aria-pressed", String(PERIODS[i][0] === filters.period)));
+    const periods = PERIODS.map(([value, label]) => h("button", { type: "button", class: "btn small", onclick: () => {
       filters.period = value;
-      periods.forEach((b, i) => b.setAttribute("aria-pressed", String(PERIODS[i][0] === value)));
+      markPeriod();
       refilter();
     } }, label));
     const result = select(RESULT_FILTER, filters.result, { onchange: () => { filters.result = result.value; refilter(); } });
     const materials = [...new Map(history.references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
-    const chosen = historyUrl();
     const menus = facetMenus(history.references, filters, { brands: [], materials }, refilter, ["material_id", "color", "filament_id"], [field("Résultat", result)]);
-    if (historyUrl() !== chosen) refilter(); // un choix gardé ne donne plus rien : oublié
+    const clear = clearFilters(() => {
+      for (const k of Object.keys(filters)) filters[k] = "";
+      menus.refill();
+      result.value = "";
+      markPeriod();
+      refilter();
+    }, () => periods[0]);
+    markPeriod();
+    clear.update(filters);
+    if (historyUrl() !== chosen) refilter(); // choix qui a changé, ou qui ne donne plus rien : oublié
     target.append(
       h("div", { class: "page-head" }, h("h1", {}, "Impressions"),
         h("button", { type: "button", class: "btn primary", onclick: noteOne }, "Noter une impression")),
@@ -147,7 +170,7 @@ export async function render(root, _params, query = {}) {
       ...(card ? [card] : []),
       ...(months ? [months] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || Object.values(filters).some(Boolean)
-        ? [h("div", { class: "print-filters" }, h("div", { class: "preset-row", role: "group", "aria-label": "Période" }, periods), menus), found, figures, list]
+        ? [h("div", { class: "print-filters" }, h("div", { class: "preset-row", role: "group", "aria-label": "Période" }, periods), menus, clear.el), found, figures, list]
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),
       ...(prints.watching ? [] : [h("p", { class: "hint" }, "Votre imprimante est dans Home Assistant ? ",
