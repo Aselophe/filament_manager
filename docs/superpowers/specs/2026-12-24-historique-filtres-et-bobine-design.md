@@ -69,5 +69,6 @@ B, tous les choix visibles ; C, un bouton « Filtrer ». Choix : A, avec les ron
 
 - Un petit bouton par filtre. Il ouvre ses choix juste en dessous (pas de fenêtre flottante, plus sûr sur téléphone), un seul à la fois.
 - Un filtre choisi se colore et montre son choix ; sa croix l'enlève, comme un deuxième appui sur le même choix.
-- Couleur : un rond et son nom. Sans nom, deux teintes proches se confondent. Une couleur de plusieurs références prend la teinte de la première.
+- Couleur : un rond et son nom. Sans nom, deux teintes proches se confondent. Une couleur de plusieurs références prend la teinte de la première qui convient
+  aux autres choix.
 - Bobines et Références gardent leurs menus.

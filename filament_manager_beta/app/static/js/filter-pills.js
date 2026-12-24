@@ -55,7 +55,7 @@ export function filterPills(filters, state, onChange) {
       const now = chosen(p);
       p.el.classList.toggle("on", Boolean(now));
       p.name.classList.toggle("visually-hidden", Boolean(now)); // remplacé par le choix, mais toujours lu
-      p.value.replaceChildren(...(now ? [now.dot, now.text].filter(Boolean) : []));
+      p.value.replaceChildren(...(now ? [now.dot, h("span", {}, now.text)].filter(Boolean) : []));
       p.drop.hidden = !now;
       p.el.hidden = !now && !p.filter.options().length;
     }

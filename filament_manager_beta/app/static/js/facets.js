@@ -1,4 +1,4 @@
-// Menus Marque / Matière / Couleur des listes Références et Bobines, et Matière / Couleur / Référence de l'historique : chaque menu ne propose que
+// Filtres Marque / Matière / Couleur des listes Références et Bobines, et Matière / Couleur / Référence de l'historique : chacun ne propose que
 // les valeurs présentes parmi les références qui correspondent aux autres choix.
 // Les choix sont des chaînes ("" = Toutes) : identifiants de marque et de matière, nom de couleur.
 

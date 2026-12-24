@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
 import { clearFilters } from "../facet-menus.js";
-import { facetOptions, foldColor, pruneFacets } from "../facets.js";
+import { facetOptions, foldColor, matchesFacets, pruneFacets } from "../facets.js";
 import { filterPills } from "../filter-pills.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
@@ -28,15 +28,15 @@ function historyFilters(references) {
   const materials = [...new Map(references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
   const facet = (key, dot = () => null) => () => facetOptions(references, filters, { brands: [], materials }, FACETS)[key]
     .map(([value, text]) => ({ value, text, dot: dot(value) }));
-  const colorDot = (match) => (value) => {
-    const r = references.find((x) => match(x, value));
+  const colorDot = (key, match) => (value) => { // la teinte d'une référence qui convient aux autres choix
+    const r = references.find((x) => match(x, value) && matchesFacets(x, filters, key));
     return swatch(r.color_hex, "", r.translucent);
   };
   return [
     { key: "period", label: "Période", options: () => PERIODS.map(([value, text]) => ({ value, text })) },
     { key: "material_id", label: "Matière", options: facet("material_id") },
-    { key: "color", label: "Couleur", round: true, options: facet("color", colorDot((r, v) => foldColor(r.color_name) === foldColor(v))) },
-    { key: "filament_id", label: "Référence", options: facet("filament_id", colorDot((r, v) => String(r.filament_id) === v)) },
+    { key: "color", label: "Couleur", round: true, options: facet("color", colorDot("color", (r, v) => foldColor(r.color_name) === foldColor(v))) },
+    { key: "filament_id", label: "Référence", options: facet("filament_id", colorDot("filament_id", (r, v) => String(r.filament_id) === v)) },
     { key: "result", label: "Résultat", options: () => RESULT_ROWS.map(([value, text, kind]) => ({ value, text, dot: h("span", { class: `result-dot ${kind}`, "aria-hidden": "true" }) })) },
   ];
 }
@@ -182,6 +182,7 @@ export async function render(root, _params, query = {}) {
       pills.update();
       refilter();
     }, () => pills.first());
+    clear.el.classList.add("ghost");
     pills.bar.append(clear.el);
     clear.update(filters);
     if (historyUrl() !== chosen) refilter(); // choix qui a changé, ou qui ne donne plus rien : oublié
@@ -192,7 +193,7 @@ export async function render(root, _params, query = {}) {
         hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
       ...(card ? [card] : []),
       ...(months ? [months] : []),
-      h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || Object.values(filters).some(Boolean)
+      h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || history.references.length || Object.values(filters).some(Boolean)
         ? [pills.el, totals, title, list]
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),

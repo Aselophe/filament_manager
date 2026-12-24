@@ -2100,6 +2100,19 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await open("/impressions");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-filtre-390.png"), fullPage: true });
+    // filtre gardé sur une référence qui n'a plus d'impression : oublié, l'historique reste affiché
+    await pick("Référence", b.label);
+    await only("Boîte ratée", "Boîte marron");
+    await page.route("**/api/prints/history?*filament_id=*", async (route) => {
+      const got = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...got, prints: [], references: got.references.filter((r) => r.filament_id !== brown.id) } });
+    });
+    await page.evaluate(() => { location.hash = "#/bobines"; });
+    await page.getByRole("heading", { name: "Bobines" }).waitFor();
+    await page.evaluate(() => { location.hash = "#/impressions"; });
+    await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
+    assert.equal(await filters.locator(".pill.on").count(), 0);
+    await page.unroute("**/api/prints/history?*filament_id=*");
     // une autre bobine avait servi
     const row = rows.filter({ hasText: "Crochet" });
     await row.locator("summary").click();
