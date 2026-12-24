@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.29-beta.1
+
+- Page Impressions : touchez l'image de la caméra pour la voir en direct, avec quelques secondes de retard. Le direct s'arrête quand vous
+  la touchez de nouveau ou quittez la page. Une caméra sans direct (A1, P1) donne à la place environ une image par seconde.
+
 ## 0.7.28-beta.1
 
 - « Effacer les filtres » n'apparaît de nouveau que si un filtre est choisi, à la même place qu'avant la 0.7.26.
