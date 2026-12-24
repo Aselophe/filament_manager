@@ -91,6 +91,8 @@ function referencePicker(sel, filaments) {
     note);
 }
 
+const NEW_NET_G = 1000; // filament d'une bobine neuve d'un nouveau filament, sauf autre poids tapé
+
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
  * (création en lot) — spoolBody() retire ces deux champs. `fresh` (création) : champs d'un nouveau filament ; read() met
  * alors ses valeurs dans new_filament, et filament_id vaut null. */
@@ -149,8 +151,8 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
 
   function updateHints() {
     const f = isNew ? null : filaments.find((x) => String(x.id) === filamentSel.value);
-    initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? "1000" : "";
-    setText(initialHint, isNew ? "Filament dans la bobine neuve. Vide = 1000 g" : f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
+    initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? String(NEW_NET_G) : "";
+    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
       setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
@@ -213,6 +215,10 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   function values(newFilament) {
     const n = spool ? 1 : quantity();
     if (n === null) throw new Error("Quantité : nombre entier de 1 à 50");
+    const initial = readNumber(initialIn, parseGrams, "Poids net initial");
+    // dit ici : refusé par le serveur, ce serait après la création du nouveau filament
+    if (initial !== null && initial <= 0) throw new Error("Poids net initial : plus que 0 g attendu");
+    if (!dateIn.value && !orderSel.value) throw new Error("Indiquez la date d'achat");
     return {
       quantity: n,
       price_mode: priceMode,
@@ -221,7 +227,7 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
       order_id: orderSel.value ? Number(orderSel.value) : null,
       purchase_date: dateIn.value || null,
       price_cents: readNumber(priceIn, parseAmountToCents, "Prix d'achat"),
-      initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
+      initial_net_g: initial ?? (isNew ? NEW_NET_G : null),
       support: supportSel.value || null,
       tare_g: readNumber(tareIn, parseGrams, "Poids de la bobine vide"),
       location: spool ? spool.location : locationSel.value,
@@ -249,12 +255,14 @@ async function renderNew(root, query) {
   root.append(h("div", { class: "page-head" }, h("h1", {}, "Nouvelle bobine")));
   const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id }, newFilamentFields(lists));
   /** Référence du nouveau filament : celle qui existe déjà, sinon créée ; un nouvel essai retrouve celle du premier. */
+  let madeId = null;
   const filamentFor = async (values) => {
     if (!values.new_filament) return values.filament_id;
     const known = knownFilament(refs.filaments, values.new_filament);
     if (known) return known.id;
-    const created = await api.post("api/filaments", { ...values.new_filament, nominal_net_g: values.initial_net_g ?? 1000 });
+    const created = await api.post("api/filaments", { ...values.new_filament, nominal_net_g: values.initial_net_g });
     refs.filaments.push(created);
+    madeId = created.id;
     return created.id;
   };
   const save = h("button", { type: "submit", class: "btn primary" }, "Créer la bobine");
@@ -275,7 +283,7 @@ async function renderNew(root, query) {
             return;
           }
           const created = await api.post("api/spools", spoolBody(values));
-          toast("Bobine créée", "ok");
+          toast(values.new_filament && values.filament_id !== madeId ? "Bobine créée : vous aviez déjà ce filament" : "Bobine créée", "ok");
           movedMessage(created.moved_to_stock);
           go(`#/bobine/${created.id}`);
         } finally {

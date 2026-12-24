@@ -1309,8 +1309,11 @@ try {
     assert.equal(await count(), before + 1);
     // la même, tapée autrement : référence reprise
     await fill("violet");
+    await api("PUT", `api/filaments/${first.filament_id}`, { ...(await api("GET", `api/filaments/${first.filament_id}`)), nominal_net_g: 250 });
     const second = await create();
+    await page.getByText("Bobine créée : vous aviez déjà ce filament").waitFor();
     assert.equal(second.filament_id, first.filament_id);
+    assert.equal(second.initial_net_g, 1000); // le poids annoncé par le formulaire, pas celui de la référence reprise
     assert.equal(await count(), before + 1);
     // la bobine est refusée après la création de la référence : un nouvel essai n'en crée pas une seconde
     await fill("Prune");
@@ -1327,6 +1330,14 @@ try {
     await page.getByRole("button", { name: "Créer la bobine" }).click();
     await page.getByText("Poids net initial : nombre invalide").waitFor();
     assert.equal(await page.getByLabel("Poids net initial (g)").isVisible(), true);
+    // ce que le serveur refuserait est dit avant de créer la référence
+    await page.getByLabel("Nom de la couleur").fill("Jamais créée");
+    for (const [label, value, error] of [["Poids net initial (g)", "0", "Poids net initial : plus que 0 g attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
+      await page.getByLabel(label).fill(value);
+      await page.getByRole("button", { name: "Créer la bobine" }).click();
+      await page.getByText(error).waitFor();
+      await page.getByLabel("Poids net initial (g)").fill("");
+    }
     assert.equal(await count(), before + 2);
     for (const s of [first, second, third]) await api("DELETE", `api/spools/${s.id}`);
     for (const id of [first.filament_id, third.filament_id]) await api("DELETE", `api/filaments/${id}`);
