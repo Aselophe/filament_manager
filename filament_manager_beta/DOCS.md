@@ -68,11 +68,19 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   la bobine notée. Les autres marques n'ont pas cette puce.
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce et la garde
-  dans l'historique et sur la fiche de la bobine, jusqu'à ce que la bobine soit finie. Les 30 dernières impressions gardent
-  toujours la leur ; au-delà de 300 images, les plus anciennes sont supprimées. La page **Impressions** montre aussi la caméra
+  dans l'historique et sur la fiche de la bobine, aussi longtemps que vous le choisissez (voir **Historique et images**). La page **Impressions** montre aussi la caméra
   pendant l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
+- **Historique et images** : **Paramètres > Historique et images** montre le nombre d'impressions gardées et le poids des images.
+  - **Images** : automatiquement (jusqu'à ce que la bobine soit finie ; les 30 dernières restent toujours, 300 au plus), dès que la
+    bobine est finie, après plusieurs bobines finies, après une période, ou les dernières seulement au-delà d'une place maximale.
+    **Vider les images** les efface toutes, sauf celles des impressions à valider. Les images ne sont pas dans les sauvegardes de
+    l'application : une image effacée ne revient pas.
+  - **Historique et statistiques** : tout est gardé, sauf si vous choisissez une durée. Les impressions plus anciennes sont alors
+    effacées, avec leurs chiffres de réussies et de ratées. Les bobines, leur restant et les dépenses ne changent pas. Au moment
+    du choix, une copie de sécurité est faite d'abord ; après une restauration, la durée revient à
+    « Tout garder ».
 - **Réglages de l'impression en cours** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'heure de fin prévue et les températures
   de la buse, du plateau et du caisson ; la page **Impressions** ajoute les températures réglées, chaque buse, la couche et la
   vitesse. Home Assistant ne donne la valeur K que pour les A1, A2 et P1 : pour les autres (X2D, X1, H2, P2S), c'est celle que vous
@@ -151,7 +159,7 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 
 - **Télécharger une sauvegarde** produit une archive (fichier zip) contenant les données et les photos. Conservez-la ailleurs que sur Home Assistant.
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
-- **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et se téléchargent ou se restaurent en un bouton.
+- **Copies de sécurité** : avant chaque restauration, et avant d'effacer d'anciennes impressions (**Historique et images**), les données sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et se téléchargent ou se restaurent en un bouton.
 
 ### Passer ses données d'un module à l'autre (normal ↔ bêta)
 
