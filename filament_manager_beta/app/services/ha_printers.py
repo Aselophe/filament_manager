@@ -245,10 +245,10 @@ def _other_details(reading: dict, rows: list[dict], filament: dict | None) -> No
 
 
 def _start(rows: list[dict]) -> str | None:
-    """Début de l'impression : le capteur de début, ou le plus ancien de « début » et « fin » (ha-bambulab : même icône)."""
+    """Début de l'impression : le capteur de début, ou le plus ancien de « début » et « fin », les deux seules heures de ha-bambulab."""
     times = [r for r in rows if r.get("class") == "timestamp" and _text(r["state"])]
     named = [r for r in times if _has(r, r"clock-start|_start|debut")]
-    return min((r["state"] for r in named or times if named or r.get("icon") == "mdi:clock"), default=None)
+    return min((r["state"] for r in named or (times if _is_bambu(rows) else [])), default=None)
 
 
 def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | None) -> dict | None:
