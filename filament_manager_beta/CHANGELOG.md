@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.10-beta.1
+
+- Comptabilité : le graphique montre aussi les impressions ratées, mois par mois, en argent ou en kg. Elles suivent les
+  filtres Matière et Marque ; touchez « Ratées » pour les cacher.
+
 ## 0.7.9-beta.1
 
 - Impressions réussies et ratées : la Comptabilité montre leur nombre, leurs grammes, leur part et leur coût pour la période

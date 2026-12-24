@@ -185,6 +185,30 @@ def test_months_count_the_failed_ones(client):
     assert (m["count"], m["failed"], m["grams"]) == (2, 1, 40)
 
 
+def chart(client, query=""):
+    return get(client, f"/api/stats/periods?start=2025-03-01&end=2025-05-01{query}")
+
+
+def test_chart_shows_the_failed_grams_of_each_month(client):
+    a = spool(client, price_cents=2000)
+    b = spool(client, color="Blanc", filament={"brand": "Azure Film", "material": "PETG"})  # sans prix
+    for day, s, g, failed in (("2025-03-04", a, 100, True), ("2025-03-31", b, 20, True), ("2025-04-01", a, 30, True), ("2025-04-02", a, 50, False)):
+        move(client, note(client, (s, g), failed=failed), day)
+    d = chart(client)
+    assert [(r["key"], r["failed_g"], r["failed_cost_cents"]) for r in d["rows"]] == [("2025-03", 120, 200), ("2025-04", 30, 60)]
+    assert (d["totals"]["failed_g"], d["totals"]["failed_cost_cents"]) == (150, 260)
+    card = stats(client, "?start=2025-03-01&end=2025-05-01")["failed"]
+    assert (card["grams"], card["cost_cents"]) == (150, 260)  # les mêmes chiffres que la carte
+    petg = next(m["id"] for m in get(client, "/api/materials") if m["name"] == "PETG")
+    assert [r["failed_g"] for r in chart(client, f"&material_id={petg}")["rows"]] == [20, 0]
+
+
+def test_chart_starts_early_enough_for_the_first_failed_print(client):
+    s = spool(client)
+    move(client, note(client, (s, 10), failed=True), "2026-10-04")  # avant l'achat noté
+    assert get(client, "/api/stats/periods")["totals"]["failed_g"] == 10
+
+
 # ---------- Base ----------
 
 def test_migration_from_v14_keeps_prints(client):

@@ -1,11 +1,12 @@
 // Graphique de la comptabilité : séries, échelle et étiquettes (calculs purs, testés sans navigateur).
 
-/** Séries dans leur ordre fixe : la couleur suit la série, jamais son rang (classes CSS s1…s4). */
+/** Séries dans leur ordre fixe ; `slot` : leur couleur (classes CSS s1…s4, sfail), qui suit la série, jamais son rang. */
 export const SERIES = [
-  { key: "buy", label: "Achats", chf: "total_cents", kg: "bought_g" },
-  { key: "use", label: "Consommation", chf: "consumed_cost_cents", kg: "consumed_g" },
-  { key: "sale", label: "Ventes", chf: "sales_cents", kg: "sold_g" },
-  { key: "out", label: "Dons et pertes", chf: "given_lost_cents", kg: "given_lost_g" },
+  { key: "buy", slot: 1, label: "Achats", chf: "total_cents", kg: "bought_g" },
+  { key: "use", slot: 2, label: "Consommation", chf: "consumed_cost_cents", kg: "consumed_g" },
+  { key: "fail", slot: "fail", label: "Ratées", chf: "failed_cost_cents", kg: "failed_g" },
+  { key: "sale", slot: 3, label: "Ventes", chf: "sales_cents", kg: "sold_g" },
+  { key: "out", slot: 4, label: "Dons et pertes", chf: "given_lost_cents", kg: "given_lost_g" },
 ];
 
 /** Valeur d'une série pour une période, en CHF ou en kg. */

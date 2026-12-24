@@ -18,7 +18,7 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand",
-  chart: { series: ["buy", "use"], unit: "chf", material_id: "", brand_id: "", key: null } };
+  chart: { series: ["buy", "use", "fail"], unit: "chf", material_id: "", brand_id: "", key: null } };
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -163,7 +163,7 @@ function drawChart(box, d, onPick) {
       const v = values[i][k];
       if (v <= 0) return;
       const bx = x0 + (groupW - inner) / 2 + k * (barW + gap);
-      parts.push(svg("path", { class: `bar s${SERIES.indexOf(x) + 1}`, d: barPath(bx, barW, y(v), y(0)) }));
+      parts.push(svg("path", { class: `bar s${x.slot}`, d: barPath(bx, barW, y(v), y(0)) }));
     });
     if ((n - 1 - i) % step === 0) { // étiquettes comptées depuis la dernière période (la plus récente)
       parts.push(svg("text", { class: "tick", x: x0 + groupW / 2, y: height - 8, "text-anchor": "middle" },
@@ -193,10 +193,11 @@ function chartDetail(d) {
   return h("div", { class: "chart-detail" },
     h("strong", {}, periodLabel(r.key, d.unit)),
     h("ul", { class: "chart-values" }, shown.map((x) => h("li", {},
-      h("span", { class: `key s${SERIES.indexOf(x) + 1}`, "aria-hidden": "true" }),
+      h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }),
       `${x.label} : `, h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
       x.key === "buy" ? buyParts : "",
-      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : ""))));
+      x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : "",
+      x.key === "fail" && c.unit === "chf" ? ` · ${weight(r.failed_g)}` : ""))));
 }
 
 function chartTable(d) {
@@ -249,8 +250,8 @@ function fillChart(card, d, lists, reload, redraw) {
     redraw();
   };
   const seriesButtons = h("div", { class: "actions wrap chart-series", role: "group", "aria-label": "Séries" },
-    SERIES.map((x, i) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
-      onclick: () => toggle(x.key) }, h("span", { class: `key s${i + 1}`, "aria-hidden": "true" }), x.label)));
+    SERIES.map((x) => h("button", { type: "button", class: "btn small", "aria-pressed": String(c.series.includes(x.key)),
+      onclick: () => toggle(x.key) }, h("span", { class: `key s${x.slot}`, "aria-hidden": "true" }), x.label)));
   const unitButtons = h("div", { class: "tabs unit-tabs", role: "group", "aria-label": "Unité" },
     [["chf", currencySymbol()], ["kg", "kg"]].map(([u, label]) => h("button", { type: "button", class: "tab",
       "aria-pressed": String(c.unit === u), onclick: () => { if (c.unit !== u) { c.unit = u; redraw(); } } }, label)));
@@ -270,7 +271,7 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Ratées : sa part partie dans des impressions ratées. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;
