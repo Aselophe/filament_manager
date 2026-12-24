@@ -5,7 +5,7 @@ let bars = 0;
 
 /** `filters` : [{ key, label, options() → [{ value, text, dot }], round }] ; `round` : ronds à toucher, nom en dessous. `state` est
  *  l'objet des choix ("" = aucun), modifié sur place ; onChange(clé) après chaque choix, avant que les boutons se mettent à jour.
- *  Rend { el, bar (la ligne de boutons), update(), first() }. */
+ *  Rend { el, update(), first() }. */
 export function filterPills(filters, state, onChange) {
   const id = `filtres-${++bars}`;
   const panel = h("div", { class: "pill-panel", id, role: "group", hidden: true });
@@ -68,5 +68,5 @@ export function filterPills(filters, state, onChange) {
   } }, bar, panel);
   update();
   mark();
-  return { el, bar, update: () => { close(); update(); }, first: () => pills[0].open };
+  return { el, update: () => { close(); update(); }, first: () => pills[0].open };
 }

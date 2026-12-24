@@ -2073,7 +2073,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const clear = page.getByRole("button", { name: "Effacer les filtres" });
     await clear.click();
     await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
-    assert.ok(await clear.isHidden());
+    assert.ok(await clear.isVisible() && await clear.isDisabled());
     assert.equal(await filters.locator(".pill.on").count(), 0);
     assert.deepEqual(await filters.locator(".pill-open").allTextContents(), ["Période", "Matière", "Couleur", "Référence", "Résultat"]);
     // la croix n'enlève que son filtre
@@ -2087,15 +2087,16 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     // même bouton sur Bobines et Références, recherche comprise
     for (const path of ["/bobines", "/references"]) {
       await open(path);
-      assert.ok(await clear.isHidden());
+      assert.ok(await clear.isVisible() && await clear.isDisabled());
       await page.getByLabel("Couleur", { exact: true }).selectOption("Marron");
       await page.locator(".searchbar input").fill("zzz");
       await page.locator(".empty-list").waitFor();
+      assert.ok(await clear.isEnabled());
       await clear.click();
       await page.locator(".empty-list").waitFor({ state: "detached" });
       assert.equal(await page.locator(".searchbar input").inputValue() + await page.getByLabel("Couleur", { exact: true }).inputValue(), "");
-      assert.ok(await clear.isHidden());
-      if (SHOTS) { await page.locator(".searchbar input").fill("PETG"); await clear.waitFor(); await page.screenshot({ path: join(SHOTS, `effacer${path.replace("/", "-")}-390.png`) }); await clear.click(); }
+      assert.ok(await clear.isVisible() && await clear.isDisabled());
+      if (SHOTS) { await page.screenshot({ path: join(SHOTS, `sans-filtre${path.replace("/", "-")}-390.png`) }); await page.locator(".searchbar input").fill("PETG"); await page.waitForTimeout(400); await page.screenshot({ path: join(SHOTS, `effacer${path.replace("/", "-")}-390.png`) }); await clear.click(); }
     }
     await open("/impressions");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

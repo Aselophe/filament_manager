@@ -28,7 +28,8 @@ filtre », avec la période « aujourd'hui, semaine, mois, année », « le tout
 - Les menus Matière, Couleur et Référence proposent tout ce qui a servi, quelle que soit la période : ils ne changent pas sous
   la main quand on passe d'une période à l'autre.
 - « Effacer les filtres » (« un bouton pour supprimer tous les filtres, comme sur Références et Bobines ») : il n'existait nulle
-  part, donc ajouté aux trois pages. Il efface aussi la recherche, et n'apparaît que s'il y a quelque chose à effacer.
+  part, donc ajouté aux trois pages. Il efface aussi la recherche. D'abord caché tant qu'il n'y avait rien à effacer : la personne ne le trouvait pas. Depuis la 0.7.26, il est
+  toujours visible, grisé s'il n'y a rien à effacer : juste sous les menus, ou à côté du titre « Historique ».
 - Écarté : une carte séparée (loin des filtres), un graphique (la Comptabilité en a déjà un).
 
 ## Changer la bobine

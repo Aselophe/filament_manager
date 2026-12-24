@@ -1057,7 +1057,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-thumb .print-picture, .print-results .print-picture { display: block; width: 48px; height: 48px; }
 /* filtres : un bouton par filtre, coloré une fois choisi, ses choix juste en dessous */
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.pills > .btn { padding: 0 6px; color: var(--primary); }
+.card-head > .btn.ghost { padding: 0 6px; margin: -8px 0; color: var(--primary); }
 .pill { position: relative; display: inline-flex; max-width: 100%; border: 1px solid var(--border); border-radius: 999px; }
 .pill button, .pill-choice { font: inherit; font-size: 0.92rem; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 999px; cursor: pointer; }
 .pill-open { display: inline-flex; align-items: center; gap: 7px; min-width: 0; min-height: 42px; padding: 0 12px }

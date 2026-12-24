@@ -183,7 +183,6 @@ export async function render(root, _params, query = {}) {
       refilter();
     }, () => pills.first());
     clear.el.classList.add("ghost");
-    pills.bar.append(clear.el);
     clear.update(filters);
     if (historyUrl() !== chosen) refilter(); // choix qui a changé, ou qui ne donne plus rien : oublié
     target.append(
@@ -193,9 +192,9 @@ export async function render(root, _params, query = {}) {
         hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
       ...(card ? [card] : []),
       ...(months ? [months] : []),
-      h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || history.references.length || Object.values(filters).some(Boolean)
-        ? [pills.el, totals, title, list]
-        : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
+      h("section", { class: "card" }, history.prints.length || history.references.length || Object.values(filters).some(Boolean)
+        ? [h("div", { class: "card-head" }, h("h2", {}, "Historique"), clear.el), pills.el, totals, title, list]
+        : [h("h2", {}, "Historique"), emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre.")],
       h("div", { class: "actions" }, more)),
       ...(prints.watching ? [] : [h("p", { class: "hint" }, "Votre imprimante est dans Home Assistant ? ",
         h("a", { href: "#/parametres?ouvrir=suivi-des-impressions" }, "Suivre les impressions automatiquement"))]));

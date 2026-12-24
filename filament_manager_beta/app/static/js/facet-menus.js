@@ -30,9 +30,9 @@ export function facetMenus(filaments, state, lists, onChange) {
   return el;
 }
 
-/** Bouton « Effacer les filtres », caché tant que rien n'est choisi : { el, update(choix) }. `clear` remet tout à vide, puis
- *  `focus` (premier champ de la page) reprend la main, le bouton disparaissant. */
+/** Bouton « Effacer les filtres », toujours là, grisé tant que rien n'est choisi : { el, update(choix) }. `clear` remet tout à vide, puis
+ *  `focus` (premier champ de la page) reprend la main, le bouton se grisant. */
 export function clearFilters(clear, focus) {
-  const el = h("button", { type: "button", class: "btn small", hidden: true, onclick: () => { clear(); focus()?.focus(); } }, "Effacer les filtres");
-  return { el, update(chosen) { el.hidden = !Object.values(chosen).some((v) => String(v ?? "").trim()); } };
+  const el = h("button", { type: "button", class: "btn small", disabled: true, onclick: () => { clear(); focus()?.focus(); } }, "Effacer les filtres");
+  return { el, update(chosen) { el.disabled = !Object.values(chosen).some((v) => String(v ?? "").trim()); } };
 }
