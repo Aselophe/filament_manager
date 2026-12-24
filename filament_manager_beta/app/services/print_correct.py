@@ -26,13 +26,13 @@ def _later(conn, spool_id: int, at: str, event_id: float, ended_at: str, noted_t
     FINISHED). Avec eux, sans relevé, les impressions finies après `ended_at` où rien n'avait pu être retiré."""
     follow, since, held = [], None, False
     for e in conn.execute(
-            "SELECT e.id, e.at, e.remaining_g, u.event_id IS NOT NULL AS unsure, l.id AS line_id, l.grams, l.removed_g, l.after_g"
+            "SELECT * FROM (SELECT e.id, e.at, e.remaining_g, u.event_id IS NOT NULL AS unsure, l.id AS line_id, l.grams, l.removed_g, l.after_g"
             " FROM remaining_events e LEFT JOIN unsure_empty u ON u.event_id = e.id"
             " LEFT JOIN print_lines l ON l.event_id = e.id AND l.after_g = e.remaining_g"
             " WHERE e.spool_id = :spool AND (e.at > :at OR (e.at = :at AND e.id > :event))"
             " UNION ALL SELECT NULL, MAX(p.ended_at, :at), 0, 1, l.id, l.grams, 0, 0 FROM print_lines l JOIN prints p ON p.id = l.print_id"
             " WHERE l.spool_id = :spool AND p.status = 'retiree' AND l.event_id IS NULL AND l.removed_g = 0 AND l.grams > 0"
-            " AND p.ended_at > :ended ORDER BY 2, 1 IS NULL, 1, 5",
+            " AND p.ended_at > :ended) ORDER BY at, id IS NULL, id, line_id",
             {"spool": spool_id, "at": at, "event": event_id, "ended": ended_at}).fetchall():
         finished = e["remaining_g"] == 0 and not e["unsure"]
         if finished or e["line_id"] is None:
