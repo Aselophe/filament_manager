@@ -51,7 +51,7 @@ def _layer(rows: list[dict]) -> list[int] | None:
     """[couche en cours, nombre de couches] : les deux seuls nombres sans unité à l'icône de buse."""
     found = [int(r["state"]) for r in rows if r.get("icon") == "mdi:printer-3d-nozzle" and not r.get("unit")
              and str(r["state"]).isdecimal()]
-    return sorted(found) if len(found) == 2 and max(found) else None
+    return sorted(found) if len(found) == 2 else None
 
 
 def _end(rows: list[dict]) -> str | None:

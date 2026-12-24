@@ -297,9 +297,10 @@ def live(conn, data_dir: Path) -> list[dict]:
         now, seen = state["now"], state["seen"]
         active, kept = _printing(state), (state.get("cover") or {}).get("kept")
         shown = set(state.get("shown", []))
+        planned = now.get("figures") or (seen and seen["trays"])  # sinon, des grammes déjà consommés
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
                     "progress": seen["progress"] if active else None, "start": seen["start"] if active else None,
-                    "total_g": round(seen["total"] or sum(seen["trays"].values())) or None if active else None,
+                    "total_g": round(seen["total"]) or None if active and planned else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
                     "trays": trays(conn, p["id"], now), "spools": print_log.loaded_spools(conn, p["id"]),
                     "humidity": _humidity(conn, p["id"], now),

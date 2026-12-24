@@ -116,8 +116,7 @@ def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | 
         "INSERT INTO prints(name, printer_id, printer, started_at, ended_at, completed, total_g, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (job["name"], printer["id"], printer["name"], job["start"], now_at(), int(job["completed"]), _round(total) or None, reason)).lastrowid
     used = print_trace.conditions(held or {}, job["start"] if on_time and not job["missed"] else None)
-    if used:
-        print_trace.save_conditions(conn, print_id, used)
+    print_trace.save_conditions(conn, print_id, used)
     given = {place_code(conn, printer["id"], place): print_trace.given_k(held or {}, place) for place in job["parts"]}
     for l in lines:
         line_id = add_line(conn, print_id, l["spool_id"], l["grams"], l["place"], k=given.get(l["code"]))
@@ -284,7 +283,7 @@ def print_out(conn, p: sqlite3.Row, costs: dict[int, int], marks: dict[int, str]
     used = [l for l in lines if l["removed_g"]]
     used_settings = print_trace.print_conditions(conn, p["id"])
     return {**dict(p), **print_trace.times(p, used_settings), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
-            "conditions": used_settings,
+            "conditions": print_trace.shown(used_settings),
             "removed_g": sum(l["removed_g"] for l in used),
             "cost_cents": sum(l["cost_cents"] for l in used) if used and all("cost_cents" in l for l in used) else None,
             "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _blocked(conn, p["id"]) is None}

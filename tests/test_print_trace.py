@@ -60,8 +60,8 @@ def test_set_temperatures_are_kept_not_those_of_the_end(client, follow):
 def test_heating_before_the_first_layer_does_not_count(client, follow):
     """Mise à niveau du plateau : la buse est réglée plus froide, parfois plus longtemps que ne dure une petite pièce."""
     s = spool(client, "AMS1-2")
-    for _ in range(3):
-        follow(at(progress=0, left=(140, 140), layer=(0, 240)))
+    for total in (0, 0, 240, 240):
+        follow(at(progress=0, left=(140, 140), layer=(0, total)))
     follow(at(layer=(1, 240)))
     follow(at(**COOLING))
     finish(client, (s, 45))
@@ -137,8 +137,39 @@ def test_start_and_duration_of_older_prints(client):
     assert shown(began.astimezone(timezone.utc).isoformat(), "2026-12-20T16:50:00") == ("2026-12-20T14:10:00", 160)
     assert shown(began.isoformat(), "2026-12-20T16:50:00", "fin_non_vue") == ("2026-12-20T14:10:00", None)
     assert shown(began.isoformat(), "2026-12-20T14:00:00") == (None, None)  # c'était l'heure de fin
-    assert shown("abc", "2026-12-20T14:00:00") == (None, None)
+    assert shown("abc", "2026-12-20T14:00:00") == shown("0001-01-01T00:00:00+14:00", "2026-12-20T14:00:00") == (None, None)
     conn.close()
+
+
+def test_duration_when_the_clocks_change(client, monkeypatch):
+    import time
+    monkeypatch.setenv("TZ", "Europe/Zurich")
+    time.tzset()
+    try:
+        i = note(client, (spool(client), 10))
+        conn = connect(client.data_dir)
+        conn.execute("UPDATE prints SET started_at = '2026-10-24T20:00:00+00:00', ended_at = '2026-10-25T06:00:00' WHERE id = ?", (i,))
+        conn.commit()
+        conn.close()
+        assert (last(client)["start"], last(client)["minutes"]) == ("2026-10-24T22:00:00", 540)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_end_missed_with_another_brand(client, follow):
+    """Seul le début est connu : sa fin, vue des heures après, ne donne pas la durée."""
+    s = spool(client, "AMS1-2")
+    clock = [{"entity": "sensor.voron_print_start", "state": "2026-12-24T01:00:00+00:00", "class": "timestamp", "icon": "mdi:clock-start"}]
+    def look(status, length):
+        rows = klipper(status, 50, "piece.gcode", length)
+        follow(rows + [{**rows[0], "options": [], **c} for c in clock])
+    look("printing", 3)
+    look("unavailable", 3)
+    look("complete", 8)
+    finish(client, (s, 5))
+    p = last(client)
+    assert (p["conditions"], p["start"] is None, p["minutes"]) == (None, False, None)
 
 
 def test_two_prints_in_a_row_do_not_mix(client, follow):

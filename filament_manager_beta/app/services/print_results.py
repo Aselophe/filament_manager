@@ -90,7 +90,7 @@ def for_spool(conn, spool_id: int) -> dict:
         if r["id"] not in prints:
             used = print_trace.print_conditions(conn, r["id"])
             prints[r["id"]] = {"id": r["id"], "name": r["name"], "ended_at": r["ended_at"], "completed": bool(r["completed"]),
-                               **print_trace.times(r, used), "conditions": used, "settings": print_trace.line_settings(conn, r["line_id"]),
+                               **print_trace.times(r, used), "conditions": print_trace.shown(used), "settings": print_trace.line_settings(conn, r["line_id"]),
                                "result": marks.get(r["id"], "reussie"), "grams": 0}
         prints[r["id"]]["grams"] += r["removed_g"]
     return {**_figures(rows, marks, known_costs(conn)), "prints": list(prints.values())}

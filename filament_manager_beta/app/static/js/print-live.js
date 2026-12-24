@@ -89,7 +89,7 @@ export function figureItems(f) {
   const nozzles = t.left || t.right ? [["Buse gauche", t.left, "réglée"], ["Buse droite", t.right, "réglée"]] : [["Buse", t.nozzle, "réglée"]];
   return [...[...nozzles, ["Plateau", t.bed, "réglé"], ["Caisson", t.chamber, "réglé"]].filter(([, v]) => v)
     .map(([label, [now, target], set]) => [label, degrees(now), target ? `${set} : ${degrees(target)}` : null]),
-  f?.layer ? ["Couche", f.layer.join(" / "), null] : null, f?.speed ? ["Vitesse", SPEEDS[f.speed], null] : null].filter(Boolean);
+  f?.layer?.[1] ? ["Couche", f.layer.join(" / "), null] : null, f?.speed ? ["Vitesse", SPEEDS[f.speed], null] : null].filter(Boolean);
 }
 
 /** Valeur K d'un filament : celle de l'imprimante, ou celle notée dans ses réglages pour la buse montée. */

@@ -52,7 +52,7 @@ def sample(held: dict | None, now: dict) -> dict:
             add(name, value)
         add("speed", f["speed"])
         add("speed_pct", f.get("speed_pct"))
-        add("layers", f["layer"] and f["layer"][1])
+        add("layers", (f["layer"] or [0, 0])[1] or None)
     for place, tray in now["loaded"].items():
         add(f"k {place}", tray.get("k"))
     return held
@@ -82,15 +82,16 @@ def _minutes(start: str | None) -> int | None:
     return minutes if 0 < minutes < MAX_MINUTES else None
 
 
-def conditions(held: dict, start: str | None) -> dict | None:
-    """Ce que l'imprimante a utilisé ; `start` : début, ou None si la fin n'a pas été vue à temps. None si elle n'en dit rien."""
+def conditions(held: dict, start: str | None) -> dict:
+    """Ce que l'imprimante a utilisé ; `start` : début, ou None si la fin n'a pas été vue à temps. Seulement la
+    durée si elle n'en dit rien."""
     nozzles = [{"side": None if n == "nozzle" else n, "temp": _number(held, n), "mm": _number(held, f"{n}_mm")}
                for n in ("left", "right", "nozzle") if n in held]
     chamber = _number(held, "chamber")
     out = {"nozzles": nozzles, "bed": _number(held, "bed"), "chamber": chamber or _median(held.get("chamber_seen", {})),
            "chamber_set": chamber is not None, "speed": max(held.get("speed", {}), key=SPEEDS.index, default=None),
            "speed_pct": max(map(int, held.get("speed_pct", {})), default=None), "layers": _number(held, "layers")}
-    return {**out, "minutes": _minutes(start)} if any(out.values()) else None
+    return {**(out if any(out.values()) else {}), "minutes": _minutes(start)}
 
 
 def given_k(held: dict, place: str) -> float | None:
@@ -141,18 +142,23 @@ def times(p, used: dict | None) -> dict:
     """{ start: début, à l'heure d'ici, minutes: durée } d'une impression suivie ; `used` : voir print_conditions. Avant la
     version 17, la durée va du début à la fin notée."""
     try:
-        began = datetime.fromisoformat(p["started_at"])
-        start = (began.astimezone() if began.tzinfo else began).replace(tzinfo=None, microsecond=0)
-        minutes = round((datetime.fromisoformat(p["ended_at"]) - start).total_seconds() / 60)
-    except (TypeError, ValueError):  # notée à la main, ou début inconnu
+        # avec leur fuseau : une nuit de changement d'heure compte juste
+        began, ended = datetime.fromisoformat(p["started_at"]).astimezone(), datetime.fromisoformat(p["ended_at"]).astimezone()
+    except (TypeError, ValueError, OverflowError):  # notée à la main, ou début inconnu
         return {"start": None, "minutes": None}
-    if minutes < 0:  # Home Assistant n'avait que l'heure de fin
+    minutes = round((ended - began).total_seconds() / 60)
+    if used and used.get("minutes"):
+        minutes = used["minutes"]
+    elif minutes < 0:  # Home Assistant n'avait que l'heure de fin
         return {"start": None, "minutes": None}
-    if used:
-        minutes = used.get("minutes")
-    elif p["reason"] == "fin_non_vue" or not 0 < minutes < MAX_MINUTES:
+    elif used or p["reason"] == "fin_non_vue" or not 0 < minutes < MAX_MINUTES:
         minutes = None
-    return {"start": start.isoformat(), "minutes": minutes}
+    return {"start": began.replace(tzinfo=None, microsecond=0).isoformat(), "minutes": minutes}
+
+
+def shown(used: dict | None) -> dict | None:
+    """Ce que l'imprimante a utilisé ; None si seule la durée est gardée."""
+    return used if used and "nozzles" in used else None
 
 
 def print_conditions(conn, print_id: int) -> dict | None:

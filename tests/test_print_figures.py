@@ -71,6 +71,13 @@ def test_start_and_total_weight(client, follow):
     assert (l["start"], l["total_g"]) == (None, None)
 
 
+def test_weight_already_used_is_not_a_planned_weight(client, follow):
+    """Autre marque avec un capteur de grammes consommés : rien à estimer."""
+    rows = klipper("printing", 40, "piece.gcode", 3.5)
+    follow([{**r, "unit": "g"} if r["unit"] == "m" else r for r in rows])
+    assert get(client, "/api/prints/live")[0]["total_g"] is None
+
+
 LANGUAGES = {  # [buse, cible, buse gauche, buse droite, lit, cible, chambre, cible], comme dans les traductions de ha-bambulab
     "en": ["Nozzle temperature", "Nozzle target temperature", "Left nozzle temperature", "Right nozzle temperature", "Bed temperature",
            "Bed target temperature", "Chamber temperature", "Chamber target temperature"],
