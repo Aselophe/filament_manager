@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.29-beta.1
+
+- Bobines Bambu Lab à puce : la fiche montre aussi le reste estimé par l'AMS, sous le restant de l'application. « Corriger » le
+  reprend, par exemple pour une bobine déjà entamée jamais notée. Sans rien toucher, rien ne change.
+
 ## 0.7.28-beta.1
 
 - « Effacer les filtres » n'apparaît de nouveau que si un filtre est choisi, à la même place qu'avant la 0.7.26.
