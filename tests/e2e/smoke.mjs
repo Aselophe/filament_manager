@@ -2369,6 +2369,51 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/spools/${s.id}`);
   });
 
+  step("(da) reste lu par l'AMS sur la fiche : corriger, attendre, ou rien (bêta)", async () => {
+    if (!existsSync(join(ROOT, ADDON, "app/static/js/print-estimate.js"))) return;
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    let answer = { grams: 480, can_correct: true, wait: false, never_noted: true }, sent = null;
+    await own.route(`**/api/prints/estimate/${s.id}`, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: answer });
+      sent = r.request().postDataJSON();
+      await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: sent.grams });
+      answer = { grams: 480, can_correct: false, wait: false, never_noted: false };
+      return r.fulfill({ json: {} });
+    });
+    const line = own.locator(".ams-estimate"), fix = line.getByRole("button", { name: "Corriger" });
+    const card = own.locator(".card", { has: own.locator(".remaining-big") });
+    try {
+      await own.goto(`${BASE}/#/bobine/${s.id}`);
+      await line.getByText("L'AMS estime environ 480 g").waitFor();
+      await line.getByText("Jamais notée : l'application la compte pleine.").waitFor();
+      assert.ok((await fix.boundingBox()).height >= 40);
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (SHOTS) await card.screenshot({ path: join(SHOTS, "reste-ams-390.png") });
+      await fix.click();
+      await own.getByText("Restant enregistré").waitFor();
+      await line.getByText("Le calcul de l'application est en général plus juste.").waitFor();
+      assert.deepEqual([sent, await fix.count()], [{ grams: 480 }, 0]);
+      await own.locator(".remaining-big", { hasText: "480 g" }).waitFor();
+      answer = { grams: 300, can_correct: false, wait: true, never_noted: false };
+      await own.reload();
+      await line.getByText("attendez que l'impression soit finie et validée").waitFor();
+      assert.equal(await fix.count(), 0);
+      if (SHOTS) await card.screenshot({ path: join(SHOTS, "reste-ams-attente-390.png") });
+      answer = { grams: 300, can_correct: true, wait: false, never_noted: false };
+      await own.setViewportSize({ width: 1280, height: 900 });
+      await own.reload();
+      await fix.waitFor();
+      if (SHOTS) await card.screenshot({ path: join(SHOTS, "reste-ams-pc.png") });
+      answer = null;
+      await own.reload();
+      await own.locator(".remaining-big").waitFor();
+      assert.equal(await line.count(), 0);
+    } finally { await own.close(); }
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
   step("(cq) 0 g selon l'appli : à vérifier, il en reste, puis finie en changeant de bobine", async () => {
     if (!existsSync(join(ROOT, ADDON, "app/static/js/empty-check.js"))) return;
     const [ams] = await api("GET", "api/ams-units");

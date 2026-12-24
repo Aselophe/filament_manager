@@ -10,6 +10,7 @@ import {
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
 import { emptyCheck } from "../empty-check.js";
+import { estimateLine } from "../print-estimate.js";
 import { minusControls } from "../minus.js";
 import { picture } from "../print-picture.js";
 import { quickPrint } from "../quick-print.js";
@@ -306,11 +307,12 @@ async function renderNew(root, query) {
 async function renderSpool(root, id) {
   const open = { prints: false, noted: null }; // liste dépliée (gardée quand la fiche est redessinée), impression juste notée
   async function draw() {
-    const [spool, events, photos, refs, nozzles, prints] = await Promise.all([
+    const [spool, events, photos, refs, nozzles, prints, estimate] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
-      loadRefs(), api.get("api/nozzles"), api.get(`api/prints/by-spool/${id}`)]);
+      loadRefs(), api.get("api/nozzles"), api.get(`api/prints/by-spool/${id}`),
+      api.get(`api/prints/estimate/${id}`)]);
     const settings = await api.get(`api/filaments/${spool.filament_id}/settings`);
-    const ctx = { spool, events, prints, open, photos, refs, nozzles, settings, reload };
+    const ctx = { spool, events, prints, estimate, open, photos, refs, nozzles, settings, reload };
     root.replaceChildren(...[
       backLink("#/bobines", "Bobines"),
       header(spool),
@@ -355,7 +357,7 @@ function header(s) {
         : h("button", { type: "button", class: "btn small", onclick: () => openLabel(s.id) }, "Étiquette")));
 }
 
-function remainingCard({ spool: s, prints, open, reload }) {
+function remainingCard({ spool: s, prints, estimate, open, reload }) {
   const noted = prints.prints.find((p) => p.id === open.noted);
   const exited = Boolean(s.exit_at);
   const modes = [["percent", "%"], ["net", "Grammes"], ["gross", "Balance"]];
@@ -419,6 +421,7 @@ function remainingCard({ spool: s, prints, open, reload }) {
     h("div", { class: "remaining-big" }, bar(s.percent),
       h("span", { class: "num strong" }, `${s.percent} %`),
       h("span", { class: "num" }, `${grams(s.remaining_g)} / ${grams(s.initial_net_g)}`)),
+    estimateLine(s, estimate, reload),
     exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.")
       : s.status === "commandee"
         ? h("p", { class: "muted" }, "Bobine commandée : quand elle arrive, rangez-la (Emplacement, ci-dessous) pour noter son restant.")
