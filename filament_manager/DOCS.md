@@ -123,9 +123,11 @@ dossier partagé est prise, s'il y en a une. Rien n'est changé dans le module n
 
 La restauration **remplace toutes les données** du module qui la reçoit (une copie de sécurité est gardée).
 Elle marche quand ce module est **à la même version ou plus récent** que celui qui a fait la sauvegarde ; une
-sauvegarde d'une version plus récente est refusée (« Archive non reconnue ») sans rien toucher. En pratique :
-du module normal vers la bêta, toujours ; de la bêta vers le module normal, une fois la version définitive
-installée.
+sauvegarde d'une version plus récente est refusée, ou reprise sans ses nouveautés. En pratique : du module normal vers la
+bêta, toujours ; de la bêta vers le module normal, une fois la version définitive installée.
+
+Vous passez de la bêta au module normal ? **Arrêtez ensuite la bêta.** Vos réglages d'alertes et l'imprimante suivie sont
+copiés aussi : si les deux modules tournent, chaque message arrive deux fois.
 
 ## Sauvegarde automatique
 

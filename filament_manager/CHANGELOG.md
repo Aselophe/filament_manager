@@ -5,7 +5,7 @@
 Les nouveautés essayées dans la bêta : vos imprimantes et le suivi des impressions. Vos données sont gardées telles quelles.
 
 - Mes imprimantes : déclarez les vôtres, de n'importe quelle marque, avec ou sans AMS (Paramètres > Mon installation).
-  Vos AMS et vos supports externes sont repris tels quels dans « Mon imprimante », à renommer.
+  Vos AMS et vos supports externes sont repris tels quels dans « Mon imprimante », à renommer. Sans AMS, la place « Externe » porte maintenant le nom de l'imprimante.
 - Poids exact : à côté de −50, −100 et −250 g, un champ pour taper les grammes donnés par votre logiciel d'impression.
 - Nouvelle page Impressions : notez une impression à la main ou avec le fichier de votre logiciel d'impression, retrouvez
   l'historique, le filament utilisé et son coût par mois. Une impression retirée du stock peut être annulée.
