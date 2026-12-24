@@ -314,10 +314,11 @@ USED_LINE = "(p.status = 'ignoree' OR l.removed_g IS NOT NULL)"
 
 def _references(conn) -> list[dict]:
     """Références qui ont servi aux impressions de l'historique."""
-    return [{**{k: r[k] for k in ("filament_id", "brand_id", "material_id", "material", "color_name")},
+    return [{**{k: r[k] for k in ("filament_id", "brand_id", "material_id", "material", "color_name", "color_hex")},
+             "translucent": bool(r["translucent"]),
              "label": filament_label(r["brand"], r["model"], r["material"], r["color_name"], r["translucent"])}
             for r in conn.execute(
-                "SELECT f.id AS filament_id, f.brand_id, f.material_id, m.name AS material, f.color_name, f.model, f.translucent, b.name AS brand"
+                "SELECT f.id AS filament_id, f.brand_id, f.material_id, m.name AS material, f.color_name, f.color_hex, f.model, f.translucent, b.name AS brand"
                 " FROM filaments f JOIN brands b ON b.id = f.brand_id JOIN materials m ON m.id = f.material_id"
                 " WHERE f.id IN (SELECT s.filament_id FROM print_lines l JOIN prints p ON p.id = l.print_id JOIN spools s ON s.id = l.spool_id"
                 f" WHERE p.status <> 'attente' AND {USED_LINE}) ORDER BY f.id")]

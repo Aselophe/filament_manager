@@ -61,3 +61,14 @@ Une bobine changée au milieu d'une impression : tous ses grammes vont à la nou
 
 1. Filtres sur le serveur, puis menus. 2. Changement de bobine et aperçu (même calcul, annulé). 3. Fenêtre, traductions, notice,
 parcours dans le navigateur. 4. Relecture, bêta 0.7.13-beta.1. La base ne change pas.
+
+## Filtres en boutons (0.7.25-beta.1)
+
+La personne n'aimait pas les cinq grands boutons de période et les quatre menus. Trois maquettes montrées : A, tout sur une ligne ;
+B, tous les choix visibles ; C, un bouton « Filtrer ». Choix : A, avec les ronds de couleur de B.
+
+- Un petit bouton par filtre. Il ouvre ses choix juste en dessous (pas de fenêtre flottante, plus sûr sur téléphone), un seul à la fois.
+- Un filtre choisi se colore et montre son choix ; sa croix l'enlève, comme un deuxième appui sur le même choix.
+- Couleur : un rond et son nom. Sans nom, deux teintes proches se confondent. Une couleur de plusieurs références prend la teinte de la première qui convient
+  aux autres choix.
+- Bobines et Références gardent leurs menus.

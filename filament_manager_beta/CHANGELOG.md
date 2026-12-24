@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.25-beta.1
+
+- Page Impressions : les filtres de l'historique tiennent en petits boutons. Touchez-en un pour voir ses choix juste en dessous, avec
+  des ronds pour les couleurs. Un filtre choisi se colore, et sa croix l'enlève.
+
 ## 0.7.24-beta.1
 
 - Page Impressions : dans l'historique, les totaux (réussies, ratées…) sont dans leur propre cadre, bien séparés de la liste, qui a
