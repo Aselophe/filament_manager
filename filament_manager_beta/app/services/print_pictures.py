@@ -21,7 +21,7 @@ from . import notify
 KEPT = 30  # dernières impressions dont l'image est gardée même si leurs bobines sont finies
 RESTORED = "restauration"  # fichier vide, daté de la dernière sauvegarde restaurée
 LOST_KEPT_S = 30 * 86400  # après une restauration : le temps de revenir en arrière et de retrouver ces images
-MOST = 300  # images gardées en plus de celles à valider : une vingtaine de Mo au plus
+MOST = 300  # impressions dont les images sont gardées, en plus de celles à valider : une cinquantaine de Mo au plus
 PICTURE_SIDE = 256
 CAMERA_SIDE = 1280
 CAMERA_TIMEOUT_S = 20  # Home Assistant ouvre d'abord la vidéo
@@ -159,7 +159,9 @@ def kept(found: list[Picture], in_use: set[int], done: list[int], choice: str) -
     kind, n = RULES[choice]
     others = [p for p in found if not p.pending]
     if kind == "auto":
-        good = [p for p in others if p.rank < KEPT or p.spools & in_use][:MOST]
+        good = [p for p in others if p.rank < KEPT or p.spools & in_use]
+        ranks = set(sorted({p.rank for p in good})[:MOST])
+        good = [p for p in good if p.rank in ranks]
     elif kind == "bobines":
         spools = in_use | set(done[:n])
         # sans bobine connue (non notée ou supprimée), aucune n'est finie : gardée comme une des toutes dernières

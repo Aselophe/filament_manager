@@ -10,7 +10,7 @@ const HISTORY = [["tout", "Tout garder"], ["24", "2 ans"], ["12", "1 an"], ["6",
 const months = (n) => (n === 12 ? "1 an" : `${n} mois`);
 const RULES = {
   auto: ["Automatiquement (conseillé)", null, null,
-    () => "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 au plus."],
+    () => "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 impressions au plus."],
   finie: ["Dès que la bobine est finie", null, null, () => "Une bobine finie perd ses images dans l'heure."],
   bobines: ["Après plusieurs bobines finies", "Bobines finies gardées", [[2, "Les 2 dernières"], [3, "Les 3 dernières"], [5, "Les 5 dernières"], [10, "Les 10 dernières"]],
     (n) => `Les ${n} dernières bobines finies gardent leurs images, comme celles qui servent encore.`],

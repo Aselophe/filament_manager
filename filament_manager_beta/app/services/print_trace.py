@@ -132,10 +132,14 @@ def note_k(conn, filament_id: int, k: float) -> bool:
 
 
 def note_line_k(conn, line, k: float) -> None:
-    """Note la valeur K avec une impression passée, et pour son filament s'il n'en a pas."""
+    """Note la valeur K avec une impression passée, et pour son filament s'il n'en a pas et si c'était la même buse."""
     data = line_settings(conn, line["id"]) or {"k": None, "noted": {}}
     _write(conn, line["id"], {**data, "noted": {**data["noted"], "k_factor": k}})
     spool = conn.execute("SELECT filament_id FROM spools WHERE id = ?", (line["spool_id"],)).fetchone()
+    sizes = {n["mm"] for n in (print_conditions(conn, line["print_id"]) or {}).get("nozzles", []) if n.get("mm")}
+    mounted = conn.execute("SELECT diameter_mm FROM nozzles WHERE mounted = 1 ORDER BY id").fetchone()
+    if sizes and mounted and mounted[0] not in sizes:
+        return
     if spool and not noted_settings(conn, spool["filament_id"]).get("k_factor"):
         note_k(conn, spool["filament_id"], k)
 

@@ -1414,8 +1414,8 @@ export const EN = {
   "impression": "print", "impression depuis le {0}": "print since {0}", "impressions depuis le {0}": "prints since {0}",
   "1 image": "1 picture", "{0} images": "{0} pictures",
   "Images des pièces": "Pictures of the parts", "Les effacer": "Delete them", "Automatiquement (conseillé)": "Automatically (recommended)",
-  "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 au plus.":
-    "A picture is kept until the spool is finished. The last 30 always stay, in case a spool is marked as finished by mistake; 300 at most.",
+  "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 impressions au plus.":
+    "A picture is kept until the spool is finished. The last 30 always stay, in case a spool is marked as finished by mistake; 300 prints at most.",
   "Dès que la bobine est finie": "As soon as the spool is finished", "Une bobine finie perd ses images dans l'heure.": "A finished spool loses its pictures within the hour.",
   "Après plusieurs bobines finies": "After several finished spools", "Bobines finies gardées": "Finished spools kept", "Les {0} dernières": "The last {0}",
   "Les {0} dernières bobines finies gardent leurs images, comme celles qui servent encore.": "The last {0} finished spools keep their pictures, like those still in use.",

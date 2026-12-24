@@ -332,3 +332,14 @@ def test_k_noted_afterwards_without_nozzle_or_wrong(client):
     assert last(client)["lines"][0]["settings"]["noted"] == {"k_factor": 0.022}
     assert [client.post(line, json={"k": k}).status_code for k in (0, 3, None)] == [400] * 3
     assert client.post(f"/api/prints/{i + 1}/lines/{last(client)['lines'][0]['id']}/k", json={"k": 0.02}).status_code == 404
+
+
+@with_k
+def test_k_of_another_nozzle_stays_with_the_print(client, follow):
+    s, n = spool(client, "AMS1-2"), nozzle(client, 0.6)
+    follow(at())  # buse gauche de 0.4 mm
+    follow(at(**COOLING))
+    finish(client, (s, 45))
+    p = last(client)
+    assert client.post(f"/api/prints/{p['id']}/lines/{p['lines'][0]['id']}/k", json={"k": 0.022}).status_code == 200
+    assert last(client)["lines"][0]["settings"]["noted"] == {"k_factor": 0.022} and k_of(client, s) == {}

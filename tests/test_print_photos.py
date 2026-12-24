@@ -140,3 +140,35 @@ def test_question_about_a_print_already_removed_shows_both(client, ha, follow):
     assert home["pending"] == []
     p, = home["recent"]
     assert color_of(client, p["picture"]) == RED and p["photo"]
+
+
+def test_photo_is_not_given_to_the_print_before(client, ha, follow):
+    """« Casque » finit, puis « Vase » démarre et s'arrête aussitôt, entre deux lectures : le plateau n'est plus celui de « Casque »."""
+    shoot(ha)
+    follow(sensors("running", 95, 40, name="Casque") + media())
+    follow(sensors("failed", 0, 10, name="Vase") + media())
+    assert [(p["name"], p["photo"]) for p in prints(client)] == [("Casque", None)]
+
+
+def test_backup_restored_while_the_camera_answers(client, ha, follow, monkeypatch):
+    """Un autre passé reprend le même numéro : pas de photo pour lui, et le suivi effacé ne revient pas."""
+    from app.db import connect
+    follow(sensors("running", 60, 40, name="Casque") + media())
+
+    def slow(entity):
+        conn = connect(client.data_dir)
+        conn.execute("UPDATE prints SET name = 'Ancienne', ended_at = '2026-01-01T10:00:00'")
+        conn.commit()
+        conn.close()
+        (client.data_dir / watcher.STATE_FILE).unlink()
+        return drawing((960, 540), GREY, "RGB")
+    monkeypatch.setattr(print_pictures, "camera_still", slow)
+    follow(sensors("finish", 100, 40, name="Casque") + media())
+    assert prints(client)[0]["photo"] is None
+    assert not (client.data_dir / watcher.STATE_FILE).exists()
+
+
+def test_limit_counts_prints_not_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(print_pictures, "MOST", 2)
+    found = [print_pictures.Picture(tmp_path / f"{r}{k}", 1, r, False, "2026-01-01", {1}) for r in range(3) for k in "ab"]
+    assert [p.rank for p in print_pictures.kept(found, {1}, [], "auto")] == [0, 0, 1, 1]
