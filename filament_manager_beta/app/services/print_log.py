@@ -166,7 +166,7 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
             _expect(conn, spool_id, -removed)
         conn.execute("UPDATE print_lines SET spool_id = ?, removed_g = ?, event_id = ?, after_g = ?, label = ?, color_hex = ? WHERE id = ?",
                      (spool_id, removed, event_id, after, out["label"], out["color_hex"], line_id))
-        if removed < grams:  # poids demandé, retenu si la bobine est changée ensuite (voir print_correct)
+        if after == 0:  # il en manquait peut-être : poids demandé, retenu si une bobine est changée ensuite (voir print_correct)
             conn.execute("UPDATE print_lines SET grams = ? WHERE id = ?", (grams, line_id))
     conn.execute("UPDATE prints SET status = 'retiree', auto = ? WHERE id = ?", (int(auto), print_id))
 

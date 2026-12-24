@@ -1772,6 +1772,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await note("Boîte marron", b, 20);
     await note("Boîte ratée", b, 5, true);
     await note("Crochet", a, 30);
+    await new Promise((r) => setTimeout(r, 1100)); // relevé d'une seconde plus récente que l'impression
     await api("POST", `api/spools/${b.id}/remaining`, { mode: "net", value: 900 });
     await open("/impressions");
     const rows = page.locator(".print-history"), names = () => rows.locator("summary .row-title").allTextContents();
@@ -1795,10 +1796,12 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await row.getByRole("button", { name: "Changer la bobine" }).click();
     const sheet = page.getByRole("dialog");
     await sheet.getByLabel("Bobine qui a vraiment servi").selectOption(String(b.id));
-    await sheet.getByText("970 g → 1000 g").waitFor();
+    await sheet.getByText("970 g → 1 000 g").waitFor();
     await sheet.getByText("reste à 900 g").waitFor(); // pesée depuis
     await sheet.getByLabel("Corriger aussi le restant noté depuis").check();
     await sheet.getByText("900 g → 870 g").waitFor();
+    assert.ok(!(await sheet.textContent()).includes("null"));
+    assert.ok(await sheet.getByLabel("Corriger aussi le restant noté depuis").evaluate((e) => e === document.activeElement));
     assert.equal((await api("GET", `api/spools/${b.id}`)).remaining_g, 900); // rien avant de valider
     if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "changer-bobine-390.png") });
     await sheet.getByRole("button", { name: "Changer la bobine" }).click();

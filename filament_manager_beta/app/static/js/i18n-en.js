@@ -1344,9 +1344,10 @@ export const EN = {
   "Corriger aussi le restant noté depuis": "Also correct the weight noted since",
   "Bobine pesée depuis : ne cochez pas, son restant est déjà juste. Cochez après un « −50 g » ou un poids estimé.":
     "Spool weighed since: leave unticked, its remaining weight is already right. Tick after a \"−50 g\" or an estimated weight.",
-  "Il manque {0} sur cette bobine selon l'appli : elle sera à vérifier.": "This spool is {0} short according to the app: it will need checking.",
+  "Il manque {0} sur la nouvelle bobine selon l'appli : elle sera à vérifier.": "The new spool is {0} short according to the app: it will need checking.",
   "« {0} » n'est plus en stock : annulez d'abord sa sortie": "\"{0}\" is no longer in stock: cancel its exit first",
   "« {0} » était déjà à 0 g selon l'appli : corrigez d'abord ses relevés": "\"{0}\" was already at 0 g according to the app: correct its readings first",
+  "Bobine de l'impression introuvable": "Spool of the print not found",
   "C'est déjà la bobine de cette impression": "This is already the spool of this print",
   "Aucun gramme n'a été retiré de cette bobine": "No grams were removed from this spool",
   "Résultat": "Result", "Réussie": "Successful", "Ratée": "Failed", "Réussies": "Successful", "Ratées": "Failed",

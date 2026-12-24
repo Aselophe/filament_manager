@@ -14,7 +14,7 @@ test("choix : même référence d'abord, puis même matière, les terminées à 
 });
 
 test("restant avant et après de chaque bobine, et ce qui le retient", () => {
-  assert.equal(changeText({ before_g: 970, after_g: 1000, since: null }), "970 g → 1000 g");
+  assert.equal(changeText({ before_g: 970, after_g: 1000, since: null }), "970 g → 1 000 g");
   assert.equal(changeText({ before_g: 900, after_g: 900, since: "notee" }), "reste à 900 g");
   assert.equal(changeText({ before_g: 0, after_g: 0, since: "finie" }), "terminée, reste à 0 g");
 });

@@ -144,7 +144,7 @@ def test_preview_changes_nothing(client, two):
     l = line(client, pid)
     out = get(client, f"/api/prints/{pid}/lines/{l['id']}/spool?spool_id={b['id']}")
     assert [(s["id"], s["before_g"], s["after_g"]) for s in out["spools"]] == [(a["id"], 970, 1000), (b["id"], 1000, 970)]
-    assert out["grams"] == out["wanted"] == 30
+    assert (out["grams"], out["missing"]) == (30, 0)
     assert (remaining(client, a), remaining(client, b)) == (970, 1000)
     assert line(client, pid) == l
 
@@ -227,7 +227,61 @@ def test_later_print_never_goes_below_zero(client, two):
     note(client, (b, 980))
     assert changed(client, pid, b)[b["id"]] == (20, 0, None)
     assert get(client, f"/api/spools/{b['id']}")["status"] == "entamee"
-    assert [e["remaining_g"] for e in get(client, f"/api/spools/{b['id']}/events")] == [980, 0]
+    assert [e["remaining_g"] for e in get(client, f"/api/spools/{b['id']}/events")] == [950, 0]
+    c = spool(client, color="Bleu")  # rien n'est perdu en changeant encore
+    assert changed(client, pid, c) == {b["id"]: (0, 20, None), c["id"]: (1000, 950, None)}
+    assert history(client)["prints"][0]["removed_g"] == 980
+
+
+def test_missing_grams_are_told(client, two):
+    a, b = two
+    pid = note(client, (a, 50))
+    note(client, (b, 980))
+    l = line(client, pid)["id"]
+    assert get(client, f"/api/prints/{pid}/lines/{l}/spool?spool_id={b['id']}")["missing"] == 30
+
+
+def test_typed_weight_counts_not_the_proposal(client, follow):
+    a, b = spool(client, "AMS1-2"), spool(client, color="Blanc")
+    weigh(client, a, 30)
+    finished(follow, 40, {A2: 40})
+    pid = prints(client)[0]["id"]
+    apply(client, pid, (a, 30))
+    assert changed(client, pid, b) == {a["id"]: (0, 30, None), b["id"]: (1000, 970, None)}
+
+
+def test_old_spool_ran_down_to_zero_then_everything_moves(client, two):
+    """Bobine remplacée sans le dire : l'ancienne arrive à 0 g dans l'appli, les impressions suivantes n'en retirent plus rien."""
+    a, b = two
+    weigh(client, a, 50)
+    first, short, nothing = note(client, (a, 30)), note(client, (a, 50)), note(client, (a, 40))
+    assert [p["removed_g"] for p in history(client)["prints"]] == [0, 20, 30]
+    # la première seule : les suivantes prennent ce qu'elles auraient pris
+    assert changed(client, first, b) == {a["id"]: (0, 0, None), b["id"]: (1000, 970, None)}
+    assert [p["removed_g"] for p in history(client)["prints"]] == [0, 50, 30]
+    assert changed(client, short, b) == {a["id"]: (0, 10, None), b["id"]: (970, 920, None)}
+    assert [p["removed_g"] for p in history(client)["prints"]] == [40, 50, 30]
+    assert changed(client, nothing, b) == {a["id"]: (10, 50, None), b["id"]: (920, 880, None)}
+    assert get(client, f"/api/spools/{a['id']}")["remaining_g"] == 50
+    for pid in (nothing, short, first):
+        assert client.post(f"/api/prints/{pid}/undo").status_code == 200
+    assert (remaining(client, a), remaining(client, b)) == (50, 1000)
+
+
+def test_print_that_removed_nothing_moves_too(client, two):
+    a, b = two
+    weigh(client, a, 10)
+    note(client, (a, 10))
+    pid = note(client, (a, 40))
+    assert changed(client, pid, b) == {a["id"]: (0, 0, None), b["id"]: (1000, 960, None)}
+
+
+def test_reading_deleted_but_still_counted_by_the_next(client, two):
+    a, b = two
+    pid = note(client, (a, 30))
+    note(client, (a, 100))
+    client.delete(f"/api/events/{get(client, '/api/spools/%d/events' % a['id'])[0]['id']}")
+    assert changed(client, pid, b) == {a["id"]: (870, 900, None), b["id"]: (1000, 970, None)}
 
 
 def test_reading_corrected_or_deleted_by_hand(client, two):

@@ -20,7 +20,7 @@ bon rouleau les grammes notés sur un autre.
 Règle : tout devient **comme si la bonne bobine avait été notée dès le début**.
 
 - L'ancienne bobine reprend les grammes, la nouvelle les perd, à la date de l'impression. Les restants **calculés** ensuite par
-  d'autres impressions suivent.
+  d'autres impressions suivent : une impression à qui il manquait du filament prend ce qu'elle aurait pris, et l'inverse.
 - Un restant **noté à la main** après l'impression ne bouge pas : une pesée est déjà juste. Comme un « −50 g » s'enregistre de
   la même façon, la fenêtre propose dans ce cas, et seulement là, de le corriger quand même. Une bobine confirmée finie reste à 0 g.
 - La fenêtre montre avant de valider le restant avant et après de chaque bobine.

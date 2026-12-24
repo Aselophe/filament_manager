@@ -38,13 +38,14 @@ function monthsCard(months) {
     older.length ? h("details", { class: "fold" }, h("summary", {}, `Mois précédents (${older.length})`), h("ul", { class: "list" }, older)) : null);
 }
 
-const changeButton = (p, used, refresh) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
-  if (await openSpoolChange(p, used)) await refresh();
+const changeButton = (p, lines, refresh) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
+  if (await openSpoolChange(p, lines)) await refresh();
 }) }, "Changer la bobine");
 
 /** `marked` : après un changement de résultat ; `open` : dépliée. */
 function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
+  const counted = p.lines.filter((l) => l.removed_g || (l.removed_g === 0 && l.grams)); // aussi celles déjà à 0 g selon l'appli
   const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
@@ -59,7 +60,7 @@ function historyRow(p, several, refresh, marked, open = false) {
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.status === "retiree" && used.length ? changeButton(p, used, refresh) : null,
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
       p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
   return row;
@@ -113,6 +114,7 @@ export async function render(root, _params, query = {}) {
     let asked = 0; // seule la réponse au dernier choix compte
     const refilter = () => attempt(async () => {
       const mine = ++asked;
+      more.hidden = true; // la suite de l'ancienne liste
       const first = await api.get(historyUrl());
       if (mine === asked) show(first);
     });

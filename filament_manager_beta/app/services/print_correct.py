@@ -3,6 +3,7 @@
 L'ancienne reprend ses grammes, la nouvelle les perd, à la date de l'impression ; les restants calculés ensuite par d'autres
 impressions suivent. Un restant noté à la main depuis ne bouge pas (une pesée est déjà juste), sauf si la personne le demande ;
 une bobine confirmée finie reste à 0 g."""
+import math
 import sqlite3
 
 from ..errors import Conflict, Invalid, NotFound
@@ -14,16 +15,27 @@ from .print_log import _expect, _left, _ran_out, _require
 NOTED, FINISHED = "notee", "finie"  # ce qui retient le restant d'une bobine depuis l'impression
 
 
-def _later(conn, spool_id: int, at: str, event_id: int | None, noted_too: bool) -> tuple[list[sqlite3.Row], str | None]:
-    """Relevés de la bobine après (at, event_id) qui suivent la correction, et ce qui retient les autres (NOTED, FINISHED)."""
+def _wanted(line: sqlite3.Row) -> int:
+    """Grammes demandés. Arrivée à 0 g, il en manquait peut-être : `grams` garde alors le poids demandé (voir print_log.remove)."""
+    removed = line["removed_g"] or 0
+    return max(line["grams"] or 0, removed) if line["after_g"] == 0 else removed
+
+
+def _later(conn, spool_id: int, at: str, event_id: float, ended_at: str, noted_too: bool) -> tuple[list[sqlite3.Row], str | None]:
+    """Relevés de la bobine après (at, event_id) qui suivent la correction, dans l'ordre, et ce qui retient les autres (NOTED,
+    FINISHED). Avec eux, sans relevé, les impressions finies après `ended_at` où rien n'avait pu être retiré."""
     follow, since, held = [], None, False
     for e in conn.execute(
-            "SELECT e.id, e.remaining_g, u.event_id IS NOT NULL AS unsure, l.id IS NOT NULL AS computed FROM remaining_events e"
-            " LEFT JOIN unsure_empty u ON u.event_id = e.id LEFT JOIN print_lines l ON l.event_id = e.id AND l.after_g = e.remaining_g"
-            " WHERE e.spool_id = ? AND (e.at > ? OR (e.at = ? AND e.id > ?)) ORDER BY e.at, e.id",
-            (spool_id, at, at, float("inf") if event_id is None else event_id)).fetchall():
+            "SELECT e.id, e.at, e.remaining_g, u.event_id IS NOT NULL AS unsure, l.id AS line_id, l.grams, l.removed_g, l.after_g"
+            " FROM remaining_events e LEFT JOIN unsure_empty u ON u.event_id = e.id"
+            " LEFT JOIN print_lines l ON l.event_id = e.id AND l.after_g = e.remaining_g"
+            " WHERE e.spool_id = :spool AND (e.at > :at OR (e.at = :at AND e.id > :event))"
+            " UNION ALL SELECT NULL, MAX(p.ended_at, :at), 0, 1, l.id, l.grams, 0, 0 FROM print_lines l JOIN prints p ON p.id = l.print_id"
+            " WHERE l.spool_id = :spool AND p.status = 'retiree' AND l.event_id IS NULL AND l.removed_g = 0 AND l.grams > 0"
+            " AND p.ended_at > :ended ORDER BY 2, 1 IS NULL, 1, 5",
+            {"spool": spool_id, "at": at, "event": event_id, "ended": ended_at}).fetchall():
         finished = e["remaining_g"] == 0 and not e["unsure"]
-        if finished or not e["computed"]:
+        if finished or e["line_id"] is None:
             since = FINISHED if finished else NOTED
             held = held or not noted_too
         if not held and not finished:
@@ -39,13 +51,35 @@ def _set_unsure(conn, event_id: int, unsure: bool) -> None:
         conn.execute("DELETE FROM unsure_empty WHERE event_id = ?", (event_id,))
 
 
-def _shift(conn, spool: sqlite3.Row, events: list[sqlite3.Row], change: int) -> None:
+def _add_reading(conn, spool_id: int, at: str, left: int) -> int:
+    return conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)", (spool_id, at, left)).lastrowid
+
+
+def _replay(conn, spool: sqlite3.Row, events: list[sqlite3.Row], change: int) -> int:
+    """Refait ces relevés pour une bobine qui avait `change` grammes de plus (ou de moins) avant eux. Une impression à qui il
+    en manquait prend ce qu'elle peut ; à qui il en manque maintenant, elle en perd. Renvoie ce que les impressions ont perdu."""
+    lost = 0
     for e in events:
+        if not change:
+            break
         left = min(spool["initial_net_g"], e["remaining_g"] + change)
-        conn.execute("UPDATE remaining_events SET remaining_g = ? WHERE id = ?", (left, e["id"]))
-        if e["computed"]:
-            conn.execute("UPDATE print_lines SET after_g = ? WHERE event_id = ?", (left, e["id"]))
-        _set_unsure(conn, e["id"], left == 0)
+        event_id = e["id"]
+        if e["line_id"] is not None:
+            wanted = _wanted(e)
+            more = min(left, wanted - e["removed_g"]) if left > 0 else max(left, -e["removed_g"])
+            left -= more
+            lost -= min(0, more)
+            if event_id is None:
+                if not more:
+                    continue
+                event_id = _add_reading(conn, spool["id"], e["at"], left)
+            conn.execute("UPDATE print_lines SET grams = CASE WHEN ? = 0 THEN ? ELSE grams END, removed_g = removed_g + ?, after_g = ?,"
+                         " event_id = ? WHERE id = ?", (left, wanted, more, left, event_id, e["line_id"]))
+        left = max(0, left)
+        conn.execute("UPDATE remaining_events SET remaining_g = ? WHERE id = ?", (left, event_id))
+        _set_unsure(conn, event_id, left == 0)
+        change = left - e["remaining_g"]
+    return lost
 
 
 def _in_stock(conn, spool_id: int) -> sqlite3.Row:
@@ -58,58 +92,61 @@ def _in_stock(conn, spool_id: int) -> sqlite3.Row:
     return spool
 
 
-def _give_back(conn, line: sqlite3.Row, noted_too: bool) -> str | None:
+def _give_back(conn, line: sqlite3.Row, ended_at: str, noted_too: bool) -> str | None:
     """Remet les grammes de la ligne sur sa bobine."""
     spool = _in_stock(conn, line["spool_id"])
+    # la ligne n'est plus à cette bobine : elle ne doit pas être refaite avec les suivantes
+    conn.execute("UPDATE print_lines SET spool_id = NULL, event_id = NULL WHERE id = ?", (line["id"],))
     event = conn.execute("SELECT * FROM remaining_events WHERE id = ?", (line["event_id"],)).fetchone()
-    if event is None:  # rien n'avait pu être retiré, ou relevé supprimé à la main : les grammes y sont déjà
-        return None
-    ours = event["remaining_g"] == line["after_g"]  # sinon, corrigé à la main depuis : c'est un restant noté
-    events, since = _later(conn, spool["id"], event["at"], event["id"] if ours else event["id"] - 1, noted_too)
-    if ours:
+    if event is None:  # rien n'avait pu être retiré, ou relevé supprimé à la main : seuls les suivants comptent encore ces grammes
+        events, since = _later(conn, spool["id"], ended_at, math.inf, ended_at, noted_too)
+    elif event["remaining_g"] == line["after_g"]:
+        events, since = _later(conn, spool["id"], event["at"], event["id"], ended_at, noted_too)
         conn.execute("DELETE FROM remaining_events WHERE id = ?", (event["id"],))
-    _shift(conn, spool, events, line["removed_g"])
+    else:  # corrigé à la main depuis : c'est un restant noté
+        events, since = _later(conn, spool["id"], event["at"], event["id"] - 1, ended_at, noted_too)
+    _replay(conn, spool, events, line["removed_g"])
     return since
 
 
-def _take(conn, line: sqlite3.Row, spool_id: int, at: str, wanted: int, noted_too: bool) -> str | None:
-    """Retire `wanted` grammes de la bobine à la date `at`, ou ce qu'il y a, et la note sur la ligne."""
+def _take(conn, line: sqlite3.Row, spool_id: int, at: str, wanted: int, noted_too: bool) -> tuple[str | None, int]:
+    """Retire `wanted` grammes de la bobine à la date `at`, ou ce qu'il y a, et la note sur la ligne. Renvoie aussi les
+    grammes qui manquent, à cette impression ou aux suivantes."""
     spool, out = _in_stock(conn, spool_id), spool_out_by_id(conn, spool_id)
     before = conn.execute("SELECT remaining_g FROM remaining_events WHERE spool_id = ? AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
                           (spool_id, at)).fetchone()
     level = before["remaining_g"] if before else spool["initial_net_g"]
-    events, since = _later(conn, spool_id, at, None, noted_too)
-    removed = min([wanted, level, *(e["remaining_g"] for e in events)])
-    if removed <= 0:
+    if not level:
         raise Conflict(f"« {out['label']} » était déjà à 0 g selon l'appli : corrigez d'abord ses relevés")
-    _shift(conn, spool, events, -removed)
+    removed = min(wanted, level)
+    events, since = _later(conn, spool_id, at, math.inf, at, noted_too)
+    lost = _replay(conn, spool, events, -removed)
     after = level - removed
-    event_id = conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)", (spool_id, at, after)).lastrowid
+    event_id = _add_reading(conn, spool_id, at, after)
     _set_unsure(conn, event_id, after == 0 and not _ran_out(conn, line["id"], spool_id))
     conn.execute("UPDATE print_lines SET spool_id = ?, grams = ?, removed_g = ?, event_id = ?, after_g = ?, label = ?, color_hex = ? WHERE id = ?",
                  (spool_id, wanted, removed, event_id, after, out["label"], out["color_hex"], line["id"]))
-    return since
+    return since, wanted - removed + lost
 
 
 def change_spool(conn, print_id: int, line_id: int, spool_id: int, also: set[int]) -> dict:
     """Met `spool_id` à la place de la bobine de la ligne. `also` : bobines dont un restant noté à la main depuis est corrigé
-    aussi. Renvoie les grammes déplacés et, par bobine, le restant avant et après. Tout ou rien (transaction de l'appelant)."""
+    aussi. Renvoie les grammes de l'impression, ceux qui manquent sur la nouvelle bobine et, par bobine, le restant avant et après. Tout ou rien (transaction de l'appelant)."""
     p = _require(conn, print_id, "retiree")
     line = require_row(conn, "print_lines", line_id, "Bobine de l'impression")
     if line["print_id"] != print_id:
         raise NotFound("Bobine de l'impression introuvable")
     if line["spool_id"] == spool_id:
         raise Invalid("C'est déjà la bobine de cette impression")
-    # à 0 g, il en manquait peut-être : le poids demandé compte
-    wanted = max(line["grams"] or 0, line["removed_g"] or 0) if line["after_g"] == 0 else line["removed_g"]
+    wanted = _wanted(line)
     if not wanted:
         raise Invalid("Aucun gramme n'a été retiré de cette bobine")
     ids = [i for i in (line["spool_id"], spool_id) if i is not None]
     require_spool(conn, spool_id)
     before, since = {i: _left(conn, i) for i in ids}, {}
     if line["spool_id"] is not None:  # sinon supprimée : plus rien à lui rendre
-        since[line["spool_id"]] = _give_back(conn, line, line["spool_id"] in also)
-    since[spool_id] = _take(conn, line, spool_id, p["ended_at"], wanted, spool_id in also)
+        since[line["spool_id"]] = _give_back(conn, line, p["ended_at"], line["spool_id"] in also)
+    since[spool_id], missing = _take(conn, line, spool_id, p["ended_at"], wanted, spool_id in also)
     spools = []
     for i in ids:
         _stock_if_finished(conn, i)
@@ -117,5 +154,4 @@ def change_spool(conn, print_id: int, line_id: int, spool_id: int, also: set[int
         _expect(conn, i, out["remaining_g"] - before[i])
         spools.append({"id": i, "label": out["label"], "before_g": before[i], "after_g": out["remaining_g"], "since": since[i]})
     conn.execute("UPDATE print_lines SET left_g = ? WHERE id = ?", (spools[-1]["after_g"], line_id))
-    removed = conn.execute("SELECT removed_g FROM print_lines WHERE id = ?", (line_id,)).fetchone()[0]
-    return {"wanted": wanted, "grams": removed, "spools": spools}
+    return {"grams": wanted, "missing": missing, "spools": spools}
