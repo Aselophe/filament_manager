@@ -1058,7 +1058,12 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-filters .preset-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
 .print-filters .preset-row .btn { flex: 1; min-height: 40px; padding: 0 4px; white-space: nowrap; }
 .print-filters > .btn { min-height: 40px; }
-.print-filters + .count { margin: 12px 0 0; font-weight: 600; }
+/* totaux de ce qui est filtré : dans un cadre, à part de la liste */
+.print-totals { margin-top: 12px; }
+.print-totals.boxed { padding: 12px 14px 6px; border-radius: 12px; background: var(--bg); }
+.print-totals .count { margin: 0; font-weight: 600; }
+.print-totals .bar-list > li:last-child { border-bottom: 0; }
+.print-list-title { margin: 24px 0 4px; }
 .print-history:first-child { border-top: 1px solid var(--border); }
 .print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
 .live-camera { margin-top: 10px; }

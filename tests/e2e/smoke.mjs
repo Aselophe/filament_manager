@@ -2029,11 +2029,21 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await only("Boîte ratée", "Boîte marron");
     await page.getByText("2 impressions · 25 g").waitFor();
     assert.deepEqual(await page.getByLabel("Référence").locator("option").allTextContents(), ["Toutes", b.label]);
-    const figures = page.locator(".print-filters ~ .print-results .bar-row");
+    const figures = page.locator(".print-totals .bar-row"), title = page.getByRole("heading", { name: "Impressions faites" });
     assert.deepEqual((await figures.allTextContents()).map((t) => t.replace(/\s/g, " ")),
       ["Réussies1 impression · prix inconnu20 g80 %", "Ratées1 impression · prix inconnu5 g20 %"]);
+    // les totaux dans leur cadre, puis la liste sous son titre
+    const gap = await page.evaluate(() => {
+      const [box, head, first] = [".print-totals", ".print-list-title", ".print-history"].map((s) => document.querySelector(s).getBoundingClientRect());
+      return [head.top - box.bottom, first.top - head.bottom];
+    });
+    assert.ok(gap[0] >= 16 && gap[1] >= 0, `écart ${gap}`);
+    await page.locator(".print-filters").getByLabel("Résultat").selectOption("defauts");
+    await page.getByText("Aucune impression ne correspond.").waitFor();
+    assert.ok(await title.isHidden());
     await page.locator(".print-filters").getByLabel("Résultat").selectOption("ratee");
     await only("Boîte ratée");
+    assert.ok(await title.isVisible());
     assert.match((await figures.allTextContents()).join("|"), /^Ratées[^|]*20\s%$/); // sa part de l'ensemble
     // un résultat changé met les chiffres à jour ; la période s'ajoute aux autres choix
     await page.getByRole("button", { name: "Aujourd'hui" }).click();
