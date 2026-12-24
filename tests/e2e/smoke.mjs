@@ -873,8 +873,8 @@ try {
     const asked = [];
     const onReq = (r) => { if (r.url().includes("/api/stats/")) asked.push(new URL(r.url()).pathname); };
     page.on("request", onReq);
-    await rep.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
-    await rep.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    await page.getByRole("group", { name: "Regrouper par" }).last().getByRole("button", { name: "Matière" }).click();
+    await page.getByRole("group", { name: "Regrouper par" }).last().getByRole("button", { name: "Matière", pressed: true }).waitFor();
     await card(/^(Répartition|Dépenses) par/).getByText("PLA").first().waitFor();
     assert.match(await card(/^(Répartition|Dépenses) par/).locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
     page.off("request", onReq);
