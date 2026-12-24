@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.7.27-beta.1
+
+- « Effacer les filtres » n'apparaît de nouveau que si un filtre est choisi, à la même place qu'avant la 0.7.26.
+
 ## 0.7.26-beta.1
 
 - « Effacer les filtres » est maintenant toujours visible sur Bobines, Références et dans l'historique des impressions. Il est grisé
