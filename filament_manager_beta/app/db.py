@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -45,8 +45,11 @@ MIGRATION_V12 = _SCHEMA_TEXT.split(V12_MARKER, 1)[1].split(V13_MARKER, 1)[0]
 # Section « version 13 » : puces des bobines, appliquée aussi par la migration 12 -> 13.
 V14_MARKER = "-- Bobines à 0 g à confirmer (version 14)"
 MIGRATION_V13 = _SCHEMA_TEXT.split(V13_MARKER, 1)[1].split(V14_MARKER, 1)[0]
-# Dernière section : bobines à 0 g à confirmer, appliquée aussi par la migration 13 -> 14.
-MIGRATION_V14 = _SCHEMA_TEXT.split(V14_MARKER, 1)[1]
+V15_MARKER = "-- Impressions ratées (version 15)"
+# Section « version 14 » : bobines à 0 g à confirmer, appliquée aussi par la migration 13 -> 14.
+MIGRATION_V14 = _SCHEMA_TEXT.split(V14_MARKER, 1)[1].split(V15_MARKER, 1)[0]
+# Dernière section : impressions ratées, appliquée aussi par la migration 14 -> 15.
+MIGRATION_V15 = _SCHEMA_TEXT.split(V15_MARKER, 1)[1]
 # Fin de la section « version 12 » : imprimante de départ, créée aussi pour une sauvegarde qui n'en a pas (voir routers/backup).
 FIRST_PRINTER = [q for q in MIGRATION_V12.split("-- Imprimante de départ", 1)[1].split("\n", 1)[1].split(";") if q.strip()]
 
@@ -132,6 +135,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 13:
         # 13 -> 14 : bobines à 0 g à confirmer (tables vides : celles déjà à 0 g restent terminées) ; aucune ligne modifiée.
         conn.executescript("BEGIN;\n" + MIGRATION_V14 + "PRAGMA user_version = 14;\nCOMMIT;")
+        version = 14
+    if version == 14:
+        # 14 -> 15 : impressions terminées marquées ratées (table vide) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V15 + "PRAGMA user_version = 15;\nCOMMIT;")
     return conn
 
 

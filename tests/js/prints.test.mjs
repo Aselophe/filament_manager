@@ -5,6 +5,7 @@ import { remainingAfter } from "../../filament_manager_beta/app/static/js/minus.
 import { notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
+import { costText, shareText } from "../../filament_manager_beta/app/static/js/print-results.js";
 import { suggestSpool } from "../../filament_manager_beta/app/static/js/print-note.js";
 import { givesText } from "../../filament_manager_beta/app/static/js/views/prints-settings.js";
 import { tr } from "../../filament_manager_beta/app/static/js/i18n.js";
@@ -82,4 +83,18 @@ test("puce Bambu Lab : bobine reconnue, ou autre que celle notée, en français 
   assert.equal(live.doubtAnswer(d).label, "C'est bien elle");
   assert.equal(live.doubtAnswer({ kind: "couleur" }).label, "C'est normal");
   for (const x of [d, { kind: "vide" }]) for (const text of Object.values(live.doubtAnswer(x))) assert.notEqual(tr(text), text);
+});
+
+test("réussies et ratées : part des grammes, coût inconnu dit", () => {
+  assert.deepEqual([shareText(0, 0), shareText(0, 50), shareText(1, 500), shareText(20, 120), shareText(50, 50)], ["", "0 %", "< 1 %", "17 %", "100 %"]);
+  assert.equal(costText({ grams: 0, cost_cents: 0, unknown_cost: false }), "");
+  assert.equal(costText({ grams: 5, cost_cents: 0, unknown_cost: true }), "prix inconnu");
+  assert.match(costText({ grams: 5, cost_cents: 250, unknown_cost: true }), /2\.50.* \+ prix inconnus$/);
+});
+
+test("réussies et ratées : textes anglais", () => {
+  assert.equal(tr("1 ratée sur 5 impressions"), "1 failed out of 5 prints");
+  assert.equal(tr("2 ratées sur 5 impressions"), "2 failed out of 5 prints");
+  assert.equal(tr("1 impression, aucune ratée"), "1 print, none failed");
+  assert.equal(tr("5 impressions · 1 ratée"), "5 prints · 1 failed");
 });

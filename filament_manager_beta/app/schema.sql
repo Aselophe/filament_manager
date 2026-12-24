@@ -288,3 +288,8 @@ CREATE TABLE ran_out_lines (
   line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
   spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE);
 CREATE INDEX ran_out_lines_spool ON ran_out_lines(spool_id);
+
+-- Impressions ratées (version 15)
+-- Impressions terminées que la personne a marquées ratées ; une impression arrêtée l'est toujours, sans y être (voir
+-- services/print_results). Table à part : voir version 13.
+CREATE TABLE failed_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);

@@ -1,11 +1,12 @@
 // Page « Impressions » : noter une impression, celles à valider, total par mois et historique.
 import { api } from "../api.js";
-import { chf, dateTimeFr, grams, kg } from "../format.js";
+import { chf, dateTimeFr, grams } from "../format.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
 import { openNoteDialog } from "../print-note.js";
+import { costText, failedCount, printCount, resultButton, weight } from "../print-results.js";
 import { attempt, h, swatch } from "../ui.js";
 
 const MONTHS_SHOWN = 3;
@@ -15,13 +16,11 @@ const monthName = (m) => {
   return t[0].toUpperCase() + t.slice(1);
 };
 
-const count = (n) => (n === 1 ? "1 impression" : `${n} impressions`);
-
 function monthRow(m) {
   return h("li", { class: "row" },
-    h("span", { class: "row-main" }, h("span", { class: "row-title" }, monthName(m.month)), h("span", { class: "row-sub" }, count(m.count))),
-    h("span", { class: "print-figures num" }, h("strong", {}, m.grams < 1000 ? grams(m.grams) : kg(m.grams)),
-      h("span", { class: "muted" }, m.unknown_cost ? (m.cost_cents ? `${chf(m.cost_cents)} + prix inconnus` : "prix inconnu") : chf(m.cost_cents))));
+    h("span", { class: "row-main" }, h("span", { class: "row-title" }, monthName(m.month)), h("span", { class: "row-sub" },
+      printCount(m.count) + (m.failed ? ` · ${failedCount(m.failed)}` : ""))),
+    h("span", { class: "print-figures num" }, h("strong", {}, weight(m.grams)), h("span", { class: "muted" }, costText(m))));
 }
 
 function monthsCard(months) {
@@ -39,14 +38,15 @@ function historyRow(p, several, refresh) {
     h("summary", {},
       h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
-        h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how)),
+        h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how,
+          p.failed && p.status === "retiree" ? [" · ", h("span", { class: "print-failed" }, "Ratée")] : null)),
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions" }, p.can_undo ? undoButton(p, refresh)
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, refresh) : null, p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
 }
 

@@ -595,6 +595,7 @@ p.value-count { margin-top: -4px; }
 .legend .hbar { flex: none; width: 18px; }
 .hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
 .hbar.used .hbar-fill { background: #2e7d32; }
+.hbar.failed .hbar-fill { background: var(--low); }
 .preset-row .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
 .summary-line { margin: 2px 0; }
 .summary-line .big { font-size: 1.6rem; }
@@ -1005,9 +1006,12 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-grams { display: flex; align-items: center; gap: 6px; flex: none; }
 .print-grams input { width: 72px; min-height: 40px; text-align: right; }
 .print-warning { color: var(--low); font-size: 0.85rem; }
+.print-failed { color: var(--low); font-weight: 600; }
+.print-result { margin: 10px 0 0; }
+.print-results .bar-row .print-figures { min-width: 4em; } /* barres de même longueur */
 .print-block > .btn.small { margin-top: 4px; }
 .print-recent { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.print-recent .item-row, .print-block .btn.small, .live-warning .btn, .print-history .btn { min-height: 40px; }
+.print-recent .item-row, .print-block .btn.small, .live-warning .btn, .print-history .btn, .print-results .btn { min-height: 40px; }
 .text-link { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-weight: 600; }
 .print-figures { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .print-figures .muted { font-size: 0.85rem; }

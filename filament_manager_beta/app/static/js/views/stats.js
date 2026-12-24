@@ -1,13 +1,14 @@
 // Comptabilité : un seul choix de période en haut, puis résumé (avec comparaison), dépenses et consommation par mois
-// (ou par année), prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
+// (ou par année), impressions réussies et ratées, prix moyen au kg, répartition par marque / matière / fournisseur, plus consommées, sorties de
 // stock ; exports CSV de la période.
 import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
-import { field, h, select, toast } from "../ui.js";
+import { field, h, select, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
 import { currentLang } from "../i18n.js";
+import { failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -384,6 +385,30 @@ function topCard(top) {
       + "Touchez une référence pour sa fiche."));
 }
 
+// ---------- Impressions réussies et ratées ----------
+
+function printSpoolRow(s) {
+  const total = s.done.grams + s.failed.grams, count = printCount(s.done.count + s.failed.count);
+  return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
+    h("span", { class: "row-main" },
+      s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, s.label),
+      h("span", { class: "row-sub" }, s.failed.count ? `${failedCount(s.failed.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)} en tout`)),
+    h("span", { class: "print-figures num" }, h("strong", {}, weight(s.failed.grams)), h("span", { class: "muted" }, shareText(s.failed.grams, total))));
+}
+
+function printsCard(p) {
+  const any = p.done.count + p.failed.count > 0;
+  return h("section", { class: "card print-results" },
+    h("h2", {}, "Impressions réussies et ratées"),
+    any ? resultRows(p) : h("p", { class: "muted" }, "Aucune impression dans la période."),
+    any ? h("details", { class: "fold" }, h("summary", {}, `Ratées par bobine (${p.spools.length})`),
+      h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
+      h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
+    h("p", { class: "hint" }, "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
+      + "les autres se marquent dans Impressions ou sur la fiche de la bobine."),
+    h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions"));
+}
+
 // ---------- Sorties de stock ----------
 
 function exitsCard(exits, s) {
@@ -544,13 +569,14 @@ export async function render(root) {
         api.get(`api/stats/breakdown?by=${by}&${q}`),
         api.get(`api/stats/top?${q}&limit=1000`),
         api.get(`api/stats/exits?${q}`),
+        api.get(`api/stats/prints?${q}`),
       ]);
     } catch (e) {
       if (t === token) body.replaceChildren(h("p", { class: "error-box" }, e.message));
       return;
     }
     if (t !== token) return;
-    const [summary, periods, breakdown, top, exits] = data;
+    const [summary, periods, breakdown, top, exits, prints] = data;
     chart?.stop();
     chart = chartCard(periods, lists, loadChart);
     price = null;
@@ -558,6 +584,7 @@ export async function render(root) {
     setBreakdown(breakdown);
     body.replaceChildren(...[
       summaryCard(summary),
+      printsCard(prints),
       chart,
       price,
       split,
