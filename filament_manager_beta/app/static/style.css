@@ -990,6 +990,11 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .minus-exact { display: flex; align-items: center; gap: 6px; }
 .minus-exact input { width: 84px; min-height: 40px; }
+.empty-check { display: grid; gap: 10px; justify-items: start; padding: 12px; margin: 0 0 12px; border-radius: 12px; background: var(--primary-soft); }
+.empty-check p { margin: 0; }
+.empty-check .minus-exact { flex-wrap: wrap; }
+.empty-check .error-box { margin: 0; }
+.slot-check { font-size: 0.8rem; font-weight: 700; color: var(--low); }
 .quick-minus .error-box { flex-basis: 100%; margin: 0; }
 .print-block + .print-block, .prints .fold { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .print-name { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }

@@ -1903,6 +1903,44 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/spools/${s.id}`);
   });
 
+  step("(cq) 0 g selon l'appli : à vérifier, il en reste, puis finie en changeant de bobine", async () => {
+    if (!existsSync(join(ROOT, ADDON, "app/static/js/empty-check.js"))) return;
+    const [ams] = await api("GET", "api/ams-units");
+    const at = `AMS${ams.number}-1`;
+    const add = (note) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, note });
+    const s = await add("à vérifier"), next = await add("la suivante");
+    await api("PUT", `api/spools/${s.id}/location`, { location: at });
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    const slot = page.locator(`[data-place="${at}"]`);
+    const sheet = page.getByRole("dialog");
+    await open("/");
+    await slot.getByText("À vérifier : vide ?").waitFor();
+    if (SHOTS) await slot.screenshot({ path: join(SHOTS, "a-verifier-place-390.png") });
+    await slot.locator(".slot-quick").click();
+    await sheet.getByText("0 g selon l'appli : est-elle vraiment vide ?").waitFor();
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "a-verifier-fenetre-390.png") });
+    await sheet.getByRole("button", { name: "Noter" }).click();
+    await sheet.getByText("Indiquez un poids en grammes").waitFor();
+    await sheet.getByLabel("Restant approximatif (g)").fill("150");
+    await sheet.getByRole("button", { name: "Noter" }).click();
+    await sheet.waitFor({ state: "detached" });
+    await slot.getByText("150 g").waitFor();
+    assert.equal(await slot.locator(".slot-check").count(), 0);
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    await open(`/bobine/${s.id}`);
+    await page.locator(".empty-check").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "a-verifier-fiche-390.png") });
+    await open("/");
+    await slot.locator(".slot-quick").click();
+    await sheet.getByRole("button", { name: "Changer de bobine" }).click();
+    await sheet.locator(".pick-row", { hasText: `n° ${next.id}` }).click();
+    await page.getByRole("button", { name: "Elle est finie" }).click();
+    await page.getByText("l'ancienne est terminée").waitFor();
+    const [old, now] = [await api("GET", `api/spools/${s.id}`), await api("GET", `api/spools/${next.id}`)];
+    assert.deepEqual([old.status, now.location], ["terminee", at]);
+    for (const x of [s, next]) await api("DELETE", `api/spools/${x.id}`);
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

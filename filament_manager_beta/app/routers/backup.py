@@ -22,7 +22,8 @@ from ..services.prints import STATE_FILE
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
                    "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
-                   "printers", "printer_places", "prints", "print_lines", "spool_chips")
+                   "printers", "printer_places", "prints", "print_lines", "spool_chips",
+                   "unsure_empty", "ran_out_lines")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -193,8 +194,8 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str], plac
         _put_back(conn, places)
         # sauvegarde d'avant la version 7 : bobines terminées encore dans l'AMS, remises en STOCK comme par la migration
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND "
-                     "(SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id "
-                     "ORDER BY e.at DESC, e.id DESC LIMIT 1) = 0")
+                     "(SELECT e.remaining_g = 0 AND e.id NOT IN (SELECT event_id FROM unsure_empty) FROM remaining_events e WHERE e.spool_id = spools.id "
+                     "ORDER BY e.at DESC, e.id DESC LIMIT 1) = 1")
         # chaque bobine doit être à un emplacement de la configuration restaurée
         known = {l["code"] for l in all_locations(conn)}
         if any(r[0] not in known for r in conn.execute("SELECT DISTINCT location FROM spools")):

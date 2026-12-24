@@ -34,10 +34,10 @@ def test_storage_holds_many(client):
 def test_finished_leaves_its_place(client):
     cave = _cave(client)
     s = _spool(client, cave).json()["id"]
-    client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{s}/finish")
     assert client.get(f"/api/spools/{s}").json()["location"] == "STOCK"  # plus rangée nulle part
     a = _spool(client, "AMS1-1").json()["id"]
-    client.post(f"/api/spools/{a}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{a}/finish")
     assert client.get(f"/api/spools/{a}").json()["location"] == "STOCK"
     e = _spool(client, cave).json()["id"]
     client.post(f"/api/spools/{e}/exit", json={"type": "jetee"})

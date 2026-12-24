@@ -100,6 +100,23 @@ class _Messages:
                    f"filotheque_fin_{printer['id']}")
 
 
+def _emptying(conn, printer_id: int, before: dict, last: dict, now: dict) -> tuple[dict[str, int], list[int]]:
+    """({ place : bobine } qui vient de se vider, bobines vidées pour de bon), pendant une même impression. Se vider : la place
+    qui sert passe d'occupée à vide pendant que l'imprimante imprime, et le reste à la lecture suivante. Une place vide à un
+    autre moment ne dit rien : la bobine a pu être retirée."""
+    empty = lambda reading, place: (reading["loaded"].get(place) or {}).get("empty")
+    done = before.get("ran_out", []) + [s for place, s in before.get("emptying", {}).items() if empty(now, place) is True]
+    place = last["active"]
+    if last["status"] != "printing" or not place or place.startswith("External") \
+            or empty(last, place) is not False or empty(now, place) is not True:
+        return {}, done
+    code = place_code(conn, printer_id, place)
+    spool_id = print_log.loaded_spools(conn, printer_id).get(code)
+    # une autre bobine y était déjà vue : celle qui est notée n'est peut-être pas celle qui s'est vidée
+    sure = spool_id is not None and code not in doubtful_places(conn, set(before.get("doubtful", [])))
+    return {place: spool_id} if sure else {}, done
+
+
 def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int]]:
     """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées)."""
     before = state["seen"] if state else None
@@ -116,7 +133,8 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
-        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto))
+        ran_out = before.get("ran_out", []) if before and job is jobs[0] else []
+        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto, tuple(ran_out)))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
@@ -125,6 +143,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
         seen["warned"] = same.get("warned", [])
+        seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state["now"], now) if same else ({}, [])
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,

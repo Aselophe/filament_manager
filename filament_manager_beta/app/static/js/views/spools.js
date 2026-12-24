@@ -5,6 +5,7 @@ import { acceptScanner, scanButton } from "../barcode.js";
 import { facetMenus } from "../facet-menus.js";
 import { foldColor } from "../facets.js";
 import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
+import { toCheck } from "../spool-state.js";
 import { isPrinterLocation, locationLabel, placeFilterOptions } from "../locations.js";
 import { cumulText, groupSpools, refCostText } from "../grouping.js";
 import { bar, field, foldGroup, h, select, swatch } from "../ui.js";
@@ -84,7 +85,7 @@ function spoolRow(s) {
     h("span", { class: "row-main" },
       // marque, modèle, matière et couleur sont déjà dans les titres au-dessus : dits seulement aux lecteurs d'écran
       h("span", { class: "visually-hidden" }, s.label),
-      h("span", { class: "row-title" }, `n° ${s.id} · ${STATUS_LABELS[s.status] || s.status}`),
+      h("span", { class: "row-title" }, `n° ${s.id} · ${toCheck(s) ? "À vérifier" : STATUS_LABELS[s.status] || s.status}`),
       h("span", { class: "row-sub" }, sub),
       h("span", { class: "row-remaining" }, bar(s.percent),
         h("span", { class: "num" }, `${s.percent} %`),

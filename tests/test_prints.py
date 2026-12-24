@@ -300,12 +300,11 @@ def test_apply_is_all_or_nothing(client, follow):
     assert remaining(client, black) == 1000 and len(prints(client)) == 1
 
 
-def test_apply_more_than_left_finishes_the_spool(client, follow):
+def test_apply_more_than_left_goes_down_to_zero(client, follow):
     a = spool(client, "AMS1-2", initial_net_g=30)
     finished(follow, trays=TWO)
     apply(client, prints(client)[0]["id"], (a, 42))
-    s = get(client, f"/api/spools/{a['id']}")
-    assert (s["remaining_g"], s["status"], s["location"]) == (0, "terminee", "STOCK")
+    assert remaining(client, a) == 0  # terminée ou à vérifier : voir test_unsure_empty
     assert recent(client) == []  # validé à la main : rien à signaler sur l'accueil
     assert history(client)["prints"][0]["lines"][0]["removed_g"] == 30
 

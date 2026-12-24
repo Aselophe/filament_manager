@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.7.7-beta.1
+
+- Une bobine qui arrive à 0 g selon le calcul n'est plus « Terminée » d'office : le poids noté à la main n'est pas toujours
+  juste. Elle garde sa place et affiche « À vérifier ». Répondez « Elle est finie », ou notez ce qu'il en reste environ.
+- Suivi des impressions : si l'AMS a vu la bobine se vider pendant l'impression et que le calcul arrive aussi à 0 g, elle
+  passe à « Terminée » quand les grammes sont validés. Une place vide ne suffit pas : vous l'avez peut-être retirée.
+- « Changer de bobine » et « Ranger » : « Elle est finie » est aussi proposé pour une bobine à 0 g.
+- Les bobines déjà terminées ne changent pas.
+
 ## 0.7.5-beta.1
 
 - Bobines Bambu Lab reconnues par leur puce : mettez-en une dans l'AMS, elle est notée toute seule à la bonne place. Celle qui y

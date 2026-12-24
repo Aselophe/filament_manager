@@ -9,6 +9,7 @@ import { h, swatch, toast } from "../ui.js";
 import { icon, logo } from "../icons.js";
 import { scanButton } from "../barcode.js";
 import { openLoadSheet, openSlotSheet } from "../slot-sheet.js";
+import { toCheck } from "../spool-state.js";
 import { warnButton } from "../warnings.js";
 import { printsCard } from "../print-card.js";
 import { livePart } from "../print-live.js";
@@ -165,6 +166,7 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    toCheck(s) ? h("div", { class: "slot-check" }, "À vérifier : vide ?") : null,
     h("div", { class: "slot-seen", hidden: true }),
     h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
