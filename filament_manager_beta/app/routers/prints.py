@@ -129,8 +129,8 @@ def matching_spools(request: Request, conn: DB, location: str = Query(max_length
 @router.get("/history")
 def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100),
                   material_id: int | None = None, color: str = "", filament_id: int | None = None,
-                  result: print_results.Result | None = None):
-    out = print_log.history(conn, before, limit, material_id, color, filament_id, result)
+                  result: print_results.Result | None = None, period: Literal["jour", "semaine", "mois", "annee"] | None = None):
+    out = print_log.history(conn, before, limit, material_id, color, filament_id, result, period)
     _add_pictures(request, out["prints"])
     return out
 

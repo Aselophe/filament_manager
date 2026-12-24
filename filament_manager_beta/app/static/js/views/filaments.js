@@ -6,7 +6,7 @@ import { colorText, grams, settingsText } from "../format.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
 import { lineHref, lineName } from "./lines.js";
-import { facetMenus } from "../facet-menus.js";
+import { clearFilters, facetMenus } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule } from "../alerts.js";
@@ -43,6 +43,7 @@ async function renderList(root) {
   const count = h("p", { class: "muted count" });
 
   function refresh() {
+    clear.update({ ...facets, search });
     const found = matcher(search);
     const rows = filaments.filter((f) => found([f.label, ...f.barcodes]) && matchesFacets(f, facets));
     count.textContent = rows.length === 1 ? "1 référence" : `${rows.length} références`;
@@ -68,6 +69,14 @@ async function renderList(root) {
     value: search, "aria-label": "Rechercher une référence",
     oninput: () => { search = input.value; refresh(); } }));
 
+  const menus = facetMenus(filaments, facets, { brands, materials }, refresh);
+  const clear = clearFilters(() => {
+    for (const k of Object.keys(facets)) facets[k] = "";
+    search = input.value = "";
+    menus.refill();
+    refresh();
+  }, () => menus.querySelector("select"));
+
   root.append(
     h("div", { class: "page-head" },
       h("h1", {}, "Références"),
@@ -75,8 +84,8 @@ async function renderList(root) {
         scanButton(),
         h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Nouvelle référence"))),
     h("div", { class: "searchbar" }, input),
-    facetMenus(filaments, facets, { brands, materials }, refresh),
-    h("div", { class: "list-tools" }, h("label", { class: "check" }, groupBox, "Regrouper par marque")),
+    menus,
+    h("div", { class: "list-tools" }, h("label", { class: "check" }, groupBox, "Regrouper par marque"), clear.el),
     count,
     list);
   refresh();

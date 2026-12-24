@@ -157,3 +157,13 @@ test("anglais : réglages de l'impression en cours", () => {
     ["Buse gauche", "Left nozzle"], ["Buse droite", "Right nozzle"], ["Couche", "Layer"], ["Silencieux", "Silent"],
     ["K noté 0.025", "Saved K 0.025"]]) assert.equal(tr(fr), en);
 });
+
+test("historique : total de ce qui est filtré, d'un seul résultat, avec les ignorées à part", async () => {
+  const { totalText } = await import("../../filament_manager_beta/app/static/js/print-results.js");
+  const none = { count: 0, grams: 0, cost_cents: 0, unknown_cost: false };
+  const figures = { reussie: { count: 2, grams: 300, cost_cents: 600, unknown_cost: false }, defauts: none,
+    ratee: { count: 1, grams: 50, cost_cents: 0, unknown_cost: true }, test: none };
+  assert.equal(totalText(figures), "3 impressions · 350 g · 6.00 CHF + prix inconnus");
+  assert.equal(totalText(figures, "ratee"), "1 impression · 50 g · prix inconnu");
+  assert.equal(totalText(figures, "", 2).split(" · ").at(-1), "2 ignorées");
+});

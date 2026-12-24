@@ -1055,6 +1055,11 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 /* historique : les couleurs dans un coin de l'image, ou à sa place s'il n'y en a pas */
 .print-thumb { flex: none; position: relative; }
 .print-thumb .print-picture, .print-results .print-picture { display: block; width: 48px; height: 48px; }
+.print-filters .preset-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.print-filters .preset-row .btn { flex: 1; min-height: 40px; padding: 0 4px; white-space: nowrap; }
+.print-filters > .btn { min-height: 40px; }
+.print-filters + .count { margin: 12px 0 0; font-weight: 600; }
+.print-history:first-child { border-top: 1px solid var(--border); }
 .print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
 .live-camera { margin-top: 10px; }
 .live-camera img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
@@ -1336,7 +1341,8 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .notify-field { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 
 /* Étiquettes */
-.list-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.list-tools .btn { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 .label-preview { display: block; width: 100%; max-width: 360px; margin: 0 auto 12px; border: 1px solid var(--border); border-radius: 8px; }
 .label-row { cursor: pointer; }
 .label-row input { flex: none; width: 22px; height: 22px; margin: 0; }

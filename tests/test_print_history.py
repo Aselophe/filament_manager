@@ -7,7 +7,7 @@ if not (ADDON_DIR / "app" / "services" / "print_correct.py").is_file():
     pytest.skip("module sans correction de la bobine d'une impression", allow_module_level=True)
 
 from app.db import connect  # noqa: E402
-from test_failed_prints import mark, note  # noqa: E402
+from test_failed_prints import mark, move, note  # noqa: E402
 from test_prints import A2, apply, finished, follow, get, ha, history, prints, remaining, spool  # noqa: E402,F401 (fixtures)
 
 PETG = {"material": "PETG", "model": "PETG HF"}
@@ -82,9 +82,13 @@ def test_filters_combine_on_one_spool(client):
     note(client, (black, 3), name="essai", result="test")
     assert names(client, "result=test") == ["essai"] and names(client, "result=defauts") == []
     assert names(client, "result=reussie") == ["deux", "noir"]
-    assert get(client, f"/api/prints/history?material_id={hf}")["found"] == {"count": 2, "grams": 12}
-    assert get(client, "/api/prints/history?result=ratee")["found"] == {"count": 1, "grams": 7}
-    assert history(client)["found"] is None
+    assert get(client, f"/api/prints/history?material_id={hf}")["figures"] | {"defauts": 0, "test": 0} == {
+        "reussie": {"count": 1, "grams": 5, "cost_cents": 0, "unknown_cost": True},
+        "ratee": {"count": 1, "grams": 7, "cost_cents": 0, "unknown_cost": True}, "defauts": 0, "test": 0}
+    failed = get(client, "/api/prints/history?result=ratee")
+    assert failed["found"] == 1
+    assert failed["figures"] == history(client)["figures"]  # la part des ratées reste celle de l'ensemble
+    assert sum(x["grams"] for x in failed["figures"].values()) == 45
 
 
 def test_filters_offer_only_what_was_used(client, two):
@@ -113,6 +117,28 @@ def test_ignored_prints_have_no_result(client, follow):
     assert names(client, "result=reussie") == names(client, "result=ratee") == []
 
 
+def test_period(client, two, monkeypatch):
+    from datetime import date
+    from app.services import print_log
+    wednesday = date(2026, 12, 23)
+    assert [print_log.period_start(p, wednesday) for p in ("jour", "semaine", "mois", "annee", None)] == [
+        "2026-12-23", "2026-12-21", "2026-12-01", "2026-01-01", None]
+    assert print_log.period_start("semaine", date(2026, 12, 21)) == "2026-12-21"
+    assert print_log.period_start("semaine", date(2027, 1, 1)) == "2026-12-28"
+    a, b = two
+    for name, day in (("avant", "2025-12-31"), ("janvier", "2026-01-01"), ("mois", "2026-12-20"), ("lundi", "2026-12-21"), ("jour", "2026-12-23")):
+        move(client, note(client, (a, 10), name=name), day)
+    start = print_log.period_start
+    monkeypatch.setattr(print_log, "period_start", lambda period: start(period, wednesday))
+    assert names(client, "period=jour") == ["jour"]
+    assert names(client, "period=semaine") == ["jour", "lundi"]
+    assert names(client, "period=mois") == ["jour", "lundi", "mois"]
+    out = get(client, f"/api/prints/history?period=annee&filament_id={a['filament_id']}")
+    assert (out["found"], out["figures"]["reussie"]["grams"]) == (4, 40)
+    assert get(client, f"/api/prints/history?period=annee&filament_id={b['filament_id']}")["found"] == 0
+    assert client.get("/api/prints/history?period=siecle").status_code in (400, 422)
+
+
 def test_filtered_pages(client, two):
     a, b = two
     for i in range(3):
@@ -120,7 +146,7 @@ def test_filtered_pages(client, two):
         note(client, (b, 1), name=f"b{i}")
     query = f"/api/prints/history?limit=2&filament_id={a['filament_id']}"
     page = get(client, query)
-    assert [p["name"] for p in page["prints"]] == ["a2", "a1"] and page["more"] and page["found"]["count"] == 3
+    assert [p["name"] for p in page["prints"]] == ["a2", "a1"] and page["more"] and page["found"] == 3
     page = get(client, f"{query}&before={page['prints'][-1]['id']}")
     assert [p["name"] for p in page["prints"]] == ["a0"] and not page["more"]
 
