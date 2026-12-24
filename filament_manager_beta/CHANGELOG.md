@@ -1,12 +1,19 @@
 # Journal des modifications
 
-## 0.7.13-beta.1
+## 0.7.15-beta.1
 
 - Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,
   sa matière et sa couleur ; la référence est créée avec la bobine, ou reprise si elle existe déjà.
 - Commande, date, poids et note sont rangés sous « Plus de détails ».
 - Accueil plus court : une impression où tout est sûr se valide sur une ligne, « Modifier » permet de la corriger d'abord. « À
   racheter » passe sous vos bobines en place.
+
+## 0.7.13-beta.1
+
+- Page Impressions : l'historique se filtre par matière, couleur, référence, et réussies ou ratées.
+- « Changer la bobine » sur une impression de l'historique, si une autre avait servi que celle notée : les grammes reviennent sur
+  l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. Les deux restants s'affichent avant de valider.
+- Un restant noté à la main depuis l'impression ne bouge pas, sauf si vous le demandez.
 
 ## 0.7.12-beta.1
 

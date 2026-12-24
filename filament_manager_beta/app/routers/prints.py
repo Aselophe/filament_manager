@@ -1,11 +1,13 @@
 """Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
+from typing import Literal
+
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
-from ..services import print_checks, print_log, print_pictures, print_results, prints
+from ..services import print_checks, print_correct, print_log, print_pictures, print_results, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -36,6 +38,11 @@ class NoteBody(ApplyBody):
     @classmethod
     def _name(cls, v: str | None) -> str | None:
         return (v or "").strip() or None
+
+
+class SpoolBody(BaseModel):
+    spool_id: int
+    also: list[int] = Field(default=[], max_length=2)  # bobines dont le restant noté à la main depuis est corrigé aussi
 
 
 class DoubtBody(BaseModel):
@@ -95,8 +102,10 @@ def matching_spools(request: Request, conn: DB, location: str = Query(max_length
 
 
 @router.get("/history")
-def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
-    out = print_log.history(conn, before, limit)
+def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100),
+                  material_id: int | None = None, color: str = "", filament_id: int | None = None,
+                  result: Literal["reussie", "ratee"] | None = None):
+    out = print_log.history(conn, before, limit, material_id, color, filament_id, result)
     _add_pictures(request, out["prints"])
     return out
 
@@ -148,6 +157,23 @@ def set_result(print_id: int, body: ResultBody, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
     print_results.mark(conn, print_id, body.failed)
     return {"ok": True}
+
+
+@router.get("/{print_id}/lines/{line_id}/spool")
+def preview_spool(print_id: int, line_id: int, spool_id: int, conn: DB, also: list[int] = Query(default=[], max_length=2)):
+    """Ce que donnerait ce changement de bobine : le même calcul, annulé."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        return print_correct.change_spool(conn, print_id, line_id, spool_id, set(also))
+    finally:
+        conn.rollback()
+
+
+@router.post("/{print_id}/lines/{line_id}/spool")
+def change_spool(print_id: int, line_id: int, body: SpoolBody, conn: DB):
+    """Une autre bobine a servi que celle notée : ses grammes changent de bobine."""
+    conn.execute("BEGIN IMMEDIATE")
+    return print_correct.change_spool(conn, print_id, line_id, body.spool_id, set(body.also))
 
 
 @router.post("/{print_id}/undo")
