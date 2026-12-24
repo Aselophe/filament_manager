@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.24-beta.1
+
+- Page Impressions : dans l'historique, les totaux (réussies, ratées…) sont dans leur propre cadre, bien séparés de la liste, qui a
+  maintenant son titre « Impressions faites ».
+
 ## 0.7.23-beta.1
 
 - Historique des impressions : « Reprendre ces réglages » remplit les réglages du filament avec ceux d'une ancienne impression (températures,

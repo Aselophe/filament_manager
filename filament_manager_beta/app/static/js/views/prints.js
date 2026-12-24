@@ -114,16 +114,19 @@ export async function render(root, _params, query = {}) {
     const append = (h_) => list.append(...h_.prints.map((p) => historyRow(p, h_.several, refresh, marked)));
     let last = history;
     const found = h("p", { class: "count", role: "status" }), figures = h("div", { class: "print-results" });
+    const totals = h("div", { class: "print-totals" }, found, figures), title = h("h3", { class: "print-list-title" }, "Impressions faites");
     const count = (now) => {
       const counted = filters.result ? now.figures[filters.result].count : allPrints(now.figures).count;
       setText(found, now.found ? totalText(now.figures, filters.result, now.found - counted) : "Aucune impression ne correspond.");
       figures.replaceChildren(...(counted ? [resultRows(now.figures, filters.result)] : []));
+      totals.classList.toggle("boxed", Boolean(counted));
     };
     const show = (first) => {
       last = first;
       list.replaceChildren();
       append(first);
       count(first);
+      title.hidden = !first.prints.length;
       more.hidden = !first.more;
     };
     let marks = 0;
@@ -136,7 +139,7 @@ export async function render(root, _params, query = {}) {
         const first = await api.get(historyUrl());
         if (mine === asked) show(first);
       } catch (e) { // les chiffres d'avant sembleraient être ceux de ce choix
-        if (mine === asked) { found.replaceChildren(); figures.replaceChildren(); list.replaceChildren(); }
+        if (mine === asked) { found.replaceChildren(); figures.replaceChildren(); list.replaceChildren(); totals.classList.remove("boxed"); title.hidden = true; }
         throw e;
       }
     });
@@ -175,7 +178,7 @@ export async function render(root, _params, query = {}) {
       ...(card ? [card] : []),
       ...(months ? [months] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || Object.values(filters).some(Boolean)
-        ? [h("div", { class: "print-filters" }, h("div", { class: "preset-row", role: "group", "aria-label": "Période" }, periods), menus, clear.el), found, figures, list]
+        ? [h("div", { class: "print-filters" }, h("div", { class: "preset-row", role: "group", "aria-label": "Période" }, periods), menus, clear.el), totals, title, list]
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),
       ...(prints.watching ? [] : [h("p", { class: "hint" }, "Votre imprimante est dans Home Assistant ? ",
