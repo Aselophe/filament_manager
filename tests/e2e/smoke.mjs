@@ -45,6 +45,7 @@ const BETA = ADDON.endsWith("_beta");
 const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const FAILED = existsSync(join(ROOT, ADDON, "app/services/print_results.py"));
 const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
+const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const OUT = "Vendues, données ou jetées";
@@ -1774,7 +1775,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12, 990]]);
     propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42, 1000], ["AMS 1 · 4", b.id, 8, 5], ["AMS 9 Tray 1", null, 8, null]]);
     await open("/");
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions terminées" }) });
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /Impressions terminées|à valider/ }) });
     const blocks = card.locator(".print-block");
     assert.equal(await blocks.count(), 2);
     const block = blocks.first();
@@ -1814,6 +1815,38 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (PLAIN) step("(cy) accueil : impression sûre à valider sur une ligne, « Modifier » l'ouvre ; places avant « À racheter »", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const again = async (name) => {
+      const { id } = await api("POST", "api/prints", { name, printer_id: null, lines: [{ spool_id: s.id, grams: 42 }] });
+      await api("POST", `api/prints/${id}/undo`);
+    };
+    const left = async () => (await api("GET", `api/spools/${s.id}`)).remaining_g;
+    await again("Porte-clés");
+    const alert = await api("POST", "api/stock-alerts", { filament_id: petg.id, unit: "neuves", threshold: 50 });
+    await open("/");
+    const card = page.locator("section.card.prints");
+    assert.equal(await card.locator("h2").innerText(), "1 impression à valider");
+    assert.equal(await card.locator(".print-block").isVisible(), false);
+    const order = await page.$$eval(".slot-group, .restock", (all) => all.map((e) => e.classList.contains("restock")));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b)); // « À racheter » en dernier
+    assert.ok(order.at(-1));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "accueil-court-390.png"), fullPage: true });
+    await card.getByRole("button", { name: "Retirer 42 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 958);
+    // corriger d'abord
+    await again("Crochet");
+    await open("/");
+    await card.getByRole("button", { name: "Modifier" }).click();
+    await card.locator(".print-grams input").fill("50");
+    await card.getByRole("button", { name: "Retirer 50 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 908);
+    await api("DELETE", `api/stock-alerts/${alert.id}`);
+    await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ", async () => {

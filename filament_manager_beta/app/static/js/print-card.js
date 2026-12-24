@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
 import { picture } from "./print-picture.js";
+import { plainLine } from "./print-plain.js";
 import { resultChoice } from "./print-results.js";
 import { errorLine, h, toast, whileBusy } from "./ui.js";
 
@@ -40,6 +41,13 @@ export function notes(p) {
   else if (!p.completed && p.reason !== "arretee") out.push("Poids estimé selon l'avancement : corrigez-le si besoin.");
   if (unassigned(p)) out.push(`${grams(unassigned(p))} de plus ont été imprimés, sans que la place soit connue.`);
   return out;
+}
+
+/** Rien à vérifier : réussie, chaque bobine connue, son poids aussi, et il en restera. */
+export function isPlain(p) {
+  const used = p.lines.filter((l) => l.grams !== 0);
+  return p.completed && !p.failed && !notes(p).length && used.length > 0
+    && used.every((l) => l.spool_id && l.grams && l.grams < l.remaining_g && !l.changed && !l.ran_out);
 }
 
 export const printName = (p) => (p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom");
@@ -99,10 +107,14 @@ function recentRow(p, several, refresh) {
 export async function printsCard({ pending, recent, several }, refresh, link = true) {
   if (!pending.length && !recent.length) return null;
   const spools = pending.length ? await usableSpools() : [];
-  const blocks = pending.map((p) => printBlock(p, spools, several, refresh));
+  const blocks = pending.map((p) => {
+    const form = printBlock(p, spools, several, refresh);
+    return link && isPlain(p) ? plainLine(p, form, printName(p)) : form;
+  });
   const more = blocks.slice(SHOWN);
   return h("section", { class: "card prints" },
-    h("h2", {}, "Impressions terminées"),
+    h("h2", {}, !link || !pending.length ? "Impressions terminées"
+      : pending.length === 1 ? "1 impression à valider" : `${pending.length} impressions à valider`),
     blocks.slice(0, SHOWN),
     more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null,
     recent.length ? h("div", { class: "print-recent" }, h("h3", { class: "print-name" }, "Retirées toutes seules"),

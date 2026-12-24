@@ -1026,6 +1026,7 @@ export const EN = {
   "2. Votre première bobine": "2. Your first spool",
   "Sa marque, sa matière, sa couleur, son prix et où elle est rangée.": "Its brand, material, colour, price and where it is stored.",
   "Filament connu": "Known filament", "Nouveau filament": "New filament", "Plus de détails": "More details",
+  "1 impression à valider": "1 print to check", "{0} impressions à valider": "{0} prints to check",
   "Commande, date, poids, type de bobine, note…": "Order, date, weight, spool type, note…",
   "Filament dans la bobine neuve. Vide = {0}": "Filament on the new spool. Empty = {0}",
   "Bobine créée : vous aviez déjà ce filament": "Spool created: you already had this filament",

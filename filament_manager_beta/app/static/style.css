@@ -1006,6 +1006,11 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .slot-check { font-size: 0.8rem; font-weight: 700; color: var(--low); }
 .quick-minus .error-box { flex-basis: 100%; margin: 0; }
 .print-block + .print-block, .prints .fold { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.print-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.print-plain > .row-main { flex: 1 1 130px; }
+.print-plain-actions { display: flex; gap: 8px; margin-left: auto; }
+.print-plain-actions .btn { min-height: 40px; }
+.print-plain + .print-plain, .print-plain + .print-block, .print-block + .print-plain { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .print-name { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 .print-when { margin: 2px 0 6px; }
 .print-line { display: flex; align-items: center; gap: 10px; padding: 8px 0; }

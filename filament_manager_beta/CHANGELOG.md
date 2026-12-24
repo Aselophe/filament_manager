@@ -5,6 +5,8 @@
 - Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,
   sa matière et sa couleur ; la référence est créée avec la bobine, ou reprise si elle existe déjà.
 - Commande, date, poids et note sont rangés sous « Plus de détails ».
+- Accueil plus court : une impression où tout est sûr se valide sur une ligne, « Modifier » permet de la corriger d'abord. « À
+  racheter » passe sous vos bobines en place.
 
 ## 0.7.12-beta.1
 

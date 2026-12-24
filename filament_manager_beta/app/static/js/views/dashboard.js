@@ -1,4 +1,4 @@
-// Tableau de bord : à racheter (alertes de stock déclenchées), places d'AMS et supports externes déclarés, alertes de seuil bas, valeur du stock, stock par matière.
+// Tableau de bord : impressions, places d'AMS et supports externes déclarés, à racheter (alertes de stock déclenchées), valeur du stock, stock par matière.
 import { api } from "../api.js";
 import { restockText } from "../alerts.js";
 import { chf, colorText, dateFr, grams, kg } from "../format.js";
@@ -234,8 +234,8 @@ export async function render(root) {
     ...(d.has_spools ? [] : [firstStepsCard()]),
     live.el,
     ...(printed ? [printed] : []),
-    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     ...d.groups.map(group),
+    ...(d.restock.length ? [restockCard(d.restock)] : []), // root.append écrirait « null »
     h("div", { class: "grid-2" },
       h("section", { class: "card hero" },
         h("h2", {}, "Valeur du stock"),
