@@ -1,7 +1,7 @@
 // Suivi des impressions (bêta) : poids exact retiré, lignes à valider, textes anglais.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { remainingAfter } from "../../filament_manager_beta/app/static/js/minus.js";
+import { exactGrams } from "../../filament_manager_beta/app/static/js/minus.js";
 import { notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
@@ -14,10 +14,10 @@ import { tr } from "../../filament_manager_beta/app/static/js/i18n.js";
 const { doubtText, trayText } = live;
 
 test("poids exact : virgule acceptée, jamais plus que le restant", () => {
-  assert.deepEqual(remainingAfter("36,6", 200), { removed: 37, left: 163 });
-  assert.deepEqual(remainingAfter("200", 200), { removed: 200, left: 0 });
-  assert.throws(() => remainingAfter("201", 200), /Il ne reste que 200/);
-  for (const bad of ["", "0", "-5", "abc", "0,2"]) assert.throws(() => remainingAfter(bad, 200), /Indiquez un poids/);
+  assert.equal(exactGrams("36,6", 200), 37);
+  assert.equal(exactGrams("200", 200), 200);
+  assert.throws(() => exactGrams("201", 200), /Il ne reste que 200/);
+  for (const bad of ["", "0", "-5", "abc", "0,2"]) assert.throws(() => exactGrams(bad, 200), /Indiquez un poids/);
 });
 
 test("impression terminée : un poids sans bobine est refusé, une ligne à 0 est laissée de côté", () => {

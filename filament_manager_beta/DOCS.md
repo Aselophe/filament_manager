@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.11-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.15-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -87,14 +87,21 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 - Le module doit tourner pendant l'impression. Sans suivi, tout le reste marche normalement.
 
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
-grammes sur les bobines, tant que leur restant n'a pas été modifié depuis.
+grammes sur les bobines, tant que leur restant n'a pas été modifié depuis. Les menus **Matière**, **Couleur**, **Référence** et
+**Résultat** filtrent l'historique.
+
+**Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
+reviennent sur l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. La fenêtre montre les deux restants
+avant de valider. Un restant noté à la main depuis ne bouge pas, sauf si vous cochez **Corriger aussi le restant noté
+depuis** : utile après un poids estimé, ou un « −50 g » d'avant la 0.7.12, pas après une pesée. Tous les grammes vont à la nouvelle bobine, sans partage.
 
 **Réussies et ratées.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez **Réussie** ou
 **Ratée** en validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la
 bobine : le stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût
 des réussies et des ratées, avec le détail par bobine, et le graphique montre les ratées mois par mois ; la fiche d'une
 bobine montre les siennes. Les retraits rapides
-(−50 g…) et les impressions ignorées ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
+(−50 g…) comptent comme des impressions réussies : juste après, la fiche de la bobine permet de les marquer ratées ou de les
+annuler. Corriger le restant et ignorer une impression ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
 l'application note ses impressions « Arrêtée », donc ratées : notez-les plutôt à la main.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
