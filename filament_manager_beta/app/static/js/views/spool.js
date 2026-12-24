@@ -587,6 +587,7 @@ function infoCard({ spool: s, refs }) {
     ["Bobine vide", tare],
     ["Entamée le", dateTimeFr(s.opened_at)],
     ["Terminée le", dateTimeFr(s.finished_at)],
+    ...(s.chip ? [["Puce Bambu Lab", "Reconnue par l'AMS"]] : []),
     ["Note", s.note || "—"],
   ];
   return h("section", { class: "card" },

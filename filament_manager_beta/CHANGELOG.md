@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.7.5-beta.1
+
+- Bobines Bambu Lab reconnues par leur puce : mettez-en une dans l'AMS, elle est notée toute seule à la bonne place. Celle qui y
+  était notée repasse en « Stock ». La première fois, notez-la vous-même ; l'application retient sa puce.
+- Si l'AMS reconnaît une autre bobine que celle notée, l'accueil le signale ; « C'est bien elle » corrige.
+- Les bobines sans puce Bambu Lab ne changent pas : vous les choisissez comme avant.
+
 ## 0.7.4-beta.1
 
 - Accueil : chaque place montre ce que l'imprimante y voit (matière, couleur, et le reste quand l'AMS le connaît).

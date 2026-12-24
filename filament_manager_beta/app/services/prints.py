@@ -16,7 +16,7 @@ from . import ha_printers, notify, print_log
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
-from .print_trays import matches, trays, undeclared
+from .print_trays import chips, matches, settle, trays, undeclared
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +105,9 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     before = state["seen"] if state else None
     ended = state.get("ended") if state else None
     if before is None and leftover(ended, now):
-        return {**state, "at": time.time(), "now": now}, []
+        kept = settle(conn, printer["id"], now, state.get("chips", {}))
+        conn.commit()
+        return {**state, "at": time.time(), "now": now, "chips": kept}, []
     seen, jobs = follow(before, now)
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
@@ -115,6 +117,8 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
         recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto))
+    # après : une impression finie garde les bobines qu'elle a utilisées
+    kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
     if seen is not None:
         same = before if before and not jobs else {}
@@ -124,7 +128,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
-            "shown": shown}, [i for i in recorded if i is not None]
+            "shown": shown, "chips": kept}, [i for i in recorded if i is not None]
 
 
 def _warn(conn, printer, state: dict, messages: _Messages) -> None:
@@ -156,7 +160,10 @@ def watch_prints(data_dir: Path) -> int:
         kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
         messages, auto = _Messages(kv), kv.get("print_mode") == "auto"
         states, kept, count = _load(path), {}, 0
-        for printer_id, (printer, watch) in printers.items():
+        # une impression qui finit d'abord : sa bobine, déjà passée sur une autre imprimante, lui est encore attribuée
+        ending = lambda p: bool((states.get(str(p[0])) or {}).get("seen")) \
+            and (readings.get(p[1][1]["device"]) or {}).get("status") in ha_printers.ENDED
+        for printer_id, (printer, watch) in sorted(printers.items(), key=ending, reverse=True):
             state = states.get(str(printer_id))
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
@@ -191,7 +198,7 @@ def matching_spools(conn, data_dir: Path, location: str) -> list[int]:
     """Bobines du stock qui ressemblent à ce que l'imprimante voit à cet emplacement."""
     for p, state in _fresh(conn, data_dir):
         if tray := trays(conn, p["id"], state["now"]).get(location):
-            return matches(conn, tray)
+            return matches(conn, tray, chips(conn, p["id"], state["now"]).get(location))
     return []
 
 
@@ -205,7 +212,7 @@ def live(conn, data_dir: Path) -> list[dict]:
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
                     "progress": seen["progress"] if active else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
-                    "trays": trays(conn, p["id"], now),
+                    "trays": trays(conn, p["id"], now), "spools": print_log.loaded_spools(conn, p["id"]),
                     "uses": uses(conn, p["id"], seen) if active else [],
                     "short": shortages(conn, p["id"], seen) if active else [],
                     "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown] + undeclared(conn, p["id"], now)})

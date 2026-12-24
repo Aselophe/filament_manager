@@ -22,7 +22,7 @@ from ..services.prints import STATE_FILE
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
                    "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
-                   "printers", "printer_places", "prints", "print_lines")
+                   "printers", "printer_places", "prints", "print_lines", "spool_chips")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
