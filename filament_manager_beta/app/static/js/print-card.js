@@ -49,7 +49,7 @@ function printBlock(p, spools, several, refresh) {
   const remove = h("button", { type: "submit", class: "btn primary" });
   const editor = linesEditor(spools, (total) => { remove.textContent = `Retirer ${total} g`; });
   for (const l of p.lines) editor.add(l);
-  const result = p.completed ? resultChoice(p.failed) : null; // arrêtée : toujours ratée
+  const result = p.completed ? resultChoice(p.result) : null; // arrêtée : toujours ratée
   const ignore = h("button", { type: "button", class: "btn", onclick: () => whileBusy([remove, ignore], async () => {
     await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
@@ -63,7 +63,7 @@ function printBlock(p, spools, several, refresh) {
     let lines;
     try { lines = editor.read(); } catch (ex) { err.show(ex.message); return; }
     await whileBusy([remove, ignore], async () => {
-      await api.post(`api/prints/${p.id}/apply`, { lines, failed: result ? result.failed() : null });
+      await api.post(`api/prints/${p.id}/apply`, { lines, result: result ? result.result() : null });
       toast(`−${lines.reduce((t, l) => t + l.grams, 0)} g`, "ok");
       await refresh();
     });

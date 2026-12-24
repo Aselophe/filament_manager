@@ -84,11 +84,12 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
 grammes sur les bobines, tant que leur restant n'a pas été modifié depuis.
 
-**Réussies et ratées.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez **Réussie** ou
-**Ratée** en validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la
-bobine : le stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût
-des réussies et des ratées, avec le détail par bobine, et le graphique montre les ratées mois par mois ; la fiche d'une
-bobine montre les siennes. Les retraits rapides
+**Résultat d'une impression.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez
+**Réussie**, **Avec défauts** (mal imprimée, mais utilisable), **Ratée** (à jeter) ou **Test** (essai, calibrage) en validant
+ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la bobine : le stock ne bouge
+pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût de chaque résultat, avec
+le détail par bobine, et le graphique montre les réussies et les ratées mois par mois ; la fiche d'une bobine montre les
+siennes. Les pièces avec défauts et les tests ont leur propre ligne : ils ne comptent ni comme réussis, ni comme ratés. Les retraits rapides
 (−50 g…) et les impressions ignorées ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
 l'application note ses impressions « Arrêtée », donc ratées : notez-les plutôt à la main.
 

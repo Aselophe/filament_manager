@@ -23,7 +23,7 @@ from ..services.prints import STATE_FILE
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
                    "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
                    "printers", "printer_places", "prints", "print_lines", "spool_chips",
-                   "unsure_empty", "ran_out_lines", "failed_prints")
+                   "unsure_empty", "ran_out_lines", "print_results")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -125,6 +125,9 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         # sauvegarde d'avant « Mon installation » : configuration par défaut (celle d'alors)
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
+    if "print_results" in current_tables and "print_results" not in tables and isinstance(tables.get("failed_prints"), list):
+        # sauvegarde de la version 15 : seules les ratées y sont notées
+        tables["print_results"] = [{**r, "result": "ratee"} if isinstance(r, dict) else r for r in tables["failed_prints"]]
     for t in OPTIONAL_TABLES:
         # sauvegarde d'avant les alertes de stock ou les réglages par gamme : rien de saisi
         if t in current_tables and t not in tables:

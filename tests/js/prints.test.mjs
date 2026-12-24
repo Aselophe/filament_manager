@@ -97,11 +97,13 @@ test("réussies et ratées : textes anglais", () => {
   assert.equal(tr("1 ratée sur 5 impressions"), "1 failed out of 5 prints");
   assert.equal(tr("2 ratées sur 5 impressions"), "2 failed out of 5 prints");
   assert.equal(tr("1 impression, aucune ratée"), "1 print, none failed");
+  assert.equal(tr("Résultat noté : Avec défauts"), "Result saved: Flawed");
   assert.equal(tr("5 impressions · 1 ratée"), "5 prints · 1 failed");
 });
 
 test("graphique : les ratées ont leur barre, les couleurs des autres ne changent pas", () => {
-  assert.deepEqual(SERIES.map((s) => [s.key, s.slot]), [["buy", 1], ["use", 2], ["fail", "fail"], ["sale", 3], ["out", 4]]);
-  const row = { failed_cost_cents: 260, failed_g: 150 };
+  assert.deepEqual(SERIES.map((s) => [s.key, s.slot]), [["buy", 1], ["use", 2], ["good", "good"], ["fail", "fail"], ["sale", 3], ["out", 4]]);
+  const row = { failed_cost_cents: 260, failed_g: 150, success_cost_cents: 100, success_g: 50 };
+  assert.deepEqual([seriesValue(row, "good", "chf"), seriesValue(row, "good", "kg")], [1, 0.05]);
   assert.deepEqual([seriesValue(row, "fail", "chf"), seriesValue(row, "fail", "kg")], [2.6, 0.15]);
 });
