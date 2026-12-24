@@ -20,9 +20,10 @@ servirait qu'aux bobines Bambu Lab, pas à vos Azure Film. »
 ## Règles
 
 - Identité : `tray_uuid`, commun à la bobine. `tag_uid` est propre à chacune des deux puces collées de part et d'autre : selon la
-  place, l'AMS lit l'une ou l'autre. Une bobine peut malgré tout avoir plusieurs puces retenues.
+  place, l'AMS lit l'une ou l'autre. Une bobine n'a qu'une puce retenue : une correction remplace la précédente.
 - Déplacer seulement quand la puce **change** à une place : un choix fait à la main n'est jamais défait à la lecture suivante.
-- Retenir seulement après deux lectures de suite, et jamais une puce qui appartient déjà à une bobine, même terminée : on note
+- Une seule lecture sans puce ne compte pas : l'AMS peut rater une lecture.
+- Retenir seulement après deux lectures de suite avec la même bobine notée, et jamais une puce qui appartient déjà à une bobine, même terminée : on note
   souvent « Terminée » avant de changer la bobine dans l'AMS.
 - Une bobine terminée ou sortie du stock n'est jamais remise en place toute seule.
 - Le déplacement se fait après l'enregistrement d'une impression finie : elle garde ses bobines.

@@ -13,8 +13,8 @@ if not (ADDON_DIR / "app" / "services" / "print_chips.py").is_file():
 
 from app.db import SCHEMA_VERSION, connect  # noqa: E402
 from app.services import ha_printers  # noqa: E402
-from ha_sensors import sensors  # noqa: E402
-from test_prints import follow, get, ha, prints, spool  # noqa: E402,F401 (follow, ha : fixtures)
+from ha_sensors import OTHER, sensors  # noqa: E402
+from test_prints import follow, get, ha, prints, spool, watch  # noqa: E402,F401 (follow, ha : fixtures)
 
 A, B, C = "A" * 32, "B" * 32, "C" * 32
 
@@ -112,7 +112,7 @@ def test_chip_is_learned_once_the_difference_is_said_normal(client, see):
 
 def test_known_spool_is_put_where_the_ams_sees_it(client, see, learned):
     place(client, learned, "STOCK")
-    see(gone(1))
+    see(gone(1), times=2)
     see(gone(1), tray(3, A))
     assert where(client, learned) == ["AMS1-3"]
     assert live(client)["trays"]["AMS1-3"]["known"] and live(client)["spools"] == {"AMS1-3": learned}
@@ -156,14 +156,14 @@ def test_finished_spool_never_comes_back_and_keeps_its_chip(client, see, learned
     other = black(client, "AMS1-1")  # « Terminée », puis la nouvelle notée avant l'échange dans l'AMS
     see(tray(1, A), times=3)
     assert where(client, learned, other) == ["STOCK", "AMS1-1"] and not known(client, other)
-    see(gone(1))
+    see(gone(1), times=2)
     see(gone(1), tray(2, A))
     assert where(client, learned) == ["STOCK"]
 
 
 def test_sold_spool_stays_out(client, see, learned):
     client.post(f"/api/spools/{learned}/exit", json={"type": "donnee"})
-    see(gone(1))
+    see(gone(1), times=2)
     see(tray(1, A))
     assert where(client, learned) == ["STOCK"]
 
@@ -190,6 +190,42 @@ def test_spool_changed_during_a_print_is_told(client, follow, learned):  # noqa:
     assert (p["reason"], p["lines"][0]["spool_id"]) == ("changee", other)
 
 
+def test_chip_is_not_learned_for_a_spool_just_recorded(client, see):
+    one, two = black(client, "AMS1-1"), black(client)
+    see(tray(1, A))
+    place(client, two, "AMS1-1")  # notée avant l'échange : la puce lue est encore celle de l'autre
+    see(tray(1, A))
+    assert not known(client, two) and not known(client, one)
+    see(tray(1, B), times=2)
+    assert known(client, two) and where(client, one, two) == ["STOCK", "AMS1-1"]
+
+
+@pytest.mark.parametrize("blank", [gone(1), tray(1, None)])
+def test_one_reading_without_the_chip_undoes_nothing(client, see, learned, blank):
+    other = black(client)
+    place(client, other, "AMS1-1")
+    see(tray(1, A), times=2)
+    see(blank)
+    see(tray(1, A))
+    assert where(client, learned, other) == ["STOCK", "AMS1-1"]
+
+
+def test_print_ended_on_another_printer_keeps_its_spool(client, ha, follow):  # noqa: F811
+    r = client.post("/api/printers", json={"name": "P2", "ams4": 1})
+    assert r.status_code == 200, r.text
+    p2 = r.json()["id"]
+    watch(client, OTHER, p2)
+    code = next(l["code"] for l in get(client, "/api/locations") if l["kind"] == "ams" and l["printer_id"] == p2)
+    s = black(client, code)
+    both = lambda first, status, progress, second: follow(sensors("idle", parts=[first])
+        + sensors(status, progress, 40, {"AMS 1 Tray 1": 40}, device=OTHER, printer="P2", parts=[second]))
+    both(gone(1), "running", 10, tray(1, A))
+    both(gone(1), "running", 60, tray(1, A))
+    assert known(client, s)
+    both(tray(1, A), "finish", 100, gone(1))
+    assert prints(client)[0]["lines"][0]["spool_id"] == s and where(client, s) == ["AMS1-1"]
+
+
 # ---------- Désaccord ----------
 
 def test_another_known_spool_is_told_and_can_be_corrected(client, see, learned):
@@ -200,10 +236,28 @@ def test_another_known_spool_is_told_and_can_be_corrected(client, see, learned):
     assert doubts(client) == [("puce", "AMS 1 · 1", label)]
     client.post("/api/prints/doubts/ok", json={"key": live(client)["doubts"][0]["key"]})
     assert doubts(client) == [] and known(client, other) and not known(client, learned)
-    see(gone(1))
+    see(gone(1), times=2)
     place(client, other, "STOCK")
     see(tray(1, A))
     assert where(client, other) == ["AMS1-1"]
+
+
+def test_a_correction_forgets_the_wrong_chip(client, see, learned):
+    see(tray(1, B), times=2)
+    client.post("/api/prints/doubts/ok", json={"key": live(client)["doubts"][0]["key"]})  # l'autre puce était une erreur
+    see(tray(1, B), tray(2, A))
+    assert where(client, learned) == ["AMS1-1"] and doubts(client) == []
+
+
+def test_a_disagreement_comes_back_after_the_chip_changed_spool(client, see, learned):
+    other = black(client)
+    for s in (other, learned):
+        place(client, s, "AMS1-1")
+        see(tray(1, A), times=2)
+        client.post("/api/prints/doubts/ok", json={"key": live(client)["doubts"][0]["key"]})
+    place(client, other, "AMS1-1")
+    see(tray(1, A), times=2)
+    assert [d[0] for d in doubts(client)] == ["puce"]
 
 
 def test_unknown_chip_where_a_known_spool_is_recorded_is_told(client, see, learned):

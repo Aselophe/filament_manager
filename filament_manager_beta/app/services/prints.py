@@ -160,7 +160,10 @@ def watch_prints(data_dir: Path) -> int:
         kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
         messages, auto = _Messages(kv), kv.get("print_mode") == "auto"
         states, kept, count = _load(path), {}, 0
-        for printer_id, (printer, watch) in printers.items():
+        # une impression qui finit d'abord : sa bobine, déjà passée sur une autre imprimante, lui est encore attribuée
+        ending = lambda p: bool((states.get(str(p[0])) or {}).get("seen")) \
+            and (readings.get(p[1][1]["device"]) or {}).get("status") in ha_printers.ENDED
+        for printer_id, (printer, watch) in sorted(printers.items(), key=ending, reverse=True):
             state = states.get(str(printer_id))
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée

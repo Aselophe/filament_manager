@@ -1083,7 +1083,7 @@ try {
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
     await card.getByRole("textbox").first().fill("Appliquer de la colle");
     await card.getByRole("button", { name: "Ajouter" }).click();
-    await card.getByText("Appliquer de la colle").waitFor();
+    await card.getByText("Appliquer de la colle", { exact: true }).waitFor();
     await open(`/reference/${galaxy.id}`);
     const box = page.locator("section.card", { has: page.locator("h2", { hasText: /^Avertissements$/ }) });
     await box.getByLabel("Appliquer de la colle").check();

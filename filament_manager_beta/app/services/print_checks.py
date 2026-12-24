@@ -124,16 +124,26 @@ def accepted_doubts(conn) -> list[str]:
     return value if isinstance(value, list) else []
 
 
-def accept(conn, key: str) -> None:
-    """« C'est normal ». Pour une puce, « C'est bien elle » : elle est celle de la bobine notée."""
+def _chip_doubt(key: str) -> tuple[int, str] | None:
+    """(bobine notée, puce lue) d'un doute sur une puce."""
     try:
         doubt = json.loads(key)
     except ValueError:
-        doubt = None
-    if isinstance(doubt, list) and len(doubt) == 4 and doubt[1] == "puce" and isinstance(doubt[2], int) and isinstance(doubt[3], str) \
-            and conn.execute("SELECT 1 FROM spools WHERE id = ?", (doubt[2],)).fetchone():
-        print_chips.link(conn, doubt[3], doubt[2])
-    keys = [k for k in accepted_doubts(conn) if k != key] + [key]
+        return None
+    if isinstance(doubt, list) and len(doubt) == 4 and doubt[1] == "puce" and isinstance(doubt[2], int) and isinstance(doubt[3], str):
+        return doubt[2], doubt[3]
+    return None
+
+
+def accept(conn, key: str) -> None:
+    """« C'est normal ». Pour une puce, « C'est bien elle » : elle est celle de la bobine notée."""
+    keys = [k for k in accepted_doubts(conn) if k != key]
+    doubt = _chip_doubt(key)
+    if doubt and conn.execute("SELECT 1 FROM spools WHERE id = ?", (doubt[0],)).fetchone():
+        print_chips.link(conn, doubt[1], doubt[0])
+        # une réponse d'avant sur cette bobine ou cette puce ne vaut plus : le même désaccord doit pouvoir revenir
+        keys = [k for k in keys if not (old := _chip_doubt(k)) or old[0] != doubt[0] and old[1] != doubt[1]]
+    keys.append(key)
     conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                  (ACCEPTED_KEY, json.dumps(keys[-MAX_ACCEPTED:])))
 

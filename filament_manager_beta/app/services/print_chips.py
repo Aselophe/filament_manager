@@ -15,6 +15,7 @@ def has_chip(conn, spool_id: int) -> bool:
 
 
 def link(conn, chip: str, spool_id: int) -> None:
-    """Cette puce est celle de cette bobine, et plus celle d'une autre."""
+    """Cette puce, et elle seule, est celle de cette bobine ; une autre retenue avant était une erreur."""
+    conn.execute("DELETE FROM spool_chips WHERE spool_id = ?", (spool_id,))
     conn.execute("INSERT INTO spool_chips(chip, spool_id) VALUES (?, ?)"
                  " ON CONFLICT(chip) DO UPDATE SET spool_id = excluded.spool_id", (chip, spool_id))

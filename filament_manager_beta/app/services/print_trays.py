@@ -52,28 +52,35 @@ def is_bambu(brand: str) -> bool:
     return "bambu" in brand.lower()
 
 
-def settle(conn, printer_id: int, reading: dict, before: dict[str, str]) -> dict[str, str]:
+def settle(conn, printer_id: int, reading: dict, before: dict[str, dict]) -> dict[str, dict]:
     """Note chaque bobine reconnue à la place où elle vient d'apparaître, et retient les puces nouvelles.
-    `before` : ce que cette fonction a rendu la fois d'avant, { emplacement : puce }. Une puce qui n'a pas bougé ne déplace
-    rien : un choix fait à la main depuis est gardé."""
+    `before` : ce que cette fonction a rendu la fois d'avant, { emplacement : { chip, spool (bobine notée), gone (puce pas lue la
+    dernière fois) } }. Une puce qui n'a pas bougé ne déplace rien : un choix fait à la main depuis est gardé."""
     seen = chips(conn, printer_id, reading)
+    last = {code: b["chip"] for code, b in before.items()}
     for code, chip in seen.items():
-        spool_id = print_chips.owner(conn, chip) if chip and before.get(code) != chip else None
+        spool_id = print_chips.owner(conn, chip) if chip and last.get(code) != chip else None
         if spool_id is not None and _noted(conn).get(code) != spool_id and _in_stock(conn, spool_id):
             place_spool(conn, spool_id, code)
     noted = _noted(conn)
     for place, tray in reading["loaded"].items():
         code = place_code(conn, printer_id, place)
         chip = seen.get(code)
-        # vue deux fois de suite : on était peut-être en train de changer la bobine
-        if not chip or before.get(code) != chip or code not in noted or print_chips.owner(conn, chip) is not None \
-                or print_chips.has_chip(conn, noted[code]):
+        # la même puce et la même bobine notée, deux fois de suite : on était peut-être en train de changer la bobine
+        if not chip or code not in noted or (before.get(code) or {}) != {"chip": chip, "spool": noted[code], "gone": False} \
+                or print_chips.owner(conn, chip) is not None or print_chips.has_chip(conn, noted[code]):
             continue
         spool = spool_out_by_id(conn, noted[code])
         if is_bambu(spool["brand"]) and looks_like(conn, code, place, tray, spool):
             print_chips.link(conn, chip, spool["id"])
-    # imprimante éteinte : on garde ce qu'on savait
-    return {code: chip for code, chip in {**before, **seen}.items() if chip}
+    # imprimante éteinte : on garde ce qu'on savait ; puce pas lue une seule fois : peut-être un raté de l'AMS
+    kept = {code: b for code, b in before.items() if code not in seen}
+    for code, chip in seen.items():
+        if chip:
+            kept[code] = {"chip": chip, "spool": noted.get(code), "gone": False}
+        elif code in before and not before[code]["gone"]:
+            kept[code] = {**before[code], "gone": True}
+    return kept
 
 
 def _in_stock(conn, spool_id: int) -> bool:
