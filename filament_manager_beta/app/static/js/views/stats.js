@@ -203,13 +203,13 @@ function chartDetail(d) {
 function chartTable(d) {
   const c = state.chart;
   return h("details", { class: "fold" }, h("summary", {}, "Voir les chiffres"),
-    h("table", { class: "table" },
+    h("div", { class: "table-scroll", tabindex: "0", role: "group", "aria-label": "Chiffres du graphique" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, d.unit === "year" ? "Année" : "Mois"),
         SERIES.map((x) => h("th", { class: "right" }, x.label)))),
       h("tbody", {}, d.rows.map((r) => h("tr", {}, h("td", {}, periodLabel(r.key, d.unit)),
         SERIES.map((x) => h("td", { class: "num right" }, valueText(seriesValue(r, x.key, c.unit), c.unit)))))),
       h("tfoot", {}, h("tr", {}, h("th", {}, "Total"),
-        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit)))))));
+        SERIES.map((x) => h("th", { class: "num right" }, valueText(seriesValue(d.totals, x.key, c.unit), c.unit))))))));
 }
 
 /** Carte « Graphique » : séries, unité et filtres règlent l'affichage ; seul un filtre redemande les données. */

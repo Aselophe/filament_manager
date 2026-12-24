@@ -645,6 +645,7 @@ p.value-count { margin-top: -4px; }
 .chart .picked { fill: var(--bar-bg); opacity: 0.6; }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart-detail { margin: 8px 0; }
+.table-scroll { overflow-x: auto; } /* cinq colonnes : le tableau défile, pas la page */
 .chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
 .chart-filter-note { margin: 6px 0 0; }
 

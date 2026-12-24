@@ -903,7 +903,7 @@ export const EN = {
   "Autres ({0} références)": "Others ({0} products)",
   "Graphique": "Chart",
   "Séries": "Series",
-  "Voir les chiffres": "Show figures",
+  "Voir les chiffres": "Show figures", "Chiffres du graphique": "Chart figures",
   "Touchez une période pour ses chiffres.": "Tap a period to see its figures.",
   "Aucune donnée dans la période.": "No data in the period.",
   "Seulement : {0}": "Only: {0}",

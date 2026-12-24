@@ -1831,6 +1831,8 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await chart.locator(".chart-detail").getByText(/Ratées.*CHF.*50\sg/).waitFor();
     await chart.getByRole("button", { name: "Ratées" }).click();
     assert.equal(await chart.locator("svg .bar.sfail").count(), 0);
+    await chart.getByText("Voir les chiffres").click(); // tableau large : la page ne déborde pas
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await api("DELETE", `api/spools/${s.id}`);
   });
 
