@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
-from ..services import print_checks, print_correct, print_log, print_pictures, print_results, prints
+from ..services import print_checks, print_correct, print_log, print_pictures, print_results, print_retention, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -44,6 +44,12 @@ class NoteBody(ApplyBody):
 class SpoolBody(BaseModel):
     spool_id: int
     also: list[int] = Field(default=[], max_length=2)  # bobines dont le restant noté à la main depuis est corrigé aussi
+
+
+class StorageBody(BaseModel):
+    history: Literal[tuple(print_retention.HISTORY)] | None = None  # absent : inchangé
+    pictures: Literal[tuple(print_pictures.RULES)] | None = None
+    confirmed: int = 0  # ce que la personne a accepté d'effacer
 
 
 class DoubtBody(BaseModel):
@@ -86,6 +92,24 @@ def live_camera(printer_id: int, request: Request, conn: DB):
     if still is None:
         raise NotFound(NO_PICTURE)
     return Response(still, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/storage")
+def storage(request: Request, conn: DB):
+    """Durées de conservation, place prise, et ce que chaque choix effacerait."""
+    return print_retention.storage(conn, request.app.state.data_dir)
+
+
+@router.put("/storage")
+def choose_storage(body: StorageBody, request: Request):
+    """Enregistre les choix et efface tout de suite ce qu'ils ne gardent pas."""
+    return print_retention.choose(request.app.state.data_dir, body.history, body.pictures, body.confirmed)
+
+
+@router.delete("/storage/pictures")
+def clear_pictures(request: Request, conn: DB, confirmed: int = 0):
+    """Vide les images, sauf celles des impressions à valider."""
+    return print_retention.clear_pictures(conn, request.app.state.data_dir, confirmed)
 
 
 @router.get("/{print_id}/picture")

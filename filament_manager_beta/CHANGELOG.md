@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.20-beta.1
+## 0.7.22-beta.1
 
 - Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,
   couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
@@ -9,6 +9,15 @@
 - Heure de début et durée dans l'historique, aussi pour les impressions déjà suivies avant.
 - « En ce moment » montre l'heure de début, le temps restant et les grammes déjà imprimés (« ≈ 35 / 90 g »), estimés d'après
   l'avancement. La page Impressions ajoute le temps d'impression.
+
+## 0.7.21-beta.1
+
+- Paramètres : nouvelle partie « Impressions », avec « Historique et images ». Elle montre combien d'impressions sont gardées et la
+  place que prennent les images.
+- Images : choisissez quand les effacer (dès que la bobine est finie, après plusieurs bobines finies, après une période, ou quand elles
+  prennent trop de place), ou videz-les avec un bouton. Vos bobines et vos impressions restent.
+- Historique et statistiques : tout est gardé, sauf si vous choisissez une durée. Les bobines, leur restant et les dépenses ne
+  changent jamais. Avant d'effacer, l'application dit combien d'impressions partent et fait une copie de sécurité.
 
 ## 0.7.19-beta.1
 

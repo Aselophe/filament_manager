@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.20-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.22-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -68,8 +68,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   la bobine notée. Les autres marques n'ont pas cette puce.
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce et la garde
-  dans l'historique et sur la fiche de la bobine, jusqu'à ce que la bobine soit finie. Les 30 dernières impressions gardent
-  toujours la leur ; au-delà de 300 images, les plus anciennes sont supprimées. La page **Impressions** montre aussi la caméra
+  dans l'historique et sur la fiche de la bobine, aussi longtemps que vous le choisissez (voir **Historique et images**). La page **Impressions** montre aussi la caméra
   pendant l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
@@ -84,7 +83,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   par impression, pour comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
   - Température : celle réglée le plus longtemps. Vitesse : le mode et son pourcentage, Home Assistant ne donne pas de mm/s.
   - « Réglages notés » : ceux de l'application pour ce filament et la buse montée, copiés à la fin de l'impression.
-  - Les impressions d'avant la 0.7.20 n'ont que leur début et leur durée, si elles étaient suivies.
+  - Les impressions d'avant la 0.7.22 n'ont que leur début et leur durée, si elles étaient suivies.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
@@ -159,7 +158,7 @@ Dans l'application, ouvrez **Paramètres**, section **Sauvegarde** :
 
 - **Télécharger une sauvegarde** produit une archive (fichier zip) contenant les données et les photos. Conservez-la ailleurs que sur Home Assistant.
 - **Restaurer une sauvegarde** remplace toutes les données actuelles par celles de l'archive choisie, après confirmation. Une copie de sécurité des données remplacées est conservée dans le dossier de données du module. Une archive invalide est refusée sans toucher aux données en place.
-- **Copies de sécurité** : avant chaque restauration, les données remplacées sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et se téléchargent ou se restaurent en un bouton.
+- **Copies de sécurité** : avant chaque restauration, et avant d'effacer d'anciennes impressions (**Historique et images**), les données sont copiées dans une archive (`avant-import-AAAAMMJJ-HHMMSS.zip`). Les 5 copies les plus récentes sont conservées, les plus anciennes sont supprimées automatiquement. Elles sont listées sous le bouton de restauration, avec leur date et leur taille, et se téléchargent ou se restaurent en un bouton.
 
 ### Passer ses données d'un module à l'autre (normal ↔ bêta)
 
