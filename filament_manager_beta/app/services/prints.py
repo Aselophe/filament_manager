@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..db import connect
-from . import ha_printers, notify, print_log, print_pictures, print_trace
+from . import ha_printers, notify, print_log, print_photos, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import continues, follow, leftover
 from .print_places import place_code
@@ -164,7 +164,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         kept = settle(conn, printer["id"], now, state.get("chips", {}))
         conn.commit()
         return {**state, "at": time.time(), "now": now, "chips": kept,
-                "cover": _cover(state, now, False)}, [], None
+                "cover": _cover(state, now, False), "photo": None}, [], None
     seen, jobs = follow(before, now)
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
@@ -200,7 +200,8 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "last": last, "doubts": current,
-            "shown": shown, "chips": kept, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None], owner
+            "shown": shown, "chips": kept, "cover": _cover(state, now, over),
+            "photo": print_photos.due(conn, state, now, jobs, recorded, GAP_S)}, [i for i in recorded if i is not None], owner
 
 
 def _warn(conn, printer, state: dict, messages: _Messages) -> None:
@@ -211,6 +212,20 @@ def _warn(conn, printer, state: dict, messages: _Messages) -> None:
     missing = [m for m in shortages(conn, printer["id"], seen) if m["spool_id"] not in seen["warned"]]
     if missing and messages.short(printer, seen, missing):
         seen["warned"] = seen["warned"] + [m["spool_id"] for m in missing]
+
+
+def _take_photos(conn, data_dir: Path, path: Path, states: dict[str, dict]) -> None:
+    """Photos des impressions qui viennent de finir, une fois tout enregistré : une caméra peut mettre vingt secondes à répondre."""
+    for state in states.values():
+        if not state.get("photo"):
+            continue
+        try:
+            if print_photos.take(conn, data_dir, state["photo"], state["now"]["camera"]):
+                state["photo"] = None
+        except Exception:  # une photo en moins ne doit rien empêcher d'autre
+            log.exception("Suivi des impressions : photo non gardée")
+        if state["photo"] is None and path.exists():  # effacé par une restauration : ne pas le remettre
+            _save(path, states)
 
 
 def watch_prints(data_dir: Path) -> int:
@@ -257,6 +272,7 @@ def watch_prints(data_dir: Path) -> int:
             elif state:
                 kept[str(printer_id)] = state
         _save(path, kept)
+        _take_photos(conn, Path(data_dir), path, kept)
         return count
     finally:
         conn.close()

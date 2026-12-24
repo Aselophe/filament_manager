@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.7.33-beta.1
+
+- Photo de la pièce à la fin de l'impression, prise par la caméra de l'imprimante, aussi si l'impression s'arrête. Elle s'affiche quand
+  on vous demande comment est la pièce, et reste dans l'historique ; touchez-la pour l'agrandir. Elle est gardée aussi longtemps que
+  l'image du modèle (Paramètres > Historique et images). Si la lumière est éteinte ou la caméra coupée, il n'y a pas de photo.
+- Valeur K que l'imprimante ne donne pas (X2D, X1, H2, P2S) : « Noter la valeur K », pendant l'impression ou dans l'historique. Elle
+  est gardée avec l'impression et pour le filament.
+
 ## 0.7.32-beta.1
 
 - Fin d'une impression suivie : les grammes sont retirés tout seuls, qu'elle soit réussie, ratée ou arrêtée. Le message le dit

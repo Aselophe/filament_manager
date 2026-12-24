@@ -279,3 +279,67 @@ def test_unreadable_value_does_not_hide_the_history(client):
     conn.commit()
     conn.close()
     assert last(client)["lines"][0]["settings"] is None
+
+
+# ---------- Valeur K que l'imprimante ne donne pas ----------
+
+with_k = pytest.mark.skipif(not hasattr(watcher.print_trace, "note_k"), reason="valeur K à noter depuis une impression : absente de ce module")
+
+
+def k_of(client, s):
+    return {x["nozzle_id"]: x["k_factor"] for x in get(client, f"/api/filaments/{s['filament_id']}/settings")}
+
+
+@with_k
+def test_k_noted_while_printing_is_kept_with_the_print(client, follow):
+    s, n = spool(client, "AMS1-2"), nozzle(client)
+    tune(client, s, n, bed_temp_c=60)
+    follow(at())
+    assert client.post("/api/prints/k", json={"spool_id": s["id"], "k": 0.022}).status_code == 200
+    u, = get(client, "/api/prints/live")[0]["uses"]
+    assert (u["k"], u["k_noted"]) == (0.022, True)
+    follow(at(**COOLING))
+    finish(client, (s, 45))
+    assert last(client)["lines"][0]["settings"]["noted"] == {"bed_temp_c": 60, "k_factor": 0.022}
+
+
+@with_k
+def test_k_noted_while_printing_needs_the_mounted_nozzle(client):
+    r = client.post("/api/prints/k", json={"spool_id": spool(client)["id"], "k": 0.022})
+    assert r.status_code == 409 and "Buses" in r.json()["detail"]
+
+
+@with_k
+@pytest.mark.parametrize("already,after", [(None, 0.022), (0.03, 0.03)])
+def test_k_noted_afterwards(client, already, after):
+    """Notée avec l'impression, et pour le filament s'il n'en a pas."""
+    s = spool(client)
+    i = note(client, (s, 10))
+    n = nozzle(client)
+    if already:
+        tune(client, s, n, k_factor=already)
+    line = last(client)["lines"][0]
+    assert client.post(f"/api/prints/{i}/lines/{line['id']}/k", json={"k": 0.022}).status_code == 200
+    assert last(client)["lines"][0]["settings"] == {"k": None, "noted": {"k_factor": 0.022}}
+    assert k_of(client, s) == {n: after}
+
+
+@with_k
+def test_k_noted_afterwards_without_nozzle_or_wrong(client):
+    i = note(client, (spool(client), 10))
+    line = f"/api/prints/{i}/lines/{last(client)['lines'][0]['id']}/k"
+    assert client.post(line, json={"k": 0.022}).status_code == 200
+    assert last(client)["lines"][0]["settings"]["noted"] == {"k_factor": 0.022}
+    assert [client.post(line, json={"k": k}).status_code for k in (0, 3, None)] == [400] * 3
+    assert client.post(f"/api/prints/{i + 1}/lines/{last(client)['lines'][0]['id']}/k", json={"k": 0.02}).status_code == 404
+
+
+@with_k
+def test_k_of_another_nozzle_stays_with_the_print(client, follow):
+    s, n = spool(client, "AMS1-2"), nozzle(client, 0.6)
+    follow(at())  # buse gauche de 0.4 mm
+    follow(at(**COOLING))
+    finish(client, (s, 45))
+    p = last(client)
+    assert client.post(f"/api/prints/{p['id']}/lines/{p['lines'][0]['id']}/k", json={"k": 0.022}).status_code == 200
+    assert last(client)["lines"][0]["settings"]["noted"] == {"k_factor": 0.022} and k_of(client, s) == {}

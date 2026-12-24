@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { countedLines, fixButtons } from "./print-fix.js";
-import { picture } from "./print-picture.js";
+import { endPhoto, picture } from "./print-picture.js";
 import { RESULTS, resultLabel } from "./print-results.js";
 import { h, toast, whileBusy } from "./ui.js";
 
@@ -41,6 +41,7 @@ export function doneBlock(p, title, several, refresh) {
       h("p", { class: "print-taken" }, takenText(p)),
       used.length > 1 ? h("p", { class: "muted" }, used.map((l) => `${l.label} : ${grams(l.removed_g)}`).join(" · ")) : null,
       h("p", { class: "muted" }, several && p.printer ? [h("span", { translate: "no" }, p.printer), " · "] : null, dateTimeFr(p.ended_at)))),
+    endPhoto(p.photo, p.name || "Impression sans nom"),
     toCheck(p).map((l) => h("p", { class: "print-warning" }, "Il ne reste rien selon l'appli : ",
       h("a", { href: `#/bobine/${l.spool_id}` }, "vérifier la bobine"))),
     h("p", { class: "strong" }, p.completed ? "Comment est la pièce ?" : "Impression arrêtée : comptée comme ratée."),

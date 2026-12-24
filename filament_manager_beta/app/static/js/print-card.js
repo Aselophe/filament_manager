@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { doneBlock } from "./print-done.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
-import { picture } from "./print-picture.js";
+import { endPhoto, picture } from "./print-picture.js";
 import { plainLine } from "./print-plain.js";
 import { resultChoice } from "./print-results.js";
 import { errorLine, h, toast, whileBusy } from "./ui.js";
@@ -86,6 +86,7 @@ function printBlock(p, spools, several, refresh) {
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
     p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]))),
   notes(p).map((n) => h("p", { class: "hint" }, n)),
+  endPhoto(p.photo, p.name || "Impression sans nom"),
   editor.el, more, result?.el ?? null, err,
   h("div", { class: "actions" }, ignore, remove));
   return { form, send };

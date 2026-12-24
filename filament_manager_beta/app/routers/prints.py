@@ -6,8 +6,8 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
-from ..errors import NotFound
-from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_pictures, print_results, print_retention, prints
+from ..errors import Conflict, NotFound
+from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_pictures, print_results, print_retention, print_trace, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -46,6 +46,14 @@ class SpoolBody(BaseModel):
     also: list[int] = Field(default=[], max_length=2)  # bobines dont le restant noté à la main depuis est corrigé aussi
 
 
+class KBody(BaseModel):
+    k: float = Field(gt=0, le=2)
+
+
+class SpoolKBody(KBody):
+    spool_id: int
+
+
 class LineGrams(BaseModel):
     id: int
     grams: int = Field(ge=0, le=100_000)
@@ -77,12 +85,13 @@ NO_PICTURE = "Pas d'image"
 def _add_pictures(request: Request, found: list[dict]) -> None:
     for p in found:
         p["picture"] = print_pictures.print_url(request.app.state.data_dir, p)
+        p["photo"] = print_pictures.photo_url(request.app.state.data_dir, p)
 
 
 @router.get("")
 def home_prints(request: Request, conn: DB):
     out = print_log.home(conn)
-    _add_pictures(request, out["pending"])
+    _add_pictures(request, out["pending"] + out["recent"])
     return out
 
 
@@ -153,6 +162,15 @@ def print_picture(print_id: int, request: Request, conn: DB):
     return FileResponse(path, media_type="image/png", headers=KEEP)
 
 
+@router.get("/{print_id}/photo")
+def print_photo(print_id: int, request: Request, conn: DB):
+    """Photo de la caméra à la fin de l'impression."""
+    path = print_pictures.photo_file(request.app.state.data_dir, require_row(conn, "prints", print_id, print_log.WHAT))
+    if not path.is_file():
+        raise NotFound(NO_PICTURE)
+    return FileResponse(path, media_type="image/jpeg", headers=KEEP)
+
+
 @router.get("/matches")
 def matching_spools(request: Request, conn: DB, location: str = Query(max_length=30)):
     """Bobines du stock qui ressemblent à ce que l'imprimante voit à cet emplacement, la plus probable d'abord."""
@@ -201,6 +219,16 @@ def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_na
 def note_print(body: NoteBody, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
     return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs(), body.result or "reussie")}
+
+
+@router.post("/k")
+def note_k(body: SpoolKBody, conn: DB):
+    """Valeur K de cette bobine, notée pendant l'impression : elle va dans les réglages du filament, copiés à la fin."""
+    conn.execute("BEGIN IMMEDIATE")
+    spool = require_row(conn, "spools", body.spool_id, "Bobine")
+    if not print_trace.note_k(conn, spool["filament_id"], body.k):
+        raise Conflict("Choisissez d'abord la buse montée, dans Buses")
+    return {"ok": True}
 
 
 @router.post("/doubts/ok")
@@ -260,6 +288,16 @@ def change_spool(print_id: int, line_id: int, body: SpoolBody, conn: DB):
     """Une autre bobine a servi que celle notée : ses grammes changent de bobine."""
     conn.execute("BEGIN IMMEDIATE")
     return print_correct.change_spool(conn, print_id, line_id, body.spool_id, set(body.also))
+
+
+@router.post("/{print_id}/lines/{line_id}/k")
+def note_line_k(print_id: int, line_id: int, body: KBody, conn: DB):
+    conn.execute("BEGIN IMMEDIATE")
+    line = require_row(conn, "print_lines", line_id, "Bobine de l'impression")
+    if line["print_id"] != print_id:
+        raise NotFound("Bobine de l'impression introuvable")
+    print_trace.note_line_k(conn, line, body.k)
+    return {"ok": True}
 
 
 @router.post("/{print_id}/undo")

@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.32-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.33-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -78,10 +78,13 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   pendant l'impression, avec une image toutes les dix secondes. Touchez-la pour la voir en direct, touchez-la encore pour arrêter. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
+- **Photo de fin** (Bambu Lab, avec ha-bambulab) : dès que l'impression finit ou s'arrête, l'application garde ce que montre la caméra.
+  La photo aide à dire si la pièce est réussie, et reste dans l'historique ; elle suit les mêmes durées que les images. Rien n'est
+  envoyé à l'imprimante : si la lumière du caisson est éteinte, il n'y a pas de photo. L'application réessaie pendant deux minutes.
 - **Réglages de l'impression en cours** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'heure de début, la fin prévue, le temps restant et les températures
   de la buse, du plateau et du caisson ; la page **Impressions** ajoute le temps d'impression, les températures réglées, chaque buse, la couche et la
   vitesse. Home Assistant ne donne la valeur K que pour les A1, A2 et P1 : pour les autres (X2D, X1, H2, P2S), c'est celle que vous
-  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ».
+  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ». **Noter la valeur K**, dans la page **Impressions**, l'ajoute pendant l'impression ou après.
 - **« ≈ 35 / 90 g »** : grammes déjà imprimés, estimés d'après l'avancement, sur le poids prévu. Avec plusieurs bobines, c'est le
   total : Home Assistant ne dit pas combien chacune a déjà donné.
 - **Réglages gardés avec chaque impression** : dépliez une impression de l'historique pour voir les températures, le diamètre de

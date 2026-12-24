@@ -1,6 +1,6 @@
 // Accueil : une impression à valider où tout est sûr tient sur une ligne ; « Modifier » ouvre son formulaire.
 import { dateTimeFr } from "./format.js";
-import { picture } from "./print-picture.js";
+import { endPhoto, picture } from "./print-picture.js";
 import { h, whileBusy } from "./ui.js";
 
 /** `form` : formulaire complet de l'impression `p`, caché derrière la ligne ; `send` l'envoie ; `title` : son nom. */
@@ -16,7 +16,7 @@ export function plainLine(p, form, send, title) {
   const remove = h("button", { type: "button", class: "btn small primary", "aria-describedby": name,
     onclick: () => whileBusy([edit, remove], send) }, `Retirer ${total} g`);
   form.hidden = true;
-  const line = h("div", { class: "print-plain" }, picture(p.picture),
+  const line = h("div", { class: "print-plain" }, endPhoto(p.photo, p.name || "Impression sans nom", true) || picture(p.picture),
     h("div", { class: "row-main" }, h("h3", { class: "print-name", id: name }, title),
       h("span", { class: "row-sub" }, p.lines.filter((l) => l.grams).map((l) => l.label).join(" + "), " · ", dateTimeFr(p.ended_at))),
     h("div", { class: "print-plain-actions" }, edit, remove), form);
