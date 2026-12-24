@@ -21,8 +21,8 @@ Règle : tout devient **comme si la bonne bobine avait été notée dès le déb
 
 - L'ancienne bobine reprend les grammes, la nouvelle les perd, à la date de l'impression. Les restants **calculés** ensuite par
   d'autres impressions suivent : une impression à qui il manquait du filament prend ce qu'elle aurait pris, et l'inverse.
-- Un restant **noté à la main** après l'impression ne bouge pas : une pesée est déjà juste. Comme un « −50 g » s'enregistre de
-  la même façon, la fenêtre propose dans ce cas, et seulement là, de le corriger quand même. Une bobine confirmée finie reste à 0 g.
+- Un restant **noté à la main** après l'impression ne bouge pas : une pesée est déjà juste. Comme un « −50 g » d'avant la
+  0.7.12 s'enregistrait de la même façon, la fenêtre propose dans ce cas, et seulement là, de le corriger quand même. Une bobine confirmée finie reste à 0 g.
 - La fenêtre montre avant de valider le restant avant et après de chaque bobine.
 - Pas assez de filament sur la nouvelle : on retire ce qu'il y a, elle sera à vérifier ; le poids demandé est retenu, pour une
   autre correction. À 0 g à ce moment-là : refus.
@@ -44,4 +44,4 @@ Une bobine changée au milieu d'une impression : tous ses grammes vont à la nou
 ## Étapes
 
 1. Filtres sur le serveur, puis menus. 2. Changement de bobine et aperçu (même calcul, annulé). 3. Fenêtre, traductions, notice,
-parcours dans le navigateur. 4. Relecture, bêta 0.7.12-beta.1. La base ne change pas.
+parcours dans le navigateur. 4. Relecture, bêta 0.7.13-beta.1. La base ne change pas.

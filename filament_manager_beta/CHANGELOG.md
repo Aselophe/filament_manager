@@ -1,11 +1,17 @@
 # Journal des modifications
 
-## 0.7.12-beta.1
+## 0.7.13-beta.1
 
 - Page Impressions : l'historique se filtre par matière, couleur, référence, et réussies ou ratées.
 - « Changer la bobine » sur une impression de l'historique, si une autre avait servi que celle notée : les grammes reviennent sur
   l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. Les deux restants s'affichent avant de valider.
 - Un restant noté à la main depuis l'impression ne bouge pas, sauf si vous le demandez.
+
+## 0.7.12-beta.1
+
+- « −50 g », « −100 g », « −250 g » et le poids exact comptent maintenant comme une impression : elle apparaît dans la page
+  Impressions et dans les réussies et ratées de la Comptabilité. Sur la fiche de la bobine, marquez-la ratée ou annulez-la aussitôt.
+- Corriger le restant (en %, en grammes ou sur la balance) n'est toujours pas une impression. Vos anciens retraits ne changent pas.
 
 ## 0.7.11-beta.1
 

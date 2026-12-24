@@ -366,3 +366,11 @@ def test_costs_follow_the_spool(client):
     changed(client, pid, b)
     out = get(client, "/api/stats/prints")
     assert (out["failed"]["cost_cents"], [s["spool_id"] for s in out["spools"]]) == (100, [b["id"]])
+
+
+def test_quick_minus_moves_and_still_warns_the_print_to_check(client, follow):
+    a, b = spool(client, "AMS1-2"), spool(client, color="Blanc")
+    finished(follow, 40, {A2: 40})
+    pid = note(client, (b, 50), name=None)  # « −50 g »
+    assert changed(client, pid, a) == {b["id"]: (950, 1000, None), a["id"]: (1000, 950, None)}
+    assert prints(client)[0]["lines"][0]["changed"] is True  # peut-être la même impression

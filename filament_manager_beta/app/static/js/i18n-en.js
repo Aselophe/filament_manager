@@ -1353,6 +1353,8 @@ export const EN = {
   "Résultat": "Result", "Réussie": "Successful", "Ratée": "Failed", "Réussies": "Successful", "Ratées": "Failed",
   "1 ratée": "1 failed", "{0} ratées": "{0} failed", "1 ratée sur {0}": "1 failed out of {0}", "{0} ratées sur {1}": "{0} failed out of {1}",
   "{0}, aucune ratée": "{0}, none failed", "Marquer ratée": "Mark as failed", "Marquer réussie": "Mark as successful",
+  "{0} retirés, notés dans vos impressions": "{0} removed, noted in your prints", "{0} remis": "{0} put back",
+  "Seule une impression notée à la main peut être effacée": "Only a print noted by hand can be deleted",
   "Impression marquée ratée": "Print marked as failed", "Impression marquée réussie": "Print marked as successful",
   "Impression arrêtée : ratée": "Print stopped: failed", "Arrêtée : ratée": "Stopped: failed",
   "Une impression arrêtée est toujours ratée": "A stopped print is always a failed one",

@@ -10,7 +10,7 @@ from ..errors import Conflict, Invalid, NotFound
 from ..locations import ORDERED
 from ..routers._common import require_row
 from ..routers.spools import _stock_if_finished, require_spool, spool_out_by_id
-from .print_log import _expect, _left, _ran_out, _require
+from .print_log import _expect, _left, _quick, _ran_out, _require
 
 NOTED, FINISHED = "notee", "finie"  # ce qui retient le restant d'une bobine depuis l'impression
 
@@ -151,7 +151,8 @@ def change_spool(conn, print_id: int, line_id: int, spool_id: int, also: set[int
     for i in ids:
         _stock_if_finished(conn, i)
         out = spool_out_by_id(conn, i)
-        _expect(conn, i, out["remaining_g"] - before[i])
+        if not _quick(p):
+            _expect(conn, i, out["remaining_g"] - before[i])
         spools.append({"id": i, "label": out["label"], "before_g": before[i], "after_g": out["remaining_g"], "since": since[i]})
     conn.execute("UPDATE print_lines SET left_g = ? WHERE id = ?", (spools[-1]["after_g"], line_id))
     return {"grams": wanted, "missing": missing, "spools": spools}
