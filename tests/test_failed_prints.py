@@ -110,6 +110,12 @@ def test_undo_keeps_the_mark_but_no_longer_counts(client):
     assert history(client)["prints"][0]["result"] == "reussie"
 
 
+def test_page_from_before_the_update_gets_an_error_not_a_lost_choice(client):
+    body = {"name": "Vase", "lines": [{"spool_id": spool(client)["id"], "grams": 5}], "failed": True}
+    assert client.post("/api/prints", json=body).status_code == 400
+    assert history(client)["prints"] == []
+
+
 # ---------- Compter ----------
 
 def test_figures_per_period_and_spool(client):

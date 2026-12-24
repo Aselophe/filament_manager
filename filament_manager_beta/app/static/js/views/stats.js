@@ -148,8 +148,8 @@ function drawChart(box, d, onPick) {
   const scale = niceScale(Math.max(0, ...values.flat()));
   const y = (v) => pad.top + plotH - (v / scale.max) * plotH;
   const groupW = plotW / n;
-  const gap = 2;
-  const barW = Math.max(2, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
+  const gap = groupW < 16 ? 0.5 : 2; // deux ans sur téléphone : les barres restent dans leur mois
+  const barW = Math.max(1.5, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
   const step = labelStep(n, plotW);
   // mois sur plusieurs années : année courte gardée (« Déc. 25 », « Janv. 26 »)
   const multiYear = d.unit === "month" && d.rows[0].key.slice(0, 4) !== d.rows[n - 1].key.slice(0, 4);
@@ -275,8 +275,8 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; les autres, tests compris, "
-        + "sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts "
+        + "et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;

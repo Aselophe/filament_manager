@@ -125,9 +125,12 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         # sauvegarde d'avant « Mon installation » : configuration par défaut (celle d'alors)
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
-    if "print_results" in current_tables and "print_results" not in tables and isinstance(tables.get("failed_prints"), list):
+    if "print_results" in current_tables and "print_results" not in tables and "failed_prints" in tables:
         # sauvegarde de la version 15 : seules les ratées y sont notées
-        tables["print_results"] = [{**r, "result": "ratee"} if isinstance(r, dict) else r for r in tables["failed_prints"]]
+        old = tables["failed_prints"]
+        if not isinstance(old, list) or not all(isinstance(r, dict) for r in old):
+            raise Invalid(UNRECOGNIZED)
+        tables["print_results"] = [{**r, "result": "ratee"} for r in old]
     for t in OPTIONAL_TABLES:
         # sauvegarde d'avant les alertes de stock ou les réglages par gamme : rien de saisi
         if t in current_tables and t not in tables:

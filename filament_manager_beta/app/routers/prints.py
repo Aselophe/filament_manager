@@ -1,7 +1,7 @@
 """Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
@@ -21,6 +21,7 @@ class ResultBody(BaseModel):
 
 
 class ApplyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # page restée ouverte pendant une mise à jour : une erreur, pas un choix perdu
     lines: list[LineBody] = Field(max_length=100)
     result: print_results.Result | None = None  # absent : ne change pas ce qui est noté
 

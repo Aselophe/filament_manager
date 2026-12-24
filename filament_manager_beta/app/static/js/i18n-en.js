@@ -950,10 +950,10 @@ export const EN = {
   "{0}/kg": "{0}/kg",
   "{0} bobine{1} · {2}/kg": "{0} spool{1} · {2}/kg",
   "Graphique {0} ({1})": "Chart {0} ({1})",
-  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; les autres, tests compris, sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
-    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; the others, tests included, are only in Usage. Gifts and losses: at exit cost.",
-  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; les autres, tests compris, sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
-    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; the others, tests included, are only in Usage. Gifts and losses: at exit cost.",
+  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
+  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
   "Bobines achetées dans la période : coût réel (prix et frais) divisé par leur poids. Du moins cher au plus cher.":
     "Spools bought in the period: real cost (price and fees) divided by their weight. From cheapest to most expensive.",
   "Part de chaque référence dans le filament consommé de la période. Touchez une référence pour sa fiche.":
