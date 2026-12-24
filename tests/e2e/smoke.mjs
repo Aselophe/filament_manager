@@ -55,6 +55,14 @@ const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
+const QUALITY = existsSync(join(ROOT, ADDON, "app/static/js/explain.js"));
+// mots changés par la bêta 0.7.31 : le module normal garde les anciens jusqu'à la prochaine version officielle
+const NEW_WORDS = { "Référence": "Filament", "Références": "Filaments", "référence": "filament", "Une référence": "Un filament",
+  "Créer la référence": "Créer le filament", "1 référence": "1 filament", "Rechercher une référence": "Rechercher un filament",
+  "Aucune référence ne correspond.": "Aucun filament ne correspond.", "Voir la référence": "Voir le filament",
+  "Modifier la référence": "Modifier le filament", "Associer à une référence existante": "Associer à un filament existant",
+  "Sortir du stock": "Vendre, donner ou jeter", "Ignorer": "Ne rien retirer", "Les plus utilisées": "Les plus utilisés" };
+const w = (old) => (QUALITY ? NEW_WORDS[old] ?? old : old);
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
 const YEAR = new Date().getFullYear();
@@ -109,10 +117,12 @@ try {
     if (SHORT_STATS && hash === "/compta") {
       await page.waitForSelector(".chart-card");
       await page.$$eval("#main .fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
-      await page.$$eval(".period .fold, .chart-filters", (all) => all.forEach((d) => { d.open = true; }));
+      await page.$$eval(".period .fold, .chart-filters, .explain", (all) => all.forEach((d) => { d.open = true; }));
     }
     // nouvelle bobine : « Plus de détails » ouvert pour les étapes qui y travaillent (voir (cx) pour la page telle quelle)
     if (hash.startsWith("/bobine/nouvelle")) await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
+    // formulaire et fiche allégés : parties repliées ouvertes pour les étapes qui y travaillent (voir (ea) et (ec) pour les pages telles quelles)
+    if (QUALITY && /^\/(bobine|commande)\//.test(hash)) await page.$$eval(".more-details, .fix-remaining", (all) => all.forEach((d) => { d.open = true; }));
     // aucun « null » / « undefined » écrit dans la page (valeur absente ajoutée telle quelle)
     const stray = await page.evaluate(() => {
       const walker = document.createTreeWalker(document.querySelector("#main"), NodeFilter.SHOW_TEXT);
@@ -123,6 +133,26 @@ try {
       return found;
     });
     assert.deepEqual(stray, [], `texte parasite sur #${hash}`);
+  };
+  // filtres de Bobines et de Filaments : petits boutons (bêta) ou menus déroulants
+  const pill = (label) => page.locator(".pill", { has: page.locator(".pill-open > span:first-child", { hasText: new RegExp(`^${label}$`) }) });
+  const chooseFilter = async (label, text) => {
+    if (!QUALITY) return page.getByLabel(label, { exact: true }).selectOption({ label: text });
+    if (["Toutes", "Tous", "Actives"].includes(text)) return pill(label).locator(".pill-drop").click();
+    await pill(label).locator(".pill-open").click();
+    await page.locator(".pill-panel").getByRole("button", { name: text, exact: true }).click();
+  };
+  const filterOptions = async (label) => {
+    if (!QUALITY) return page.getByLabel(label, { exact: true }).locator("option").allInnerTexts();
+    await pill(label).locator(".pill-open").click();
+    const texts = await page.locator(".pill-panel button").allInnerTexts();
+    await page.keyboard.press("Escape");
+    return ["Toutes", ...texts];
+  };
+  const filterValue = async (label) => { // "" : aucun choix
+    if (QUALITY) return (await pill(label).locator(".pill-value").textContent()).trim();
+    const select = page.getByLabel(label, { exact: true });
+    return (await select.inputValue()) && select.locator("option:checked").innerText();
   };
   // navigation interne (mémoire de session des vues conservée)
   const navigate = async (hash, selector) => {
@@ -142,7 +172,7 @@ try {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-formulaire-390.png"), fullPage: true });
     await page.getByLabel("Translucide", { exact: true }).check();
     if (SHOTS) await page.locator(".color-picker").screenshot({ path: join(SHOTS, "reference-pastilles-390.png") });
-    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.getByRole("button", { name: w("Créer la référence") }).click();
     await page.waitForSelector(".spool-head h1");
     assert.match(await page.locator(".spool-head h1").innerText(), /translucide$/);
     assert.equal(await page.locator('.spool-head [aria-label*="translucide"]').count(), 1);
@@ -166,7 +196,7 @@ try {
     assert.equal(await page.getByLabel("Nom de la couleur").inputValue(), "");
     assert.equal(await page.locator(".codes .code").count(), 0);
     await page.getByLabel("Nom de la couleur").fill("Bleu");
-    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.getByRole("button", { name: w("Créer la référence") }).click();
     await page.waitForFunction((src) => /^#\/reference\/\d+$/.test(location.hash) && location.hash !== `#/reference/${src}`,
       galaxy.id);
     await page.waitForSelector(".spool-head h1");
@@ -199,7 +229,7 @@ try {
     assert.equal(await brandGroup.locator(".spool-row").count(), 1);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-390.png"), fullPage: true });
     // état conservé pendant la session
-    await navigate("/references", "h1:has-text('Références')");
+    await navigate("/references", "h1:has-text('" + w("Références") + "')");
     await navigate("/bobines", "details.group-brand");
     assert.equal(await page.locator("details.group-brand").first().evaluate((d) => d.open), true);
     // recherche active : tout déplié
@@ -223,7 +253,7 @@ try {
     await open(`/reference/nouvelle?from=${galaxy.id}`);
     await api("DELETE", `api/nozzles/${tmpNozzle.id}`); // la copie vers cette buse échouera (404)
     await page.getByLabel("Nom de la couleur").fill("Orange");
-    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.getByRole("button", { name: w("Créer la référence") }).click();
     await page.waitForFunction(() => /^#\/reference\/\d+$/.test(location.hash));
     assert.equal((await api("GET", "api/filaments")).length, before + 1);
   });
@@ -258,7 +288,7 @@ try {
   step("(h) commande : 3 bobines pour le lot", async () => {
     const order = await api("POST", "api/orders", { order_date: `${YEAR}-12-13` });
     await open(`/bobine/nouvelle?order_id=${order.id}`);
-    await page.getByLabel("Référence").selectOption({ label: galaxy.label });
+    await page.getByRole("combobox", { name: w("Référence"), exact: true }).selectOption({ label: galaxy.label });
     await page.getByLabel("Quantité").fill("3");
     await page.getByLabel("Prix d'achat (CHF)").fill("50");
     await page.getByLabel("pour le lot").check();
@@ -324,7 +354,7 @@ try {
     await page.getByLabel("Emplacement").selectOption({ label: "Cave" });
     await page.getByText("Bobine placée : Cave").waitFor();
     await open("/bobines");
-    await page.getByLabel("Lieu", { exact: true }).selectOption({ label: "Tout le stock" });
+    await chooseFilter("Lieu", "Tout le stock");
     await page.locator(".loc-badge", { hasText: "Cave" }).first().waitFor();
   });
 
@@ -354,7 +384,7 @@ try {
     await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 500 });
     await open("/bobines");
     await page.getByRole("searchbox", { name: "Rechercher" }).fill("Galaxy");
-    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
+    await chooseFilter("État", "Vendue");
     const row = page.locator(".spool-row", { hasText: `n° ${s.id} ` });
     await row.locator(".loc-badge.out", { hasText: "Vendue" }).waitFor();
     if (SHOTS) await row.screenshot({ path: join(SHOTS, "bobine-vendue-390.png") });
@@ -366,52 +396,48 @@ try {
 
   step("(s) références : menus Marque / Matière / Couleur qui s'adaptent", async () => {
     await open("/references");
-    const options = async (label) => (await page.getByLabel(label, { exact: true }).locator("option").allInnerTexts());
-    assert.deepEqual(await options("Matière"), ["Toutes", "PETG", "PLA"]);
-    await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
-    assert.deepEqual(await options("Matière"), ["Toutes", "PETG"]);
-    assert.deepEqual(await options("Couleur"), ["Toutes", "Noir"]);
-    await page.getByText("1 référence", { exact: true }).waitFor();
+    assert.deepEqual(await filterOptions("Matière"), ["Toutes", "PETG", "PLA"]);
+    await chooseFilter("Marque", "Polymaker");
+    assert.deepEqual(await filterOptions("Matière"), ["Toutes", "PETG"]);
+    assert.deepEqual(await filterOptions("Couleur"), ["Toutes", "Noir"]);
+    await page.getByText(w("1 référence"), { exact: true }).waitFor();
     assert.equal(await page.locator(".list .row-title").count(), 1);
     assert.match(await page.locator(".list .row-title").innerText(), /Polymaker/);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "references-menus-390.png") });
     // la barre de recherche reste et se combine
-    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("Galaxy");
-    await page.getByText("Aucune référence ne correspond.").waitFor();
-    await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Toutes" });
-    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("");
+    await page.getByRole("searchbox", { name: w("Rechercher une référence") }).fill("Galaxy");
+    await page.getByText(w("Aucune référence ne correspond.")).waitFor();
+    await chooseFilter("Marque", "Toutes");
+    await page.getByRole("searchbox", { name: w("Rechercher une référence") }).fill("");
   });
 
   step("(t) bobines : Marque / Matière / Couleur visibles sans ouvrir « Filtres »", async () => {
     await open("/bobines");
-    const marque = page.getByLabel("Marque", { exact: true });
-    assert.ok(await marque.isVisible());
-    await marque.selectOption({ label: "Polymaker" });
-    assert.deepEqual(await page.getByLabel("Matière", { exact: true }).locator("option").allInnerTexts(), ["Toutes", "PETG"]);
+    assert.ok(await (QUALITY ? pill("Marque") : page.getByLabel("Marque", { exact: true })).isVisible());
+    await chooseFilter("Marque", "Polymaker");
+    assert.deepEqual(await filterOptions("Matière"), ["Toutes", "PETG"]);
     await page.getByText("1 bobine", { exact: true }).waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-menus-390.png") });
-    await marque.selectOption({ label: "Toutes" });
+    await chooseFilter("Marque", "Toutes");
   });
 
   step("(u) bobines : menus État et Lieu", async () => {
     await open("/bobines");
-    const etat = page.getByLabel("État", { exact: true });
-    assert.deepEqual(await etat.locator("option").allInnerTexts(), ["Actives", "Toutes", "Commandée", "Neuve", "Entamée",
+    assert.deepEqual(await filterOptions("État"), [...(QUALITY ? ["Toutes", "Toutes, même finies"] : ["Actives", "Toutes"]), "Commandée", "Neuve", "Entamée",
       "Terminée", OUT, "Vendue", "Donnée", "Jetée"]);
     assert.equal(await page.getByText("Afficher les bobines terminées et sorties du stock").count(), 0);
-    const lieu = page.getByLabel("Lieu", { exact: true });
-    const lieux = await lieu.locator("option").allInnerTexts();
-    for (const l of ["Tous", "Sur l'imprimante", "AMS 1", "Tout le stock", "Stock", "Commandé"]) assert.ok(lieux.includes(l), l);
+    const lieux = await filterOptions("Lieu");
+    for (const l of ["Sur l'imprimante", "AMS 1", "Tout le stock", "Stock", "Commandé"]) assert.ok(lieux.includes(l), l);
     assert.ok(!lieux.some((l) => l.startsWith("AMS 1 ·")), "pas de place par place");
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-01-01`, location: "AMS1-3" });
-    await lieu.selectOption({ label: "AMS 1" });
+    await chooseFilter("Lieu", "AMS 1");
     await page.locator(".spool-row", { hasText: `n° ${s.id} ` }).waitFor();
     assert.equal(await page.locator(".loc-badge").filter({ hasNotText: /^AMS 1 ·/ }).count(), 0);
-    await etat.selectOption({ label: OUT });
+    await chooseFilter("État", OUT);
     await page.getByText("Aucune bobine ne correspond.").waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobines-etat-lieu-390.png") });
-    await etat.selectOption({ label: "Actives" });
-    await lieu.selectOption({ label: "Tous" });
+    await chooseFilter("État", "Actives");
+    await chooseFilter("Lieu", "Tous");
   });
 
   step("(v) ancien fichier en cache : message « Recharger » au lieu d'un chargement sans fin", async () => {
@@ -529,7 +555,7 @@ try {
     await restock.getByRole("link", { name: /PLA \(toutes marques\)/ }).click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.waitForSelector(".view");
-    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PLA");
+    assert.equal(await filterValue("Matière"), "PLA");
     // doublon refusé avec un message clair
     await open("/parametres");
     await card.getByRole("button", { name: "Ajouter une alerte" }).click();
@@ -545,8 +571,8 @@ try {
     await open(`/reference/${galaxy.id}`);
     await page.getByRole("button", { name: "Créer une alerte" }).click();
     const dlg = page.getByRole("dialog");
-    assert.equal(await dlg.getByLabel("Une référence").isChecked(), true);
-    assert.equal(await dlg.getByLabel("Référence", { exact: true }).inputValue(), String(galaxy.id));
+    assert.equal(await dlg.getByLabel(w("Une référence")).isChecked(), true);
+    assert.equal(await dlg.getByLabel(w("Référence"), { exact: true }).inputValue(), String(galaxy.id));
     await dlg.getByLabel("Unité").selectOption({ label: "grammes" });
     await dlg.getByLabel("Prévenir quand il reste moins de").fill("500");
     await dlg.getByRole("button", { name: "Enregistrer" }).click();
@@ -586,7 +612,7 @@ try {
     await pla.click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.waitForSelector(".view");
-    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PLA");
+    assert.equal(await filterValue("Matière"), "PLA");
   });
 
   step("(ad) accueil : clic sur une pastille → bobines de cette matière et de cette couleur seulement", async () => {
@@ -595,8 +621,8 @@ try {
     await mat.getByRole("link", { name: "PLA Vert" }).click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?") && location.hash.includes("color="));
     await page.waitForSelector(".view");
-    assert.equal(await page.getByLabel("Matière", { exact: true }).locator("option:checked").innerText(), "PLA");
-    assert.equal(await page.getByLabel("Couleur", { exact: true }).locator("option:checked").innerText(), "Vert");
+    assert.equal(await filterValue("Matière"), "PLA");
+    assert.equal(await filterValue("Couleur"), "Vert");
     const titles = await page.locator(".group-color > summary .group-title").allInnerTexts();
     assert.ok(titles.length > 0 && titles.every((t) => t.startsWith("Vert")), titles.join(", "));
   });
@@ -654,7 +680,7 @@ try {
     await restock.getByRole("link", { name: /PLA Vert/ }).click();
     await page.waitForFunction(() => location.hash.includes("color=Vert"));
     await page.waitForSelector(".view");
-    assert.equal(await page.getByLabel("Couleur", { exact: true }).locator("option:checked").innerText(), "Vert");
+    assert.equal(await filterValue("Couleur"), "Vert");
     await open("/parametres");
     await card.locator("li", { hasText: "PLA Vert" }).getByRole("button", { name: "Supprimer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
@@ -863,7 +889,7 @@ try {
     await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
     // les plus consommées : fromage des références, légende à droite (couleur, nom, grammes, part)
-    const top = card(/Les plus (consommées|utilisées)/);
+    const top = card(/Les plus (consommées|utilisées|utilisés)/);
     await top.locator("svg.pie .slice").first().waitFor();
     const legend = top.locator(".pie-legend li");
     assert.equal(await legend.count(), await top.locator("svg.pie .slice").count());
@@ -887,12 +913,13 @@ try {
     await card(/^(Répartition|Dépenses) par/).locator(".bar-name a").first().click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.locator("a.spool-row, .empty-list").first().waitFor();
-    assert.notEqual(await page.getByLabel("Matière", { exact: true }).inputValue(), "");
+    assert.notEqual(await filterValue("Matière"), "");
     await page.locator("nav a[href='#/bobines']").first().click(); // menu Bobines : la sélection du lien s'efface
     await page.waitForFunction(() => location.hash === "#/bobines");
-    await page.waitForFunction(() => document.querySelector("#" + [...document.querySelectorAll("label")]
+    if (QUALITY) await page.locator(".pills .pill.on").first().waitFor({ state: "detached" });
+    else await page.waitForFunction(() => document.querySelector("#" + [...document.querySelectorAll("label")]
       .find((l) => l.textContent === "Matière")?.htmlFor)?.value === "");
-    assert.equal(await page.getByLabel("État", { exact: true }).inputValue(), "");
+    assert.equal(await filterValue("État"), "");
     await open("/compta");
     await page.getByRole("button", { name: "Tout" }).click();
     await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });
@@ -976,14 +1003,14 @@ try {
     // dupliquer la couleur : ses propres valeurs de fiche suivent
     await open(`/reference/nouvelle?from=${white.id}`);
     await page.getByLabel("Nom de la couleur").fill("Gris");
-    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.getByRole("button", { name: w("Créer la référence") }).click();
     await page.locator("h1", { hasText: "PolyLite PETG Gris" }).waitFor();
     await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–250 °C").waitFor();
     // la couleur Noir ne change pas
     await open(`/reference/${petg.id}`);
     await page.locator("section.card .spec-item", { hasText: "Buse" }).getByText("230–260 °C").waitFor();
     // retour : la gamme liste la couleur Blanc avec ses propres valeurs
-    await page.locator("a", { hasText: "Gamme Polymaker PolyLite" }).first().click();
+    await page.locator(QUALITY ? "a[href^='#/gamme?']" : "a", { hasText: "Polymaker PolyLite" }).first().click();
     await page.locator(".line-color", { hasText: "Blanc" }).getByText(/propres valeurs/).waitFor();
     await page.locator(".line-color", { hasText: "Gris" }).getByText(/propres valeurs/).waitFor();
     // accueil : la bobine dans l'AMS montre buse / plateau / caisson (réglage ou fiche), K et sa réserve
@@ -1021,7 +1048,7 @@ try {
       "https://exemple.ch/polylite.pdf");
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "place-fiche-390.png") });
     // le lien vers la référence ferme les deux fenêtres
-    await sheet.getByRole("link", { name: "Voir la référence" }).click();
+    await sheet.getByRole("link", { name: w("Voir la référence") }).click();
     await page.locator("h1", { hasText: "PolyLite PETG Blanc" }).waitFor();
     assert.equal(await page.locator("dialog").count(), 0);
     // rien de renseigné : les deux fenêtres le disent
@@ -1208,8 +1235,8 @@ try {
   step("(av) vente avec client : recherche, nouveau client créé depuis la vente, page Clients", async () => {
     const sp = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, price_cents: 2000 });
     await open(`/bobine/${sp.id}`);
-    await page.getByRole("button", { name: "Sortir du stock" }).click();
-    const dlg = page.getByRole("dialog", { name: "Sortir du stock" });
+    await page.getByRole("button", { name: w("Sortir du stock") }).click();
+    const dlg = page.getByRole("dialog", { name: w("Sortir du stock") });
     const search = dlg.getByRole("searchbox", { name: "Rechercher un client" });
     await search.fill("Léa Rossi");
     await dlg.getByRole("button", { name: /Ajouter « Léa Rossi »/ }).click();
@@ -1219,13 +1246,13 @@ try {
     await nc.getByLabel("E-mail").fill("lea@exemple.ch");
     await nc.getByRole("button", { name: "Ajouter le client" }).click();
     await dlg.getByText("Léa Rossi").waitFor();
-    await dlg.getByRole("button", { name: "Sortir du stock" }).click();
+    await dlg.getByRole("button", { name: QUALITY ? "Enregistrer" : "Sortir du stock" }).click();
     await page.locator(".exit-card").getByRole("link", { name: "Léa Rossi" }).waitFor();
     await page.locator(".spool-head .sold-to").getByRole("link", { name: "Léa Rossi" }).waitFor();
     assert.equal((await api("GET", `api/spools?status=vendue`)).find((x) => x.id === sp.id).sale_customer_name, "Léa Rossi");
     // liste des bobines : « Vendue », la date dessous, puis le nom seul (0.5.7)
     await open("/bobines");
-    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
+    await chooseFilter("État", "Vendue");
     const bubble = page.locator(".spool-row", { hasText: `n° ${sp.id} ` }).locator(".loc-badge.out");
     await bubble.locator(".buyer").waitFor();
     assert.match(await bubble.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}\nLéa Rossi$/);
@@ -1235,7 +1262,7 @@ try {
     await api("POST", `api/spools/${sp2.id}/exit`, { type: "vendue", sale_price_cents: 1000 });
     // sa bulle dans la liste : « Vendue » et la date, sans ligne de client
     await open("/bobines");
-    await page.getByLabel("État", { exact: true }).selectOption({ label: "Vendue" });
+    await chooseFilter("État", "Vendue");
     const bubble2 = page.locator(".spool-row", { hasText: `n° ${sp2.id} ` }).locator(".loc-badge.out");
     await bubble2.waitFor();
     assert.match(await bubble2.innerText(), /^Vendue\n\d\d\.\d\d\.\d{4}$/);
@@ -1287,12 +1314,12 @@ try {
     const s = await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-12-01` });
     await open("/references");
     await page.getByRole("searchbox").fill("foret polymaker");
-    await page.getByText("1 référence", { exact: true }).waitFor();
+    await page.getByText(w("1 référence"), { exact: true }).waitFor();
     await open("/bobines");
     await page.getByRole("searchbox").fill(`n° ${s.id}`);
     await page.getByText("1 bobine", { exact: true }).waitFor();
     await open("/bobine/nouvelle");
-    await page.getByRole("searchbox", { name: "Rechercher une référence" }).fill("foret polymaker");
+    await page.getByRole("searchbox", { name: w("Rechercher une référence") }).fill("foret polymaker");
     await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
   });
 
@@ -1303,7 +1330,7 @@ try {
       await open("/bobine/nouvelle");
       await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
       await page.getByRole("tab", { name: "Nouveau filament" }).click();
-      assert.equal(await page.getByLabel("Référence", { exact: true }).count(), 0);
+      assert.equal(await page.getByRole("combobox", { name: w("Référence"), exact: true }).count(), 0);
       await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
       await page.getByLabel("Matière", { exact: true }).selectOption({ label: "PETG" });
       await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Violet", exact: true }).click();
@@ -1380,7 +1407,7 @@ try {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
     const mine = async () => (await api("GET", `api/prints/by-spool/${s.id}`)).prints;
     await open(`/bobine/${s.id}`);
-    const box = page.locator(".quick-print");
+    const box = page.locator(QUALITY ? ".quick-note" : ".quick-print");
     assert.equal(await box.count(), 0);
     await page.getByRole("button", { name: "Retirer 50 g" }).click();
     await box.getByText("50 g retirés, notés dans vos impressions").waitFor();
@@ -1409,8 +1436,8 @@ try {
     // bobine finie juste après : plus rien à annuler
     await page.getByRole("button", { name: "Retirer 250 g" }).click();
     await box.waitFor();
-    await page.getByRole("button", { name: "Terminer", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Terminer", exact: true }).click();
+    await page.getByRole("button", { name: QUALITY ? "Bobine finie" : "Terminer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: QUALITY ? "Oui, elle est finie" : "Terminer", exact: true }).click();
     await page.locator(".status-terminee").waitFor();
     assert.equal(await box.count(), 0);
     await open("/impressions");
@@ -1423,7 +1450,7 @@ try {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, price_cents: 2000, initial_net_g: 1000 });
     await api("POST", `api/spools/${s.id}/exit`, { type: "vendue", sale_price_cents: 2500 });
     const order = await api("POST", "api/orders", { order_date: `${YEAR}-12-01` });
-    for (const [hash, label] of [[`/bobine/${s.id}`, "Bobines"], [`/reference/${galaxy.id}`, "Références"], [`/commande/${order.id}`, "Commandes"]]) {
+    for (const [hash, label] of [[`/bobine/${s.id}`, "Bobines"], [`/reference/${galaxy.id}`, w("Références")], [`/commande/${order.id}`, "Commandes"]]) {
       await open(hash);
       await page.locator(".back-link", { hasText: label }).click();
       await page.getByRole("heading", { level: 1, name: label, exact: true }).waitFor();
@@ -1443,7 +1470,7 @@ try {
     await page.waitForFunction((h) => location.hash === h, `#/bobines?material_id=${pla.id}`);
     const unpriced = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01` });
     await open(`/bobine/${unpriced.id}`);
-    await page.getByRole("button", { name: "Sortir du stock" }).click();
+    await page.getByRole("button", { name: w("Sortir du stock") }).click();
     await page.getByRole("dialog").getByText("Bénéfice inconnu : cette bobine n'a pas de prix d'achat.").waitFor();
   });
 
@@ -1588,10 +1615,10 @@ try {
     await page.getByLabel("Matière").selectOption({ label: "ASA" });
     await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Noir", exact: true }).click();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "reference-sans-modele-390.png") });
-    await page.getByRole("button", { name: "Créer la référence" }).click();
+    await page.getByRole("button", { name: w("Créer la référence") }).click();
     await page.locator(".spool-head h1", { hasText: "Bambu Lab ASA Noir" }).waitFor();
     const id = Number(page.url().split("/").pop());
-    await page.getByRole("link", { name: "Gamme Bambu Lab ASA", exact: true }).first().click();
+    await page.getByRole("link", { name: QUALITY ? "Bambu Lab ASA" : "Gamme Bambu Lab ASA", exact: true }).first().click();
     await page.getByRole("heading", { name: "Bambu Lab ASA", exact: true }).waitFor();
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "gamme-sans-modele-390.png") });
     await open("/reglages");
@@ -1608,7 +1635,7 @@ try {
       color_name: "Translucide", color_hex: "#E8DFC8", translucent: true });
     await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-01-01` });
     await open(`/reference/${f.id}`);
-    await page.getByRole("heading", { name: "Modifier la référence" }).click();
+    await page.getByRole("heading", { name: w("Modifier la référence") }).click();
     await page.getByLabel("Modèle").fill("");
     await page.locator(".edit-card").getByRole("button", { name: "Enregistrer", exact: true }).click();
     const title = page.getByRole("heading", { name: "Polymaker PC Translucide", exact: true });
@@ -1641,9 +1668,9 @@ try {
     await navigate("/references", ".ref-groups"); // choix et groupe replié gardés
     await bambu.waitFor();
     assert.equal(await vert.isVisible(), false);
-    await page.getByLabel("Rechercher une référence").fill("galaxy"); // la recherche ouvre tout
+    await page.getByLabel(w("Rechercher une référence")).fill("galaxy"); // la recherche ouvre tout
     await vert.waitFor();
-    await page.getByLabel("Rechercher une référence").fill("");
+    await page.getByLabel(w("Rechercher une référence")).fill("");
     await bambu.locator(":scope > summary").click();
     assert.equal(await bambu.locator("details.group-material").first().isVisible(), false);
     await page.getByLabel("Regrouper par marque").uncheck();
@@ -1717,8 +1744,8 @@ try {
       color_name: "Ambre", color_hex: "#FFB300", translucent: true, note: "gardée", barcodes: ["4006381333931"] });
     await open("/references");
     const linked = page.evaluate(async () => (await import("/static/js/barcode.js")).openCode("4006381333948"));
-    await page.getByRole("button", { name: "Associer à une référence existante" }).click();
-    await page.locator("dialog").getByLabel("Rechercher une référence").fill("ambre");
+    await page.getByRole("button", { name: w("Associer à une référence existante") }).click();
+    await page.locator("dialog").getByLabel(w("Rechercher une référence")).fill("ambre");
     await page.locator("dialog .picker-row").click();
     await linked;
     await page.getByRole("heading", { name: "Polymaker PolyLite PC PLA Ambre translucide", exact: true }).waitFor();
@@ -1735,9 +1762,8 @@ try {
     await open(`/bobines?material_id=${abs.id}&color=CORAIL`);
     for (const id of ids.slice(0, 2)) await page.locator(`a.spool-row[href="#/bobine/${id}"]`).waitFor();
     assert.equal(await page.locator(`a.spool-row[href="#/bobine/${ids[2]}"]`).count(), 0);
-    const menu = page.getByLabel("Couleur", { exact: true });
-    assert.equal((await menu.inputValue()).toLowerCase(), "corail");
-    assert.equal((await menu.locator("option").allTextContents()).filter((t) => /^corail$/i.test(t)).length, 1);
+    assert.equal((await filterValue("Couleur")).toLowerCase(), "corail");
+    assert.equal((await filterOptions("Couleur")).filter((t) => /^corail$/i.test(t)).length, 1);
     await open("/");
     await page.locator("button.slot.empty").first().click();
     const chip = page.locator("dialog .facet-chip", { hasText: /^corail$/i });
@@ -1818,7 +1844,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     // arrêtée en route : estimée ; « Ignorer » ne retire rien
     assert.match(await blocks.first().innerText(), /Restant déjà modifié depuis cette impression/); // 990 g attendus
     assert.match(await blocks.first().innerText(), /Impression arrêtée.*estimé/s);
-    await blocks.first().getByRole("button", { name: "Ignorer" }).click();
+    await blocks.first().getByRole("button", { name: w("Ignorer") }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));
     assert.equal(await left(a), 960);
     assert.deepEqual((await api("GET", "api/prints")).pending, []);
@@ -1830,7 +1856,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await row.getByRole("button", { name: "Annuler le retrait" }).click();
     await page.getByText(/Grammes remis/).waitFor();
     assert.deepEqual([await left(a), await left(b), await left(c)], [1000, 5, 1000]);
-    await page.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
+    await page.locator(".print-block").getByRole("button", { name: w("Ignorer") }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
   });
@@ -1883,7 +1909,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
   if (PLAIN) step("(cz) barre du bas : les impressions à un toucher ; les cinq cases tiennent ; mots simples", async () => {
     await open("/");
     const shown = () => page.$$eval(".nav-item", (all) => all.filter((e) => e.offsetWidth).map((e) => ({ text: e.innerText.trim(), cut: e.scrollWidth > e.clientWidth })));
-    assert.deepEqual((await shown()).map((x) => x.text), ["Accueil", "Bobines", "Impressions", "Références", "Plus"]);
+    assert.deepEqual((await shown()).map((x) => x.text), ["Accueil", "Bobines", "Impressions", w("Références"), "Plus"]);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       assert.deepEqual((await shown()).filter((x) => x.cut), [], `${width} px`);
@@ -1907,7 +1933,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.locator("svg.chart").waitFor();
     const heads = page.locator("#main .fold-head");
     const titles = await heads.allInnerTexts();
-    for (const t of ["Prix moyen au kg", "Dépenses par marque", "Les plus utilisées", "Ventes, dons et pertes", "Fichiers pour un tableur"]) assert.ok(titles.includes(t), t);
+    for (const t of ["Prix moyen au kg", "Dépenses par marque", w("Les plus utilisées"), "Ventes, dons et pertes", "Fichiers pour un tableur"]) assert.ok(titles.includes(t), t);
     assert.equal(await page.locator("#main .fold-head[aria-expanded='true']").count(), 0);
     assert.equal(await page.getByLabel("Du", { exact: true }).isVisible(), false);
     assert.equal(await page.getByLabel("Marque", { exact: true }).isVisible(), false);
@@ -2042,9 +2068,9 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await only("Boîte ratée", "Boîte marron");
     assert.equal(await filters.locator(".pill.on").count(), 1);
     await page.getByText("2 impressions · 25 g").waitFor();
-    await open1("Référence");
+    await open1(w("Référence"));
     assert.deepEqual(await panel.getByRole("button").allTextContents(), [b.label]);
-    await open1("Référence");
+    await open1(w("Référence"));
     assert.ok(await panel.isHidden());
     const figures = page.locator(".print-totals .bar-row"), title = page.getByRole("heading", { name: "Impressions faites" });
     assert.deepEqual((await figures.allTextContents()).map((t) => t.replace(/\s/g, " ")),
@@ -2076,7 +2102,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
     assert.ok(await clear.isHidden());
     assert.equal(await filters.locator(".pill.on").count(), 0);
-    assert.deepEqual(await filters.locator(".pill-open").allTextContents(), ["Période", "Matière", "Couleur", "Référence", "Résultat"]);
+    assert.deepEqual(await filters.locator(".pill-open").allTextContents(), ["Période", "Matière", "Couleur", w("Référence"), "Résultat"]);
     // la croix n'enlève que son filtre
     await pick("Couleur", "Marron");
     await pick("Résultat", "Ratées");
@@ -2089,12 +2115,12 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     for (const path of ["/bobines", "/references"]) {
       await open(path);
       assert.ok(await clear.isHidden());
-      await page.getByLabel("Couleur", { exact: true }).selectOption("Marron");
+      await chooseFilter("Couleur", "Marron");
       await page.locator(".searchbar input").fill("zzz");
       await page.locator(".empty-list").waitFor();
       await clear.click();
       await page.locator(".empty-list").waitFor({ state: "detached" });
-      assert.equal(await page.locator(".searchbar input").inputValue() + await page.getByLabel("Couleur", { exact: true }).inputValue(), "");
+      assert.equal(await page.locator(".searchbar input").inputValue() + await filterValue("Couleur"), "");
       assert.ok(await clear.isHidden());
       if (SHOTS) { await page.locator(".searchbar input").fill("PETG"); await clear.waitFor(); await page.screenshot({ path: join(SHOTS, `effacer${path.replace("/", "-")}-390.png`) }); await clear.click(); }
     }
@@ -2102,7 +2128,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-filtre-390.png"), fullPage: true });
     // filtre gardé sur une référence qui n'a plus d'impression : oublié, l'historique reste affiché
-    await pick("Référence", b.label);
+    await pick(w("Référence"), b.label);
     await only("Boîte ratée", "Boîte marron");
     await page.route("**/api/prints/history?*filament_id=*", async (route) => {
       const got = await (await route.fetch()).json();
@@ -2309,16 +2335,16 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       assert.match(await group.locator(".slot-count").innerText(), /^\d\/\d$/); // pas « vide » au-dessus d'une place occupée
       // Impressions : une correction tapée puis l'impression ignorée, la suivante arrive quand même
       await own.evaluate(() => { location.hash = "#/impressions"; });
-      await own.getByText("Déjà suivie").waitFor();
+      await own.getByText(QUALITY ? "Rien à noter : cette impression" : "Déjà suivie").waitFor();
       await own.locator(".print-block input").first().fill("7");
-      await own.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
+      await own.locator(".print-block").getByRole("button", { name: w("Ignorer") }).click();
       await own.locator(".print-block").waitFor({ state: "detached" });
       pending = [ended(902)];
       Object.assign(live, { status: "idle", name: null, trays: {} });
       await own.evaluate(() => document.activeElement?.blur());
       await tick();
       await own.getByText("Pièce 902").first().waitFor();
-      assert.equal(await own.getByText("Déjà suivie").count(), 0);
+      assert.equal(await own.getByText(QUALITY ? "Rien à noter : cette impression" : "Déjà suivie").count(), 0);
       // ailleurs : au plus un dernier tour, puis plus aucune demande
       await own.evaluate(() => { location.hash = "#/bobines"; });
       await own.locator("h1", { hasText: "Bobines" }).waitFor();
@@ -2809,6 +2835,120 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const after = await api("PUT", "api/prints/storage", { pictures: "auto" });
     assert.deepEqual([after.history, after.prints.count], ["tout", total]);
     await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  // ---------- contrôle qualité (0.7.31) : écrans allégés, mots simples ----------
+  const raw = async (hash) => { // la page telle quelle, sans les parties ouvertes par open()
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/#${hash}`);
+  };
+  if (QUALITY) step("(ea) fiche d'une bobine : restant à corriger replié, seulement ce qui est renseigné, « Modifier » mène au formulaire", async () => {
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
+    await raw(`/bobine/${s.id}`);
+    const fix = page.locator(".fix-remaining");
+    await fix.waitFor();
+    assert.equal(await fix.evaluate((d) => d.open), false);
+    await fix.locator("summary").click();
+    await page.getByRole("tab", { name: "Grammes" }).click();
+    await fix.locator("input").fill("700");
+    await fix.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("700 g / 1 000 g").waitFor();
+    assert.equal(await fix.evaluate((d) => d.open), true); // reste ouvert après l'enregistrement
+    const info = page.locator("dl.info");
+    assert.ok(!(await info.locator("dd").allInnerTexts()).some((t) => /^(—|inconnu|Non renseigné|Sans commande)$/.test(t.trim())));
+    assert.equal(await info.getByText("Part des frais").count(), 0); // pas de frais : pas de ligne
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "bobine-allegee-390.png"), fullPage: true });
+    await page.getByRole("button", { name: "Modifier la fiche" }).click();
+    assert.equal(await page.locator("details.edit-card").evaluate((d) => d.open), true);
+    // 0 g sans être finie : à vérifier, donc déjà ouvert
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "grams", value: 0 }).catch(() => null);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (QUALITY) step("(eb) rien d'enregistré : une phrase dit quoi faire, sans recherche ni filtres vides", async () => {
+    for (const [path, urls, text] of [["/bobines", ["filaments/summary"], /Ajoutez la première/], ["/references", ["filaments"], /avec votre première bobine/], ["/clients", ["customers"], /Aucun client/]]) {
+      for (const u of urls) await page.route(new RegExp(`/api/${u}(\\?.*)?$`), (r) => r.fulfill({ json: [] }));
+      await raw(path);
+      await page.locator("#main .empty-state, #main .empty").filter({ hasText: text }).first().waitFor();
+      assert.equal(await page.locator(".pills:visible, .searchbar:visible").count(), 0, path);
+      for (const u of urls) await page.unroute(new RegExp(`/api/${u}(\\?.*)?$`));
+    }
+  });
+
+  if (QUALITY) step("(ec) commande : l'essentiel d'abord, le reste replié et rouvert sur une erreur, pas de frais à zéro", async () => {
+    await raw("/commande/nouvelle");
+    const more = page.locator(".more-details");
+    await more.waitFor();
+    assert.equal(await more.evaluate((d) => d.open), false);
+    await more.locator("summary").click();
+    await page.getByLabel(/^Taxes/).fill("abc");
+    await more.locator(":scope > summary").click();
+    await page.getByLabel(/^Frais de port/).fill("9");
+    await page.getByRole("button", { name: "Créer la commande" }).click();
+    await page.getByText(/Taxes\s?: nombre invalide/).waitFor();
+    assert.equal(await more.evaluate((d) => d.open), true);
+    await page.getByLabel(/^Taxes/).fill("");
+    await page.getByLabel(/^Taxes/).press("Enter");
+    await page.waitForFunction(() => /^#\/commande\/\d+$/.test(location.hash));
+    await page.getByText("Frais de port").first().waitFor();
+    assert.equal(await page.locator("#main td").filter({ hasText: /^(Douane|Taxes|Autres frais|Total des frais)/ }).count(), 0);
+    await api("DELETE", `api/orders/${(await page.evaluate(() => location.hash)).split("/").pop()}`);
+  });
+
+  if (QUALITY) step("(ee) couleur différente : les deux couleurs, « Corriger » avec leurs codes, seule la pastille change", async () => {
+    const all = await api("GET", "api/filaments"), old = all.find((f) => f.id === petg.id);
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const free = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).find((x) => !x.spool);
+    await api("PUT", `api/spools/${s.id}/location`, { location: free.location });
+    const doubt = { key: "k", kind: "couleur", code: free.location, place: free.label, seen_type: "PETG", seen_color: "#5B9BDC", noted_color: old.color_hex, chip: false,
+      filament_id: petg.id, spool_id: s.id, label: s.label, recognised: null };
+    const live = { printer_id: 1, printer: "X2D", status: "idle", name: null, progress: null, active: null, short: [], doubts: [doubt], trays: {}, uses: [], spools: {} };
+    await page.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    try {
+      await open("/");
+      const warning = page.locator(".live-warning", { hasText: "couleur à vérifier" });
+      assert.match((await warning.innerText()).replace(/\s+/g, " "), /Notée Imprimante C'est normal Corriger la couleur C'est une autre bobine$/);
+      assert.equal(await warning.locator(".swatch").count(), 2);
+      if (SHOTS) await page.locator(".live").screenshot({ path: join(SHOTS, "couleur-a-verifier-390.png") });
+      await warning.getByRole("button", { name: "Corriger la couleur" }).click();
+      const dlg = page.getByRole("dialog", { name: "Corriger la couleur" });
+      await dlg.getByText(old.color_hex.toUpperCase()).waitFor();
+      await dlg.getByText("#5B9BDC").waitFor();
+      await dlg.getByText(/approximative/).waitFor();
+      if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: join(SHOTS, "corriger-couleur-390.png") }); }
+      // une autre bobine : la fenêtre « Changer » de la place
+      await dlg.getByRole("button", { name: "Annuler" }).click();
+      await warning.getByRole("button", { name: "C'est une autre bobine" }).click();
+      await page.getByRole("dialog", { name: `Changer : ${free.label}` }).getByRole("button", { name: "Fermer" }).click();
+      assert.equal((await api("GET", `api/filaments/${petg.id}`)).color_hex, old.color_hex); // rien n'a changé sans valider
+      await warning.getByRole("button", { name: "Corriger la couleur" }).click();
+      live.doubts = [];
+      await dlg.getByRole("button", { name: "Prendre la couleur de l'imprimante" }).click();
+      await page.getByText("Couleur corrigée").waitFor();
+      await warning.waitFor({ state: "detached" });
+      const now = await api("GET", `api/filaments/${petg.id}`);
+      assert.deepEqual([now.color_hex, now.color_name, now.model], ["#5B9BDC", old.color_name, old.model]);
+      await page.locator(`.slot-wrap[data-place="${free.location}"]`).waitFor();
+    } finally { await page.unroute("**/api/prints/live"); }
+    await api("PUT", `api/filaments/${petg.id}/color`, { color_hex: old.color_hex });
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (QUALITY) step("(ed) mêmes mots partout ; raccourcis de l'accueil tous pareils ; explications repliées en Comptabilité", async () => {
+    for (const path of ["/", "/bobines", "/references", `/reference/${galaxy.id}`, "/reference/nouvelle", "/bobine/nouvelle", "/impressions", "/commandes", "/clients", "/buses", "/gamme", "/compta", "/parametres"]) {
+      await raw(path);
+      await page.locator("#main h1").first().waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.doesNotMatch(await page.locator("#main").innerText(), /référence|gamme/i, path);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+    }
+    await raw("/compta");
+    await page.locator(".explain").first().waitFor();
+    assert.ok(!(await page.locator(".explain").evaluateAll((all) => all.some((d) => d.open))));
+    await raw("/");
+    await page.locator(".quick").first().waitFor();
+    const looks = await page.locator(".quick").evaluateAll((all) => all.map((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.padding, c.margin, Math.round(e.getBoundingClientRect().top)].join(); }));
+    assert.equal(new Set(looks).size, 1, looks.join(" | "));
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

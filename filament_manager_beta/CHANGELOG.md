@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## 0.7.31-beta.1
+
+Contrôle de toute l'application avec l'œil d'un débutant. Vos données ne changent pas.
+
+- **« Références » s'appelle maintenant « Filaments »**, et le mot « gamme » disparaît : les réglages communs sont ceux de « toutes les
+  couleurs ».
+- **Bobines et Filaments : les filtres sont les mêmes petits boutons que dans l'historique des impressions.**
+- Fiche d'une bobine : « Corriger le restant » est replié, les lignes vides ne sont plus affichées, « Modifier » est à côté des
+  informations. « Terminer » devient « Bobine finie », « Sortir du stock » devient « Vendre, donner ou jeter ».
+- Impressions : « Ignorer » devient « Ne rien retirer ».
+- Couleur différente dans l'imprimante : le message montre les deux couleurs et propose « Corriger la couleur », « C'est une autre
+  bobine » ou « C'est normal ». Corriger montre d'abord les deux couleurs avec leurs codes et ne change que la couleur de ce
+  filament. Sans puce Bambu Lab, deux nuances proches (deux bleus) ne sont plus signalées.
+- Nouvelle commande : l'essentiel d'abord ; colis, douane, lien et note sont repliés. Les frais à zéro ne sont plus affichés.
+- Comptabilité : les longues explications sont repliées sous « D'où viennent ces chiffres ? ».
+- Pages encore vides : une phrase dit quoi faire, sans recherche ni filtres inutiles.
+- Accueil : le raccourci « Impression » a de nouveau le même aspect que les autres.
+
 ## 0.7.30-beta.1
 
 - Page Impressions : touchez l'image de la caméra pour la voir en direct, avec quelques secondes de retard. Le direct s'arrête quand vous

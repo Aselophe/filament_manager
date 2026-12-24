@@ -112,9 +112,9 @@ def _simple_crud(path: str, table: str, what: str, body_model, extra_cols: tuple
         return {"ok": True}
 
 
-_simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", "material_id", "référence")])
+_simple_crud("materials", "materials", "Matière", NameBody, (), [("filaments", "material_id", "filament")])
 _simple_crud("nozzle-types", "nozzle_types", "Type de buse", NameBody, (), [("nozzles", "type_id", "buse")])
-_simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "référence")])
+_simple_crud("brands", "brands", "Marque", BrandBody, ("default_tare_g",), [("filaments", "brand_id", "filament")])
 _simple_crud("suppliers", "suppliers", "Fournisseur", SupplierBody, ("website", "phone", "email"),
              [("orders", "supplier_id", "commande")])
 _simple_crud("warnings", "warnings", "Avertissement", NameBody, (), [])
@@ -272,7 +272,7 @@ def _filament_out(conn, row: sqlite3.Row) -> dict:
 def _get_filament(conn, filament_id: int) -> dict:
     row = conn.execute(FILAMENT_SELECT + " WHERE f.id = ?", (filament_id,)).fetchone()
     if row is None:
-        raise NotFound("Référence introuvable")
+        raise NotFound("Filament introuvable")
     return _filament_out(conn, row)
 
 
@@ -291,7 +291,7 @@ def _save_barcodes(conn, filament_id: int, codes: list[str]) -> None:
     for code in codes:
         owner = conn.execute("SELECT filament_id FROM barcodes WHERE code = ?", (code,)).fetchone()
         if owner is not None and owner["filament_id"] != filament_id:
-            raise Conflict(f"Le code-barres « {code} » est déjà associé à une autre référence")
+            raise Conflict(f"Le code-barres « {code} » est déjà associé à un autre filament")
     conn.execute("DELETE FROM barcodes WHERE filament_id = ?", (filament_id,))
     conn.executemany("INSERT INTO barcodes(code, filament_id) VALUES (?, ?)", [(c, filament_id) for c in codes])
 
@@ -376,6 +376,18 @@ def update_filament(filament_id: int, body: FilamentBody, conn: DB):
     return _get_filament(conn, filament_id)
 
 
+class ColorBody(BaseModel):
+    color_hex: str = Field(pattern=HEX_PATTERN)
+
+
+@router.put("/filaments/{filament_id}/color")
+def put_color(filament_id: int, body: ColorBody, conn: DB):
+    """La pastille seule, pour toutes les bobines de ce filament ; son nom et le reste ne changent pas."""
+    require_row(conn, "filaments", filament_id, "Filament")
+    conn.execute("UPDATE filaments SET color_hex = ? WHERE id = ?", (body.color_hex, filament_id))
+    return _get_filament(conn, filament_id)
+
+
 USAGE_STATUSES = ("ok", "plus_livrable", "bloquee", "incompatible")
 
 
@@ -393,7 +405,7 @@ class ReviewBody(BaseModel):
 
 @router.put("/filaments/{filament_id}/review")
 def put_review(filament_id: int, body: ReviewBody, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     conn.execute("UPDATE filaments SET rating = ?, review = ?, usage_status = ? WHERE id = ?",
                  (body.rating, body.review, body.usage_status, filament_id))
     return _get_filament(conn, filament_id)
@@ -401,7 +413,7 @@ def put_review(filament_id: int, body: ReviewBody, conn: DB):
 
 @router.delete("/filaments/{filament_id}")
 def delete_filament(filament_id: int, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     refuse_if_used(conn, [("spools", "filament_id", "bobine")], filament_id)
     # codes-barres et réglages d'impression partent avec la référence (ON DELETE CASCADE)
     conn.execute("DELETE FROM filaments WHERE id = ?", (filament_id,))

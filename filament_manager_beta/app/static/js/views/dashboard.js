@@ -145,8 +145,6 @@ function slotCard(slot, nozzle, printInfo = "tout") {
     temps.length ? h("div", { class: "slot-temps" }, temps.join(" · ")) : null,
     printInfo === "tout" && tuning.length ? h("div", { class: "slot-settings" }, tuning.join(" · ")) : null,
   ].filter(Boolean);
-  // sans buse montée : dit une seule fois, en haut de la page
-  if (printInfo === "tout" && nozzle && !tuning.length && !s.settings) lines.push(h("div", { class: "slot-settings muted" }, "Pas de réglage pour la buse montée"));
   const reserve = s.reserve || { new: 0, ordered: 0 };
   // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
   const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,

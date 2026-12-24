@@ -111,7 +111,7 @@ class LineSettingsBody(SettingsBody, LineKey):
 # ---------- Aides ----------
 
 def line_of(conn: sqlite3.Connection, filament_id: int) -> tuple[int, int, str]:
-    f = require_row(conn, "filaments", filament_id, "Référence")
+    f = require_row(conn, "filaments", filament_id, "Filament")
     return f["brand_id"], f["material_id"], f["model"].strip(" ")
 
 
@@ -123,7 +123,7 @@ def _require_line(conn, brand_id: int, material_id: int, model: str) -> list[sql
         " WHERE f.brand_id = ? AND f.material_id = ? AND TRIM(f.model) = ? COLLATE NOCASE ORDER BY f.id",
         (brand_id, material_id, model.strip(" "))).fetchall()
     if not rows:
-        raise NotFound("Gamme introuvable (aucune référence de cette marque, de ce modèle et de cette matière)")
+        raise NotFound("Aucun filament de cette marque, de ce modèle et de cette matière")
     return rows
 
 
@@ -228,7 +228,7 @@ def get_filament_spec(filament_id: int, conn: DB):
 
 @router.put("/filaments/{filament_id}/spec")
 def put_filament_spec(filament_id: int, body: SpecBody, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     _upsert(conn, "filament_specs", {"filament_id": filament_id}, body.model_dump(), SPEC_COLS)
     return get_filament_spec(filament_id, conn)
 
@@ -246,7 +246,7 @@ def _one(conn, filament_id: int, nozzle_id: int) -> Optional[dict]:
 
 @router.put("/filaments/{filament_id}/settings/{nozzle_id}")
 def put_print_settings(filament_id: int, nozzle_id: int, body: SettingsBody, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     require_row(conn, "nozzles", nozzle_id, "Buse")
     _upsert(conn, "print_settings", {"filament_id": filament_id, "nozzle_id": nozzle_id}, body.model_dump(), SETTING_COLS)
     return _one(conn, filament_id, nozzle_id)
@@ -264,7 +264,7 @@ def delete_print_settings(filament_id: int, nozzle_id: int, conn: DB):
 @router.post("/filaments/{filament_id}/settings/{nozzle_id}/copy-from/{other_nozzle_id}")
 def copy_print_settings(filament_id: int, nozzle_id: int, other_nozzle_id: int, conn: DB):
     """Valeurs de la couleur pour une autre buse, recopiées pour cette buse."""
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     require_row(conn, "nozzles", nozzle_id, "Buse")
     src = conn.execute("SELECT * FROM print_settings WHERE filament_id = ? AND nozzle_id = ?",
                        (filament_id, other_nozzle_id)).fetchone()
@@ -393,7 +393,7 @@ def get_filament_warnings(filament_id: int, conn: DB):
 
 @router.put("/filaments/{filament_id}/warnings")
 def put_filament_warnings(filament_id: int, body: WarningIds, conn: DB):
-    require_row(conn, "filaments", filament_id, "Référence")
+    require_row(conn, "filaments", filament_id, "Filament")
     ids = _check_warning_ids(conn, body.ids)
     conn.execute("DELETE FROM filament_warnings WHERE filament_id = ?", (filament_id,))
     conn.executemany("INSERT INTO filament_warnings(filament_id, warning_id) VALUES (?, ?)",

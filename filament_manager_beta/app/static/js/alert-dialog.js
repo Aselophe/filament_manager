@@ -43,10 +43,10 @@ export async function openAlertDialog({ alert = null, filament_id = null } = {})
   };
   const onMaterial = alert ? alert.material_id !== null : !filament_id;
   const [materialRadio, materialLabel] = radio("material", "Une matière", onMaterial);
-  const [filamentRadio, filamentLabel] = radio("filament", "Une référence", !onMaterial);
+  const [filamentRadio, filamentLabel] = radio("filament", "Un filament", !onMaterial);
   const materialField = field("Matière", materialSel, "Toutes les marques de cette matière comptent.");
   const colorField = field("Couleur (facultatif)", colorSel, "Sans couleur : toute la matière.");
-  const filamentField = field("Référence", filamentSel);
+  const filamentField = field("Filament", filamentSel);
   const preview = h("p", { class: "alert-preview", "aria-live": "polite" });
 
   function read() {
@@ -98,7 +98,7 @@ export async function openAlertDialog({ alert = null, filament_id = null } = {})
   const title = alert ? "Modifier l'alerte" : "Ajouter une alerte";
   return formModal(title, content, async () => {
     const body = read();
-    if (!body.material_id && !body.filament_id) throw new Error("Choisissez une matière ou une référence");
+    if (!body.material_id && !body.filament_id) throw new Error("Choisissez une matière ou un filament");
     if (!body.threshold) throw new Error("Seuil : nombre entier, 1 ou plus");
     return alert ? api.put(`api/stock-alerts/${alert.id}`, body) : api.post("api/stock-alerts", body);
   });

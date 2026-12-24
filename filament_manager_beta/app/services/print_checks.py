@@ -2,6 +2,7 @@
 
 Un doute (place vide, autre matière, couleur très différente) n'est montré qu'après deux lectures de suite :
 on peut être en train de changer la bobine. « C'est normal » le fait taire tant que rien ne change à cette place."""
+import colorsys
 import json
 import re
 
@@ -16,6 +17,8 @@ ACCEPTED_KEY = "print_doubts_ok"  # paramètre interne : doutes déclarés norma
 MAX_ACCEPTED = 50
 # les couleurs saisies dans le logiciel d'impression sont approximatives : seul un écart franc compte
 COLOR_GAP = 50
+LIGHT_GAP = 40  # deux nuances d'une même couleur : écart de clarté accepté (0 à 100)
+_TINTS = [(15, "rouge"), (45, "orange"), (70, "jaune"), (165, "vert"), (195, "turquoise"), (255, "bleu"), (290, "violet"), (345, "rose"), (361, "rouge")]
 _FAMILY = re.compile(r"(PCTG|PETG|PET|PLA|ABS|ASA|TPU|TPE|PAHT|PA\d*|NYLON|PC|PVA|BVOH|HIPS|PPS|PPA|PP|PE|EVA|PHA)(?![A-Z])")
 _SAME = {"PCTG": "PET", "PETG": "PET", "TPE": "TPU", "PAHT": "PA", "NYLON": "PA"}
 
@@ -41,6 +44,19 @@ def _lab(hex_color: str) -> tuple[float, float, float]:
 def color_gap(a: str, b: str) -> float:
     """Écart visible entre deux couleurs #RRGGBB (0 : la même, 100 : noir et blanc)."""
     return sum((x - y) ** 2 for x, y in zip(_lab(a), _lab(b))) ** 0.5
+
+
+def _tint(hex_color: str) -> str | None:
+    """Famille d'une couleur vive (« bleu »…) ; None pour un gris, un noir ou un blanc."""
+    hue, saturation, value = colorsys.rgb_to_hsv(*(int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    if saturation < 0.3 or value < 0.3:
+        return None
+    return next(name for limit, name in _TINTS if hue * 360 < limit)
+
+
+def same_shade(a: str, b: str) -> bool:
+    """Deux nuances d'une même couleur, comme deux bleus ; pas un bleu nuit et un bleu ciel."""
+    return _tint(a) is not None and _tint(a) == _tint(b) and abs(_lab(a)[0] - _lab(b)[0]) <= LIGHT_GAP
 
 
 def _kind(conn, place: str, seen: dict, spool: dict | None) -> str | None:
@@ -70,7 +86,8 @@ def _look_kind(place: str, seen: dict, spool: dict | None) -> str | None:
     color = str(seen.get("color") or "")
     if there and re.fullmatch(r"#[0-9A-Fa-f]{6}([Ff]{2})?", color) and (seen.get("colors") or 1) == 1 \
             and not spool["translucent"] and re.fullmatch(r"#[0-9A-Fa-f]{6}", spool["color_hex"] or "") \
-            and color_gap(color[:7], spool["color_hex"]) > COLOR_GAP:
+            and color_gap(color[:7], spool["color_hex"]) > COLOR_GAP \
+            and (seen.get("chip") or not same_shade(color[:7], spool["color_hex"])):  # avec une puce, la couleur lue est exacte
         return "couleur"
     return None
 
@@ -105,6 +122,7 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
             known = print_chips.owner(conn, seen.get("chip")) if kind == "puce" else None
             out.append({"key": key, "kind": kind, "code": code, "place": names[code], "seen_type": seen.get("type"),
                         "seen_color": str(seen.get("color") or "")[:7] or None,
+                        "noted_color": spool and spool["color_hex"], "filament_id": spool and spool["filament_id"], "chip": bool(seen.get("chip")),
                         "spool_id": spool and spool["id"], "label": spool and spool["label"],
                         "recognised": known and spool_out_by_id(conn, known)["label"]})
     return out
