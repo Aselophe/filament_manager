@@ -1004,21 +1004,62 @@ def pieces(client):
     return sorted(int(f.name.split("-")[0]) for f in (client.data_dir / "prints").glob("[0-9]*.png"))
 
 
+def printed(client, ha, follow, *spools):
+    """Une impression suivie avec son image, puis retirée de ces bobines."""
+    printed.count += 1
+    name = f"Pièce {printed.count}"
+    follow(sensors("running", 60, 40, name=name) + cover(ha, RED, f"{printed.count % 24:02}"))
+    follow(sensors("finish", 100, 40, name=name) + media(cover="unavailable"))
+    p = prints(client)[0]
+    if spools:
+        assert apply(client, p["id"], *((s, 5) for s in spools)).status_code == 200
+    return p["id"]
+
+
+printed.count = 0
+
+
+def finish(client, s):
+    assert client.post(f"/api/spools/{s['id']}/finish").status_code == 200
+
+
 @with_media
-def test_pictures_no_longer_useful_are_removed(client, ha, follow, monkeypatch):
-    """Gardées : celles à valider, et celles des dernières impressions, qu'on peut encore remettre à valider."""
+def test_pictures_are_kept_until_the_spools_are_finished(client, ha, follow, monkeypatch):
     from app.services import print_pictures
     monkeypatch.setattr(print_pictures, "KEPT", 2)
-    ids = []
-    for i in range(5):
-        follow(sensors("running", 60, 40, name=f"Pièce {i}") + cover(ha, RED, str(10 + i)))
-        follow(sensors("finish", 100, 40, name=f"Pièce {i}") + media())
-        ids.append(prints(client)[0]["id"])
-        if i:  # la première reste à valider
-            assert client.post(f"/api/prints/{ids[-1]}/ignore").status_code == 200
-    assert pieces(client) == [ids[0], ids[3], ids[4]]
-    client.post(f"/api/prints/{ids[3]}/undo")
-    assert all(x["picture"] for x in prints(client))
+    done, sold, used, other = (spool(client, color=c) for c in ("Noir", "Vert", "Rouge", "Bleu"))
+    printed(client, ha, follow, done)
+    printed(client, ha, follow, sold)
+    shared, still_used = printed(client, ha, follow, done, used), printed(client, ha, follow, used)
+    waiting = printed(client, ha, follow)
+    recent = printed(client, ha, follow, other)
+    for s in (done, other):
+        finish(client, s)
+    assert client.post(f"/api/spools/{sold['id']}/exit", json={"type": "vendue", "sale_price_cents": 500}).status_code == 200
+    last = printed(client, ha, follow)
+    # `recent` reste, même bobine finie : elle peut l'être par erreur
+    assert pieces(client) == [shared, still_used, waiting, recent, last]
+
+
+@with_media
+def test_number_of_pictures_is_limited(client, ha, follow, monkeypatch):
+    from app.services import print_pictures
+    monkeypatch.setattr(print_pictures, "KEPT", 1)
+    monkeypatch.setattr(print_pictures, "MOST", 2)
+    s = spool(client)
+    waiting = printed(client, ha, follow)
+    ids = [printed(client, ha, follow, s) for _ in range(4)]  # le nettoyage de la quatrième la voit encore à valider
+    assert pieces(client) == [waiting, *ids[1:]]
+
+
+@with_media
+def test_history_and_spool_show_the_piece(client, ha, follow):
+    s = spool(client)
+    first = printed(client, ha, follow, s)
+    client.post("/api/prints", json={"name": "À la main", "lines": [{"spool_id": s["id"], "grams": 3}]})
+    for shown in (history(client)["prints"], get(client, f"/api/prints/by-spool/{s['id']}")["prints"]):
+        assert [(p["name"], p["picture"] is None) for p in shown] == [("À la main", True), (f"Pièce {printed.count}", False)]
+        assert shown[1]["id"] == first and color_of(client, shown[1]["picture"]) == RED
 
 
 @with_media

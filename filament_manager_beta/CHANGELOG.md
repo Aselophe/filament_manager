@@ -1,10 +1,16 @@
 # Journal des modifications
 
-## 0.7.11-beta.1
+## 0.7.12-beta.1
 
 - « −50 g », « −100 g », « −250 g » et le poids exact comptent maintenant comme une impression : elle apparaît dans la page
   Impressions et dans les réussies et ratées de la Comptabilité. Sur la fiche de la bobine, marquez-la ratée ou annulez-la aussitôt.
 - Corriger le restant (en %, en grammes ou sur la balance) n'est toujours pas une impression. Vos anciens retraits ne changent pas.
+
+## 0.7.11-beta.1
+
+- Image de la pièce aussi dans l'historique de la page Impressions et sur la fiche de la bobine.
+- Les images sont gardées jusqu'à ce que la bobine soit finie, et toujours pour les 30 dernières impressions ; 300 au plus.
+  Une impression faite avant la 0.7.6, notée à la main, ou dont l'image a déjà été supprimée, n'en a pas.
 
 ## 0.7.10-beta.1
 
