@@ -12,11 +12,11 @@ const RULES = {
   auto: ["Automatiquement (conseillé)", null, null,
     () => "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 au plus."],
   finie: ["Dès que la bobine est finie", null, null, () => "Une bobine finie perd ses images dans l'heure."],
-  bobines: ["Après plusieurs bobines finies", "Bobines finies gardées", [[3, "Les 3 dernières"], [2, "Les 2 dernières"], [5, "Les 5 dernières"], [10, "Les 10 dernières"]],
+  bobines: ["Après plusieurs bobines finies", "Bobines finies gardées", [[2, "Les 2 dernières"], [3, "Les 3 dernières"], [5, "Les 5 dernières"], [10, "Les 10 dernières"]],
     (n) => `Les ${n} dernières bobines finies gardent leurs images, comme celles qui servent encore.`],
-  mois: ["Après une période", "Garder les images", [6, 1, 3, 12].map((n) => [n, months(n)]),
+  mois: ["Après une période", "Garder les images", [1, 3, 6, 12].map((n) => [n, months(n)]),
     () => "Les images plus anciennes sont effacées, que la bobine soit finie ou non."],
-  mo: ["Quand elles prennent trop de place", "Place maximale", [50, 10, 20, 100].map((n) => [n, `${n} Mo`]),
+  mo: ["Quand elles prennent trop de place", "Place maximale", [10, 20, 50, 100].map((n) => [n, `${n} Mo`]),
     () => "Les dernières images sont gardées, les plus anciennes laissent la place."],
 };
 
@@ -29,7 +29,6 @@ export function splitRule(value) {
 }
 
 const ruleValue = (kind, n) => (n === null ? kind : `${kind}-${n}`);
-const byNumber = (options) => [...options].sort((a, b) => a[0] - b[0]);
 
 const NOT_IN_COPY = "Êtes-vous sûr ? Les images effacées ne reviendront pas, même avec une sauvegarde.";
 
@@ -43,43 +42,59 @@ export async function storageCard() {
   const numberHolder = h("div", {});
   const ruleHint = h("p", { class: "hint" });
   const clear = h("button", { type: "button", class: "btn danger", onclick: async () => {
+    if (!(await reload())) return;
     const { clearable: n, clearable_bytes: bytes } = state.images;
     if (!(await confirmBox(`Effacer ${pictureCount(n)} (${fileSize(bytes)}) ? Vos impressions, leurs grammes et vos statistiques restent.`,
       "Vider les images", true, NOT_IN_COPY))) return;
-    await whileBusy([clear], async () => {
-      state = await api.del("api/prints/storage/pictures");
-      toast("Images effacées", "ok");
-    });
-    draw();
+    await save(() => api.del(`api/prints/storage/pictures?confirmed=${n}`), "Images effacées");
   } });
   const clearHint = h("p", { class: "hint" });
 
   /** Enregistre une règle d'images ; demande d'abord si des images partent tout de suite. */
-  async function chooseRule(value) {
+  async function chooseRule(value, byNumber = false) {
+    if (!(await reload())) return;
     const { count, bytes } = state.pictures_erases[value];
     if (!count || await confirmBox(`Ce choix efface maintenant ${pictureCount(count)} (${fileSize(bytes)}). Vos impressions, leurs grammes et vos statistiques restent.`,
-      "Effacer", true, NOT_IN_COPY)) await save({ pictures: value });
+      "Effacer", true, NOT_IN_COPY)) await save(() => api.put("api/prints/storage", { pictures: value, confirmed: count }));
     draw(); // refusé ou en échec : l'ancien choix revient
+    (byNumber && numberHolder.querySelector("select") || ruleSel).focus(); // la liste du nombre est redessinée
   }
   ruleSel.addEventListener("change", () => {
     const options = RULES[ruleSel.value][2];
-    chooseRule(ruleValue(ruleSel.value, options ? options[0][0] : null));
+    // d'abord le nombre qui efface le moins : l'autre se choisit ensuite
+    chooseRule(ruleValue(ruleSel.value, options ? options.at(-1)[0] : null));
   });
 
   // ---- historique
   const historySel = select(HISTORY, "tout");
   const historyHint = h("p", { class: "hint" });
   historySel.addEventListener("change", async () => {
-    const value = historySel.value, count = state.history_erases[value];
+    const value = historySel.value;
+    if (!(await reload())) return;
+    const count = state.history_erases[value];
     if (!count || await confirmBox(`Ce choix efface maintenant ${printCount(count)} de l'historique, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.`,
-      "Effacer", true, "Êtes-vous sûr ? Une copie de sécurité est faite d'abord, sans les images : Paramètres, Sauvegarde.")) await save({ history: value });
+      "Effacer", true, "Êtes-vous sûr ? Une copie de sécurité est faite d'abord, sans les images : Paramètres, Sauvegarde.")) await save(() => api.put("api/prints/storage", { history: value, confirmed: count }));
     draw();
+    historySel.focus();
   });
 
-  const save = (choice) => attempt(async () => {
-    state = await api.put("api/prints/storage", choice);
-    toast("Paramètres enregistrés", "ok");
-  });
+  const busy = (fn) => whileBusy([ruleSel, historySel, clear, ...numberHolder.querySelectorAll("select")], fn);
+
+  /** Chiffres du moment, avant d'annoncer ce qui part : la page est peut-être ouverte depuis longtemps. */
+  async function reload() {
+    let ok = false;
+    await busy(async () => { state = await api.get("api/prints/storage"); ok = true; });
+    if (!ok) draw(); // pas de réponse : l'ancien choix revient
+    return ok;
+  }
+
+  async function save(send, done = "Paramètres enregistrés") {
+    await busy(async () => {
+      state = await send();
+      toast(done, "ok");
+    });
+    draw();
+  }
 
   function draw() {
     const { prints, images } = state;
@@ -91,7 +106,7 @@ export async function storageCard() {
     ruleSel.value = kind;
     numberHolder.replaceChildren();
     if (options) {
-      const numberSel = select(byNumber(options), n, { onchange: () => chooseRule(ruleValue(kind, numberSel.value)) });
+      const numberSel = select(options, n, { onchange: () => chooseRule(ruleValue(kind, numberSel.value), true) });
       numberHolder.append(field(label, numberSel));
     }
     setText(ruleHint, about(n));

@@ -27,7 +27,7 @@ def storage(client):
 
 
 def choose(client, **body):
-    r = client.put("/api/prints/storage", json=body)
+    r = client.put("/api/prints/storage", json={"confirmed": 1000, **body})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -35,7 +35,9 @@ def choose(client, **body):
 def printed(client, s, day, size=KB):
     """Une impression de ce jour-là, avec une image de cette taille."""
     print_id = note(client, (s, 5), name=day)
-    sql(client, "UPDATE prints SET ended_at = ? WHERE id = ?", f"{day}T10:00:00", print_id)
+    at = f"{day}T10:00:00"
+    sql(client, "UPDATE prints SET ended_at = ? WHERE id = ?", at, print_id)
+    sql(client, "UPDATE remaining_events SET at = ? WHERE id IN (SELECT event_id FROM print_lines WHERE print_id = ?)", at, print_id)
     folder = client.data_dir / "prints"
     folder.mkdir(exist_ok=True)
     (folder / f"{print_id}-{day.replace('-', '')}100000.png").write_bytes(b"x" * size)
@@ -121,7 +123,7 @@ def test_prints_to_check_are_never_erased(client):
     choose(client, history="1", pictures="finie")
     finish(client, s)
     print_retention.apply(client.data_dir)
-    assert client.delete("/api/prints/storage/pictures").status_code == 200
+    assert client.delete("/api/prints/storage/pictures?confirmed=0").status_code == 200
     assert [p["id"] for p in prints(client)] == [old] and pictures(client) == [old]
 
 
@@ -158,6 +160,61 @@ def test_safety_copy_brings_the_prints_back_for_good(client):
     assert storage(client)["pictures"] == "mo-50"  # réglage de cette installation : gardé
 
 
+def test_restoring_never_brings_back_an_old_choice(client):
+    choose(client, history="1", pictures="mois-1")
+    archive = client.get("/api/backup").content
+    choose(client, history="tout", pictures="auto")
+    assert client.post("/api/backup", files={"file": ("a.zip", archive, "application/zip")}).status_code == 200
+    assert (storage(client)["history"], storage(client)["pictures"]) == ("tout", "auto")
+
+
+def test_restoring_an_older_backup_by_mistake_keeps_the_pictures_a_while(client):
+    import os
+    import time
+    s = spool(client)
+    archive = client.get("/api/backup").content
+    p = printed(client, s, "2026-12-01")
+    waiting(client, p)
+    assert client.post("/api/backup", files={"file": ("a.zip", archive, "application/zip")}).status_code == 200
+    print_retention.apply(client.data_dir)
+    assert storage(client)["images"] == {"count": 1, "bytes": KB, "clearable": 1, "clearable_bytes": KB}  # sa place compte
+    copy, = copies(client)
+    assert client.post(f"/api/backup/safety-copies/{copy['name']}/restore").status_code == 200
+    assert prints(client)[0]["picture"] is not None
+    assert client.post("/api/backup", files={"file": ("a.zip", archive, "application/zip")}).status_code == 200
+    old = time.time() - 31 * 86400
+    os.utime(client.data_dir / "prints" / print_pictures.RESTORED, (old, old))
+    print_retention.apply(client.data_dir)
+    assert pictures(client) == []
+
+
+def test_erased_prints_take_their_pictures_even_after_a_restore(client):
+    s = spool(client)
+    printed(client, s, "2020-01-01")
+    (client.data_dir / "prints" / print_pictures.RESTORED).touch()
+    choose(client, history="1")
+    assert pictures(client) == []
+
+
+def test_never_erases_more_than_what_was_confirmed(client):
+    s = spool(client)
+    a, b = printed(client, s, "2020-01-01"), printed(client, s, "2020-01-02")
+    for body in ({"history": "1"}, {"history": "1", "confirmed": 1}, {"pictures": "mois-1", "confirmed": 1}):
+        assert client.put("/api/prints/storage", json=body).status_code == 409
+    assert client.delete("/api/prints/storage/pictures?confirmed=1").status_code == 409
+    assert kept(client) == pictures(client) == [a, b] and not copies(client)
+    assert (storage(client)["history"], storage(client)["pictures"]) == ("tout", "auto")
+
+
+def test_print_validated_late_stays_as_long_as_its_reading(client):
+    """Sinon son relevé passerait pour une pesée, et changer la bobine d'une impression d'avant ne le suivrait plus."""
+    s = spool(client)
+    late = printed(client, s, "2026-06-01")
+    sql(client, "UPDATE remaining_events SET at = '2026-12-20T10:00:00'")
+    assert storage(client)["history_erases"]["1"] == 0
+    choose(client, history="1")
+    assert kept(client) == [late]
+
 # ---------- Images ----------
 
 def test_as_soon_as_the_spool_is_finished(client):
@@ -167,6 +224,17 @@ def test_as_soon_as_the_spool_is_finished(client):
     finish(client, a)
     print_retention.apply(client.data_dir)
     assert pictures(client) == [second] and kept(client) == [first, second]  # l'impression reste
+
+
+def test_picture_without_a_known_spool_is_not_a_finished_spool(client, monkeypatch):
+    s = spool(client)
+    ids = [printed(client, s, "2026-12-01"), printed(client, s, "2026-12-02")]
+    sql(client, "UPDATE print_lines SET spool_id = NULL")
+    choose(client, pictures="finie")
+    assert pictures(client) == ids
+    monkeypatch.setattr(print_pictures, "KEPT", 1)
+    print_retention.apply(client.data_dir)
+    assert pictures(client) == ids[1:]
 
 
 def test_after_several_finished_spools(client):
@@ -205,7 +273,7 @@ def test_empty_the_pictures(client):
     live = client.data_dir / "prints" / "en-cours-1.png"
     live.write_bytes(b"x")
     assert storage(client)["images"] == {"count": 2, "bytes": 4 * KB, "clearable": 1, "clearable_bytes": 3 * KB}
-    r = client.delete("/api/prints/storage/pictures").json()
+    r = client.delete("/api/prints/storage/pictures?confirmed=1").json()
     assert r["images"] == {"count": 1, "bytes": KB, "clearable": 0, "clearable_bytes": 0}
     assert pictures(client) == [b] and live.is_file()
     assert kept(client) == [a] and history(client)["prints"][0]["picture"] is None

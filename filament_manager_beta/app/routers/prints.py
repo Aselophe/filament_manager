@@ -49,6 +49,7 @@ class SpoolBody(BaseModel):
 class StorageBody(BaseModel):
     history: Literal[tuple(print_retention.HISTORY)] | None = None  # absent : inchangé
     pictures: Literal[tuple(print_pictures.RULES)] | None = None
+    confirmed: int = 0  # ce que la personne a accepté d'effacer
 
 
 class DoubtBody(BaseModel):
@@ -102,14 +103,13 @@ def storage(request: Request, conn: DB):
 @router.put("/storage")
 def choose_storage(body: StorageBody, request: Request):
     """Enregistre les choix et efface tout de suite ce qu'ils ne gardent pas."""
-    return print_retention.choose(request.app.state.data_dir, body.history, body.pictures)
+    return print_retention.choose(request.app.state.data_dir, body.history, body.pictures, body.confirmed)
 
 
 @router.delete("/storage/pictures")
-def clear_pictures(request: Request, conn: DB):
+def clear_pictures(request: Request, conn: DB, confirmed: int = 0):
     """Vide les images, sauf celles des impressions à valider."""
-    print_pictures.clear(conn, request.app.state.data_dir)
-    return print_retention.storage(conn, request.app.state.data_dir)
+    return print_retention.clear_pictures(conn, request.app.state.data_dir, confirmed)
 
 
 @router.get("/{print_id}/picture")

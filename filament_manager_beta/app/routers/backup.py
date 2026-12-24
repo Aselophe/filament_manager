@@ -15,9 +15,9 @@ from starlette.background import BackgroundTask
 from ..db import FIRST_PRINTER, connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations, beyond_normal
-from ..services import auto_backup, normal_module
+from ..services import auto_backup, normal_module, print_pictures
 from ..services.auto_backup import data_lock
-from ..services.print_pictures import RULE_KEY
+from ..services.print_retention import HISTORY_KEY
 from ..services.prints import STATE_FILE
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
@@ -35,7 +35,7 @@ MAX_JSON_BYTES = 200 * 1024 * 1024
 UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
 # réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
-INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_mode", "print_notify", "print_doubts_ok", RULE_KEY)
+INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_mode", "print_notify", "print_doubts_ok")
 # copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes et la vue des références
 KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly", "references_view")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde
@@ -282,6 +282,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        print_pictures.restored(data_dir)
         (data_dir / STATE_FILE).unlink(missing_ok=True)  # impression en cours : ses bobines ne sont peut-être plus les mêmes
         _prune_safety_copies(safety.parent)
     finally:
@@ -293,9 +294,10 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
 def _keep_settings(conn: sqlite3.Connection, tables: dict, keep: tuple[str, ...]) -> None:
     current = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM settings")}
     present = {r.get("key") for r in tables["settings"]}
+    # durées de conservation : un ancien choix ne doit rien effacer de ce qui revient ; l'historique repasse à « Tout garder »
     # un réglage de `keep` jamais choisi ici est retiré aussi de l'archive : il reste par défaut
-    kept = {*keep, *(k for k in INSTALL_SETTINGS if k not in present)}
-    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in kept] \
+    kept = {*keep, print_pictures.RULE_KEY, *(k for k in INSTALL_SETTINGS if k not in present)}
+    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in {*kept, HISTORY_KEY}] \
         + [current[k] for k in sorted(kept) if k in current]
 
 

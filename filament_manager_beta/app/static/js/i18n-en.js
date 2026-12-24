@@ -1371,6 +1371,8 @@ export const EN = {
   "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine.":
     "Share of the grams removed for prints. A stopped print is always a failed one; choose the result of the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
   "Consommé": "Used", "Consommé, en grammes et en %": "Used, in grams and in %",
+  "0 o": "0 B",
+  "Il y a maintenant plus à effacer que ce qui était annoncé : vérifiez, puis recommencez": "There is now more to delete than announced: check, then try again",
   "Effacer": "Delete", "Oui, effacer": "Yes, delete",
   "Historique et images": "History and pictures",
   "Combien de temps garder vos impressions et les images des pièces, et la place qu'elles prennent.": "How long to keep your prints and the pictures of the parts, and the space they take.",

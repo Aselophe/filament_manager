@@ -27,9 +27,12 @@ Un choix est enregistré tout de suite. S'il efface quelque chose, une double co
 - **Jamais effacés** : les bobines, finies ou non, leurs relevés, les impressions à valider et leur image.
 - Effacer une impression n'enlève que sa ligne et son résultat. Le relevé de restant reste : restant, consommé et dépenses de la
   Comptabilité ne bougent pas ; les réussies et ratées de cette période disparaissent. C'est dit à l'écran.
-- Avant d'effacer des impressions au moment du choix : copie de sécurité (Paramètres > Sauvegarde). Elle contient l'ancien
-  choix : la restaurer ne relance pas l'effacement. Les images n'y sont pas, et c'est dit.
-- Une sauvegarde sans choix de durée remet « Tout garder » : jamais d'effacement surprise après une restauration.
+- Avant d'effacer des impressions au moment du choix : copie de sécurité (Paramètres > Sauvegarde). Les images n'y
+  sont pas, et c'est dit.
+- Toute restauration remet l'historique à « Tout garder » et laisse la règle des images d'ici : jamais d'effacement surprise. Les
+  images des impressions que la sauvegarde n'a pas restent 30 jours, le temps de revenir en arrière.
+- Rien n'est effacé au-delà du nombre annoncé dans la confirmation : le serveur refuse et la page se met à jour.
+- Une impression validée bien après sa fin reste aussi longtemps que son relevé (sinon il passerait pour une pesée).
 - Appliqué au choix, puis toutes les heures ; les images aussi à la fin de chaque impression.
 
 ## Approches

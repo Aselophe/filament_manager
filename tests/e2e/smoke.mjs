@@ -2527,7 +2527,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await card.getByText("1 image", { exact: true }).waitFor();
     // sans rien à effacer : enregistré tout de suite, et le second choix apparaît
     await card.getByLabel("Les effacer").selectOption("bobines");
-    await page.getByText("Paramètres enregistrés").first().waitFor();
+    await card.getByText("Les 10 dernières bobines finies gardent leurs images").waitFor(); // d'abord ce qui efface le moins
     await card.getByLabel("Bobines finies gardées").selectOption("5");
     await card.getByText("Les 5 dernières bobines finies gardent leurs images").waitFor();
     assert.equal((await api("GET", "api/prints/storage")).pictures, "bobines-5");

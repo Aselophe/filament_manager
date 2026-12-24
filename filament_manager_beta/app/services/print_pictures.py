@@ -5,6 +5,7 @@ quand celle-ci finit. Fichiers de DATA_DIR/prints : `en-cours-<imprimante>.png`,
 évite qu'après une sauvegarde restaurée, une impression montre l'image d'une autre qui avait le même numéro."""
 import io
 import re
+import time
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
@@ -17,6 +18,8 @@ from ..routers._common import spool_state
 from . import notify
 
 KEPT = 30  # dernières impressions dont l'image est gardée même si leurs bobines sont finies
+RESTORED = "restauration"  # fichier vide, daté de la dernière sauvegarde restaurée
+LOST_KEPT_S = 30 * 86400  # après une restauration : le temps de revenir en arrière et de retrouver ces images
 MOST = 300  # images gardées en plus de celles à valider : une vingtaine de Mo au plus
 PICTURE_SIDE = 256
 CAMERA_SIDE = 1280
@@ -100,10 +103,10 @@ class Picture:
     rank: int  # 0 : la dernière impression
     pending: bool
     day: str
-    spools: set[int]
+    spools: set[int | None]
 
 
-def _size(f: Path) -> int:
+def size(f: Path) -> int:
     try:
         return f.stat().st_size
     except FileNotFoundError:  # supprimée entre-temps
@@ -118,10 +121,10 @@ def _files(data_dir: Path) -> set[Path]:
 def pictures(conn, data_dir: Path) -> tuple[list[Picture], set[Path]]:
     """Images des impressions, la plus récente d'abord, et fichiers qui ne sont plus à aucune."""
     files = _files(data_dir)  # avant les impressions : une image rangée pendant ce temps a déjà la sienne
-    spools: dict[int, set[int]] = {}
+    spools: dict[int, set[int | None]] = {}
     for l in conn.execute("SELECT print_id, spool_id FROM print_lines"):
         spools.setdefault(l["print_id"], set()).add(l["spool_id"])
-    found = [Picture(f, _size(f), n, p["status"] == "attente", p["ended_at"][:10], spools.get(p["id"], set()))
+    found = [Picture(f, size(f), n, p["status"] == "attente", p["ended_at"][:10], spools.get(p["id"], set()))
              for n, p in enumerate(conn.execute("SELECT * FROM prints ORDER BY id DESC").fetchall())
              if (f := print_file(data_dir, p)) in files]
     return found, files - {p.file for p in found}
@@ -149,7 +152,8 @@ def kept(found: list[Picture], in_use: set[int], done: list[int], choice: str) -
         good = [p for p in others if p.rank < KEPT or p.spools & in_use][:MOST]
     elif kind == "bobines":
         spools = in_use | set(done[:n])
-        good = [p for p in others if p.spools & spools]
+        # sans bobine connue (non notée ou supprimée), aucune n'est finie : gardée comme une des toutes dernières
+        good = [p for p in others if p.spools & spools or p.rank < KEPT and not p.spools - {None}]
     elif kind == "mois":
         good = [p for p in others if p.day >= first_day(n)]
     else:  # les dernières, tant qu'elles tiennent
@@ -162,9 +166,22 @@ def kept(found: list[Picture], in_use: set[int], done: list[int], choice: str) -
     return [p for p in found if p.pending] + good
 
 
+def restored(data_dir: Path) -> None:
+    """Une sauvegarde vient d'être restaurée : les images des impressions qu'elle n'a pas sont gardées quelque temps."""
+    if _dir(data_dir).is_dir():
+        (_dir(data_dir) / RESTORED).touch()
+
+
+def _just_restored(data_dir: Path) -> bool:
+    mark = _dir(data_dir) / RESTORED
+    return mark.is_file() and time.time() - mark.stat().st_mtime < LOST_KEPT_S
+
+
 def clean(conn, data_dir: Path) -> None:
     """Supprime les images que la règle choisie ne garde pas."""
     found, lost = pictures(conn, data_dir)
+    if _just_restored(data_dir):
+        lost = set()
     keep = {p.file for p in kept(found, *spools_in_order(conn), rule(conn))}
     for f in lost | {p.file for p in found} - keep:
         f.unlink(missing_ok=True)
