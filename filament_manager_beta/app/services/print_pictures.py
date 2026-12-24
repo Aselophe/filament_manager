@@ -10,9 +10,11 @@ from urllib.parse import quote
 
 from PIL import Image, UnidentifiedImageError
 
+from ..routers._common import spool_state
 from . import notify
 
-KEPT = 10  # dernières impressions dont l'image est gardée une fois validées
+KEPT = 30  # dernières impressions dont l'image est gardée même si leurs bobines sont finies
+MOST = 300  # images gardées en plus de celles à valider : une vingtaine de Mo au plus
 PICTURE_SIDE = 256
 CAMERA_SIDE = 1280
 CAMERA_TIMEOUT_S = 20  # Home Assistant ouvre d'abord la vidéo
@@ -64,12 +66,26 @@ def give(conn, data_dir: Path, printer_id: int, print_id: int) -> None:
 
 
 def _clean(conn, data_dir: Path) -> None:
-    """Garde les images des impressions à valider, et des dernières : leur retrait peut encore être annulé."""
-    useful = {print_file(data_dir, p) for p in conn.execute(
-        "SELECT * FROM prints WHERE status = 'attente' OR id IN (SELECT id FROM prints ORDER BY id DESC LIMIT ?)", (KEPT,))}
-    for f in _dir(data_dir).iterdir():
-        if re.fullmatch(r"\d+-\d+\.png", f.name) and f not in useful:
-            f.unlink(missing_ok=True)
+    """Garde les images des impressions à valider ou faites avec une bobine pas encore finie, et des toutes dernières : une
+    bobine peut être marquée finie par erreur. Au-delà de MOST, les plus anciennes déjà validées partent aussi."""
+    in_use = {s["id"] for s in conn.execute("SELECT * FROM spools WHERE id IN (SELECT spool_id FROM print_lines)").fetchall()
+              if spool_state(conn, s).status not in ("terminee", "sortie")}
+    spools: dict[int, set] = {}
+    for l in conn.execute("SELECT print_id, spool_id FROM print_lines"):
+        spools.setdefault(l["print_id"], set()).add(l["spool_id"])
+    files = {f for f in _dir(data_dir).iterdir() if re.fullmatch(r"\d+-\d+\.png", f.name)}
+    useful, others = set(), 0
+    for n, p in enumerate(conn.execute("SELECT * FROM prints ORDER BY id DESC").fetchall()):
+        f = print_file(data_dir, p)
+        if f not in files:
+            continue
+        if p["status"] == "attente":
+            useful.add(f)
+        elif others < MOST and (n < KEPT or spools.get(p["id"], set()) & in_use):
+            useful.add(f)
+            others += 1
+    for f in files - useful:
+        f.unlink(missing_ok=True)
 
 
 def _placeholder(img: Image.Image) -> bool:
