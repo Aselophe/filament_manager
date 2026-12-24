@@ -26,6 +26,30 @@ def sensors(status, progress=0, total=0, trays=None, name="Support casque", devi
     return rows + [row(f"{part.lower()}_{i}", "Bambu PLA", part=part, more=more, **of) for i, (part, more) in enumerate(parts)]
 
 
+FRENCH = {"buse": ("Température de la buse", "Température cible de la buse"),
+          "buse_gauche": ("Température de la buse gauche", "Température cible de la buse gauche"),
+          "buse_droite": ("Température de la buse droite", "Température cible de la buse droite"),
+          "lit": ("Température du lit", "Température cible du lit"),
+          "chambre": ("Température de la chambre", "Température cible de la chambre")}
+
+
+def temperatures(printer="X2D chambre", names=FRENCH, **values):
+    """Températures de ha-bambulab, `buse=(mesurée, réglée)`. Le nom de l'imprimante est devant celui du capteur."""
+    return [row(f"t_{kind}_{i}", value, unit="°C", title=f"{printer} {names[kind][i]}", printer=printer, **{"class": "temperature"})
+            for kind, pair in values.items() for i, value in enumerate(pair)]
+
+
+def progress_details(layer=(120, 240), speed="standard", end="2099-01-01T00:00:00+00:00", printer="X2D chambre"):
+    """Couches, vitesse et heures de ha-bambulab ; à côté, d'autres capteurs avec la même icône."""
+    of, nozzle = {"printer": printer}, {"icon": "mdi:printer-3d-nozzle"}
+    clock = {"icon": "mdi:clock", "class": "timestamp"}
+    return [row("nombre_total_de_couches", layer[1], **nozzle, **of), row("couche_actuelle", layer[0], **nozzle, **of),
+            row("type_de_buse", "hardened_steel", **nozzle, **of),
+            row("diametre_de_la_buse", 0.4, unit="mm", **nozzle, **of, **{"class": "distance"}),
+            row("profil_de_vitesse", speed, options=["silent", "standard", "sport", "ludicrous"], **of, **{"class": "enum"}),
+            row("heure_de_debut", "2026-12-24T10:00:00+00:00", **clock, **of), row("heure_de_fin", end, **clock, **of)]
+
+
 def ams_humidity(part, percent, **of):
     """Capteur d'humidité d'un AMS (ha-bambulab) ; à côté, son indice de 1 à 5, sans classe : le relevé ne le garde pas."""
     return row(f"{part.lower()}_humidite", percent, part=part, unit="%", **of, **{"class": "humidity"})

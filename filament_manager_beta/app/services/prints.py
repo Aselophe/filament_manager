@@ -302,7 +302,8 @@ def live(conn, data_dir: Path) -> list[dict]:
                     "humidity": _humidity(conn, p["id"], now),
                     "picture": f"api/prints/live/{p['id']}/picture?v={quote(kept, safe='')}" if active and kept else None,
                     "camera": f"api/prints/live/{p['id']}/camera" if active and now.get("camera") else None,
-                    "uses": uses(conn, p["id"], seen) if active else [],
+                    "figures": now.get("figures") if active else None,
+                    "uses": uses(conn, p["id"], seen, now["loaded"]) if active else [],
                     "short": shortages(conn, p["id"], seen) if active else [],
                     "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown] + undeclared(conn, p["id"], now)})
     return out

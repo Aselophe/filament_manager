@@ -826,7 +826,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 
 /* Accueil : salutation et raccourcis */
 .greeting { margin: -8px 0 2px; font-weight: 600; }
-.quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 18px; }
+.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
 .quick {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   min-height: 76px; padding: 10px 4px; border: 0; border-radius: 18px; cursor: pointer;
@@ -834,6 +834,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
   font: inherit; font-size: 0.78rem; font-weight: 600; text-align: center; line-height: 1.2;
   transition: transform 0.12s, box-shadow 0.12s;
 }
+@media (max-width: 359px) { .quick-actions { gap: 6px; } .quick { padding-inline: 2px; font-size: 0.7rem; } }
 .quick .icon { width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
 .quick:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .quick:active { transform: scale(0.97); }
@@ -1053,6 +1054,14 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .live-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .live-percent { margin-left: auto; }
 .live .bar { display: block; width: 100%; }
+/* un point entre deux valeurs, jamais au début d'une ligne */
+.live-figures, .live-uses .row-sub { display: flex; flex-wrap: wrap; }
+.live-figures { gap: 2px 0; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+.live-figures span, .live-uses .row-sub span + span { white-space: nowrap; }
+.live-figures span:not(:last-child)::after, .live-uses .row-sub span:not(:last-child)::after { content: "·"; content: "·" / ","; margin: 0 6px; }
+.live-details { margin: 10px 0 0; }
+@media (min-width: 900px) { .live-details { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } }
+.stat .stat-set { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 .live-uses { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-uses li { display: flex; align-items: center; gap: 10px; }
 .live-uses a { font-weight: 600; color: inherit; }
