@@ -133,8 +133,8 @@ depuis** : utile après un poids estimé, ou un « −50 g » d'avant la 0.7.12,
 validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la bobine : le
 stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût de
 chaque résultat, avec le détail par bobine, et le graphique montre les réussies et les ratées mois par mois ; la fiche
-d'une bobine montre les mêmes chiffres pour elle seule. Les pièces avec défauts et les tests ont leur propre ligne : ils
-ne comptent ni comme réussis, ni comme ratés. Les retraits rapides (−50 g…) comptent
+d'une bobine montre les mêmes chiffres pour elle seule. Les pièces avec défauts, les tests et les impressions sans réponse
+ont leur propre ligne : ils ne comptent ni comme réussis, ni comme ratés. Les retraits rapides (−50 g…) comptent
 comme des impressions réussies : juste après, la fiche de la bobine permet de changer leur résultat ou de les annuler.
 Corriger le restant et ignorer une impression ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement, l'application note ses impressions « Arrêtée », donc
 ratées : notez-les plutôt à la main.

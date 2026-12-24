@@ -275,8 +275,8 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       explain("Que montre ce graphique ?", `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts "
-        + "et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts, "
+        + "les tests et celles sans réponse sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;
@@ -399,7 +399,7 @@ function printSpoolRow(s) {
   return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
     h("span", { class: "row-main" },
       s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, `${s.label} (supprimée)`),
-      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)}`)),
+      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : s.sans_reponse.count ? count : `${count}, aucune ratée`, ` · ${weight(total)}`)),
     h("span", { class: "print-figures num" }, h("strong", {}, weight(s.ratee.grams)), h("span", { class: "muted" }, shareText(s.ratee.grams, total))));
 }
 

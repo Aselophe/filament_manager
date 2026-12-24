@@ -234,7 +234,7 @@ def test_tests_and_flawed_prints_are_counted_apart(client):
         note(client, (s, g), result=result)
     for out in (stats(client), of_spool(client, s), stats(client)["spools"][0]):
         assert {k: (*figures(out[k]), out[k]["cost_cents"]) for k in EMPTY} == {
-            "reussie": (1, 100, 200), "defauts": (1, 30, 60), "ratee": (1, 20, 40), "test": (1, 10, 20)}
+            "reussie": (1, 100, 200), "defauts": (1, 30, 60), "ratee": (1, 20, 40), "test": (1, 10, 20), **({"sans_reponse": (0, 0, 0)} if SCHEMA_VERSION >= 19 else {})}
     [m] = history(client)["months"]
     assert (m["count"], m["failed"], m["grams"]) == (4, 1, 160)
 

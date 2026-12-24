@@ -57,6 +57,7 @@ def close_older(conn) -> None:
 def seen(conn, print_id: int) -> None:
     """La personne a répondu au message de fin : l'accueil ne le montre plus."""
     require_row(conn, "prints", print_id, WHAT)
+    close_older(conn)  # avant : sinon une plus ancienne prendrait sa place
     conn.execute("INSERT OR IGNORE INTO seen_prints(print_id) VALUES (?)", (print_id,))
 
 

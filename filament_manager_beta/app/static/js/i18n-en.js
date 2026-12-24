@@ -938,10 +938,10 @@ export const EN = {
   "{0}/kg": "{0}/kg",
   "{0} bobine{1} · {2}/kg": "{0} spool{1} · {2}/kg",
   "Graphique {0} ({1})": "Chart {0} ({1})",
-  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
-    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
-  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
-    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
+  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts, les tests et celles sans réponse sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints, tests and prints without an answer are only in Usage. Gifts and losses: at exit cost.",
+  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts, les tests et celles sans réponse sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints, tests and prints without an answer are only in Usage. Gifts and losses: at exit cost.",
   "Bobines achetées dans la période : coût réel (prix et frais) divisé par leur poids. Du moins cher au plus cher.":
     "Spools bought in the period: real cost (price and fees) divided by their weight. From cheapest to most expensive.",
   "Part de chaque filament dans ce que vous avez utilisé sur la période. Touchez un filament pour sa fiche.":
@@ -1433,11 +1433,11 @@ export const EN = {
   "Êtes-vous sûr ? Les images effacées ne reviendront pas, même avec une sauvegarde.": "Are you sure? Deleted pictures cannot be brought back, even from a backup.",
   "Les images des impressions à valider restent, pour les reconnaître.": "Pictures of prints to check stay, so you can recognize them.",
   "Historique et statistiques": "History and statistics", "Garder": "Keep", "Tout garder": "Keep everything", "Rien n'est effacé.": "Nothing is deleted.",
-  "Ce choix efface maintenant {0} de l'historique, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
-    "This choice deletes {0} from the history now, with their pictures and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
+  "Ce choix efface maintenant {0} de l'historique, avec leurs images, leurs notes et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
+    "This choice deletes {0} from the history now, with their pictures, their notes and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
   "Êtes-vous sûr ? Une copie de sécurité est faite d'abord, sans les images : Paramètres, Sauvegarde.": "Are you sure? A safety copy is made first, without the pictures: Settings, Backup.",
-  "Les impressions plus anciennes sont effacées, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
-    "Older prints are deleted, with their pictures and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
+  "Les impressions plus anciennes sont effacées, avec leurs images, leurs notes et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
+    "Older prints are deleted, with their pictures, their notes and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
 
   // ---------- Écrans allégés ----------
   "Aucun filament ne porte ce code.": "No filament has this code.",

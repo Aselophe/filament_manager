@@ -118,10 +118,10 @@ export async function printsCard({ pending, recent, several }, refresh, link = t
     };
     const { form, send } = printBlock(p, spools, several, done);
     forms.push(form);
-    return link && isPlain(p) ? plainLine(p, form, send, printName(p)) : form;
+    return link && isPlain(p) ? plainLine(p, form, send, printName(p), printNotes(p).marks) : form;
   });
   // les dernières, déjà retirées ou non ; plus anciennes et pas encore retirées : repliées sous une ligne
-  const open = link ? Math.max(0, SHOWN - recent.length) : SHOWN;
+  const open = link ? Math.max(1, SHOWN - recent.length) : SHOWN;
   const more = blocks.slice(open);
   const ended = recent.map((p) => {
     const block = doneBlock(p, printName(p), several, () => (typing() ? block.remove() : refresh()));

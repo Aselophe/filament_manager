@@ -72,6 +72,18 @@ def test_only_the_last_three_questions_stay_open(client, auto):
     assert [p["name"] for p in recent(client)] == ["D", "C"]  # fermées pour de bon : elles ne reviennent pas
 
 
+def test_right_after_the_update_answering_does_not_bring_back_older_ones(client, auto):
+    spool(client, "AMS1-2")
+    for name in "ABCDE":
+        auto(name)
+    conn = connect(client.data_dir)
+    conn.execute("DELETE FROM seen_prints")  # impressions d'avant : aucune n'avait été fermée
+    conn.commit()
+    conn.close()
+    client.post(f"/api/prints/{recent(client)[0]['id']}/result", json={"result": "test"})
+    assert [p["name"] for p in recent(client)] == ["D", "C"]
+
+
 def test_a_print_not_removed_yet_never_disappears(client, auto):
     auto("Doute")  # aucune bobine notée
     spool(client, "AMS1-2")
