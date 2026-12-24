@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.15-beta.1
+## 0.7.16-beta.1
 
 - Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,
   sa matière et sa couleur ; la référence est créée avec la bobine, ou reprise si elle existe déjà.
@@ -12,6 +12,13 @@
   « Réglages d'impression ».
 - Comptabilité plus courte : résumé, impressions et graphique d'abord ; le reste s'ouvre en touchant son titre, comme le choix des dates
   et les filtres du graphique. Rien n'a été retiré.
+
+## 0.7.15-beta.1
+
+- « En ce moment » montre l'heure de fin prévue, les températures de la buse, du plateau et du caisson, et la valeur K de chaque
+  filament. La page Impressions ajoute les températures réglées, chaque buse, la couche et la vitesse.
+- Pour Bambu Lab, avec Home Assistant. Il ne donne la valeur K que pour les A1, A2 et P1 : pour les autres, dont la X2D, c'est celle
+  notée dans les réglages du filament (« K noté »).
 
 ## 0.7.14-beta.1
 

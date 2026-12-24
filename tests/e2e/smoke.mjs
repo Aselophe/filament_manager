@@ -49,6 +49,7 @@ const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
 const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
+const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
@@ -2361,6 +2362,48 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await tick(61_000);
       assert.equal(shots, 0);
     } finally { await own.close(); }
+  });
+
+  step("(cv) impression en cours : l'essentiel sur l'accueil, le détail sur la page Impressions", async () => {
+    if (!FIGURES) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, spools: {},
+      humidity: {}, picture: null, camera: null,
+      uses: [{ place: "Bambu Lab X2D du garage · Externe 2", spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 412, k: 0.025, k_noted: true }],
+      figures: { temps: { nozzle: [218, 220], left: [218, 220], right: [41, null], bed: [60, 60], chamber: [38, null] }, layer: [120, 353], speed: "standard",
+        end: new Date(Date.now() + 60_000).toISOString() } };
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    const fits = async () => { // rien ne dépasse, ni ne passe sous les grammes
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const g = await own.locator(".live-uses .num").boundingBox();
+      for (const el of await own.locator(".live-uses .row-sub span").all()) {
+        const k = await el.boundingBox();
+        assert.ok(k.x + k.width <= g.x || k.y >= g.y + g.height, await el.innerText());
+      }
+    };
+    try {
+      await own.goto(`${BASE}/#/`);
+      const line = own.locator(".live-figures");
+      await line.waitFor();
+      assert.match((await line.locator("span").allInnerTexts()).join("|"), /^Fin (demain )?vers \d\d:\d\d\|Buse 218\s°C\|Plateau 60\s°C\|Caisson 38\s°C$/);
+      assert.equal(await own.locator(".live-details").count(), 0); // l'accueil reste léger
+      for (const width of [390, 320]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
+      const wide = await own.addStyleTag({ content: "* { letter-spacing: 0.08em; }" }); // police du système plus large
+      await fits();
+      await wide.evaluate((el) => el.remove());
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "reglages-accueil-320.png") });
+      await own.evaluate(() => { location.hash = "#/impressions"; });
+      await own.locator(".live-details").waitFor();
+      assert.deepEqual((await own.locator(".live-details .stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["Buse gauche 218 °C réglée : 220 °C",
+        "Buse droite 41 °C", "Plateau 60 °C réglé : 60 °C", "Caisson 38 °C", "Couche 120 / 353", "Vitesse Standard"]);
+      await fits();
+      Object.assign(live, { figures: null, uses: [] }); // autre marque : rien, et pas de vide
+      await own.reload();
+      await own.locator(".live-head").waitFor();
+      assert.equal(await own.locator(".live-details, .live-figures").count(), 0);
+    } finally { await own.close(); await api("DELETE", `api/spools/${s.id}`); }
   });
 
   step("(cr) carte « En ce moment » de l'accueil : ouvre Impressions, sauf sur un filament ou un bouton", async () => {

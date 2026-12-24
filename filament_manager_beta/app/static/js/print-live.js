@@ -36,13 +36,53 @@ export const trayLine = (t) => [t.color ? swatch(t.color, "dot") : null, h("span
 /** Une impression est-elle en cours ? */
 export const isPrinting = (l) => l.status === "printing" || l.status === "paused";
 
+const degrees = (t) => `${t} °C`;
+
+/** Fin prévue, à l'heure de l'appareil : « Fin vers 18:42 », « Fin demain vers 02:05 », « Fin le 26.12 vers 09:00 ». */
+export function endText(end, now = new Date()) {
+  if (!end) return null;
+  const at = new Date(end), two = (n) => String(n).padStart(2, "0");
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const day = at.toDateString() === now.toDateString() ? "" : at.toDateString() === tomorrow.toDateString() ? " demain"
+    : ` le ${two(at.getDate())}.${two(at.getMonth() + 1)}`;
+  return `Fin${day} vers ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/** Accueil : les températures en une ligne ; avec deux buses, celle qui imprime. */
+export function figuresLine(f) {
+  const t = f?.temps || {};
+  return [["Buse", t.nozzle], ["Plateau", t.bed], ["Caisson", t.chamber]].filter(([, v]) => v).map(([label, [now]]) => `${label} ${degrees(now)}`);
+}
+
+const SPEEDS = { silent: "Silencieux", standard: "Standard", sport: "Sport", ludicrous: "Ludicrous" };
+
+/** Page Impressions : [[nom, valeur, ce qui est réglé]], sans ce que Home Assistant ne donne pas. */
+export function figureItems(f) {
+  const t = f?.temps || {};
+  const nozzles = t.left || t.right ? [["Buse gauche", t.left, "réglée"], ["Buse droite", t.right, "réglée"]] : [["Buse", t.nozzle, "réglée"]];
+  return [...[...nozzles, ["Plateau", t.bed, "réglé"], ["Caisson", t.chamber, "réglé"]].filter(([, v]) => v)
+    .map(([label, [now, target], set]) => [label, degrees(now), target ? `${set} : ${degrees(target)}` : null]),
+  f?.layer ? ["Couche", f.layer.join(" / "), null] : null, f?.speed ? ["Vitesse", SPEEDS[f.speed], null] : null].filter(Boolean);
+}
+
+/** Valeur K d'un filament : celle de l'imprimante, ou celle notée dans ses réglages pour la buse montée. */
+export const kText = (u) => (u.k ? `${u.k_noted ? "K noté" : "K"} ${u.k}` : null);
+
+function figures(l, detailed) {
+  const end = endText(l.figures?.end), line = [end, ...(detailed ? [] : figuresLine(l.figures))].filter(Boolean);
+  const items = detailed ? figureItems(l.figures) : [];
+  return [line.length ? h("p", { class: "live-figures" }, line.map((text) => h("span", {}, text))) : null,
+    items.length ? h("dl", { class: "stats live-details" }, items.map(([label, value, set]) => h("div", { class: "stat" },
+      h("dt", {}, label), h("dd", {}, value), set ? h("dd", { class: "stat-set" }, set) : null))) : null];
+}
+
 function progressBar(percent) {
   const p = Math.max(0, Math.min(100, Math.round(percent)));
   return h("span", { class: "bar", role: "progressbar", "aria-label": "Avancement", "aria-valuenow": p, "aria-valuemin": 0, "aria-valuemax": 100 },
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
 }
 
-function printerBlock(l, refresh, camera) {
+function printerBlock(l, refresh, camera, detailed) {
   const doubt = (d) => {
     const answer = doubtAnswer(d);
     const ok = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([ok], async () => {
@@ -65,11 +105,12 @@ function printerBlock(l, refresh, camera) {
   isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null];
   return h("div", { class: "live-block" },
     h("div", { class: "print-top" }, picture(l.picture), h("div", { class: "print-top-text" }, head)),
+    figures(l, detailed),
     camera ? camera.el : null,
     l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", { class: u.label ? "linked" : null },
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
-        h("span", { class: "row-sub" }, u.place)),
+        h("span", { class: "row-sub" }, [u.place, kText(u)].filter(Boolean).map((text) => h("span", {}, text)))),
       u.grams ? h("span", { class: "num" }, `${grams(u.grams)} prévus`) : null))) : null,
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }
@@ -82,7 +123,7 @@ function liveCard(live, refresh, hint, cameraOf, link) {
   const printing = shown.some(isPrinting);
   return h("section", { class: "card live" },
     h("h2", {}, !printing ? "À vérifier" : link ? h("a", { class: "live-link", href: "#/impressions" }, "En ce moment") : "En ce moment"),
-    shown.map((l) => printerBlock(l, refresh, cameraOf(l))),
+    shown.map((l) => printerBlock(l, refresh, cameraOf(l), !link)),
     hint && printing ? h("p", { class: "hint" }, hint) : null);
 }
 
