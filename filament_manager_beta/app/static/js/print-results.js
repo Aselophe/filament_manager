@@ -61,7 +61,8 @@ export function resultSelect(p, refresh) {
   return sel;
 }
 
-const ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec défauts", "flawed"], ["ratee", "Ratées", "failed"], ["test", "Tests", "test"]];
+/** Au pluriel, avec la couleur de leur barre. */
+export const RESULT_ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec défauts", "flawed"], ["ratee", "Ratées", "failed"], ["test", "Tests", "test"]];
 
 /** Impressions et grammes de tous les résultats. */
 export const allPrints = (figures) => RESULTS.reduce((t, [k]) => ({ count: t.count + figures[k].count, grams: t.grams + figures[k].grams }),
@@ -70,7 +71,7 @@ export const allPrints = (figures) => RESULTS.reduce((t, [k]) => ({ count: t.cou
 /** Une ligne par résultat : nombre, coût, grammes et part des grammes ; « Avec défauts » et « Tests » seulement s'il y en a. */
 export function resultRows(figures) {
   const total = allPrints(figures).grams;
-  return h("ul", { class: "list bar-list" }, ROWS.filter(([k]) => k === "reussie" || k === "ratee" || figures[k].count).map(([k, label, kind]) => {
+  return h("ul", { class: "list bar-list" }, RESULT_ROWS.filter(([k]) => k === "reussie" || k === "ratee" || figures[k].count).map(([k, label, kind]) => {
     const x = figures[k];
     return h("li", {}, h("div", { class: "bar-row" },
       h("span", { class: "bar-name" }, label, h("span", { class: "row-sub" }, [printCount(x.count), costText(x)].filter(Boolean).join(" · "))),
