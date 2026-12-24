@@ -8,17 +8,33 @@ from ..errors import Conflict
 from ..routers._common import now_at, spool_state
 from ..routers.spools import add_event, last_event_at, require_spool
 from . import print_chips, prints
+from .ha_printers import ACTIVE
 from .print_places import place_code
 
 
-def _seen(conn, data_dir: Path, spool) -> tuple[dict, bool] | None:
-    """(ce que l'AMS lit de cette bobine, une impression est suivie sur cette imprimante) ; None si sa puce n'y est pas lue."""
+def _seen(conn, data_dir: Path, spool) -> tuple[dict, int, bool] | None:
+    """(ce que l'AMS lit de cette bobine, son imprimante, elle imprime) ; None si sa puce n'y est pas lue."""
     for printer, state in prints._fresh(conn, data_dir):
         for place, seen in state["now"]["loaded"].items():
-            if seen.get("empty") is not True and place_code(conn, printer["id"], place) == spool["location"] \
+            if seen.get("empty") is not True and not place.startswith("External") \
+                    and place_code(conn, printer["id"], place) == spool["location"] \
                     and print_chips.owner(conn, seen.get("chip")) == spool["id"]:
-                return seen, state["seen"] is not None
+                return seen, printer["id"], state["now"]["status"] in ACTIVE
     return None
+
+
+def _uncounted(conn, data_dir: Path, spool_id: int, printer_id: int) -> bool:
+    """Une impression a pu servir cette bobine sans être encore retirée de son restant. À valider, elle peut être notée sans
+    bobine, ou avec une autre : c'est en la validant que la personne choisit la bonne."""
+    if conn.execute("SELECT 1 FROM prints p JOIN print_lines l ON l.print_id = p.id WHERE p.status = 'attente'"
+                    " AND (p.printer_id = ? OR l.spool_id = ? OR l.spool_id IS NULL)", (printer_id, spool_id)).fetchone():
+        return True
+    # sa fin n'a pas été vue, même sur une autre imprimante, éteinte depuis longtemps
+    for key, state in prints._load(Path(data_dir) / prints.STATE_FILE).items():
+        begun = (state["seen"] or {}).get("start_places", {})
+        if state["seen"] and (key == str(printer_id) or any(spool == spool_id for spool, _ in begun.values())):
+            return True
+    return False
 
 
 def estimate(conn, data_dir: Path, spool_id: int) -> dict | None:
@@ -28,11 +44,14 @@ def estimate(conn, data_dir: Path, spool_id: int) -> dict | None:
     found = _seen(conn, data_dir, spool)
     if found is None or not found[0].get("percent"):
         return None
-    seen, printing = found
+    seen, printer_id, printing = found
+    # le pourcentage est celui d'une bobine pleine, pas du poids noté pour une bobine ajoutée déjà entamée
+    full = conn.execute("SELECT nominal_net_g FROM filaments WHERE id = ?", (spool["filament_id"],)).fetchone()[0]
     initial = spool["initial_net_g"]
-    grams = min(initial, seen.get("grams") or round(initial * seen["percent"] / 100))
-    wait = printing or conn.execute("SELECT 1 FROM print_lines l JOIN prints p ON p.id = l.print_id"
-                                    " WHERE p.status = 'attente' AND l.spool_id = ?", (spool_id,)).fetchone() is not None
+    grams = min(initial, seen.get("grams") or round(full * seen["percent"] / 100))
+    if not grams:
+        return None
+    wait = printing or _uncounted(conn, data_dir, spool_id, printer_id)
     # l'AMS compte par 1 % : un écart plus petit n'en est pas un
     differs = 100 * abs(grams - spool_state(conn, spool).remaining_g) > initial
     return {"grams": grams, "can_correct": differs and not wait, "wait": wait, "never_noted": last_event_at(conn, spool_id) is None}

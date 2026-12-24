@@ -310,7 +310,7 @@ async function renderSpool(root, id) {
     const [spool, events, photos, refs, nozzles, prints, estimate] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
       loadRefs(), api.get("api/nozzles"), api.get(`api/prints/by-spool/${id}`),
-      api.get(`api/prints/estimate/${id}`)]);
+      api.get(`api/prints/estimate/${id}`).catch(() => null)]); // en moins, elle n'empêche pas la fiche
     const settings = await api.get(`api/filaments/${spool.filament_id}/settings`);
     const ctx = { spool, events, prints, estimate, open, photos, refs, nozzles, settings, reload };
     root.replaceChildren(...[

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.30-beta.1
+## 0.7.29-beta.1
 
 - Bobines Bambu Lab à puce : la fiche montre aussi le reste estimé par l'AMS, sous le restant de l'application. « Corriger » le
   reprend, par exemple pour une bobine déjà entamée jamais notée. Sans rien toucher, rien ne change.

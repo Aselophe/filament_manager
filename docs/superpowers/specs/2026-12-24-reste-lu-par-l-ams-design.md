@@ -19,9 +19,11 @@ L'accueil ne change pas : il montre déjà le pourcentage lu.
 ## Règles
 
 - Puce retenue pour cette bobine, et lue à la place où elle est notée. Lecture de moins de cinq minutes.
-- Grammes donnés par Home Assistant, sinon pourcentage du filament au départ ; jamais plus que ce départ. À 0 % : rien.
+- Grammes donnés par Home Assistant, sinon pourcentage d'une bobine pleine de cette référence ; jamais plus
+  que le filament au départ. À 0 % : rien.
 - Écart de 1 % ou moins : le chiffre, sans « Corriger » (l'AMS compte par 1 %).
 - L'AMS a déjà déduit une impression en cours ou à valider, l'application pas encore : corriger la compterait deux fois.
+  Vaut aussi pour une impression à valider sans bobine, ou d'une autre imprimante où la bobine était au début.
 - « Corriger » est vérifié par le serveur : refusé si le chiffre a changé depuis l'affichage. C'est un relevé comme un autre, à
   modifier ou supprimer dans l'historique de la bobine.
 

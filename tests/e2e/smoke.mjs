@@ -2369,7 +2369,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(da) reste lu par l'AMS sur la fiche : corriger, attendre, ou rien (bêta)", async () => {
+  step("(dj) reste lu par l'AMS sur la fiche : corriger, attendre, ou rien (bêta)", async () => {
     if (!existsSync(join(ROOT, ADDON, "app/static/js/print-estimate.js"))) return;
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
     const own = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "fr-FR" });
@@ -2397,6 +2397,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       assert.deepEqual([sent, await fix.count()], [{ grams: 480 }, 0]);
       await own.locator(".remaining-big", { hasText: "480 g" }).waitFor();
       answer = { grams: 300, can_correct: false, wait: true, never_noted: false };
+      await own.emulateMedia({ colorScheme: "dark" });
       await own.reload();
       await line.getByText("attendez que l'impression soit finie et validée").waitFor();
       assert.equal(await fix.count(), 0);
@@ -2410,6 +2411,9 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await own.reload();
       await own.locator(".remaining-big").waitFor();
       assert.equal(await line.count(), 0);
+      await own.route(`**/api/prints/estimate/${s.id}`, (r) => r.fulfill({ status: 500, json: { detail: "panne" } }));
+      await own.reload();
+      await own.locator(".remaining-big").waitFor(); // l'estimation manque, la fiche reste
     } finally { await own.close(); }
     await api("DELETE", `api/spools/${s.id}`);
   });
