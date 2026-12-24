@@ -226,18 +226,22 @@ function orderForm(o, suppliers) {
       parcels: parcels.read(),
     };
     for (const [key, label, input] of feeIns) {
-      try {
-        const cents = readNumber(input, parseAmountToCents, label);
-        if (cents !== null && cents < 0) throw new Error(`${label} : montant positif attendu`);
-        body[key] = cents ?? 0;
-      } catch (e) {
-        if (more.contains(input)) more.open = true; // le champ à corriger est peut-être replié
-        throw e;
-      }
+      const cents = readNumber(input, parseAmountToCents, label);
+      if (cents !== null && cents < 0) throw new Error(`${label} : montant positif attendu`);
+      body[key] = cents ?? 0;
     }
     return body;
   }
-  return { el, read };
+  /** Enregistre avec `send(corps)` ; refusé alors que la partie repliée est remplie : elle s'ouvre, l'erreur y est peut-être. */
+  async function submit(send) {
+    try {
+      return await send(read());
+    } catch (e) {
+      if ([...more.querySelectorAll("input, textarea")].some((i) => i.value.trim())) more.open = true;
+      throw e;
+    }
+  }
+  return { el, submit };
 }
 
 // ---------- Création ----------
@@ -255,7 +259,7 @@ async function renderNew(root) {
         attempt(async () => {
           save.disabled = true;
           try {
-            const created = await api.post("api/orders", form.read());
+            const created = await form.submit((body) => api.post("api/orders", body));
             toast("Commande créée", "ok");
             go(`#/commande/${created.id}`);
           } finally {
@@ -416,7 +420,7 @@ function editCard(o, suppliers, reload) {
       onsubmit: (e) => {
         e.preventDefault();
         attempt(async () => {
-          await api.put(`api/orders/${o.id}`, form.read());
+          await form.submit((body) => api.put(`api/orders/${o.id}`, body));
           toast("Commande enregistrée", "ok");
           await reload();
         });

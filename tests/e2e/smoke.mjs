@@ -2861,7 +2861,12 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.getByRole("button", { name: "Modifier la fiche" }).click();
     assert.equal(await page.locator("details.edit-card").evaluate((d) => d.open), true);
     // 0 g sans être finie : à vérifier, donc déjà ouvert
-    await api("POST", `api/spools/${s.id}/remaining`, { mode: "grams", value: 0 }).catch(() => null);
+    await fix.locator("input").fill("0");
+    await fix.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("0 g / 1 000 g", { exact: true }).waitFor();
+    await raw(`/bobine/${s.id}`);
+    await fix.waitFor();
+    assert.equal(await fix.evaluate((d) => d.open), true);
     await api("DELETE", `api/spools/${s.id}`);
   });
 
@@ -2888,6 +2893,11 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.getByText(/Taxes\s?: nombre invalide/).waitFor();
     assert.equal(await more.evaluate((d) => d.open), true);
     await page.getByLabel(/^Taxes/).fill("");
+    await page.getByLabel("Lien de la commande").fill("pas un lien"); // refusé par le module, pas par la page
+    await more.locator(":scope > summary").click();
+    await page.getByLabel(/^Frais de port/).press("Enter");
+    await page.waitForFunction(() => document.querySelector(".more-details").open);
+    await page.getByLabel("Lien de la commande").fill("");
     await page.getByLabel(/^Taxes/).press("Enter");
     await page.waitForFunction(() => /^#\/commande\/\d+$/.test(location.hash));
     await page.getByText("Frais de port").first().waitFor();
@@ -2904,6 +2914,8 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       filament_id: petg.id, spool_id: s.id, label: s.label, recognised: null };
     const live = { printer_id: 1, printer: "X2D", status: "idle", name: null, progress: null, active: null, short: [], doubts: [doubt], trays: {}, uses: [], spools: {} };
     await page.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    let settled = null;
+    await page.route("**/api/prints/doubts/ok", (r) => { settled = r.request().postDataJSON().key; return r.fulfill({ json: { ok: true } }); });
     try {
       await open("/");
       const warning = page.locator(".live-warning", { hasText: "couleur à vérifier" });
@@ -2925,11 +2937,12 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       live.doubts = [];
       await dlg.getByRole("button", { name: "Prendre la couleur de l'imprimante" }).click();
       await page.getByText("Couleur corrigée").waitFor();
+      assert.equal(settled, "k"); // l'impression en cours ne le retiendra plus
       await warning.waitFor({ state: "detached" });
       const now = await api("GET", `api/filaments/${petg.id}`);
       assert.deepEqual([now.color_hex, now.color_name, now.model], ["#5B9BDC", old.color_name, old.model]);
       await page.locator(`.slot-wrap[data-place="${free.location}"]`).waitFor();
-    } finally { await page.unroute("**/api/prints/live"); }
+    } finally { await page.unroute("**/api/prints/live"); await page.unroute("**/api/prints/doubts/ok"); }
     await api("PUT", `api/filaments/${petg.id}/color`, { color_hex: old.color_hex });
     await api("DELETE", `api/spools/${s.id}`);
   });

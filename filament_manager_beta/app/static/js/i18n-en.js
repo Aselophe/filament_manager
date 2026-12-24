@@ -1308,14 +1308,14 @@ export const EN = {
   "Pour une autre impression : celle en cours est déjà suivie et apparaîtra ici à la fin.":
     "For another print: the current one is already followed and will appear here when it ends.",
   "{0} : l'imprimante y voit du {1}, « {2} » y est notée.": "{0}: the printer sees {1} there, \"{2}\" is recorded.",
-  "{0} : couleur à vérifier": "{0}: check the color", "Notée": "Recorded",
-  "Corriger la couleur": "Correct the color", "C'est une autre bobine": "It is another spool", "Couleur corrigée": "Color corrected",
-  "Prendre la couleur de l'imprimante": "Use the printer's color",
-  "Couleur lue sur la puce Bambu Lab : c'est celle du fabricant.": "Color read from the Bambu Lab chip: it is the manufacturer's.",
+  "{0} : couleur à vérifier": "{0}: check the colour", "Notée": "Recorded",
+  "Corriger la couleur": "Correct the colour", "C'est une autre bobine": "It is another spool", "Couleur corrigée": "Colour corrected",
+  "Prendre la couleur de l'imprimante": "Use the printer's colour",
+  "Couleur lue sur la puce Bambu Lab : c'est celle du fabricant.": "Colour read from the Bambu Lab chip: it is the manufacturer's.",
   "Sans puce Bambu Lab, l'imprimante montre la couleur choisie dans ses réglages : elle est souvent approximative.":
-    "Without a Bambu Lab chip, the printer shows the color chosen in its settings: it is often approximate.",
+    "Without a Bambu Lab chip, the printer shows the colour chosen in its settings: it is often approximate.",
   "Seule la couleur affichée change, pour toutes les bobines de ce filament. Son nom et le reste ne bougent pas.":
-    "Only the displayed color changes, for all the spools of this filament. Its name and everything else stay the same.",
+    "Only the displayed colour changes, for all the spools of this filament. Its name and everything else stay the same.",
   "{0} : l'AMS reconnaît « {1} », « {2} » y est notée.": "{0}: the AMS recognises \"{1}\", \"{2}\" is recorded there.",
   "{0} : l'AMS y voit une autre bobine Bambu Lab, « {1} » y est notée.": "{0}: the AMS sees another Bambu Lab spool, \"{1}\" is recorded there.",
   "C'est bien elle": "It is this one", "Noté : l'AMS la reconnaîtra": "Noted: the AMS will recognise it", "reconnue": "recognised",

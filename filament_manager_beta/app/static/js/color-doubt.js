@@ -13,7 +13,10 @@ function correct(d) {
   return modal("Corriger la couleur", (close) => {
     const take = h("button", { type: "button", class: "btn primary", onclick: async () => {
       take.disabled = true;
-      const done = await attempt(() => api.put(`api/filaments/${d.filament_id}/color`, { color_hex: d.seen_color }));
+      const done = await attempt(async () => {
+        await api.put(`api/filaments/${d.filament_id}/color`, { color_hex: d.seen_color });
+        return api.post("api/prints/doubts/ok", { key: d.key }); // réglé : l'impression en cours ne doit plus le retenir à la fin
+      });
       take.disabled = false;
       if (!done) return;
       toast("Couleur corrigée", "ok");

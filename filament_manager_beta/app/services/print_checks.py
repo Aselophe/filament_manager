@@ -17,8 +17,7 @@ ACCEPTED_KEY = "print_doubts_ok"  # paramètre interne : doutes déclarés norma
 MAX_ACCEPTED = 50
 # les couleurs saisies dans le logiciel d'impression sont approximatives : seul un écart franc compte
 COLOR_GAP = 50
-LIGHT_GAP = 40  # deux nuances d'une même couleur : écart de clarté accepté (0 à 100)
-_TINTS = [(15, "rouge"), (45, "orange"), (70, "jaune"), (165, "vert"), (195, "turquoise"), (255, "bleu"), (290, "violet"), (345, "rose"), (361, "rouge")]
+LIGHT_GAP = 40  # deux bleus : écart de clarté accepté (0 à 100)
 _FAMILY = re.compile(r"(PCTG|PETG|PET|PLA|ABS|ASA|TPU|TPE|PAHT|PA\d*|NYLON|PC|PVA|BVOH|HIPS|PPS|PPA|PP|PE|EVA|PHA)(?![A-Z])")
 _SAME = {"PCTG": "PET", "PETG": "PET", "TPE": "TPU", "PAHT": "PA", "NYLON": "PA"}
 
@@ -46,17 +45,26 @@ def color_gap(a: str, b: str) -> float:
     return sum((x - y) ** 2 for x, y in zip(_lab(a), _lab(b))) ** 0.5
 
 
-def _tint(hex_color: str) -> str | None:
-    """Famille d'une couleur vive (« bleu »…) ; None pour un gris, un noir ou un blanc."""
+def _is_blue(hex_color: str) -> bool:
     hue, saturation, value = colorsys.rgb_to_hsv(*(int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
-    if saturation < 0.3 or value < 0.3:
-        return None
-    return next(name for limit, name in _TINTS if hue * 360 < limit)
+    return 200 <= hue * 360 <= 245 and saturation >= 0.3 and value >= 0.3
 
 
 def same_shade(a: str, b: str) -> bool:
-    """Deux nuances d'une même couleur, comme deux bleus ; pas un bleu nuit et un bleu ciel."""
-    return _tint(a) is not None and _tint(a) == _tint(b) and abs(_lab(a)[0] - _lab(b)[0]) <= LIGHT_GAP
+    """Deux bleus proches, que `color_gap` dit très différents (le bleu pur d'un écran est à part) ; pas un bleu nuit et un bleu ciel."""
+    return _is_blue(a) and _is_blue(b) and abs(_lab(a)[0] - _lab(b)[0]) <= LIGHT_GAP
+
+
+def _only_a_shade(conn, seen: dict, spool: dict) -> bool:
+    """Sans puce, la couleur lue est approximative : deux bleus proches ne disent rien, sauf si une autre bobine y ressemble plus."""
+    color = seen["color"][:7]
+    if seen.get("chip") or not same_shade(color, spool["color_hex"]):
+        return False
+    gap = color_gap(color, spool["color_hex"])
+    closer = [r["id"] for r in conn.execute("SELECT s.id, f.color_hex, m.name AS material FROM spools s JOIN filaments f ON f.id = s.filament_id"
+                                            " JOIN materials m ON m.id = f.material_id WHERE s.id <> ? AND s.exit_at IS NULL", (spool["id"],))
+              if family(r["material"]) == family(spool["material"]) and color_gap(color, r["color_hex"]) < gap]
+    return not any(spool_out_by_id(conn, i)["status"] in ("neuve", "entamee") for i in closer)
 
 
 def _kind(conn, place: str, seen: dict, spool: dict | None) -> str | None:
@@ -64,6 +72,8 @@ def _kind(conn, place: str, seen: dict, spool: dict | None) -> str | None:
     if spool and seen.get("empty") is not True and print_chips.owner(conn, seen.get("chip")) not in (None, spool["id"]):
         return "puce"
     kind = _look_kind(place, seen, spool)
+    if kind == "couleur" and _only_a_shade(conn, seen, spool):
+        return None
     if kind is None and spool and seen.get("chip") and print_chips.owner(conn, seen["chip"]) is None \
             and print_chips.has_chip(conn, spool["id"]):
         return "puce"  # une autre bobine Bambu Lab, jamais vue
@@ -86,8 +96,7 @@ def _look_kind(place: str, seen: dict, spool: dict | None) -> str | None:
     color = str(seen.get("color") or "")
     if there and re.fullmatch(r"#[0-9A-Fa-f]{6}([Ff]{2})?", color) and (seen.get("colors") or 1) == 1 \
             and not spool["translucent"] and re.fullmatch(r"#[0-9A-Fa-f]{6}", spool["color_hex"] or "") \
-            and color_gap(color[:7], spool["color_hex"]) > COLOR_GAP \
-            and (seen.get("chip") or not same_shade(color[:7], spool["color_hex"])):  # avec une puce, la couleur lue est exacte
+            and color_gap(color[:7], spool["color_hex"]) > COLOR_GAP:
         return "couleur"
     return None
 

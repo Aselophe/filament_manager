@@ -517,8 +517,6 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
   .stack-table td:empty { display: none; }
 }
 
-/* Menus Marque / Matière / Couleur sous la barre de recherche (Références, Bobines) */
-
 /* Bloc repliable (détail des sorties de stock) */
 .fold > summary {
   display: flex; align-items: center; min-height: var(--tap);

@@ -12,11 +12,12 @@ Contrôle de toute l'application avec l'œil d'un débutant. Vos données ne cha
 - Impressions : « Ignorer » devient « Ne rien retirer ».
 - Couleur différente dans l'imprimante : le message montre les deux couleurs et propose « Corriger la couleur », « C'est une autre
   bobine » ou « C'est normal ». Corriger montre d'abord les deux couleurs avec leurs codes et ne change que la couleur de ce
-  filament. Sans puce Bambu Lab, deux nuances proches (deux bleus) ne sont plus signalées.
+  filament. Sans puce Bambu Lab, deux bleus proches ne sont plus signalés, sauf si une autre de vos bobines y ressemble plus.
 - Nouvelle commande : l'essentiel d'abord ; colis, douane, lien et note sont repliés. Les frais à zéro ne sont plus affichés.
 - Comptabilité : les longues explications sont repliées sous « D'où viennent ces chiffres ? ».
 - Pages encore vides : une phrase dit quoi faire, sans recherche ni filtres inutiles.
-- Accueil : le raccourci « Impression » a de nouveau le même aspect que les autres.
+- Accueil : le raccourci « Impression » a de nouveau le même aspect que les autres. « Pas de réglage pour la buse montée » n'est plus
+  répété sur chaque place : la fiche du filament le dit.
 
 ## 0.7.30-beta.1
 
