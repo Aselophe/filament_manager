@@ -2004,6 +2004,56 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     } finally { await own.close(); }
   });
 
+  step("(cr) carte « En ce moment » de l'accueil : ouvre Impressions, sauf sur un filament ou un bouton", async () => {
+    if (!PICTURES) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const use = (more) => ({ place: "AMS 1 · 2", spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 45, ...more });
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Roulettes", progress: 12, active: null, short: [], trays: {}, spools: {}, humidity: {}, picture: null,
+      camera: null, doubts: [{ key: "k", kind: "absente", place: "AMS HT 1" }], uses: [use(), use({ place: "AMS 1 · 3", spool_id: null, label: null, grams: 5 })] };
+    let accepted = 0;
+    await page.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await page.route("**/api/prints/doubts/ok", (r) => { accepted++; live.doubts = []; return r.fulfill({ json: { ok: true } }); });
+    const at = () => page.evaluate(() => location.hash);
+    const middle = async (sel) => { // un vrai clic à cet endroit, quel que soit l'élément dessus
+      const b = await page.locator(sel).first().boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(150);
+    };
+    try {
+      for (const sel of [".live .bar", ".live-head strong", ".live-uses li:nth-child(2)", ".live h2"]) { // la bobine non notée n'a pas de fiche
+        await open("/");
+        await middle(sel);
+        assert.equal(await at(), "#/impressions", sel);
+      }
+      // toute la ligne du filament ouvre sa fiche, pas seulement son nom
+      for (const sel of [".live-uses li:nth-child(1) a", ".live-uses li:nth-child(1) .num"]) {
+        await open("/");
+        await middle(sel);
+        assert.equal(await at(), `#/bobine/${s.id}`, sel);
+      }
+      await open("/");
+      await page.addStyleTag({ content: ".live-warning a { max-width: 110px; letter-spacing: 2px } .live-warning > span { max-width: 130px }" }); // sur plusieurs lignes
+      await middle(".live-warning a");
+      assert.match(await at(), /^#\/parametres/);
+      await open("/");
+      await middle(".live-warning .btn");
+      await page.locator(".live-warning").waitFor({ state: "detached" });
+      assert.deepEqual([accepted, await at()], [1, "#/"]);
+      await page.getByRole("link", { name: "En ce moment", exact: true }).focus(); // et au clavier
+      await page.keyboard.press("Enter");
+      await page.locator("h1", { hasText: "Impressions" }).waitFor();
+      assert.equal(await page.locator(".live h2 a").count(), 0); // déjà sur la page : pas de lien
+      Object.assign(live, { status: "idle", name: null, progress: null, uses: [], doubts: [{ key: "k", kind: "absente", place: "AMS HT 1" }] });
+      await open("/"); // sans impression, rien à ouvrir
+      await page.locator(".live h2", { hasText: "À vérifier" }).waitFor();
+      assert.equal(await page.locator(".live h2 a").count(), 0);
+    } finally {
+      await page.unroute("**/api/prints/live");
+      await page.unroute("**/api/prints/doubts/ok");
+      await api("DELETE", `api/spools/${s.id}`);
+    }
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

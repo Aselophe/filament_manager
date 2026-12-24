@@ -66,7 +66,7 @@ function printerBlock(l, refresh, camera) {
   return h("div", { class: "live-block" },
     h("div", { class: "print-top" }, picture(l.picture), h("div", { class: "print-top-text" }, head)),
     camera ? camera.el : null,
-    l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", {},
+    l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", { class: u.label ? "linked" : null },
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
         h("span", { class: "row-sub" }, u.place)),
@@ -74,13 +74,16 @@ function printerBlock(l, refresh, camera) {
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }
 
-/** Carte, ou null si aucune imprimante n'imprime et que tout correspond. */
-function liveCard(live, refresh, hint, cameraOf) {
+/** Carte, ou null si aucune imprimante n'imprime et que tout correspond. `link` : pendant une impression, elle ouvre la page
+ *  Impressions, où qu'on la touche sauf sur un filament ou un bouton. */
+function liveCard(live, refresh, hint, cameraOf, link) {
   const shown = live.filter((l) => isPrinting(l) || l.doubts.length);
   if (!shown.length) return null;
-  return h("section", { class: "card live" }, h("h2", {}, shown.some(isPrinting) ? "En ce moment" : "À vérifier"),
+  const printing = shown.some(isPrinting);
+  return h("section", { class: "card live" },
+    h("h2", {}, !printing ? "À vérifier" : link ? h("a", { class: "live-link", href: "#/impressions" }, "En ce moment") : "En ce moment"),
     shown.map((l) => printerBlock(l, refresh, cameraOf(l))),
-    hint && shown.some(isPrinting) ? h("p", { class: "hint" }, hint) : null);
+    hint && printing ? h("p", { class: "hint" }, hint) : null);
 }
 
 /** Quelqu'un est en train de taper ou une fenêtre est ouverte : redessiner l'accueil effacerait son travail. */
@@ -133,7 +136,7 @@ function showHumidity(root, live) {
 }
 
 /** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine la page,
- *  `hint` : phrase montrée sous une impression en cours ; `withCamera` : montre aussi la caméra. */
+ *  `hint` : phrase montrée sous une impression en cours ; `withCamera` : page Impressions, avec la caméra. */
 export function livePart(root, live, prints, refresh, { hint = null, withCamera = false } = {}) {
   const holder = h("div", { class: "live-holder" });
   const seen = (code) => live.map((l) => l.trays[code]).find(Boolean) || null;
@@ -152,7 +155,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
   };
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
   const draw = () => {
-    const card = liveCard(live, reload, hint, cameraOf);
+    const card = liveCard(live, reload, hint, cameraOf, !withCamera);
     holder.replaceChildren(...(card ? [card] : []));
     for (const l of live) cameraOf(l)?.start();
     mark();
