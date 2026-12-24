@@ -144,7 +144,7 @@ def _require(conn, print_id: int, *statuses: str) -> sqlite3.Row:
 
 def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False) -> None:
     """Retire du stock les grammes de chaque bobine : [(bobine, grammes)]. Tout ou rien (transaction de l'appelant)."""
-    _require(conn, print_id, "attente")
+    quick = _quick(_require(conn, print_id, "attente"))
     if not any(grams for _, grams in lines):
         raise Invalid("Indiquez au moins un poids à retirer")
     free = {}  # lignes proposées, chacune utilisée une fois ; bobine choisie à la main : celle qui n'en avait pas
@@ -162,7 +162,8 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
             # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
             add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), after, finished)
             event_id = conn.execute("SELECT MAX(id) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
-            _expect(conn, spool_id, -removed)
+            if not quick:
+                _expect(conn, spool_id, -removed)
         conn.execute("UPDATE print_lines SET spool_id = ?, removed_g = ?, event_id = ?, after_g = ?, label = ?, color_hex = ? WHERE id = ?",
                      (spool_id, removed, event_id, after, out["label"], out["color_hex"], line_id))
     conn.execute("UPDATE prints SET status = 'retiree', auto = ? WHERE id = ?", (int(auto), print_id))
@@ -171,6 +172,12 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
 def _ran_out(conn, line_id: int, spool_id: int | None) -> bool:
     """L'AMS a vu cette bobine se vider ; faux si une autre a été choisie à sa place."""
     return conn.execute("SELECT 1 FROM ran_out_lines WHERE line_id = ? AND spool_id = ?", (line_id, spool_id)).fetchone() is not None
+
+
+def _quick(p: sqlite3.Row) -> bool:
+    """« −50 g » : rien ne dit quelle impression c'est. Une impression à valider sur la même bobine est peut-être la même :
+    elle doit continuer à signaler que le restant a changé, sinon ses grammes partiraient deux fois."""
+    return bool(p["manual"]) and p["name"] is None and p["printer"] is None
 
 
 def _expect(conn, spool_id: int, change: int) -> None:
@@ -203,10 +210,20 @@ def undo(conn, print_id: int) -> None:
             raise Conflict(f"Impossible d'annuler : {blocked}")
         for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND event_id IS NOT NULL ORDER BY id DESC", (print_id,)).fetchall():
             conn.execute("DELETE FROM remaining_events WHERE id = ?", (l["event_id"],))
-            _expect(conn, l["spool_id"], l["removed_g"])
+            if not _quick(p):
+                _expect(conn, l["spool_id"], l["removed_g"])
         conn.execute("DELETE FROM print_lines WHERE print_id = ? AND added = 1", (print_id,))
         conn.execute("UPDATE print_lines SET grams = COALESCE(grams, removed_g), removed_g = NULL WHERE print_id = ?", (print_id,))
     conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))
+
+
+def forget(conn, print_id: int) -> None:
+    """Efface une impression notée à la main par erreur et remet ses grammes, comme si elle n'avait jamais été notée."""
+    if not require_row(conn, "prints", print_id, WHAT)["manual"]:
+        raise Conflict("Seule une impression notée à la main peut être effacée")
+    _require(conn, print_id, "retiree")
+    undo(conn, print_id)
+    conn.execute("DELETE FROM prints WHERE id = ?", (print_id,))
 
 
 def ignore(conn, print_id: int) -> None:

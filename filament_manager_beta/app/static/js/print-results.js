@@ -53,8 +53,8 @@ export function resultSelect(p, refresh) {
     await whileBusy([sel], async () => {
       await api.post(`api/prints/${p.id}/result`, { result });
       saved = true;
-      toast(`Résultat noté : ${resultLabel(result)}`, "ok");
       await refresh(result);
+      toast(`Résultat noté : ${resultLabel(result)}`, "ok");
     });
     if (!saved) sel.value = p.result;
   });

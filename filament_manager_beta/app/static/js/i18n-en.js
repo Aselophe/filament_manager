@@ -1342,6 +1342,8 @@ export const EN = {
   "{0}, aucune ratée": "{0}, none failed", "Avec défauts": "Flawed", "Test": "Test", "Tests": "Tests", "Résultat noté : {0}": "Result saved: {0}",
   "Avec défauts : utilisable quand même. Ratée : à jeter. Test : essai ou calibrage.":
     "Flawed: still usable. Failed: to be thrown away. Test: trial or calibration.",
+  "{0} retirés, notés dans vos impressions": "{0} removed, noted in your prints", "{0} remis": "{0} put back",
+  "Seule une impression notée à la main peut être effacée": "Only a print noted by hand can be deleted",
   "Impression arrêtée : ratée": "Print stopped: failed", "Arrêtée : ratée": "Stopped: failed",
   "Une impression arrêtée est toujours ratée": "A stopped print is always a failed one",
   "Résultat des impressions": "Print results", "Aucune impression dans la période.": "No print in this period.",
