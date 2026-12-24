@@ -2,9 +2,13 @@
 // et résumé d'une liste (« 2 neuves · 1 entamée · 1 vendue »).
 import { outText, STATUS_LABELS } from "./format.js";
 
+/** 0 g selon l'appli, sans que personne ne l'ait confirmé : peut-être pas vide. */
+export const toCheck = (s) => s.status === "entamee" && s.remaining_g === 0;
+
 /** { text, cls } ; cls : commandee | neuve | entamee | terminee | sortie (couleur de l'étiquette). */
 export function stateLabel(s) {
   if (s.status === "sortie" || s.status === "terminee") return { text: outText(s), cls: s.status };
+  if (toCheck(s)) return { text: "À vérifier · 0 g", cls: "entamee" };
   if (s.status === "entamee") return { text: `${STATUS_LABELS.entamee} · ${s.percent} %`, cls: "entamee" };
   return { text: STATUS_LABELS[s.status] || s.status, cls: s.status };
 }

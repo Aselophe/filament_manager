@@ -181,7 +181,7 @@ def _location_kind(conn, location: str) -> str:
 
 
 def _check_move(conn, spool: sqlite3.Row, location: str) -> None:
-    """Une bobine sortie du stock ou terminée (0 g) n'est plus rangée nulle part (reste en « Stock ») ;
+    """Une bobine sortie du stock ou terminée n'est plus rangée nulle part (reste en « Stock ») ;
     seule une bobine sans relevé va dans « Commandé »."""
     kind = _location_kind(conn, location)
     if location != STOCK:
@@ -204,11 +204,11 @@ def place_spool(conn, spool_id: int, location: str) -> Optional[int]:
     return occupant
 
 
-def _stock_if_empty(conn, spool_id: int) -> None:
-    """Une bobine qui arrive à 0 g n'est plus rangée nulle part : elle repasse en STOCK (emplacement neutre,
+def _stock_if_finished(conn, spool_id: int) -> None:
+    """Une bobine terminée n'est plus rangée nulle part : elle repasse en STOCK (emplacement neutre,
     jamais affiché pour une terminée), quel que soit son emplacement ; la place ou l'étagère se libère."""
     spool = require_spool(conn, spool_id)
-    if spool["location"] != STOCK and _state(conn, spool).remaining_g == 0:
+    if spool["location"] != STOCK and _state(conn, spool).status == "terminee":
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
@@ -216,13 +216,18 @@ def last_event_at(conn, spool_id: int) -> Optional[str]:
     return conn.execute("SELECT MAX(at) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
 
 
-def add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int) -> dict:
+def add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int, finished: bool = False) -> dict:
+    """Relevé de restant. À 0 g, la bobine n'est terminée que si `finished` : la personne l'a dit, ou l'AMS l'a vue se vider ;
+    sinon elle reste à sa place, à vérifier."""
     _refuse_if_exited(spool)
+    finished = finished or _state(conn, spool).status == "terminee"  # retaper 0 g ne la remet pas en doute
     if spool["location"] == ORDERED:
         raise Conflict("Bobine commandée : rangez-la d'abord")
-    conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
-                 (spool["id"], at or now_at(), grams))
-    _stock_if_empty(conn, spool["id"])
+    event_id = conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
+                            (spool["id"], at or now_at(), grams)).lastrowid
+    if grams == 0 and not finished:
+        conn.execute("INSERT INTO unsure_empty(event_id) VALUES (?)", (event_id,))
+    _stock_if_finished(conn, spool["id"])
     return spool_out_by_id(conn, spool["id"])
 
 
@@ -415,7 +420,9 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
 
 @router.post("/spools/{spool_id}/finish")
 def finish_spool(conn: DB, spool_id: int, body: Optional[AtBody] = None):
-    return add_event(conn, require_spool(conn, spool_id), body.at if body else None, 0)
+    # jamais avant le dernier relevé : daté plus tard, il cacherait cette confirmation
+    at = max((body.at if body else None) or now_at(), last_event_at(conn, spool_id) or "")
+    return add_event(conn, require_spool(conn, spool_id), at, 0, finished=True)
 
 
 @router.get("/spools/{spool_id}/events")
@@ -434,14 +441,19 @@ def _require_event(conn, event_id: int) -> sqlite3.Row:
 
 @router.put("/events/{event_id}")
 def update_event(event_id: int, body: EventBody, conn: DB):
-    spool = require_spool(conn, _require_event(conn, event_id)["spool_id"])
+    event = _require_event(conn, event_id)
+    spool = require_spool(conn, event["spool_id"])
     if body.remaining_g > spool["initial_net_g"]:
         raise Invalid(f"Restant hors limites (0 à {spool['initial_net_g']} g)")
     if spool["exit_at"] and body.at > spool["exit_at"]:
         raise Invalid(f"Le relevé ne peut pas être postérieur à la sortie du stock ({spool['exit_at']})")
     conn.execute("UPDATE remaining_events SET at = ?, remaining_g = ? WHERE id = ?",
                  (body.at, body.remaining_g, event_id))
-    _stock_if_empty(conn, spool["id"])
+    if body.remaining_g:
+        conn.execute("DELETE FROM unsure_empty WHERE event_id = ?", (event_id,))
+    elif event["remaining_g"]:  # corrigé à 0 g : à vérifier ; déjà à 0 g : confirmé ou non, rien ne change
+        conn.execute("INSERT INTO unsure_empty(event_id) VALUES (?)", (event_id,))
+    _stock_if_finished(conn, spool["id"])
     return dict(_require_event(conn, event_id))
 
 
@@ -449,7 +461,7 @@ def update_event(event_id: int, body: EventBody, conn: DB):
 def delete_event(event_id: int, conn: DB):
     spool_id = _require_event(conn, event_id)["spool_id"]
     conn.execute("DELETE FROM remaining_events WHERE id = ?", (event_id,))
-    _stock_if_empty(conn, spool_id)
+    _stock_if_finished(conn, spool_id)
     return {"ok": True}
 
 

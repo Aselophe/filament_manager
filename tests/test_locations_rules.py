@@ -34,10 +34,10 @@ def test_storage_holds_many(client):
 def test_finished_leaves_its_place(client):
     cave = _cave(client)
     s = _spool(client, cave).json()["id"]
-    client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{s}/finish")
     assert client.get(f"/api/spools/{s}").json()["location"] == "STOCK"  # plus rangée nulle part
     a = _spool(client, "AMS1-1").json()["id"]
-    client.post(f"/api/spools/{a}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{a}/finish")
     assert client.get(f"/api/spools/{a}").json()["location"] == "STOCK"
     e = _spool(client, cave).json()["id"]
     client.post(f"/api/spools/{e}/exit", json={"type": "jetee"})
@@ -141,7 +141,7 @@ def test_list_filter_status_exit_types(client):
     f = make_filament(client)
     sid = lambda: _spool(client, "STOCK", f).json()["id"]
     neuve, finie, vendue, donnee, jetee = sid(), sid(), sid(), sid(), sid()
-    client.post(f"/api/spools/{finie}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{finie}/finish")
     client.post(f"/api/spools/{vendue}/exit", json={"type": "vendue", "sale_price_cents": 500})
     client.post(f"/api/spools/{donnee}/exit", json={"type": "donnee"})
     client.post(f"/api/spools/{jetee}/exit", json={"type": "jetee"})

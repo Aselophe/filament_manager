@@ -9,7 +9,9 @@ import {
 } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
+import { emptyCheck } from "../empty-check.js";
 import { minusControls } from "../minus.js";
+import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, backLink, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, setText, swatch, toast,
@@ -287,7 +289,7 @@ function header(s) {
       h("h1", {}, s.label),
       h("p", { class: "muted" },
         // sortie ou terminée : « Vendue le 03.11.2026 » dit déjà tout
-        h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : STATUS_LABELS[s.status]),
+        h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : toCheck(s) ? "À vérifier" : STATUS_LABELS[s.status]),
         ` · n° ${s.id}${spoolPlace(s, locationLabel).out ? "" : ` · ${locationLabel(s.location)}`}`),
       s.status === "sortie" && s.exit_type === "vendue"
         ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
@@ -349,7 +351,7 @@ function remainingCard({ spool: s, reload }) {
       });
     },
   },
-  minusControls(s, reload),
+  toCheck(s) ? null : minusControls(s, reload),
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);
@@ -362,7 +364,7 @@ function remainingCard({ spool: s, reload }) {
     exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.")
       : s.status === "commandee"
         ? h("p", { class: "muted" }, "Bobine commandée : quand elle arrive, rangez-la (Emplacement, ci-dessous) pour noter son restant.")
-        : form);
+        : toCheck(s) ? [emptyCheck(s, reload), form] : form);
 }
 
 function actionsCard(ctx) {

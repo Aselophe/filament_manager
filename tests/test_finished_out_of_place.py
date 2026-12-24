@@ -26,7 +26,7 @@ def test_finished_spool_leaves_storage_so_it_can_be_deleted(client):
     code = f"STO-{cave['id']}"
     sid = client.post("/api/spools", json={"filament_id": f["id"], "purchase_date": "2026-12-01",
                                            "location": code}).json()["id"]
-    client.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{sid}/finish")
     assert client.get(f"/api/spools/{sid}").json()["location"] == "STOCK"
     assert client.delete(f"/api/storage-locations/{cave['id']}").status_code == 200
 

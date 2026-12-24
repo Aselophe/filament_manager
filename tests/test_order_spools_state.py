@@ -24,6 +24,6 @@ def test_order_spools_dates(client):
     f = make_filament(client, nominal_net_g=1000)
     order = client.post("/api/orders", json={"order_date": "2026-12-01"}).json()
     sid = client.post("/api/spools", json={"filament_id": f["id"], "order_id": order["id"]}).json()["id"]
-    client.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": 0, "at": "2026-12-12T10:00:00"})
+    client.post(f"/api/spools/{sid}/finish", json={"at": "2026-12-12T10:00:00"})
     (s,) = client.get(f"/api/orders/{order['id']}").json()["spools"]
     assert (s["finished_at"], s["exit_at"]) == ("2026-12-12T10:00:00", None)

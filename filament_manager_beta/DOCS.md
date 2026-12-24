@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.6-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.7-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -32,6 +32,10 @@ première **bobine** de cette référence.
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une bobine en place : retirer 50, 100 ou
 250 g, ou le poids exact donné par votre logiciel d'impression, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
 fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
+
+**À 0 g selon l'application.** Le poids noté peut être faux, donc la bobine n'est pas « Terminée » d'office : elle garde sa
+place et affiche « À vérifier ». Répondez « Elle est finie », ou notez ce qu'il en reste environ. Avec le suivi des impressions,
+elle passe à « Terminée » à la validation des grammes si l'AMS l'a vue se vider pendant l'impression.
 
 **Vos imprimantes.** **Paramètres > Mon installation** : une ligne par imprimante, de n'importe quelle marque. Indiquez
 combien de bobines sont posées dessus, et vos boîtiers (AMS, AMS HT, CFS, ACE…) seulement si vous en avez.

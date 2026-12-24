@@ -431,7 +431,7 @@ try {
     const sup = await api("POST", "api/suppliers", { name: "Filament Shop" });
     const done = await api("POST", "api/orders", { order_date: `${LAST}-03-04`, supplier_id: sup.id });
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${LAST}-03-04`, order_id: done.id });
-    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    await api("POST", `api/spools/${s.id}/finish`, {});
     // dix commandes au plus : une simple liste, rien à déplier
     await open("/commandes");
     await page.locator(`a[href="#/commande/${done.id}"].consumed`).waitFor();
@@ -1902,6 +1902,44 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await own.getByText("Reconnue par l'AMS").waitFor();
     } finally { await own.close(); }
     await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  step("(cq) 0 g selon l'appli : à vérifier, il en reste, puis finie en changeant de bobine", async () => {
+    if (!existsSync(join(ROOT, ADDON, "app/static/js/empty-check.js"))) return;
+    const [ams] = await api("GET", "api/ams-units");
+    const at = `AMS${ams.number}-1`;
+    const add = (note) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, note });
+    const s = await add("à vérifier"), next = await add("la suivante");
+    await api("PUT", `api/spools/${s.id}/location`, { location: at });
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    const slot = page.locator(`[data-place="${at}"]`);
+    const sheet = page.getByRole("dialog");
+    await open("/");
+    await slot.getByText("À vérifier : vide ?").waitFor();
+    if (SHOTS) await slot.screenshot({ path: join(SHOTS, "a-verifier-place-390.png") });
+    await slot.locator(".slot-quick").click();
+    await sheet.getByText("0 g selon l'appli : est-elle vraiment vide ?").waitFor();
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "a-verifier-fenetre-390.png") });
+    await sheet.getByRole("button", { name: "Noter" }).click();
+    await sheet.getByText("Indiquez un poids en grammes").waitFor();
+    await sheet.getByLabel("Restant approximatif (g)").fill("150");
+    await sheet.getByRole("button", { name: "Noter" }).click();
+    await sheet.waitFor({ state: "detached" });
+    await slot.getByText("150 g").waitFor();
+    assert.equal(await slot.locator(".slot-check").count(), 0);
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 0 });
+    await open(`/bobine/${s.id}`);
+    await page.locator(".empty-check").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "a-verifier-fiche-390.png") });
+    await open("/");
+    await slot.locator(".slot-quick").click();
+    await sheet.getByRole("button", { name: "Changer de bobine" }).click();
+    await sheet.locator(".pick-row", { hasText: `n° ${next.id}` }).click();
+    await page.getByRole("button", { name: "Elle est finie" }).click();
+    await page.getByText("l'ancienne est terminée").waitFor();
+    const [old, now] = [await api("GET", `api/spools/${s.id}`), await api("GET", `api/spools/${next.id}`)];
+    assert.deepEqual([old.status, now.location], ["terminee", at]);
+    for (const x of [s, next]) await api("DELETE", `api/spools/${x.id}`);
   });
 
   step("(ch) image du modèle, humidité de chaque AMS, caméra sur la page Impressions seulement", async () => {

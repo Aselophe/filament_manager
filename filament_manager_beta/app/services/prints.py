@@ -21,6 +21,7 @@ from .print_trays import chips, matches, settle, trays, undeclared
 log = logging.getLogger(__name__)
 
 STATE_FILE = "print_watch.json"
+GAP_S = 120  # lectures plus espacées : on ne sait pas ce qui s'est passé entre les deux
 STALE_S = 300  # lecture plus vieille : l'accueil ne montre plus l'impression en cours
 UNREACHABLE = notify.UNREACHABLE
 
@@ -100,6 +101,26 @@ class _Messages:
                    f"filotheque_fin_{printer['id']}")
 
 
+def _emptying(conn, printer_id: int, before: dict, state: dict, now: dict) -> tuple[dict[str, int], dict[str, int]]:
+    """Pendant une même impression : ({ place : bobine } qui vient de se vider, les mêmes vidées pour de bon). Se vider : la
+    place qui sert passe d'occupée à vide pendant que l'imprimante imprime, et le reste. Une place vide à un autre moment, ou
+    trouvée vide après une coupure du suivi, ne dit rien : la bobine a pu être retirée."""
+    empty = lambda reading, place: (reading["loaded"].get(place) or {}).get("empty")
+    # de nouveau occupée : peut-être la même bobine, remise en place
+    done = {p: s for p, s in before.get("ran_out", {}).items() if empty(now, p) is not False} \
+        | {p: s for p, s in before.get("emptying", {}).items() if empty(now, p) is True}
+    last = state["now"]
+    place = last["active"]
+    if last["status"] != "printing" or time.time() - state["at"] > GAP_S or not place or place.startswith("External") \
+            or empty(last, place) is not False or empty(now, place) is not True:
+        return {}, done
+    code = place_code(conn, printer_id, place)
+    spool_id = print_log.loaded_spools(conn, printer_id).get(code)
+    # une autre bobine y était déjà vue : celle qui est notée n'est peut-être pas celle qui s'est vidée
+    sure = spool_id is not None and code not in doubtful_places(conn, set(before.get("doubtful", [])))
+    return {place: spool_id} if sure else {}, done
+
+
 def _cover(state: dict | None, now: dict, over: bool) -> dict:
     """Image de l'impression suivie : { stamp, kept, old }, trois dates données par Home Assistant. `stamp` : la dernière vue,
     `kept` : celle du fichier gardé, `old` : celle d'une impression finie, que Home Assistant montre parfois encore quand la
@@ -142,7 +163,9 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
-        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto))
+        ran_out = before.get("ran_out", {}) if before and job is jobs[0] else {}
+        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto,
+                                         tuple(ran_out.values())))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
@@ -154,6 +177,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
         seen["warned"] = same.get("warned", [])
+        seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
