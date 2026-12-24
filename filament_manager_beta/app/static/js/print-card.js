@@ -1,7 +1,8 @@
 // « Impressions terminées » (accueil et page Impressions) : grammes proposés par bobine d'après l'imprimante suivie, à corriger
-// et valider ; et celles retirées toutes seules depuis moins d'un jour, qu'on peut annuler.
+// et valider ; et celles retirées toutes seules depuis moins d'un jour, sans réponse (voir print-done).
 import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
+import { doneBlock } from "./print-done.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
 import { endPhoto, picture } from "./print-picture.js";
 import { plainLine } from "./print-plain.js";
@@ -16,6 +17,8 @@ const REASONS = {
   non_suivie: "Son début n'a pas été vu : vérifiez les bobines avant de retirer.",
   changee: "Une bobine a été changée pendant l'impression : vérifiez laquelle a servi.",
   ecart: "L'imprimante a vu une autre bobine que celle notée, ou une place vide : vérifiez avant de retirer.",
+  double: "Pas retiré tout seul : c'est peut-être la suite d'une impression déjà comptée. Ne retirez que ce qui manque.",
+  // impressions d'avant la 0.7.32
   arretee: "Pas retiré tout seul : impression arrêtée, le poids est estimé selon l'avancement.",
   poids: "Pas retiré tout seul : le poids de chaque bobine n'est pas connu.",
   bobine: "Pas retiré tout seul : une place n'a pas de bobine notée.",
@@ -38,7 +41,7 @@ export function notes(p) {
   if (p.reason) out.push(REASONS[p.reason]);
   if (p.total_g === null) out.push("Poids inconnu : tapez les grammes de chaque bobine.");
   else if (p.lines.length > 1 && p.lines.every((l) => l.grams === null)) out.push(`${grams(p.total_g)} à répartir : tapez les grammes de chaque bobine.`);
-  else if (!p.completed && p.reason !== "arretee") out.push("Poids estimé selon l'avancement : corrigez-le si besoin.");
+  else if (!p.completed && !["arretee", "poids"].includes(p.reason)) out.push("Poids estimé selon l'avancement : corrigez-le si besoin.");
   if (unassigned(p)) out.push(`${grams(unassigned(p))} de plus ont été imprimés, sans que la place soit connue.`);
   return out;
 }
@@ -89,40 +92,24 @@ function printBlock(p, spools, several, refresh) {
   return { form, send };
 }
 
-/** « Annuler le retrait » d'une impression retirée, ou « Remettre à valider » d'une impression ignorée. */
-export function undoButton(p, refresh) {
-  const b = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([b], async () => {
-    await api.post(`api/prints/${p.id}/undo`);
-    toast(p.status === "ignoree" ? "Impression de nouveau à valider" : "Grammes remis : l'impression est de nouveau à valider", "ok");
-    await refresh();
-  }) }, p.status === "ignoree" ? "Remettre à valider" : "Annuler le retrait");
-  return b;
-}
-
-function recentRow(p, several, refresh) {
-  return h("li", { class: "row item-row" }, h("span", { class: "row-main" },
-    h("span", { class: "row-title" }, printName(p)),
-    h("span", { class: "row-sub" }, `${grams(p.removed_g)} retirés`, several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null,
-      " · ", dateTimeFr(p.ended_at))),
-  p.can_undo ? undoButton(p, refresh) : null);
-}
-
 /** Carte des impressions, ou null s'il n'y a rien à montrer ; `refresh` redessine la page ; `link` : vers l'historique. */
 export async function printsCard({ pending, recent, several }, refresh, link = true) {
   if (!pending.length && !recent.length) return null;
   const spools = pending.length ? await usableSpools() : [];
-  const title = h("h2");
+  const title = h("h2"), waiting = h("p", { class: "hint" }, "Rien n'est encore retiré du stock.");
   const showTitle = (n) => {
-    title.textContent = !n ? "Impressions terminées" : n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
+    waiting.hidden = !n;
+    if (!n) title.textContent = link && recent.length === 1 ? "Impression terminée" : "Impressions terminées";
+    else title.textContent = n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
   };
   showTitle(pending.length);
   let left = pending.length;
   const forms = [];
+  // accueil : une autre impression est en train d'être corrigée, redessiner effacerait ce qui est tapé
+  const typing = (own) => link && forms.some((f) => f !== own && f.isConnected && "edited" in f.dataset);
   const blocks = pending.map((p) => {
     const done = () => {
-      // accueil : une autre impression est en train d'être corrigée, redessiner effacerait ce qui est tapé
-      const busy = link && forms.some((f) => f !== form && f.isConnected && "edited" in f.dataset);
-      if (!busy) return refresh();
+      if (!typing(form)) return refresh();
       (form.closest(".print-plain") || form).remove();
       showTitle(--left);
       return null;
@@ -132,11 +119,16 @@ export async function printsCard({ pending, recent, several }, refresh, link = t
     return link && isPlain(p) ? plainLine(p, form, send, printName(p)) : form;
   });
   const more = blocks.slice(SHOWN);
+  const ended = recent.map((p) => {
+    const block = doneBlock(p, printName(p), several, () => (typing() ? block.remove() : refresh()));
+    return block;
+  });
   return h("section", { class: "card prints" },
-    title,
+    title, waiting,
     blocks.slice(0, SHOWN),
     more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null,
-    recent.length ? h("div", { class: "print-recent" }, h("h3", { class: "print-name" }, "Retirées toutes seules"),
-      h("ul", { class: "list" }, recent.map((p) => recentRow(p, several, refresh)))) : null,
+    ended.length ? h("div", { class: pending.length ? "print-recent" : null },
+      pending.length ? h("h3", { class: "print-name" }, "Déjà retirées du stock") : null, ended.slice(0, SHOWN),
+      ended.length > SHOWN ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${ended.length - SHOWN})`), ended.slice(SHOWN)) : null) : null,
     link ? h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions") : null);
 }

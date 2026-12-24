@@ -243,7 +243,7 @@ def test_tests_and_flawed_prints_are_counted_apart(client):
 
 def back_to(client, version):
     raw = connect(client.data_dir)
-    raw.executescript("DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE print_results;" + (
+    raw.executescript("DROP TABLE IF EXISTS seen_prints; DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE print_results;" + (
         "CREATE TABLE failed_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);" if version == 15 else "")
         + f"PRAGMA user_version = {version};")
     return raw

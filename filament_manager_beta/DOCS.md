@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.31-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.33-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -47,8 +47,8 @@ les grammes. Le fichier est lu sur votre appareil, il n'est jamais envoyé. Ceci
 
 **Suivre les impressions (facultatif).** Si votre imprimante est déjà dans Home Assistant, choisissez-la dans
 **Paramètres > Suivi des impressions**. L'accueil montre alors l'impression en cours et prévient si la bobine ne suffira pas
-ou si l'imprimante voit une autre bobine que celle notée. À la fin, une carte propose les grammes à retirer : corrigez,
-puis **Retirer**, ou **Ne rien retirer**. Ce que chaque imprimante donne :
+ou si l'imprimante voit une autre bobine que celle notée. À la fin, les grammes sont retirés tout seuls, et l'accueil demande
+seulement comment est la pièce. Ce que chaque imprimante donne :
 
 | Imprimante | Intégration | Ce que l'application reçoit |
 | --- | --- | --- |
@@ -78,10 +78,13 @@ puis **Retirer**, ou **Ne rien retirer**. Ce que chaque imprimante donne :
   pendant l'impression, avec une image toutes les dix secondes. Touchez-la pour la voir en direct, touchez-la encore pour arrêter. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
+- **Photo de fin** (Bambu Lab, avec ha-bambulab) : dès que l'impression finit ou s'arrête, l'application garde ce que montre la caméra.
+  La photo aide à dire si la pièce est réussie, et reste dans l'historique ; elle suit les mêmes durées que les images. Rien n'est
+  envoyé à l'imprimante : si la lumière du caisson est éteinte, il n'y a pas de photo. L'application réessaie pendant deux minutes.
 - **Réglages de l'impression en cours** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'heure de début, la fin prévue, le temps restant et les températures
   de la buse, du plateau et du caisson ; la page **Impressions** ajoute le temps d'impression, les températures réglées, chaque buse, la couche et la
   vitesse. Home Assistant ne donne la valeur K que pour les A1, A2 et P1 : pour les autres (X2D, X1, H2, P2S), c'est celle que vous
-  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ».
+  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ». **Noter la valeur K**, dans la page **Impressions**, l'ajoute pendant l'impression ou après.
 - **« ≈ 35 / 90 g »** : grammes déjà imprimés, estimés d'après l'avancement, sur le poids prévu. Avec plusieurs bobines, c'est le
   total : Home Assistant ne dit pas combien chacune a déjà donné.
 - **Réglages gardés avec chaque impression** : dépliez une impression de l'historique pour voir les températures, le diamètre de
@@ -93,16 +96,24 @@ puis **Retirer**, ou **Ne rien retirer**. Ce que chaque imprimante donne :
     enregistrez. Rien n'est envoyé à l'imprimante. Avec plusieurs bobines, le bouton n'apparaît pas ; avec deux buses, la température de buse reste à remplir.
   - Les impressions d'avant la 0.7.22 n'ont que leur début et leur durée, si elles étaient suivies.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
-- **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
-  demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
+- **À la fin d'une impression**, réussie, ratée ou arrêtée, les grammes sont retirés aussitôt : « 45 g déjà retirés de… ». Il reste
+  à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour et l'impression
+  compte comme réussie. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
+- **Quand il y a un doute** (poids inconnu, place sans bobine notée, bobine changée pendant l'impression, fin non vue…), rien n'est
+  retiré : l'accueil le dit, explique pourquoi et vous demande : corrigez, puis **Retirer**, ou **Ne rien retirer**.
+- Pour que l'application demande toujours, choisissez **Me demander avant de retirer** dans **Paramètres > Suivi des impressions**.
+- S'il fallait plus de grammes que le restant noté, la bobine passe à 0 g et reste « À vérifier » : dites si elle est finie, ou
+  notez ce qu'il en reste.
 - **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.
-- Une impression arrêtée est estimée selon son avancement : vérifiez les grammes. Elle compte toujours comme ratée.
-- Quand un AMS passe tout seul à une deuxième bobine identique, tout est compté sur la première : corrigez, ou annulez le retrait.
+- Une impression arrêtée est estimée selon son avancement (« Environ 12 g ») : corrigez les grammes si besoin. Elle compte toujours comme ratée.
+- Quand un AMS passe tout seul à une deuxième bobine identique, tout est compté sur la première : changez la bobine ou
+  les grammes de l'impression.
 - Imprimante sans AMS qui ne dit pas quelle bobine sert (plusieurs bobines posées dessus) : choisissez-la à la fin.
 - Le module doit tourner pendant l'impression. Sans suivi, tout le reste marche normalement.
 
-**La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
-grammes sur les bobines, tant que leur restant n'a pas été modifié depuis. Les boutons **Période** (jour, semaine depuis
+**La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Corriger les grammes** ajuste
+le stock, et **Annuler le retrait** remet les grammes sur les bobines, même si elles ont servi depuis. Un restant que vous avez noté
+depuis ne bouge pas ; une bobine sortie du stock ne change plus. Les boutons **Période** (jour, semaine depuis
 lundi, mois ou année en cours), **Matière**, **Couleur**, **Filament** et **Résultat** filtrent l'historique : touchez-en un pour
 voir ses choix, et sa croix pour l'enlever. **Effacer les filtres** les enlève tous, comme sur Bobines et
 Filaments ; ce bouton apparaît dès qu'un filtre est choisi. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est

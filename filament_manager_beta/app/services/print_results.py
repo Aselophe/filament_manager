@@ -33,6 +33,12 @@ def mark(conn, print_id: int, result: Result) -> None:
         conn.execute("INSERT INTO print_results(print_id, result) VALUES (?, ?)", (print_id, result))
 
 
+def seen(conn, print_id: int) -> None:
+    """La personne a répondu au message de fin : l'accueil ne le montre plus."""
+    require_row(conn, "prints", print_id, WHAT)
+    conn.execute("INSERT OR IGNORE INTO seen_prints(print_id) VALUES (?)", (print_id,))
+
+
 def known_costs(conn) -> dict[int, int]:
     """Coût au kilo des bobines dont le prix est connu."""
     known = {r[0] for r in conn.execute("SELECT id FROM spools WHERE price_cents IS NOT NULL")}

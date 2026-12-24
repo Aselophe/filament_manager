@@ -32,7 +32,7 @@ def _uncounted(conn, data_dir: Path, spool_id: int, printer_id: int) -> bool:
     # sa fin n'a pas été vue, même sur une autre imprimante, éteinte depuis longtemps
     for key, state in prints._load(Path(data_dir) / prints.STATE_FILE).items():
         begun = (state["seen"] or {}).get("start_places", {})
-        if state["seen"] and (key == str(printer_id) or any(spool == spool_id for spool, _ in begun.values())):
+        if state["seen"] and (key == str(printer_id) or any(b[0] == spool_id for b in begun.values())):
             return True
     return False
 

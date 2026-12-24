@@ -8,7 +8,7 @@ if not (ADDON_DIR / "app" / "services" / "print_photos.py").is_file():
 
 from app.services import print_pictures, prints as watcher  # noqa: E402
 from ha_sensors import media, sensors  # noqa: E402
-from test_prints import BLUE, CAMERA, RED, color_of, cover, drawing, follow, get, ha, history, opened, prints  # noqa: E402,F401  (fixtures)
+from test_prints import BLUE, CAMERA, RED, color_of, cover, drawing, follow, get, ha, history, opened, prints, spool  # noqa: E402,F401  (fixtures)
 
 GREY = (90, 90, 90)
 
@@ -126,3 +126,16 @@ def test_trouble_with_the_photo_changes_nothing_else(client, ha, follow, monkeyp
     end(follow)
     follow(sensors("finish", 100, 40, name="Casque") + media())
     assert len(prints(client)) == 1
+
+
+def test_question_about_a_print_already_removed_shows_both(client, ha, follow):
+    if not (ADDON_DIR / "app" / "static" / "js" / "print-done.js").is_file():
+        pytest.skip("module sans retrait automatique d'office")
+    spool(client, "AMS1-2")
+    follow(sensors("running", 60, 40, {"AMS 1 Tray 2": 40}, name="Casque") + cover(ha, RED))
+    shoot(ha)
+    follow(sensors("finish", 100, 40, {"AMS 1 Tray 2": 40}, name="Casque") + media())
+    home = get(client, "/api/prints")
+    assert home["pending"] == []
+    p, = home["recent"]
+    assert color_of(client, p["picture"]) == RED and p["photo"]

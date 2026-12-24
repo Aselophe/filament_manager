@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exactGrams } from "../../filament_manager_beta/app/static/js/minus.js";
 import { isPlain, notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
+import { takenText, toCheck } from "../../filament_manager_beta/app/static/js/print-done.js";
+import { changedGrams } from "../../filament_manager_beta/app/static/js/print-fix.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
 import * as trace from "../../filament_manager_beta/app/static/js/print-trace.js";
@@ -257,4 +259,33 @@ test("historique : total de ce qui est filtré, d'un seul résultat, avec les ig
   assert.equal(totalText(figures), "3 impressions · 350 g · 6.00 CHF + prix inconnus");
   assert.equal(totalText(figures, "ratee"), "1 impression · 50 g · prix inconnu");
   assert.equal(totalText(figures, "", 2).split(" · ").at(-1), "2 ignorées");
+});
+
+const usedLine = (more) => ({ id: 1, spool_id: 1, label: "Bleu TPU", grams: 4, removed_g: 4, remaining_g: 800, ran_out: false, ...more });
+const ended = (more, ...lines) => ({ completed: true, removed_g: lines.reduce((t, l) => t + l.removed_g, 0), lines, ...more });
+
+test("message de fin : les grammes sont déjà retirés, et de quelle bobine", () => {
+  assert.equal(takenText(ended({}, usedLine())), "4 g déjà retirés de Bleu TPU");
+  assert.equal(takenText(ended({}, usedLine(), usedLine({ id: 2, label: "Blanc", removed_g: 6 }))), "10 g déjà retirés");
+  assert.equal(takenText(ended({}, usedLine({ removed_g: 0, remaining_g: 0 }))), "Rien à retirer : déjà à 0 g selon l'appli");
+  assert.equal(tr("4 g déjà retirés de Bleu TPU"), "4 g already removed from Bleu TPU");
+});
+
+test("message de fin d'une impression arrêtée : estimation, sauf une fois corrigée", () => {
+  assert.equal(takenText(ended({ completed: false }, usedLine())), "Environ 4 g déjà retirés de Bleu TPU");
+  assert.equal(takenText(ended({ completed: false }, usedLine({ removed_g: 9 }))), "9 g déjà retirés de Bleu TPU");
+  assert.equal(tr("Environ 4 g déjà retirés de Bleu TPU"), "About 4 g already removed from Bleu TPU");
+});
+
+test("message de fin : bobine à 0 g à vérifier, une fois, sauf si l'AMS l'a vue se vider", () => {
+  const empty = usedLine({ remaining_g: 0 });
+  assert.equal(toCheck(ended({}, empty, { ...empty, id: 2 })).length, 1);
+  assert.equal(toCheck(ended({}, usedLine(), { ...empty, ran_out: true }, { ...empty, spool_id: null })).length, 0);
+});
+
+test("corriger les grammes : seulement les lignes changées", () => {
+  const lines = [usedLine(), usedLine({ id: 2, removed_g: 0, grams: 8 })];
+  assert.deepEqual(changedGrams(lines, [4, 0]), [{ id: 2, grams: 0 }]);
+  assert.throws(() => changedGrams(lines, [4, 8]), /Changez au moins un poids/);
+  assert.throws(() => changedGrams(lines, [null, 8]), /nombre invalide/);
 });
