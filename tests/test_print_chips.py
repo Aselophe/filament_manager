@@ -99,6 +99,15 @@ def test_chip_is_not_learned_when_the_spool_may_be_another(client, see, filament
     assert not known(client, s)
 
 
+def test_chip_is_learned_once_the_difference_is_said_normal(client, see):
+    s = black(client, "AMS1-1", color_hex="#FFFFFF")  # couleur mal saisie dans la référence
+    see(tray(1, A), times=2)
+    assert doubts(client) == [("couleur", "AMS 1 · 1", None)] and not known(client, s)
+    client.post("/api/prints/doubts/ok", json={"key": live(client)["doubts"][0]["key"]})
+    see(tray(1, A))
+    assert known(client, s)
+
+
 # ---------- Reconnaître ----------
 
 def test_known_spool_is_put_where_the_ams_sees_it(client, see, learned):

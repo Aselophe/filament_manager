@@ -70,7 +70,7 @@ def settle(conn, printer_id: int, reading: dict, before: dict[str, str]) -> dict
                 or print_chips.has_chip(conn, noted[code]):
             continue
         spool = spool_out_by_id(conn, noted[code])
-        if is_bambu(spool["brand"]) and looks_like(place, tray, spool):
+        if is_bambu(spool["brand"]) and looks_like(conn, code, place, tray, spool):
             print_chips.link(conn, chip, spool["id"])
     # imprimante éteinte : on garde ce qu'on savait
     return {code: chip for code, chip in {**before, **seen}.items() if chip}

@@ -74,10 +74,15 @@ def _look_kind(place: str, seen: dict, spool: dict | None) -> str | None:
     return None
 
 
-def looks_like(place: str, seen: dict, spool: dict) -> bool:
-    """La matière lue est celle de la bobine, et rien ne dit le contraire."""
-    return family(seen.get("type")) is not None and family(seen.get("type")) == family(spool["material"]) \
-        and _look_kind(place, seen, spool) is None
+def looks_like(conn, code: str, place: str, seen: dict, spool: dict) -> bool:
+    """Matière connue, et rien ne dit que c'est une autre bobine, ou « C'est normal » l'a fait taire."""
+    kind = _look_kind(place, seen, spool)
+    return family(seen.get("type")) is not None and (kind is None or _key(code, kind, seen, spool) in accepted_doubts(conn))
+
+
+def _key(code: str, kind: str | None, seen: dict, spool: dict | None) -> str:
+    what = [seen.get("chip")] if kind == "puce" else [seen.get("type"), seen.get("color")]
+    return json.dumps([code, kind, spool and spool["id"], *what])
 
 
 def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
@@ -94,10 +99,9 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
             continue
         spool = spool_out_by_id(conn, in_place[code]) if code in in_place else None
         kind = _kind(conn, place, seen, spool)
-        chip = seen.get("chip")
-        key = json.dumps([code, kind, spool and spool["id"], *([chip] if kind == "puce" else [seen.get("type"), seen.get("color")])])
+        key = _key(code, kind, seen, spool)
         if kind and key not in accepted:
-            known = print_chips.owner(conn, chip) if kind == "puce" else None
+            known = print_chips.owner(conn, seen.get("chip")) if kind == "puce" else None
             out.append({"key": key, "kind": kind, "code": code, "place": names[code], "seen_type": seen.get("type"),
                         "seen_color": str(seen.get("color") or "")[:7] or None,
                         "spool_id": spool and spool["id"], "label": spool and spool["label"],
