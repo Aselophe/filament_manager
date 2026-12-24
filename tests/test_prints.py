@@ -1,4 +1,4 @@
-"""Suivi des impressions (bêta) : proposer, retirer, annuler, historique, alertes ; Home Assistant simulé."""
+"""Suivi des impressions : proposer, retirer, annuler, historique, alertes ; Home Assistant simulé."""
 import io
 import json
 import sqlite3
@@ -8,15 +8,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from conftest import ADDON_DIR, make_filament
+from conftest import make_filament
 
-if not (ADDON_DIR / "app" / "services" / "prints.py").is_file():
-    pytest.skip("module sans suivi des impressions", allow_module_level=True)
-
-from app.db import SCHEMA_VERSION, connect  # noqa: E402
-from app.services import notify  # noqa: E402
-from app.services.prints import watch_prints  # noqa: E402
-from ha_sensors import OTHER, PRINTER, klipper, prusalink, sensors  # noqa: E402
+from app.db import SCHEMA_VERSION, connect
+from app.services import notify
+from app.services.prints import watch_prints
+from ha_sensors import OTHER, PRINTER, klipper, prusalink, sensors
 
 A2, A4 = "AMS 1 Tray 2", "AMS 1 Tray 4"
 TWO = {A2: 41.6, A4: 8.2}

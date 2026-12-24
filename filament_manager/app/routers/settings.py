@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
-from ..locations import check_storage_name, external_codes, installation_settings, refuse_if_occupied
+from ..locations import check_storage_name, installation_settings, set_external_count
 from ..services.normal_module import is_beta
 from ..services.notify import TARGET_PATTERN
 
@@ -34,6 +34,9 @@ class AppSettings(BaseModel):
     # alertes « À racheter » annoncées dans Home Assistant : voir services/notify ; langue du message
     notify_target: str | None = Field(default=None, pattern=TARGET_PATTERN)
     notify_lang: Literal["fr", "en"] | None = None
+    # impression finie : proposer les grammes, ou les retirer quand tout est sûr ; messages : aucun, bobine insuffisante, tout
+    print_mode: Literal["proposer", "auto"] | None = None
+    print_notify: Literal["off", "manque", "tout"] | None = None
     # devise affichée (les montants ne sont pas convertis : seul le symbole change)
     currency: Literal["CHF", "EUR", "USD", "GBP", "CAD", "AUD"] | None = None
 
@@ -53,7 +56,9 @@ AUTO_BACKUP_DEFAULTS = {"auto_backup_target": "module", "auto_backup_monthly": "
 HOME_DEFAULTS = {"home_print_info": "tout", "currency": "CHF"}
 REFERENCES_DEFAULTS = {"references_view": "liste"}
 NOTIFY_DEFAULTS = {"notify_target": "off", "notify_lang": "fr"}
-CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS}
+PRINT_DEFAULTS = {"print_mode": "proposer", "print_notify": "manque"}
+CHOICE_DEFAULTS = {**ORDER_DISPLAY_DEFAULTS, **AUTO_BACKUP_DEFAULTS, **HOME_DEFAULTS, **REFERENCES_DEFAULTS, **NOTIFY_DEFAULTS,
+                   **PRINT_DEFAULTS}
 
 
 def timezone_name() -> str:
@@ -81,10 +86,9 @@ def get_settings(request: Request, conn: DB):
 @router.put("")
 def put_settings(body: AppSettings, conn: DB):
     if body.external_slots is not None:
-        current = installation_settings(conn)["external_slots"]
-        for i, code in enumerate(external_codes(current)[body.external_slots:], start=body.external_slots + 1):
-            refuse_if_occupied(conn, [code], "Externe" if i == 1 else f"Externe {i}")
-        _set(conn, "external_slots", str(body.external_slots))
+        # les autres imprimantes se règlent dans routers/printers
+        if body.external_slots != installation_settings(conn)["external_slots"]:
+            set_external_count(conn, conn.execute("SELECT MIN(id) FROM printers").fetchone()[0], body.external_slots)
     if body.stock_name is not None:
         check_storage_name(conn, body.stock_name, own_id=0)
         _set(conn, "stock_name", body.stock_name)

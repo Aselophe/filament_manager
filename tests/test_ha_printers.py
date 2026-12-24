@@ -1,15 +1,11 @@
-"""Lecture des imprimantes de toutes marques dans Home Assistant (bêta) : capteurs reconnus, places."""
+"""Lecture des imprimantes de toutes marques dans Home Assistant : capteurs reconnus, places."""
 import pytest
 
-from conftest import ADDON_DIR
 
-if not (ADDON_DIR / "app" / "services" / "ha_printers.py").is_file():
-    pytest.skip("module sans suivi des impressions", allow_module_level=True)
-
-from app.db import connect  # noqa: E402
-from app.services import ha_printers  # noqa: E402
-from app.services.print_places import place_code, place_name  # noqa: E402
-from ha_sensors import (creality, elegoo, klipper, octoprint, paper, prusalink, row, sensors)  # noqa: E402
+from app.db import connect
+from app.services import ha_printers
+from app.services.print_places import place_code, place_name
+from ha_sensors import (creality, elegoo, klipper, octoprint, paper, prusalink, row, sensors)
 
 D = "a" * 32
 

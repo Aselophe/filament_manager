@@ -12,15 +12,17 @@ from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from ..db import connect
+from ..db import FIRST_PRINTER, connect
 from ..errors import Invalid, NotFound
-from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations
+from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations, beyond_normal
 from ..services import auto_backup, normal_module
 from ..services.auto_backup import data_lock
+from ..services.prints import STATE_FILE
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
-                   "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers")
+                   "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
+                   "printers", "printer_places", "prints", "print_lines")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -31,7 +33,7 @@ MAX_JSON_BYTES = 200 * 1024 * 1024
 UNRECOGNIZED = "Archive non reconnue"
 SAFETY_KEEP = 5
 # réglages liés à cette installation : gardés si la sauvegarde, plus ancienne, ne les connaît pas
-INSTALL_SETTINGS = ("notify_target", "notify_lang")
+INSTALL_SETTINGS = ("notify_target", "notify_lang", "print_mode", "print_notify", "print_doubts_ok")
 # copie depuis le module normal : la bêta garde aussi l'endroit de ses propres sauvegardes et la vue des références
 KEPT_FROM_BETA = (*INSTALL_SETTINGS, "auto_backup_target", "auto_backup_monthly", "references_view")
 # avant-import-AAAAMMJJ-HHMMSS.zip, ou avec un suffixe -N si plusieurs la même seconde
@@ -67,7 +69,10 @@ def write_archive(conn: sqlite3.Connection, data_dir: Path, target) -> None:
             kept.append(row)
             present.append(name)
     tables["photos"] = kept
-    payload = {"format": FORMAT, "version": VERSION, "tables": tables}
+    # une version sans imprimantes (0.7.2 et avant) refuserait une place qu'elle n'a pas : ces bobines y arrivent dans le stock
+    places = {str(s["id"]): s["location"] for s in tables.get("spools", []) if beyond_normal(s["location"])}
+    tables["spools"] = [{**s, "location": "STOCK"} if str(s["id"]) in places else s for s in tables.get("spools", [])]
+    payload = {"format": FORMAT, "version": VERSION, "tables": tables, "places": places}
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("backup.json", json.dumps(payload, ensure_ascii=False))
         for name in present:
@@ -144,9 +149,31 @@ def _extract_photos(zf: zipfile.ZipFile, filenames: list[str], dest: Path) -> No
             shutil.copyfileobj(src, out)
 
 
-def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> None:
+def _restore_printers(conn: sqlite3.Connection, printers: list[dict], places: list[dict]) -> None:
+    """Sauvegarde sans imprimantes (version 0.7.2 ou avant) : une imprimante de départ avec toutes les places.
+    Celles d'ici, `printers` et `places`, sont gardées si elles ont les mêmes places."""
+    for query in FIRST_PRINTER:
+        conn.execute(query)
+    if {p["code"] for p in places} == {r[0] for r in conn.execute("SELECT code FROM printer_places")}:
+        conn.execute("DELETE FROM printers")
+        conn.executemany("INSERT INTO printers(id, name, ha) VALUES (:id, :name, :ha)", printers)
+        conn.executemany("INSERT INTO printer_places(code, printer_id) VALUES (:code, :printer_id)", places)
+    elif len(printers) == 1:
+        conn.execute("UPDATE printers SET name = :name, ha = :ha", printers[0])
+
+
+def _put_back(conn: sqlite3.Connection, places) -> None:
+    """Bobines dont la place n'existe pas dans une version sans imprimantes (voir write_archive)."""
+    known = {l["code"] for l in all_locations(conn) if beyond_normal(l["code"])}
+    for spool_id, code in places.items() if isinstance(places, dict) else ():
+        if isinstance(code, str) and code in known and spool_id.isdigit():
+            conn.execute("UPDATE spools SET location = ? WHERE id = ? AND location = 'STOCK'", (code, int(spool_id)))
+
+
+def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str], places: dict) -> None:
     conn.execute("BEGIN IMMEDIATE")
     try:
+        here = [[dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in ("printers", "printer_places")]
         conn.execute("PRAGMA defer_foreign_keys = ON")
         for t in names:
             conn.execute(f'DELETE FROM "{t}"')
@@ -158,9 +185,12 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str]) -> N
                 keys = list(row)
                 conn.execute(f'INSERT INTO "{t}" ({",".join(chr(34) + k + chr(34) for k in keys)}) '
                              f'VALUES ({",".join("?" * len(keys))})', [row[k] for k in keys])
+        conn.executemany("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", DEFAULT_SETTINGS.items())
+        if not tables["printers"]:
+            _restore_printers(conn, *here)
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise Invalid(UNRECOGNIZED)
-        conn.executemany("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", DEFAULT_SETTINGS.items())
+        _put_back(conn, places)
         # sauvegarde d'avant la version 7 : bobines terminées encore dans l'AMS, remises en STOCK comme par la migration
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND "
                      "(SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id "
@@ -226,7 +256,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
                 raise
             try:
                 _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
-                _replace_data(conn, tables, names)
+                _replace_data(conn, tables, names, payload.get("places"))
             except BaseException:  # rien n'a été remplacé : cette copie ne doit pas en chasser une utile
                 safety.unlink(missing_ok=True)
                 raise
@@ -234,6 +264,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        (data_dir / STATE_FILE).unlink(missing_ok=True)  # impression en cours : ses bobines ne sont peut-être plus les mêmes
         _prune_safety_copies(backups)
     finally:
         conn.close()

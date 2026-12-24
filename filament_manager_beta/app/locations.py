@@ -12,7 +12,7 @@ STOCK = "STOCK"
 ORDERED = "COMMANDE"
 ORDERED_LABEL = "Commandé"
 PRINTER_KINDS = ("ams", "external")
-NORMAL_EXTERNAL_MAX = 2  # supports externes que connaît le module normal
+NORMAL_EXTERNAL_MAX = 2  # supports externes que connaissent les versions sans imprimantes (0.7.2 et avant)
 MAX_LISTED = 10
 
 # Configuration par défaut (identique à la fin de schema.sql) : utilisée pour une sauvegarde d'avant la
@@ -133,14 +133,14 @@ def set_external_count(conn: sqlite3.Connection, printer_id: int, count: int) ->
 
 
 def sync_external_setting(conn: sqlite3.Connection) -> None:
-    """Nombre lu par le module normal, qui ignore les imprimantes : une sauvegarde de la bêta y retrouve ses places."""
+    """Nombre lu par les versions sans imprimantes (0.7.2 et avant) : une sauvegarde y retrouve ses places."""
     numbers = [_external_number(r[0]) for r in conn.execute("SELECT code FROM printer_places WHERE code LIKE 'EXT%'")]
     conn.execute("INSERT INTO settings(key, value) VALUES ('external_slots', ?)"
                  " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(min(NORMAL_EXTERNAL_MAX, max(numbers, default=0))),))
 
 
 def beyond_normal(code: str) -> bool:
-    """Place que le module normal ne connaît pas (troisième bobine posée sur une imprimante, et suivantes)."""
+    """Place que les versions sans imprimantes ne connaissent pas (troisième bobine posée sur une imprimante, et suivantes)."""
     return code.startswith("EXT") and _external_number(code) > NORMAL_EXTERNAL_MAX
 
 
