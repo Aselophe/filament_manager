@@ -1329,7 +1329,7 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .contact-links a { display: inline-flex; align-items: center; min-height: 40px; } /* faciles à toucher */
 .spool-groups > .btn { margin-top: 10px; padding: 8px 16px; text-align: center; } /* « Afficher 3 bobines terminées… » */
 
-/* Paramètres : titres des trois groupes */
+/* Paramètres : titres des quatre groupes */
 .settings-group { margin: 22px 4px 10px; font-size: 1.05rem; color: var(--muted); }
 .section-index + .settings-group { margin-top: 8px; }
 .notify-field .btn { margin-top: 10px; }
@@ -1355,3 +1355,10 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .ref-groups :is(.group-material, .group-model) > summary::after { content: ""; width: 7px; height: 7px; flex: none; margin: 0 4px 0 2px;
   border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
 .ref-groups :is(.group-material, .group-model)[open] > summary::after { transform: rotate(45deg); }
+
+/* Paramètres, Historique et images : place prise, en deux chiffres */
+.storage-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
+.storage-figure { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 14px; background: var(--primary-soft); }
+.storage-figure strong { font-size: 1.35rem; }
+.storage-figure .muted { font-size: 0.85rem; }
+.storage .actions + h3, .storage .hint + h3 { margin-top: 20px; }

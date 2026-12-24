@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.7.19-beta.1
+
+- Paramètres : nouvelle partie « Impressions », avec « Historique et images ». Elle montre combien d'impressions sont gardées et la
+  place que prennent les images.
+- Images : choisissez quand les effacer (dès que la bobine est finie, après plusieurs bobines finies, après une période, ou quand elles
+  prennent trop de place), ou videz-les avec un bouton. Vos bobines et vos impressions restent.
+- Historique et statistiques : tout est gardé, sauf si vous choisissez une durée. Les bobines, leur restant et les dépenses ne
+  changent jamais. Avant d'effacer, l'application dit combien d'impressions partent et fait une copie de sécurité.
+
 ## 0.7.17-beta.1
 
 - Fiche de la bobine : une courbe du consommé, en grammes et en %, en haut de « Historique du restant ». Un point par relevé noté, à sa

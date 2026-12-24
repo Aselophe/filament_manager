@@ -1,12 +1,12 @@
-// Paramètres, en trois groupes : Affichage (apparence, accueil, devise, commandes), Mes listes (installation, alertes de
-// stock, suivi des impressions, matières, marques, fournisseurs, types de buse, avertissements), Sauvegardes (fichier, automatique, copie du module normal).
+// Paramètres, en quatre groupes : Affichage (apparence, accueil, devise, commandes), Mes listes (installation, alertes de
+// stock, matières, marques, fournisseurs, types de buse, avertissements), Impressions (suivi, historique et images), Sauvegardes (fichier, automatique, copie du module normal).
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
 import { icon } from "../icons.js";
 import { api } from "../api.js";
 import { foldCard } from "../fold-card.js";
-import { dateFr, dateTimeFr, grams } from "../format.js";
+import { dateFr, dateTimeFr, fileSize, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
 import { parseGrams } from "../parse.js";
 import {
@@ -16,6 +16,7 @@ import { CURRENCIES, setCurrency } from "../format.js";
 import { contactLinks } from "../contact.js";
 import { currentLang } from "../i18n.js";
 import { printsSettingsCard } from "./prints-settings.js";
+import { storageCard } from "./storage-settings.js";
 import { SIMPLE_UP_TO } from "../orders-grouping.js";
 
 // Chemin de la copie de sécurité de la dernière restauration (affiché après le rechargement de la page).
@@ -47,8 +48,10 @@ export async function render(root, _params, query = {}) {
     groupTitle("Mes listes"),
     await installationCard(app),
     await alertsCard(app),
-    printsSettingsCard(app),
     ...cards,
+    groupTitle("Impressions"),
+    printsSettingsCard(app),
+    await storageCard(),
     groupTitle("Sauvegardes"),
     backupCard(safetyCopies),
     autoBackupCard(app, autoBackups),
@@ -96,6 +99,7 @@ const ABOUT = {
   "mon-installation": "Vos imprimantes, avec ou sans AMS, et vos lieux de rangement : tous les endroits où mettre une bobine.",
   "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
   "suivi-des-impressions": "Compter le filament utilisé quand une impression finit, et prévenir s'il n'en reste pas assez. Facultatif, pour toute imprimante 3D connue de Home Assistant.",
+  "historique-et-images": "Combien de temps garder vos impressions et les images des pièces, et la place qu'elles prennent.",
   "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
   "marques": "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.",
   "fournisseurs": "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.",
@@ -138,7 +142,7 @@ function foldSections(root, openKey) {
 
 const groupTitle = (title) => h("h2", { class: "settings-group anchored" }, title);
 
-/** Les trois groupes en pastilles, collées en haut : un toucher y amène. */
+/** Les quatre groupes en pastilles, collées en haut : un toucher y amène. */
 function groupIndex(root) {
   return h("nav", { class: "section-index", "aria-label": "Sections" },
     [...root.querySelectorAll(".settings-group")].map((title) => h("button", { type: "button", class: "index-chip",
@@ -570,13 +574,6 @@ function body(nameIn, tareIn) {
 
 // ---------- Sauvegarde ----------
 
-/** Taille de fichier lisible : « 850 o », « 12.4 Ko », « 3.1 Mo ». */
-function fileSize(bytes) {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
-}
-
 /** Lance un remplacement complet des données, puis recharge la page avec les nouvelles. */
 async function replaceData(run, done) {
   const r = await run();
@@ -602,7 +599,7 @@ function safetyCopiesBlock(copies) {
   return h("div", { class: "safety-copies" },
     h("h3", {}, "Copies de sécurité"),
     h("p", { class: "hint" },
-      "Avant chaque restauration, les données remplacées sont copiées ici. Les 5 plus récentes sont conservées."),
+      "Vos données sont copiées ici avant chaque restauration, et avant d'effacer d'anciennes impressions. Les 5 plus récentes sont conservées."),
     h("ul", { class: "list" }, copies.length
       ? copies.map((c) => h("li", { class: "row item-row" },
         h("span", { class: "row-main" },

@@ -5,6 +5,9 @@ quand celle-ci finit. Fichiers de DATA_DIR/prints : `en-cours-<imprimante>.png`,
 évite qu'après une sauvegarde restaurée, une impression montre l'image d'une autre qui avait le même numéro."""
 import io
 import re
+from calendar import monthrange
+from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
@@ -62,29 +65,115 @@ def give(conn, data_dir: Path, printer_id: int, print_id: int) -> None:
     """L'image en cours devient celle de cette impression ; celles qui ne servent plus sont supprimées."""
     p = conn.execute("SELECT * FROM prints WHERE id = ?", (print_id,)).fetchone()
     current_file(data_dir, printer_id).replace(print_file(data_dir, p))
-    _clean(conn, data_dir)
+    clean(conn, data_dir)
 
 
-def _clean(conn, data_dir: Path) -> None:
-    """Garde les images des impressions à valider ou faites avec une bobine pas encore finie, et des toutes dernières : une
-    bobine peut être marquée finie par erreur. Au-delà de MOST, les plus anciennes déjà validées partent aussi."""
-    in_use = {s["id"] for s in conn.execute("SELECT * FROM spools WHERE id IN (SELECT spool_id FROM print_lines)").fetchall()
-              if spool_state(conn, s).status not in ("terminee", "sortie")}
-    spools: dict[int, set] = {}
+# ---------- Lesquelles garder ----------
+
+RULE_KEY = "print_pictures_keep"
+# choix de Paramètres > Historique et images : règle et son nombre (bobines finies, mois ou Mo)
+RULES = {"auto": ("auto", None), "finie": ("bobines", 0), **{f"bobines-{n}": ("bobines", n) for n in (2, 3, 5, 10)},
+         **{f"mois-{n}": ("mois", n) for n in (1, 3, 6, 12)}, **{f"mo-{n}": ("mo", n) for n in (10, 20, 50, 100)}}
+
+
+def rule(conn) -> str:
+    """Règle choisie ; « auto » si elle n'a jamais été choisie, ou si elle est inconnue de cette version."""
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (RULE_KEY,)).fetchone()
+    return row["value"] if row and row["value"] in RULES else "auto"
+
+
+def _today() -> date:
+    return date.today()
+
+
+def first_day(months: int) -> str:
+    """Premier jour gardé quand on garde `months` mois : le même jour du mois, ou le dernier de ce mois."""
+    today = _today()
+    y, m = divmod(today.year * 12 + today.month - 1 - months, 12)
+    return date(y, m + 1, min(today.day, monthrange(y, m + 1)[1])).isoformat()
+
+
+@dataclass
+class Picture:
+    file: Path
+    size: int
+    rank: int  # 0 : la dernière impression
+    pending: bool
+    day: str
+    spools: set[int]
+
+
+def _size(f: Path) -> int:
+    try:
+        return f.stat().st_size
+    except FileNotFoundError:  # supprimée entre-temps
+        return 0
+
+
+def _files(data_dir: Path) -> set[Path]:
+    folder = _dir(data_dir)
+    return {f for f in folder.iterdir() if re.fullmatch(r"\d+-\d+\.png", f.name)} if folder.is_dir() else set()
+
+
+def pictures(conn, data_dir: Path) -> tuple[list[Picture], set[Path]]:
+    """Images des impressions, la plus récente d'abord, et fichiers qui ne sont plus à aucune."""
+    files = _files(data_dir)  # avant les impressions : une image rangée pendant ce temps a déjà la sienne
+    spools: dict[int, set[int]] = {}
     for l in conn.execute("SELECT print_id, spool_id FROM print_lines"):
         spools.setdefault(l["print_id"], set()).add(l["spool_id"])
-    files = {f for f in _dir(data_dir).iterdir() if re.fullmatch(r"\d+-\d+\.png", f.name)}
-    useful, others = set(), 0
-    for n, p in enumerate(conn.execute("SELECT * FROM prints ORDER BY id DESC").fetchall()):
-        f = print_file(data_dir, p)
-        if f not in files:
-            continue
-        if p["status"] == "attente":
-            useful.add(f)
-        elif others < MOST and (n < KEPT or spools.get(p["id"], set()) & in_use):
-            useful.add(f)
-            others += 1
-    for f in files - useful:
+    found = [Picture(f, _size(f), n, p["status"] == "attente", p["ended_at"][:10], spools.get(p["id"], set()))
+             for n, p in enumerate(conn.execute("SELECT * FROM prints ORDER BY id DESC").fetchall())
+             if (f := print_file(data_dir, p)) in files]
+    return found, files - {p.file for p in found}
+
+
+def spools_in_order(conn) -> tuple[set[int], list[int]]:
+    """Bobines des impressions : celles qui servent encore, et celles finies ou sorties du stock, la dernière d'abord."""
+    in_use, done = set(), []
+    for s in conn.execute("SELECT * FROM spools WHERE id IN (SELECT spool_id FROM print_lines)").fetchall():
+        state = spool_state(conn, s)
+        if state.status in ("terminee", "sortie"):
+            done.append((s["exit_at"] or state.finished_at or "", s["id"]))
+        else:
+            in_use.add(s["id"])
+    return in_use, [i for _, i in sorted(done, reverse=True)]
+
+
+def kept(found: list[Picture], in_use: set[int], done: list[int], choice: str) -> list[Picture]:
+    """Celles que garde ce choix ; toujours celles à valider.
+    auto : une bobine pas encore finie, ou une des toutes dernières impressions, car une bobine peut être marquée finie par
+    erreur ; au-delà de MOST, les plus anciennes partent aussi."""
+    kind, n = RULES[choice]
+    others = [p for p in found if not p.pending]
+    if kind == "auto":
+        good = [p for p in others if p.rank < KEPT or p.spools & in_use][:MOST]
+    elif kind == "bobines":
+        spools = in_use | set(done[:n])
+        good = [p for p in others if p.spools & spools]
+    elif kind == "mois":
+        good = [p for p in others if p.day >= first_day(n)]
+    else:  # les dernières, tant qu'elles tiennent
+        good, room = [], n * 1024 * 1024 - sum(p.size for p in found if p.pending)
+        for p in others:
+            room -= p.size
+            if room < 0:
+                break
+            good.append(p)
+    return [p for p in found if p.pending] + good
+
+
+def clean(conn, data_dir: Path) -> None:
+    """Supprime les images que la règle choisie ne garde pas."""
+    found, lost = pictures(conn, data_dir)
+    keep = {p.file for p in kept(found, *spools_in_order(conn), rule(conn))}
+    for f in lost | {p.file for p in found} - keep:
+        f.unlink(missing_ok=True)
+
+
+def clear(conn, data_dir: Path) -> None:
+    """Supprime toutes les images, sauf celles des impressions à valider et en cours."""
+    found, lost = pictures(conn, data_dir)
+    for f in lost | {p.file for p in found if not p.pending}:
         f.unlink(missing_ok=True)
 
 

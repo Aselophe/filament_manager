@@ -846,8 +846,8 @@ export const EN = {
   "Télécharger une sauvegarde": "Download a backup",
   "Restaurer une sauvegarde": "Restore a backup",
   "Copies de sécurité": "Safety copies",
-  "Avant chaque restauration, les données remplacées sont copiées ici. Les 5 plus récentes sont conservées.":
-    "Before each restore, the replaced data is copied here. The 5 most recent are kept.",
+  "Vos données sont copiées ici avant chaque restauration, et avant d'effacer d'anciennes impressions. Les 5 plus récentes sont conservées.":
+    "Your data is copied here before each restore, and before old prints are deleted. The 5 most recent are kept.",
   "Copie du {0}": "Copy of {0}",
   "Aucune copie de sécurité.": "No safety copy.",
   "Toutes les données actuelles seront remplacées. Une copie de sécurité est conservée.": "All current data will be replaced. A safety copy is kept.",
@@ -1371,4 +1371,30 @@ export const EN = {
   "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine.":
     "Share of the grams removed for prints. A stopped print is always a failed one; choose the result of the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
   "Consommé": "Used", "Consommé, en grammes et en %": "Used, in grams and in %",
+  "Effacer": "Delete", "Oui, effacer": "Yes, delete",
+  "Historique et images": "History and pictures",
+  "Combien de temps garder vos impressions et les images des pièces, et la place qu'elles prennent.": "How long to keep your prints and the pictures of the parts, and the space they take.",
+  "impression": "print", "impression depuis le {0}": "print since {0}", "impressions depuis le {0}": "prints since {0}",
+  "1 image": "1 picture", "{0} images": "{0} pictures",
+  "Images des pièces": "Pictures of the parts", "Les effacer": "Delete them", "Automatiquement (conseillé)": "Automatically (recommended)",
+  "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 au plus.":
+    "A picture is kept until the spool is finished. The last 30 always stay, in case a spool is marked as finished by mistake; 300 at most.",
+  "Dès que la bobine est finie": "As soon as the spool is finished", "Une bobine finie perd ses images dans l'heure.": "A finished spool loses its pictures within the hour.",
+  "Après plusieurs bobines finies": "After several finished spools", "Bobines finies gardées": "Finished spools kept", "Les {0} dernières": "The last {0}",
+  "Les {0} dernières bobines finies gardent leurs images, comme celles qui servent encore.": "The last {0} finished spools keep their pictures, like those still in use.",
+  "Après une période": "After a while", "Garder les images": "Keep the pictures for", "1 an": "1 year", "2 ans": "2 years", "{0} mois": "{0} months", "1 mois": "1 month",
+  "Les images plus anciennes sont effacées, que la bobine soit finie ou non.": "Older pictures are deleted, whether the spool is finished or not.",
+  "Quand elles prennent trop de place": "When they take too much space", "Place maximale": "Maximum space",
+  "Les dernières images sont gardées, les plus anciennes laissent la place.": "The latest pictures are kept, the oldest make room.",
+  "Vider les images": "Delete all pictures", "Oui, vider les images": "Yes, delete all pictures", "Vider les images · {0}": "Delete all pictures · {0}", "Images effacées": "Pictures deleted",
+  "Effacer {0} ({1}) ? Vos impressions, leurs grammes et vos statistiques restent.": "Delete {0} ({1})? Your prints, their grams and your statistics stay.",
+  "Ce choix efface maintenant {0} ({1}). Vos impressions, leurs grammes et vos statistiques restent.": "This choice deletes {0} ({1}) now. Your prints, their grams and your statistics stay.",
+  "Êtes-vous sûr ? Les images effacées ne reviendront pas, même avec une sauvegarde.": "Are you sure? Deleted pictures cannot be brought back, even from a backup.",
+  "Les images des impressions à valider restent, pour les reconnaître.": "Pictures of prints to check stay, so you can recognize them.",
+  "Historique et statistiques": "History and statistics", "Garder": "Keep", "Tout garder": "Keep everything", "Rien n'est effacé.": "Nothing is deleted.",
+  "Ce choix efface maintenant {0} de l'historique, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
+    "This choice deletes {0} from the history now, with their pictures and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
+  "Êtes-vous sûr ? Une copie de sécurité est faite d'abord, sans les images : Paramètres, Sauvegarde.": "Are you sure? A safety copy is made first, without the pictures: Settings, Backup.",
+  "Les impressions plus anciennes sont effacées, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.":
+    "Older prints are deleted, with their pictures and their successful and failed figures. Your spools, what is left on them and your spending do not change.",
 };

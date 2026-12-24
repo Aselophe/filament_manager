@@ -105,3 +105,10 @@ export function spoolPlace(s, label) {
   if (s.status === "sortie" || s.status === "terminee") return { text: outText(s), out: true };
   return { text: label(s.location), out: false };
 }
+
+/** Taille de fichier lisible : « 850 o », « 12.4 Ko », « 3.1 Mo ». */
+export function fileSize(bytes) {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}

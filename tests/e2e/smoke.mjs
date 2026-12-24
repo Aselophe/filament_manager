@@ -51,6 +51,7 @@ const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js")
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
+const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
@@ -1168,9 +1169,10 @@ try {
     assert.equal(await card.getByText("Nouveau fournisseur").isVisible(), false);
     await head.click();
     await card.getByText("Nouveau fournisseur").waitFor();
-    // trois groupes, et leurs pastilles en haut
-    assert.deepEqual(await page.locator(".index-chip").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
-    assert.deepEqual(await page.locator(".settings-group").allInnerTexts(), ["Affichage", "Mes listes", "Sauvegardes"]);
+    // les groupes, et leurs pastilles en haut
+    const groups = ["Affichage", "Mes listes", ...(STORAGE ? ["Impressions"] : []), "Sauvegardes"];
+    assert.deepEqual(await page.locator(".index-chip").allInnerTexts(), groups);
+    assert.deepEqual(await page.locator(".settings-group").allInnerTexts(), groups);
     await page.locator(".index-chip", { hasText: "Sauvegardes" }).click();
     await page.waitForFunction(() => {
       const box = [...document.querySelectorAll(".settings-group")].at(-1).getBoundingClientRect();
@@ -2508,6 +2510,58 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     } finally {
       for (const u of ["**/api/prints/history*", "**/api/prints/by-spool/*", "**/api/prints/*/picture*"]) await page.unroute(u);
     }
+  });
+
+  step("(dg) Paramètres : règle des images, vider les images, durée de l'historique", async () => {
+    if (!STORAGE) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    await api("POST", "api/prints", { name: "Vase", lines: [{ spool_id: s.id, grams: 4 }] });
+    const p = (await api("GET", "api/prints/history")).prints[0];
+    const folder = join(dataDir, "data", "prints");
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, `${p.id}-${p.ended_at.replace(/\D/g, "")}.png`);
+    writeFileSync(file, Buffer.alloc(2048));
+    const total = (await api("GET", "api/prints/storage")).prints.count;
+    await open("/parametres?ouvrir=historique-et-images");
+    const card = page.locator("section.card.storage");
+    await card.getByText("1 image", { exact: true }).waitFor();
+    // sans rien à effacer : enregistré tout de suite, et le second choix apparaît
+    await card.getByLabel("Les effacer").selectOption("bobines");
+    await page.getByText("Paramètres enregistrés").first().waitFor();
+    await card.getByLabel("Bobines finies gardées").selectOption("5");
+    await card.getByText("Les 5 dernières bobines finies gardent leurs images").waitFor();
+    assert.equal((await api("GET", "api/prints/storage")).pictures, "bobines-5");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "historique-et-images-390.png") });
+    // vider : refusé puis accepté
+    const dialog = page.getByRole("dialog");
+    await card.getByRole("button", { name: "Vider les images · 2.0 Ko" }).click();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    assert.ok(existsSync(file));
+    await card.getByRole("button", { name: "Vider les images · 2.0 Ko" }).click();
+    await dialog.getByRole("button", { name: "Vider les images" }).click();
+    await dialog.getByRole("button", { name: "Oui, vider les images" }).click();
+    await card.getByText("0 images", { exact: true }).waitFor();
+    assert.ok(!existsSync(file) && await card.getByRole("button", { name: "Vider les images" }).isDisabled());
+    // durée de l'historique : prévenu, et l'ancien choix revient si on annule
+    await page.route("**/api/prints/storage", async (r) => {
+      const json = await (await r.fetch()).json();
+      return r.fulfill({ json: { ...json, history_erases: { ...json.history_erases, 1: 3 } } });
+    });
+    try {
+      await open("/");
+      await open("/parametres?ouvrir=historique-et-images");
+      await card.getByLabel("Garder", { exact: true }).selectOption("1");
+      await dialog.getByText("Ce choix efface maintenant 3 impressions de l'historique").waitFor();
+      await dialog.getByRole("button", { name: "Annuler" }).click();
+      await card.getByText("Rien n'est effacé.").waitFor();
+      assert.equal(await card.getByLabel("Garder", { exact: true }).inputValue(), "tout");
+    } finally {
+      await page.unroute("**/api/prints/storage");
+    }
+    const after = await api("PUT", "api/prints/storage", { pictures: "auto" });
+    assert.deepEqual([after.history, after.prints.count], ["tout", total]);
+    await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
