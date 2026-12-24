@@ -8,6 +8,7 @@ import { figureList, livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
 import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
+import { reuseButton } from "../print-reuse.js";
 import { openSpoolChange } from "../print-spool.js";
 import { notedText, usedItems } from "../print-trace.js";
 import { allPrints, costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultRows, resultSelect, totalText, weight } from "../print-results.js";
@@ -65,6 +66,7 @@ function historyRow(p, several, refresh, marked, open = false) {
         notedText(l.settings, p.conditions) ? h("span", { class: "row-sub" }, notedText(l.settings, p.conditions)) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
     h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
+      p.status === "retiree" ? reuseButton(p) : null,
       p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
   return row;
