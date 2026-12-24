@@ -248,7 +248,7 @@ def test_prints_of_before_have_nothing(client):
     s = spool(client)
     note(client, (s, 10))
     raw = connect(client.data_dir)
-    raw.executescript("DROP TABLE print_line_settings; DROP TABLE print_conditions; PRAGMA user_version = 16;")
+    raw.executescript("DROP TABLE IF EXISTS seen_prints; DROP TABLE print_line_settings; DROP TABLE print_conditions; PRAGMA user_version = 16;")
     raw.close()
     assert (last(client)["conditions"], last(client)["lines"][0]["settings"]) == (None, None)
     conn = connect(client.data_dir)

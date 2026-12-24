@@ -1041,7 +1041,17 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-results .bar-row .print-figures { min-width: 4em; } /* barres de même longueur */
 .print-block > .btn.small { margin-top: 4px; }
 .print-recent { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.print-recent .item-row, .print-block .btn.small, .live-warning .btn, .print-history .btn, .print-results .btn { min-height: 40px; }
+.print-recent > .print-name { margin-bottom: 12px; }
+.print-done + .print-done { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.print-done p { margin: 2px 0; }
+.print-taken { font-weight: 600; }
+.print-done > .print-warning, .print-done > .strong { margin-top: 10px; }
+.print-warning a { display: inline-flex; align-items: center; min-height: 40px; color: inherit; }
+.print-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.print-answers .btn { flex: 1 1 40%; min-height: 44px; }
+@media (min-width: 640px) { .print-answers .btn { flex: 0 1 auto; } }
+.print-done .fold { margin-top: 8px; padding-top: 0; border-top: 0; }
+.print-done .fold .btn, .print-block .btn.small, .live-warning .btn, .print-history .btn, .print-results .btn { min-height: 40px; }
 .text-link { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-weight: 600; }
 .print-figures { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .print-figures .muted { font-size: 0.85rem; }

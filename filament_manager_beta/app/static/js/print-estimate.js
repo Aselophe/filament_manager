@@ -7,7 +7,7 @@ export const estimateText = (e) => `L'AMS estime environ ${grams(e.grams)}`;
 
 /** Quel chiffre croire, ou pourquoi attendre. */
 export function estimateNote(e) {
-  if (e.wait) return "Pour corriger, attendez que l'impression soit finie et validée.";
+  if (e.wait) return "Pour corriger, attendez que l'impression soit finie, et validée si l'accueil le demande.";
   return e.never_noted ? "Jamais notée : l'application la compte pleine." : "Le calcul de l'application est en général plus juste.";
 }
 

@@ -2,8 +2,9 @@
 
 Aucun accès à la base ni à Home Assistant : voir ha_printers pour la forme d'une lecture.
 
-Une impression finie : { name, start, completed, missed, total, parts, length }
+Une impression finie : { name, start, completed, missed, total, parts, length, guessed }
 - missed : sa fin n'a pas été vue (une autre a commencé), les chiffres sont ceux prévus ;
+- guessed : arrêtée sans qu'on sache où elle en était, tout le poids prévu est donné ;
 - total : grammes, 0 si l'imprimante n'en donne pas ; length : millimètres consommés, ou None ;
 - parts : { place : grammes, ou None si le partage est inconnu } ; vide si aucune place n'est connue.
 """
@@ -83,7 +84,7 @@ def _parts(job: dict) -> dict[str, float | None]:
 
 def _result(job: dict, part: float = 1, **more) -> dict:
     return {"name": job["job"], "start": job["start"], "total": job["total"] * part, "length": job["length"] or None,
-            "parts": {p: None if g is None else g * part for p, g in _parts(job).items()}, "missed": False, **more}
+            "parts": {p: None if g is None else g * part for p, g in _parts(job).items()}, "missed": False, "guessed": False, **more}
 
 
 def _missed(seen: dict) -> dict:
@@ -109,7 +110,7 @@ def _ended(seen: dict, now: dict) -> dict | None:
     part = 1 if completed or progress is None else min(progress, 100) / 100
     if part == 0 and not job["length"]:
         return None
-    return _result(job, part, completed=completed)
+    return _result(job, part, completed=completed, guessed=not completed and progress is None and not job["length"])
 
 
 def leftover(ended: dict | None, now: dict) -> bool:

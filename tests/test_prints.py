@@ -16,6 +16,8 @@ from app.services import ha_printers, notify
 from app.services.prints import watch_prints
 from ha_sensors import OTHER, PRINTER, ams_humidity, klipper, media, prusalink, sensors
 
+ALONE = SCHEMA_VERSION >= 18  # retire tout seul, sauf en cas de doute sur la bobine ou le poids ; corrige et annule après coup
+alone = pytest.mark.skipif(not ALONE, reason="demande encore avant de retirer une impression arrêtée")
 A2, A4 = "AMS 1 Tray 2", "AMS 1 Tray 4"
 TWO = {A2: 41.6, A4: 8.2}
 
@@ -68,8 +70,9 @@ def watch(client, device=PRINTER, printer=None, sensors=None):
 
 @pytest.fixture
 def follow(client, ha):
-    """Suit l'imprimante ; `follow(rows)` = Home Assistant montre `rows`, puis le module regarde."""
+    """Suit l'imprimante ; `follow(rows)` = Home Assistant montre `rows`, puis le module regarde. Demande avant de retirer."""
     watch(client)
+    settings(client, print_mode="proposer")
 
     def look(rows):
         ha.rows = rows
@@ -413,6 +416,7 @@ def test_undo_forgets_the_spool_added_by_hand(client, follow):
     assert remaining(client, b) == 1000
 
 
+@pytest.mark.skipif(ALONE, reason="l'annulation garde ce qui a été noté depuis")
 @pytest.mark.parametrize("after", ["weighed", "sold", "reading_deleted", "reading_corrected"])
 def test_undo_refused_once_the_spool_moved_on(client, follow, after):
     a, b = spool(client, "AMS1-2"), spool(client, "AMS1-4", "Blanc")
@@ -433,6 +437,117 @@ def test_undo_refused_once_the_spool_moved_on(client, follow, after):
     assert r.status_code == 409 and a["label"] in r.json()["detail"]
     assert remaining(client, b) == 992  # tout ou rien
     assert history(client)["prints"][0]["can_undo"] is False
+
+
+@alone
+@pytest.mark.parametrize("after,left", [("weighed", 900), ("reading_corrected", 700), ("reading_deleted", 1000)])
+def test_undo_leaves_a_weight_noted_since(client, follow, after, left):
+    a, b = spool(client, "AMS1-2"), spool(client, "AMS1-4", "Blanc")
+    finished(follow, trays=TWO)
+    pid = prints(client)[0]["id"]
+    apply(client, pid, (a, 42), (b, 8))
+    if after == "weighed":
+        client.post(f"/api/spools/{a['id']}/remaining", json={"mode": "net", "value": 900})
+    else:
+        event = get(client, f"/api/spools/{a['id']}/events")[-1]
+        if after == "reading_corrected":
+            client.put(f"/api/events/{event['id']}", json={"at": event["at"], "remaining_g": 700})
+        else:
+            client.delete(f"/api/events/{event['id']}")
+    assert history(client)["prints"][0]["can_undo"]
+    r = client.post(f"/api/prints/{pid}/undo")
+    assert r.status_code == 200 and r.json()["kept"] == ([a["label"]] if after != "reading_deleted" else [])
+    assert (remaining(client, a), remaining(client, b)) == (left, 1000)
+    assert prints(client)[0]["lines"][0]["changed"] is (after != "reading_deleted")
+
+
+@alone
+def test_undo_works_after_other_prints(client, follow):
+    s = spool(client, "AMS1-2")
+    finished(follow, trays={A2: 40}, total=40, name="A")
+    finished(follow, trays={A2: 30}, total=30, name="B")
+    second, first = [p["id"] for p in prints(client)]
+    apply(client, first, (s, 40))
+    apply(client, second, (s, 30))
+    assert client.post(f"/api/prints/{first}/undo").status_code == 200
+    assert remaining(client, s) == 970
+    line, = prints(client)[0]["lines"]
+    assert (line["spool_id"], line["grams"], line["changed"]) == (s["id"], 40, False)
+    apply(client, first, (s, 40))
+    assert client.post(f"/api/prints/{second}/undo").status_code == 200 and remaining(client, s) == 960
+
+
+def test_undo_refused_once_the_spool_left_the_stock(client, follow):
+    a, b = spool(client, "AMS1-2"), spool(client, "AMS1-4", "Blanc")
+    finished(follow, trays=TWO)
+    pid = prints(client)[0]["id"]
+    apply(client, pid, (a, 42), (b, 8))
+    client.post(f"/api/spools/{a['id']}/exit", json={"type": "donnee"})
+    r = client.post(f"/api/prints/{pid}/undo")
+    assert r.status_code == 409 and a["label"] in r.json()["detail"]
+    assert remaining(client, b) == 992  # tout ou rien
+    assert history(client)["prints"][0]["can_undo"] is False
+
+
+# ---------- Corriger les grammes ----------
+
+def regram(client, print_id, *grams):
+    p = next(p for p in history(client)["prints"] if p["id"] == print_id)
+    return client.post(f"/api/prints/{print_id}/grams", json={"lines": [{"id": l["id"], "grams": g} for l, g in zip(p["lines"], grams)]})
+
+
+@alone
+def test_grams_corrected_even_after_other_prints(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    finished(follow, trays={A2: 40}, total=40, name="A")
+    finished(follow, trays={A2: 30}, total=30, name="B")
+    second, first = [p["id"] for p in recent(client)]
+    assert regram(client, first, 55).json() == {"kept": []}
+    assert remaining(client, s) == 915
+    assert regram(client, first, 10).status_code == 200 and remaining(client, s) == 960
+    assert [p["removed_g"] for p in history(client)["prints"]] == [30, 10]
+    assert client.post(f"/api/prints/{first}/undo").status_code == 200 and remaining(client, s) == 970
+
+
+@alone
+def test_grams_corrected_down_to_zero_and_back(client, follow):
+    s, white = spool(client, "AMS1-2", initial_net_g=50), spool(client, "AMS1-4", "Blanc")
+    settings(client, print_mode="auto")
+    finished(follow, trays=TWO)
+    pid = recent(client)[0]["id"]
+    assert regram(client, pid, 60, 8).status_code == 200
+    out = get(client, f"/api/spools/{s['id']}")
+    assert (out["remaining_g"], out["status"]) == (0, "entamee")  # à vérifier, pas terminée
+    assert regram(client, pid, 20, 0).status_code == 200
+    assert (remaining(client, s), remaining(client, white)) == (30, 1000)
+    assert regram(client, pid, 20, 5).status_code == 200 and remaining(client, white) == 995
+    assert regram(client, pid, 0, 0).status_code == 400
+    assert (remaining(client, s), remaining(client, white)) == (30, 995)
+
+
+@alone
+def test_grams_corrected_leave_a_weight_noted_since(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    finished(follow, trays={A2: 40}, total=40)
+    pid = recent(client)[0]["id"]
+    client.post(f"/api/spools/{s['id']}/remaining", json={"mode": "net", "value": 900})
+    assert regram(client, pid, 60).json() == {"kept": [s["label"]]}
+    assert remaining(client, s) == 900 and history(client)["prints"][0]["removed_g"] == 60
+
+
+@alone
+def test_grams_of_a_print_not_removed_or_of_another(client, follow):
+    s = spool(client, "AMS1-2")
+    finished(follow, trays={A2: 40}, total=40)
+    p, = prints(client)
+    line = {"id": p["lines"][0]["id"], "grams": 5}
+    assert client.post(f"/api/prints/{p['id']}/grams", json={"lines": [line]}).status_code == 409
+    apply(client, p["id"], (s, 40))
+    assert client.post(f"/api/prints/{p['id']}/grams", json={"lines": [{"id": 999, "grams": 5}]}).status_code == 404
+    client.post(f"/api/spools/{s['id']}/exit", json={"type": "donnee"})
+    assert client.post(f"/api/prints/{p['id']}/grams", json={"lines": [line]}).status_code == 409
 
 
 # ---------- Retirer tout seul ----------
@@ -463,6 +578,19 @@ def _place_unknown(client, follow):
 
 def _would_empty(client, follow):
     finished(follow, trays={A2: 1000}, total=1000)
+
+
+def _stopped_at_unknown_progress(client, follow):
+    follow(sensors("running", None, 40, {A2: 40}))
+    follow(sensors("failed", None, 40, {A2: 40}))
+
+
+def _same_start_again(client, follow):
+    """Home Assistant qui redémarre peut rejouer la fin d'une impression déjà comptée."""
+    start = "2026-12-22T10:00:00+00:00"
+    finished(follow, trays={A2: 40}, total=40, start=start)
+    follow(sensors("running", 90, 40, {A2: 40}, start=start))
+    follow(sensors("finish", 100, 40, {A2: 40}, start=start))
 
 
 def _swapped(client, follow):
@@ -513,14 +641,115 @@ def _which_place(client, follow):
 
 @pytest.mark.parametrize("scene,reason", [
     (_known_spool_moved_in, "changee"), (_ran_out_then_refilled, "ecart"), (_which_place, "place"),
-    (_stopped, "arretee"), (_no_spool, "bobine"), (_place_unknown, "partage"), (_would_empty, "vide"), (_swapped, "changee"),
-    (_weighed, "pesee"), (_not_seen, "fin_non_vue"), (_mismatch, "ecart")])
+    (_no_spool, "bobine"), (_place_unknown, "partage"), (_swapped, "changee"),
+    (_weighed, "pesee"), (_not_seen, "fin_non_vue"), (_mismatch, "ecart"),
+    *([(_stopped_at_unknown_progress, "poids")] if ALONE else [(_stopped, "arretee"), (_would_empty, "vide")])])
 def test_automatic_removal_asks_when_in_doubt(client, follow, scene, reason):
     spool(client, "AMS1-2")
     settings(client, print_mode="auto")
     scene(client, follow)
     p, = prints(client)
     assert p["reason"] == reason and recent(client) == []
+
+
+@alone
+def test_a_print_already_counted_is_not_removed_twice(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    _same_start_again(client, follow)
+    assert remaining(client, s) == 960 and [p["reason"] for p in prints(client)] == ["double"]
+
+
+@alone
+def test_removes_by_itself_unless_told_otherwise(client, ha):
+    s = spool(client, "AMS1-2")
+    watch(client)
+    for status, progress in (("running", 60), ("finish", 100)):
+        ha.rows = sensors(status, progress, 40, {A2: 40})
+        watch_prints(client.data_dir)
+    assert get(client, "/api/settings")["print_mode"] == "auto"
+    assert prints(client) == [] and remaining(client, s) == 960
+
+
+@alone
+def test_stopped_print_removes_what_was_printed(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    _stopped(client, follow)
+    p, = recent(client)
+    assert (p["completed"], p["result"], p["removed_g"], remaining(client, s)) == (False, "ratee", 20, 980)
+
+
+@alone
+def test_more_than_what_is_left_leaves_the_spool_to_check(client, follow):
+    s = spool(client, "AMS1-2", initial_net_g=30)
+    settings(client, print_mode="auto")
+    finished(follow, trays={A2: 40}, total=40)
+    assert prints(client) == [] and recent(client)[0]["removed_g"] == 30
+    out = get(client, f"/api/spools/{s['id']}")
+    assert (out["remaining_g"], out["status"], out["location"]) == (0, "entamee", "AMS1-2")
+    finished(follow, trays={A2: 5}, total=5, name="Suivante")  # déjà à 0 g : rien de plus, rien à demander
+    assert prints(client) == [] and len(recent(client)) == 2
+
+
+@alone
+def test_prints_waiting_before_the_change_stay_as_they_are(client, follow):
+    s = spool(client, "AMS1-2")
+    finished(follow, trays={A2: 40}, total=40, name="Avant")
+    follow(sensors("running", 50, 30, {A2: 30}, name="Pendant"))
+    settings(client, print_mode="auto")  # la mise à jour
+    follow(sensors("finish", 100, 30, {A2: 30}, name="Pendant"))
+    assert [p["name"] for p in prints(client)] == ["Avant"] and [p["name"] for p in recent(client)] == ["Pendant"]
+    assert remaining(client, s) == 970 and not prints(client)[0]["lines"][0]["changed"]
+    apply(client, prints(client)[0]["id"], (s, 40))
+    assert remaining(client, s) == 930
+
+
+@alone
+@pytest.mark.parametrize("change", ["valider", "annuler", "bobine"])
+def test_another_print_settled_meanwhile_is_no_doubt(client, follow, change):
+    s, other = spool(client, "AMS1-2"), spool(client, color="Blanc")
+    finished(follow, trays={A2: 40}, total=40, name="Avant")
+    pid = prints(client)[0]["id"]
+    if change != "valider":
+        apply(client, pid, (s, 40))
+    settings(client, print_mode="auto")
+    follow(sensors("running", 50, 30, {A2: 30}, name="Pendant"))
+    if change == "valider":
+        apply(client, pid, (s, 40))
+    elif change == "annuler":
+        client.post(f"/api/prints/{pid}/undo")
+    else:
+        line = history(client)["prints"][0]["lines"][0]["id"]
+        assert client.post(f"/api/prints/{pid}/lines/{line}/spool", json={"spool_id": other["id"]}).status_code == 200
+    follow(sensors("finish", 100, 30, {A2: 30}, name="Pendant"))
+    assert [p["name"] for p in recent(client)] == ["Pendant"]
+    assert remaining(client, s) == (930 if change == "valider" else 970)
+
+
+def test_noted_by_hand_while_followed_is_not_removed_twice(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    follow(sensors("running", 50, 40, {A2: 40}))
+    client.post("/api/prints", json={"name": "Support casque", "lines": [{"spool_id": s["id"], "grams": 40}]})
+    follow(sensors("finish", 100, 40, {A2: 40}))
+    assert remaining(client, s) == 960 and prints(client)[0]["reason"] == "pesee"
+
+
+@alone
+@pytest.mark.parametrize("scene,answer", [("finish", "defauts"), ("finish", "reussie"), ("failed", None)])
+def test_answering_puts_the_print_away_and_removes_nothing_more(client, follow, scene, answer):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    follow(sensors("running", 50, 40, {A2: 40}))
+    follow(sensors(scene, 50, 40, {A2: 40}))
+    p, = recent(client)
+    before = remaining(client, s)
+    r = client.post(f"/api/prints/{p['id']}/result", json={"result": answer}) if answer else client.post(f"/api/prints/{p['id']}/seen")
+    assert r.status_code == 200 and recent(client) == [] and remaining(client, s) == before
+    assert history(client)["prints"][0]["result"] == (answer or "ratee")
+    client.post(f"/api/prints/{p['id']}/undo")
+    assert len(prints(client)) == 1
 
 
 @pytest.mark.parametrize("scene,reason", [(_swapped, "changee"), (_mismatch, "ecart"), (_not_seen, "fin_non_vue"), (_stopped, None),
@@ -669,6 +898,39 @@ def test_messages_follow_the_choice(client, follow, ha):
     assert len(ha.sent) == 2 and "Support casque" in ha.sent[1] and "to check" in ha.sent[1]
 
 
+def ended(client, follow, ha, **more):
+    settings(client, notify_target="persistent", print_notify="tout", print_mode="auto")
+    finished(follow, **more)
+    return ha.sent[-1]
+
+
+@alone
+def test_end_message_says_the_grams_are_already_gone(client, follow, ha):
+    a, b = spool(client, "AMS1-2"), spool(client, "AMS1-4", "Blanc")
+    assert f"42 g de {a['label']} et 8 g de {b['label']} déjà retirés du stock. Comment est la pièce ?" in ended(client, follow, ha, trays=TWO)
+
+
+@alone
+def test_end_message_of_a_stopped_print_is_an_estimate(client, follow, ha):
+    a = spool(client, "AMS1-2")
+    settings(client, notify_target="persistent", print_notify="tout", print_mode="auto")
+    _stopped(client, follow)
+    assert f"environ 20 g de {a['label']} déjà retirés du stock." in ha.sent[-1] and "Comment est" not in ha.sent[-1]
+
+
+@alone
+def test_end_message_of_a_spool_already_at_zero(client, follow, ha):
+    a = spool(client, "AMS1-2", initial_net_g=10)
+    ended(client, follow, ha, trays={A2: 40}, total=40, name="A")
+    assert "rien à retirer, déjà à 0 g" in ended(client, follow, ha, trays={A2: 40}, total=40, name="B")
+    assert remaining(client, a) == 0
+
+
+@alone
+def test_end_message_when_nothing_is_removed_yet(client, follow, ha):
+    assert "rien n'est encore retiré" in ended(client, follow, ha, trays=TWO)  # aucune bobine notée
+
+
 # ---------- Place qui ne correspond pas ----------
 
 def _parts(**more):
@@ -746,7 +1008,7 @@ def test_history_comes_by_pages(client):
 def test_migration_from_the_normal_module(client):
     s = spool(client, "AMS1-2")
     raw = sqlite3.connect(client.data_dir / "filaments.db")
-    raw.executescript("DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
+    raw.executescript("DROP TABLE IF EXISTS seen_prints; DROP TABLE IF EXISTS print_line_settings; DROP TABLE IF EXISTS print_conditions; DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS print_results; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
                       "DROP TABLE IF EXISTS spool_chips; DROP TABLE print_lines; DROP TABLE prints; DROP TABLE printer_places; DROP TABLE printers;"
                       "UPDATE settings SET value = '2' WHERE key = 'external_slots'; PRAGMA user_version = 11;")
     raw.close()
@@ -770,6 +1032,7 @@ def test_backup_keeps_prints_and_older_backup_keeps_the_watch(client, follow):
     payload = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read("backup.json"))
     for t in ("prints", "print_lines", "print_conditions", "print_line_settings", "printers", "printer_places"):
         payload["tables"].pop(t, None)
+    payload["tables"]["settings"] = [r for r in payload["tables"]["settings"] if r["key"] != "print_mode"]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("backup.json", json.dumps(payload))

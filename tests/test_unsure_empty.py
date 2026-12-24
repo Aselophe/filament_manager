@@ -236,7 +236,7 @@ def test_undo_never_drops_a_correction(client, run):
     apply(client, p["id"], (s, 40))
     event = get(client, f"/api/spools/{s['id']}/events")[-1]
     client.put(f"/api/events/{event['id']}", json={"at": event["at"], "remaining_g": 200})
-    assert client.post(f"/api/prints/{p['id']}/undo").status_code == 409
+    assert client.post(f"/api/prints/{p['id']}/undo").status_code == (200 if SCHEMA_VERSION >= 18 else 409)
     assert state(client, s)[1] == 200
 
 
