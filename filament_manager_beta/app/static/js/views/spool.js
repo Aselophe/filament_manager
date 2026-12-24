@@ -255,8 +255,7 @@ async function renderNew(root, query) {
 // ---------- Fiche ----------
 
 async function renderSpool(root, id) {
-  // liste dépliée, et impression notée par « −50 g » : gardées quand la fiche est redessinée
-  const open = { prints: false, noted: null };
+  const open = { prints: false, noted: null }; // liste dépliée (gardée quand la fiche est redessinée), impression juste notée
   async function draw() {
     const [spool, events, photos, refs, nozzles, prints] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
@@ -277,7 +276,9 @@ async function renderSpool(root, id) {
       editCard(ctx),
     ].filter(Boolean));
   }
-  async function reload() {
+  /** `noted` : impression juste notée par « −50 g », à montrer ; tout autre changement la fait oublier. */
+  async function reload(noted = null) {
+    open.noted = noted;
     const y = window.scrollY;
     await attempt(draw);
     window.scrollTo(0, y);
@@ -307,7 +308,6 @@ function header(s) {
 
 function remainingCard({ spool: s, prints, open, reload }) {
   const noted = prints.prints.find((p) => p.id === open.noted);
-  const removed = (id) => { open.noted = id; return reload(); };
   const exited = Boolean(s.exit_at);
   const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
   let mode = "percent";
@@ -355,13 +355,12 @@ function remainingCard({ spool: s, prints, open, reload }) {
         if (Number.isNaN(value)) throw new Error("Nombre invalide");
         await api.post(`api/spools/${s.id}/remaining`, { mode, value });
         toast("Restant enregistré", "ok");
-        open.noted = null; // corrigé depuis : plus rien à annuler
         await reload();
       });
     },
   },
-  toCheck(s) ? null : minusControls(s, removed),
-  noted ? quickPrint(noted, reload) : null, // sous les boutons : ils ne bougent pas entre deux touchers
+  toCheck(s) ? null : minusControls(s, reload),
+  noted ? quickPrint(noted, () => reload(noted.id)) : null, // sous les boutons : ils ne bougent pas entre deux touchers
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);

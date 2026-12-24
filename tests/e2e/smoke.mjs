@@ -1321,6 +1321,16 @@ try {
     await page.getByText("500 g / 1 000 g").waitFor();
     assert.equal(await box.count(), 0);
     assert.equal((await mine()).length, 1);
+    // bobine finie juste après : plus rien à annuler
+    await page.getByRole("button", { name: "Retirer 250 g" }).click();
+    await box.waitFor();
+    await page.getByRole("button", { name: "Terminer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Terminer", exact: true }).click();
+    await page.locator(".status-terminee").waitFor();
+    assert.equal(await box.count(), 0);
+    await open("/impressions");
+    const row = page.locator(".print-history").first();
+    assert.match(await row.innerText(), /Notée à la main.*250 g/s);
     await api("DELETE", `api/spools/${s.id}`);
   });
 

@@ -49,3 +49,25 @@ def test_only_a_print_noted_by_hand_can_be_erased(client, follow):
     r = client.delete(f"/api/prints/{print_id}")
     assert r.status_code == 409
     assert len(prints(client)) == 1
+
+
+def test_quick_removal_during_validation_is_flagged_until_cancelled(client, follow):
+    """« −50 g » pour une impression encore à valider : prévenir, sinon ses grammes partent deux fois."""
+    s = spool(client, "AMS1-1")
+    finished(follow)
+    changed = lambda: prints(client)[0]["lines"][0]["changed"]
+    assert changed() is False
+    print_id = note(client, (s, 50), name=None)
+    assert changed() is True
+    client.delete(f"/api/prints/{print_id}")
+    assert changed() is False
+
+
+def test_cancelling_a_removal_that_emptied_the_spool(client):
+    s = spool(client)
+    before = left(client, s)
+    print_id = note(client, (s, before), name=None)
+    assert left(client, s) == 0
+    assert client.delete(f"/api/prints/{print_id}").status_code == 200
+    assert left(client, s) == before
+    assert get(client, f"/api/spools/{s['id']}")["status"] == "neuve"

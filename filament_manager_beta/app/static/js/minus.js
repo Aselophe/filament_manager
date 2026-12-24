@@ -1,5 +1,6 @@
 // Retirer ce qui vient d'être imprimé : −50, −100, −250 g en un toucher, ou le poids exact donné par le logiciel
-// d'impression. C'est une impression réussie, notée comme les autres (page Impressions, Comptabilité). Partagé par la fiche d'une bobine et la fenêtre rapide de l'accueil.
+// d'impression. C'est une impression réussie, notée comme les autres (page Impressions, Comptabilité). Partagé par la fiche
+// d'une bobine et la fenêtre rapide de l'accueil.
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { parseGrams } from "./parse.js";
