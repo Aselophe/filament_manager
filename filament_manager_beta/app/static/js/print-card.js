@@ -46,8 +46,9 @@ export function notes(p) {
 /** Rien à vérifier : réussie, chaque bobine connue, son poids aussi, et il en restera. */
 export function isPlain(p) {
   const used = p.lines.filter((l) => l.grams !== 0);
+  const taken = (id) => used.reduce((t, l) => t + (l.spool_id === id ? l.grams : 0), 0); // une bobine peut servir à deux lignes
   return p.completed && p.result === "reussie" && !notes(p).length && used.length > 0
-    && used.every((l) => l.spool_id && l.grams && l.grams < l.remaining_g && !l.changed && !l.ran_out);
+    && used.every((l) => l.spool_id && l.grams && taken(l.spool_id) < l.remaining_g && !l.changed && !l.ran_out);
 }
 
 export const printName = (p) => (p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom");
@@ -64,8 +65,7 @@ function printBlock(p, spools, several, refresh) {
     await refresh();
   }) }, "Ignorer");
   const more = h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine");
-  return h("form", { class: "print-block", novalidate: true, onsubmit: async (e) => {
-    e.preventDefault();
+  const send = async () => {
     if (remove.disabled) return; // déjà en route
     err.show("");
     let lines;
@@ -75,7 +75,9 @@ function printBlock(p, spools, several, refresh) {
       toast(`−${lines.reduce((t, l) => t + l.grams, 0)} g`, "ok");
       await refresh();
     });
-  } },
+  };
+  const form = h("form", { class: "print-block", novalidate: true, oninput: () => { form.dataset.edited = ""; },
+    onsubmit: (e) => { e.preventDefault(); send(); } },
   h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)),
   h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée : ratée",
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
@@ -83,6 +85,7 @@ function printBlock(p, spools, several, refresh) {
   notes(p).map((n) => h("p", { class: "hint" }, n)),
   editor.el, more, result?.el ?? null, err,
   h("div", { class: "actions" }, ignore, remove));
+  return { form, send };
 }
 
 /** « Annuler le retrait » d'une impression retirée, ou « Remettre à valider » d'une impression ignorée. */
@@ -107,14 +110,29 @@ function recentRow(p, several, refresh) {
 export async function printsCard({ pending, recent, several }, refresh, link = true) {
   if (!pending.length && !recent.length) return null;
   const spools = pending.length ? await usableSpools() : [];
+  const title = h("h2");
+  const showTitle = (n) => {
+    title.textContent = !link || !n ? "Impressions terminées" : n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
+  };
+  showTitle(pending.length);
+  let left = pending.length;
+  const forms = [];
   const blocks = pending.map((p) => {
-    const form = printBlock(p, spools, several, refresh);
-    return link && isPlain(p) ? plainLine(p, form, printName(p)) : form;
+    const done = () => {
+      // accueil : une autre impression est en train d'être corrigée, redessiner effacerait ce qui est tapé
+      const busy = link && forms.some((f) => f !== form && f.isConnected && "edited" in f.dataset);
+      if (!busy) return refresh();
+      (form.closest(".print-plain") || form).remove();
+      showTitle(--left);
+      return null;
+    };
+    const { form, send } = printBlock(p, spools, several, done);
+    forms.push(form);
+    return link && isPlain(p) ? plainLine(p, form, send, printName(p)) : form;
   });
   const more = blocks.slice(SHOWN);
   return h("section", { class: "card prints" },
-    h("h2", {}, !link || !pending.length ? "Impressions terminées"
-      : pending.length === 1 ? "1 impression à valider" : `${pending.length} impressions à valider`),
+    title,
     blocks.slice(0, SHOWN),
     more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null,
     recent.length ? h("div", { class: "print-recent" }, h("h3", { class: "print-name" }, "Retirées toutes seules"),

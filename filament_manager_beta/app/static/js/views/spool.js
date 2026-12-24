@@ -218,6 +218,10 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
     const initial = readNumber(initialIn, parseGrams, "Filament au départ");
     // dit ici : refusé par le serveur, ce serait après la création du nouveau filament
     if (initial !== null && initial <= 0) throw new Error("Filament au départ : plus que 0 g attendu");
+    const price = readNumber(priceIn, parseAmountToCents, "Prix d'achat");
+    if (price < 0) throw new Error("Prix d'achat : 0 ou plus attendu");
+    const tare = readNumber(tareIn, parseGrams, "Poids de la bobine vide");
+    if (tare < 0) throw new Error("Poids de la bobine vide : 0 g ou plus attendu");
     if (!dateIn.value && !orderSel.value) throw new Error("Indiquez la date d'achat");
     return {
       quantity: n,
@@ -226,10 +230,10 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
       new_filament: newFilament,
       order_id: orderSel.value ? Number(orderSel.value) : null,
       purchase_date: dateIn.value || null,
-      price_cents: readNumber(priceIn, parseAmountToCents, "Prix d'achat"),
+      price_cents: price,
       initial_net_g: initial ?? (isNew ? NEW_NET_G : null),
       support: supportSel.value || null,
-      tare_g: readNumber(tareIn, parseGrams, "Poids de la bobine vide"),
+      tare_g: tare,
       location: spool ? spool.location : locationSel.value,
       note: noteIn.value.trim() || null,
     };
@@ -369,7 +373,7 @@ function remainingCard({ spool: s, prints, open, reload }) {
     if (mode === "percent") {
       unit.textContent = "%";
       input.placeholder = String(s.percent);
-      setText(hint, `Pourcentage du poids initial (${grams(s.initial_net_g)}).`);
+      setText(hint, `Pourcentage du filament au départ (${grams(s.initial_net_g)}).`);
     } else if (mode === "net") {
       unit.textContent = "g";
       input.placeholder = String(s.remaining_g);
@@ -665,7 +669,7 @@ function printsCard({ prints, open, reload }) {
 
 function historyCard({ spool: s, events, reload }) {
   const items = [h("li", { class: "event" },
-    h("span", { class: "event-main" }, h("span", {}, "Poids initial"),
+    h("span", { class: "event-main" }, h("span", {}, "Filament au départ"),
       h("span", { class: "num strong" }, grams(s.initial_net_g))))];
   for (const e of events) {
     const used = e.before_g - e.remaining_g;

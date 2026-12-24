@@ -1342,11 +1342,12 @@ try {
     assert.equal(await page.getByLabel("Filament au départ (g)").isVisible(), true);
     // ce que le serveur refuserait est dit avant de créer la référence
     await page.getByLabel("Nom de la couleur").fill("Jamais créée");
-    for (const [label, value, error] of [["Filament au départ (g)", "0", "Filament au départ : plus que 0 g attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
+    for (const [label, value, error] of [["Filament au départ (g)", "0", "Filament au départ : plus que 0 g attendu"], ["Prix d'achat (CHF)", "-5", "Prix d'achat : 0 ou plus attendu"],
+      ["Poids de la bobine vide (g)", "-3", "Poids de la bobine vide : 0 g ou plus attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
       await page.getByLabel(label).fill(value);
-      await page.getByRole("button", { name: "Créer la bobine" }).click();
+      await page.getByLabel(label).press("Enter"); // le message d'erreur précédent peut couvrir le bouton
       await page.getByText(error).waitFor();
-      await page.getByLabel("Filament au départ (g)").fill("");
+      if (label !== "Date d'achat") await page.getByLabel(label).fill("");
     }
     assert.equal(await count(), before + 2);
     for (const s of [first, second, third]) await api("DELETE", `api/spools/${s.id}`);
@@ -1856,6 +1857,19 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await card.getByRole("button", { name: "Retirer 50 g" }).click();
     await card.waitFor({ state: "detached" });
     assert.equal(await left(), 908);
+    // une autre validée d'un toucher pendant qu'on en corrige une : ce qui est tapé reste
+    await again("Bague");
+    await again("Clip");
+    await open("/");
+    const mine = card.locator(".print-block", { hasText: "Bague" });
+    await card.locator(".print-plain", { hasText: "Bague" }).getByRole("button", { name: "Modifier" }).click();
+    await mine.locator(".print-grams input").fill("7");
+    await card.locator(".print-plain", { hasText: "Clip" }).getByRole("button", { name: "Retirer 42 g" }).click();
+    await card.locator("h2", { hasText: "1 impression à valider" }).waitFor();
+    assert.equal(await card.getByText("Clip").count(), 0);
+    await mine.getByRole("button", { name: "Retirer 7 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 859);
     await api("DELETE", `api/stock-alerts/${alert.id}`);
     await api("DELETE", `api/spools/${s.id}`);
   });

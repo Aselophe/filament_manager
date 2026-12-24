@@ -57,6 +57,7 @@ test("impression à valider sur une ligne : seulement si rien n'est à vérifier
   assert.equal(isPlain(p()), true);
   assert.equal(isPlain(p({ lines: [line, { ...line, spool_id: 2, grams: 0 }] })), true);
   for (const more of [{ reason: "changee" }, { completed: false }, { result: "defauts" }, { total_g: 60 }, { lines: [] }]) assert.equal(isPlain(p(more)), false);
+  assert.equal(isPlain(p({ total_g: 840, lines: [{ ...line, grams: 420 }, { ...line, grams: 420 }] })), false); // deux lignes, une seule bobine : vide
   for (const l of [{ spool_id: null }, { grams: null }, { grams: 0 }, { changed: true }, { ran_out: true }, { remaining_g: 42 }, { remaining_g: 30 }]) {
     assert.equal(isPlain(p({}, l)), false, JSON.stringify(l));
   }
