@@ -2139,6 +2139,36 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     }
   });
 
+  step("(cu) image de la pièce dans l'historique et sur la fiche de la bobine", async () => {
+    if (!PICTURES) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    for (const name of ["Vase", "Crochet"]) await api("POST", "api/prints", { name, lines: [{ spool_id: s.id, grams: 4 }] });
+    const add = async (r) => { // seul le vase a une image ; celle du crochet a disparu entre-temps
+      const json = await (await r.fetch()).json();
+      for (const p of json.prints) p.picture = ["Vase", "Crochet"].includes(p.name) ? `api/prints/${p.id}/picture?v=${p.name}` : null;
+      return r.fulfill({ json });
+    };
+    await page.route("**/api/prints/history*", add);
+    await page.route("**/api/prints/by-spool/*", add);
+    await page.route("**/api/prints/*/picture*", (r) => (r.request().url().endsWith("Vase") ? r.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90"><circle cx="45" cy="45" r="30" fill="#1e60d0"/></svg>' }) : r.fulfill({ status: 404 })));
+    try {
+      await open("/impressions");
+      const row = (name) => page.locator(".print-history", { hasText: name }).first();
+      await row("Vase").locator(".print-picture").waitFor();
+      assert.ok(await row("Vase").locator(".print-dots .swatch").isVisible()); // la couleur reste visible
+      await row("Crochet").locator(".print-picture").waitFor({ state: "detached" });
+      assert.ok(await row("Crochet").locator(".print-dots .swatch").isVisible());
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await open(`/bobine/${s.id}`);
+      await page.getByText("Voir les impressions (2)").click();
+      await page.locator(".print-results li", { hasText: "Vase" }).locator(".print-picture").waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } finally {
+      for (const u of ["**/api/prints/history*", "**/api/prints/by-spool/*", "**/api/prints/*/picture*"]) await page.unroute(u);
+    }
+  });
+
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {
     await open("/");
     await page.locator("h2", { hasText: "AMS 2" }).waitFor();

@@ -11,7 +11,8 @@ import { isPrinterLocation, locationLabel, locationOptions } from "../locations.
 import { lotSummary } from "../lot.js";
 import { emptyCheck } from "../empty-check.js";
 import { minusControls } from "../minus.js";
-import { resultSelect, resultRows, weight } from "../print-results.js";
+import { picture } from "../print-picture.js";
+import { resultRows, resultSelect, weight } from "../print-results.js";
 import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -608,7 +609,7 @@ function printsCard({ prints, open, reload }) {
     resultRows(prints),
     h("details", { class: "fold", open: open.prints, ontoggle: (e) => { open.prints = e.currentTarget.open; } },
       h("summary", {}, `Voir les impressions (${prints.prints.length})`),
-      h("ul", { class: "list" }, prints.prints.map((p) => h("li", { class: "row item-row" },
+      h("ul", { class: "list" }, prints.prints.map((p) => h("li", { class: "row item-row" }, picture(p.picture),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
           h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
             p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),

@@ -47,11 +47,15 @@ KEEP = {"Cache-Control": "private, max-age=604800"}
 NO_PICTURE = "Pas d'image"
 
 
+def _add_pictures(request: Request, found: list[dict]) -> None:
+    for p in found:
+        p["picture"] = print_pictures.print_url(request.app.state.data_dir, p)
+
+
 @router.get("")
 def home_prints(request: Request, conn: DB):
     out = print_log.home(conn)
-    for p in out["pending"]:
-        p["picture"] = print_pictures.print_url(request.app.state.data_dir, p)
+    _add_pictures(request, out["pending"])
     return out
 
 
@@ -91,15 +95,19 @@ def matching_spools(request: Request, conn: DB, location: str = Query(max_length
 
 
 @router.get("/history")
-def print_history(conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
-    return print_log.history(conn, before, limit)
+def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
+    out = print_log.history(conn, before, limit)
+    _add_pictures(request, out["prints"])
+    return out
 
 
 @router.get("/by-spool/{spool_id}")
-def spool_prints(spool_id: int, conn: DB):
+def spool_prints(spool_id: int, request: Request, conn: DB):
     """Impressions d'une bobine : chiffres de chaque résultat, et leur liste."""
     require_row(conn, "spools", spool_id, "Bobine")
-    return print_results.for_spool(conn, spool_id)
+    out = print_results.for_spool(conn, spool_id)
+    _add_pictures(request, out["prints"])
+    return out
 
 
 @router.get("/weight")

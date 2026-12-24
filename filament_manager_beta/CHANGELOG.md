@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## 0.7.13-beta.1
+
+- Résultat d'une impression : en plus de « Réussie » et « Ratée », choisissez « Avec défauts » (mal imprimée, mais utilisable)
+  ou « Test » (essai, calibrage), en notant ses grammes ou plus tard. Une impression arrêtée reste toujours ratée.
+- Comptabilité et fiche de la bobine : les pièces avec défauts et les tests ont leur propre ligne, quand il y en a. Ils ne
+  comptent ni comme réussis, ni comme ratés.
+- Graphique de la Comptabilité : les réussies sont montrées à côté des ratées, mois par mois.
+
+## 0.7.11-beta.1
+
+- Image de la pièce aussi dans l'historique de la page Impressions et sur la fiche de la bobine.
+- Les images sont gardées jusqu'à ce que la bobine soit finie, et toujours pour les 30 dernières impressions ; 300 au plus.
+  Une impression faite avant la 0.7.6, notée à la main, ou dont l'image a déjà été supprimée, n'en a pas.
+
 ## 0.7.10-beta.1
 
 - Comptabilité : le graphique montre aussi les impressions ratées, mois par mois, en argent ou en kg. Elles suivent les

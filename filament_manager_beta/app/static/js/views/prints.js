@@ -5,6 +5,7 @@ import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
+import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { costText, failedCount, printCount, resultLabel, resultSelect, weight } from "../print-results.js";
 import { attempt, h, swatch } from "../ui.js";
@@ -37,7 +38,8 @@ function historyRow(p, several, refresh, marked, open = false) {
   const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
-      h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null))),
+      h("span", { class: "print-thumb" }, picture(p.picture),
+        h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null)))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
         h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how,
           p.result !== "reussie" && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
