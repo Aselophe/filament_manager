@@ -12,7 +12,7 @@ from PIL import Image, UnidentifiedImageError
 
 from . import notify
 
-KEPT = 200  # images gardées : au-delà, les plus anciennes sont supprimées
+KEPT = 10  # dernières impressions dont l'image est gardée une fois validées
 PICTURE_SIDE = 256
 CAMERA_SIDE = 1280
 CAMERA_TIMEOUT_S = 20  # Home Assistant ouvre d'abord la vidéo
@@ -56,15 +56,20 @@ def keep_current(data_dir: Path, printer_id: int, entity: str) -> bool:
     return True
 
 
-def give(data_dir: Path, printer_id: int, p) -> None:
-    """L'image en cours devient celle de l'impression enregistrée `p`."""
-    try:
-        current_file(data_dir, printer_id).replace(print_file(data_dir, p))
-        files = [f for f in _dir(data_dir).glob("*.png") if f.name[0].isdigit()]
-        for f in sorted(files, key=lambda f: int(f.name.split("-")[0]), reverse=True)[KEPT:]:
+def give(conn, data_dir: Path, printer_id: int, print_id: int) -> None:
+    """L'image en cours devient celle de cette impression ; celles qui ne servent plus sont supprimées."""
+    p = conn.execute("SELECT * FROM prints WHERE id = ?", (print_id,)).fetchone()
+    current_file(data_dir, printer_id).replace(print_file(data_dir, p))
+    _clean(conn, data_dir)
+
+
+def _clean(conn, data_dir: Path) -> None:
+    """Garde les images des impressions à valider, et des dernières : leur retrait peut encore être annulé."""
+    useful = {print_file(data_dir, p) for p in conn.execute(
+        "SELECT * FROM prints WHERE status = 'attente' OR id IN (SELECT id FROM prints ORDER BY id DESC LIMIT ?)", (KEPT,))}
+    for f in _dir(data_dir).iterdir():
+        if re.fullmatch(r"\d+-\d+\.png", f.name) and f not in useful:
             f.unlink(missing_ok=True)
-    except OSError:  # une image en moins ne doit pas empêcher d'enregistrer l'impression
-        pass
 
 
 def _placeholder(img: Image.Image) -> bool:

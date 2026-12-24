@@ -125,12 +125,12 @@ def _keep_picture(data_dir: Path, printer_id: int, state: dict) -> None:
         cover["kept"] = stamp
 
 
-def _look(conn, data_dir: Path, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int]]:
-    """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées)."""
+def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int], int | None]:
+    """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées, celle à qui est l'image gardée)."""
     before = state["seen"] if state else None
     ended = state.get("ended") if state else None
     if before is None and leftover(ended, now):
-        return {**state, "at": time.time(), "now": now, "cover": _cover(state, now, False)}, []
+        return {**state, "at": time.time(), "now": now, "cover": _cover(state, now, False)}, [], None
     seen, jobs = follow(before, now)
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
@@ -141,9 +141,9 @@ def _look(conn, data_dir: Path, printer, state: dict | None, now: dict, auto: bo
         start = before.get("start_places") if before and job is jobs[0] else None
         recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto))
     conn.commit()
-    over = bool(before and jobs)
-    if over and recorded[0] is not None and _cover(state, now, False)["kept"]:
-        print_pictures.give(data_dir, printer["id"], conn.execute("SELECT * FROM prints WHERE id = ?", (recorded[0],)).fetchone())
+    over = bool(before and (jobs or seen is None))  # finie, ou arrêtée avant d'avoir rien imprimé
+    # l'image gardée est celle de l'impression qu'on suivait, la première
+    owner = recorded[0] if over and recorded and _cover(state, now, False)["kept"] else None
     if seen is not None:
         same = before if before and not jobs else {}
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
@@ -152,7 +152,7 @@ def _look(conn, data_dir: Path, printer, state: dict | None, now: dict, auto: bo
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
-            "shown": shown, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None]
+            "shown": shown, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None], owner
 
 
 def _warn(conn, printer, state: dict, messages: _Messages) -> None:
@@ -189,14 +189,19 @@ def watch_prints(data_dir: Path) -> int:
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
             if watch["device"] in readings:
-                state, recorded = _look(conn, Path(data_dir), printer, state, readings[watch["device"]], auto)
+                state, recorded, owner = _look(conn, printer, state, readings[watch["device"]], auto)
                 kept[str(printer_id)] = state
                 # avant les messages, qui peuvent être lents : arrêté là, le module n'enregistrerait pas deux fois l'impression
                 _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
                 for print_id in recorded:
                     messages.ended(conn, printer, print_id)
                 _warn(conn, printer, state, messages)
-                _keep_picture(Path(data_dir), printer_id, state)
+                try:
+                    if owner is not None:
+                        print_pictures.give(conn, Path(data_dir), printer_id, owner)
+                    _keep_picture(Path(data_dir), printer_id, state)
+                except Exception:  # une image en moins ne doit rien empêcher d'autre
+                    log.exception("Suivi des impressions : image non gardée")
                 count += len(recorded)
             elif state:
                 kept[str(printer_id)] = state

@@ -1000,14 +1000,51 @@ def test_print_without_picture_or_from_another_backup(client, ha, follow):
     assert prints(client)[0]["picture"] is None
 
 
+def pieces(client):
+    return sorted(int(f.name.split("-")[0]) for f in (client.data_dir / "prints").glob("[0-9]*.png"))
+
+
 @with_media
-def test_old_pictures_are_removed(client, ha, follow, monkeypatch):
+def test_pictures_no_longer_useful_are_removed(client, ha, follow, monkeypatch):
+    """Gardées : celles à valider, et celles des dernières impressions, qu'on peut encore remettre à valider."""
     from app.services import print_pictures
     monkeypatch.setattr(print_pictures, "KEPT", 2)
-    for i, at in enumerate(("10", "11", "12")):
-        follow(sensors("running", 60, 40, name=f"Pièce {i}") + cover(ha, RED, at))
+    ids = []
+    for i in range(5):
+        follow(sensors("running", 60, 40, name=f"Pièce {i}") + cover(ha, RED, str(10 + i)))
         follow(sensors("finish", 100, 40, name=f"Pièce {i}") + media())
-    assert [x["picture"] is None for x in prints(client)] == [False, False, True]
+        ids.append(prints(client)[0]["id"])
+        if i:  # la première reste à valider
+            assert client.post(f"/api/prints/{ids[-1]}/ignore").status_code == 200
+    assert pieces(client) == [ids[0], ids[3], ids[4]]
+    client.post(f"/api/prints/{ids[3]}/undo")
+    assert all(x["picture"] for x in prints(client))
+
+
+@with_media
+def test_print_cancelled_at_once_leaves_no_picture_to_the_next(client, ha, follow):
+    follow(sensors("running", 0, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("failed", 0, 40, name="Casque") + media())
+    follow(sensors("running", 5, 40, name="Vase") + media(cover="unavailable"))
+    assert get(client, "/api/prints/live")[0]["picture"] is None
+    follow(sensors("finish", 100, 40, name="Vase") + media(cover="unavailable"))
+    assert [x["picture"] for x in prints(client)] == [None]
+
+
+@with_media
+def test_trouble_with_pictures_never_records_a_print_twice(client, ha, follow, monkeypatch):
+    from app.services import print_pictures
+    follow(sensors("running", 60, 40) + cover(ha, RED))
+    (client.data_dir / "prints" / "1 copie.png").write_bytes(b"")  # fichier posé à la main : laissé là
+    monkeypatch.setattr(print_pictures, "print_file", lambda *a: 1 / 0)
+    for _ in range(2):
+        watch_prints(client.data_dir)
+        follow(sensors("finish", 100, 40) + media())
+    monkeypatch.undo()
+    conn = connect(client.data_dir)
+    assert conn.execute("SELECT COUNT(*) FROM prints").fetchone()[0] == 1
+    conn.close()
+    assert (client.data_dir / "prints" / "1 copie.png").exists()
 
 
 @with_media
@@ -1067,3 +1104,5 @@ def test_state_kept_by_an_older_version(client, ha, follow):
     path.write_text(json.dumps(states))
     l, = get(client, "/api/prints/live")
     assert (l["picture"], l["camera"], l["humidity"]) == (None, None, {})
+    follow(sensors("running", 6) + cover(ha, RED))  # et le suivi reprend avec cet état
+    assert color_of(client, get(client, "/api/prints/live")[0]["picture"]) == RED

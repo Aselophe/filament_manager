@@ -24,7 +24,9 @@ page des impressions, sinon ça va trop surcharger » ; « et une image de la pi
 ## Choix
 
 - Fichiers dans `DATA_DIR/prints`, sans colonne en base ; nom = numéro et date de fin, pour qu'une sauvegarde restaurée ne montre
-  pas la pièce d'une autre. 200 images gardées. Elles ne sont pas dans la sauvegarde exportée.
+  pas la pièce d'une autre. Nettoyage à chaque fin d'impression : ne restent que les
+  images à valider (20 au plus) et celles des 10 dernières impressions, dont le retrait peut être annulé. Pas de lien avec la
+  bobine vide : une impression peut attendre sa validation après, et la bobine être remise en service. Elles ne sont pas dans la sauvegarde exportée.
 - Home Assistant peut montrer encore l'ancienne image quand l'impression suivante démarre : sa date est retenue, elle est ignorée.
 - Seulement ha-bambulab, reconnue à ses noms traduits ; seulement les entités de l'imprimante suivie.
 - L'humidité à 0 veut dire « pas mesurée ». AMS à deux zones : la plus humide.
