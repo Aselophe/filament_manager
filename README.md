@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.7.2-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.7.4-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
   <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
@@ -43,7 +43,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 ## Fonctions
 
 ### 🏠 Accueil
-- Places d'AMS (AMS, AMS 2 Pro, AMS lite, AMS HT) et supports externes, déclarés dans **Mon installation**.
+- Bobines posées sur vos imprimantes, avec ou sans AMS (AMS, AMS 2 Pro, AMS lite, AMS HT…), déclarées dans **Mon installation**.
 - Pour chaque bobine en place : couleur entourée d'un **anneau du restant**, poids restant, réserve de bobines
   neuves, températures buse / plateau / caisson, facteur K, ratio de débit, débit max (affichage réglable : tout,
   températures seulement, ou rien).
@@ -55,6 +55,13 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - Valeur du stock (neuves, entamées, par marque, par matière), stock par matière avec ses couleurs, alertes
   « À racheter » (aussi par message de Home Assistant, si vous le voulez), bobines en commande.
 - Raccourcis : scanner un code-barres, nouvelle commande, comptabilité.
+
+### 🖨️ Imprimantes et impressions
+- Imprimantes de **toutes marques**, une ou plusieurs, avec ou sans AMS.
+- **Noter une impression** à la main ou d'après le fichier du logiciel d'impression (`.gcode`, `.gcode.3mf`, `.bgcode`) ;
+  historique, filament utilisé et coût par mois.
+- **Suivi facultatif** par Home Assistant (Bambu Lab, Klipper, Creality, Elegoo, Prusa, OctoPrint…) : impression en cours,
+  bobine insuffisante, grammes à retirer proposés à la fin.
 
 ### 🧵 Bobines et références
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
@@ -145,7 +152,7 @@ continuez à l'étape 3 ci-dessous.
 
 ### Premiers pas
 
-1. **Paramètres → Mon installation** : vos AMS (4 places ou 1 place HT), vos supports externes et vos
+1. **Paramètres → Mon installation** : vos imprimantes, leurs AMS si vous en avez, et vos
    emplacements de stock (étagère, cave…).
 2. **Paramètres** : marques (avec le poids du support vide), matières, fournisseurs, types de buse, et si vous le
    souhaitez vos avertissements.
@@ -185,8 +192,11 @@ Du module normal vers la bêta, un bouton de la bêta fait les deux : **Paramèt
 
 La restauration remplace toutes les données du module qui la reçoit (une copie de sécurité est gardée). Elle
 fonctionne si ce module est **à la même version ou plus récent** que celui de la sauvegarde ; sinon elle est
-refusée sans rien toucher. Donc : du module normal vers la bêta, toujours ; de la bêta vers le module normal,
+refusée, ou reprise sans ses nouveautés. Donc : du module normal vers la bêta, toujours ; de la bêta vers le module normal,
 une fois la version définitive installée.
+
+Vous passez de la bêta au module normal ? **Arrêtez ensuite la bêta.** Vos réglages d'alertes et l'imprimante suivie sont
+copiés aussi : si les deux modules tournent, chaque message arrive deux fois.
 
 ## Développement
 

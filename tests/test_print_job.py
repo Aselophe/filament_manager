@@ -1,12 +1,8 @@
-"""D'une suite de lectures à une impression finie (bêta) : quoi, combien, quel doute."""
+"""D'une suite de lectures à une impression finie : quoi, combien, quel doute."""
 import pytest
 
-from conftest import ADDON_DIR
 
-if not (ADDON_DIR / "app" / "services" / "print_job.py").is_file():
-    pytest.skip("module sans suivi des impressions", allow_module_level=True)
-
-from app.services.print_job import follow, needed  # noqa: E402
+from app.services.print_job import follow, needed
 
 A2, A4, EXT, EXT2 = "AMS 1 Tray 2", "AMS 1 Tray 4", "External Spool", "External Spool 2"
 T0, T1 = "2026-12-22T10:00:00+00:00", "2026-12-22T13:00:00+00:00"

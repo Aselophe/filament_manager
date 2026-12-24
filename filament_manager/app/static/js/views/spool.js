@@ -9,6 +9,7 @@ import {
 } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
+import { minusControls } from "../minus.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, backLink, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, setText, swatch, toast,
@@ -296,18 +297,6 @@ function header(s) {
         : h("button", { type: "button", class: "btn small", onclick: () => openLabel(s.id) }, "Étiquette")));
 }
 
-/** « Retirer 50 g / 100 g / 250 g » : le restant net diminue d'autant (jamais sous 0), en un toucher. */
-function quickMinus(s, reload) {
-  const buttons = [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
-      "aria-label": `Retirer ${g} g`, onclick: () => whileBusy(buttons, async () => {
-        await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
-        toast(`−${g} g`, "ok");
-        await reload();
-      }) }, `−${g} g`));
-  return h("div", { class: "quick-minus", role: "group", "aria-label": "Retirer rapidement" },
-    h("span", { class: "hint" }, "Imprimé :"), buttons);
-}
-
 function remainingCard({ spool: s, reload }) {
   const exited = Boolean(s.exit_at);
   const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
@@ -360,7 +349,7 @@ function remainingCard({ spool: s, reload }) {
       });
     },
   },
-  quickMinus(s, reload),
+  minusControls(s, reload),
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);

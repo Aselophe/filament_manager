@@ -146,7 +146,7 @@ def _spool_out(conn, row: sqlite3.Row, costs: dict[int, dict]) -> dict:
     return d
 
 
-def _get_spool(conn, spool_id: int) -> dict:
+def spool_out_by_id(conn, spool_id: int) -> dict:
     row = conn.execute(SPOOL_SELECT + " WHERE s.id = ?", (spool_id,)).fetchone()
     if row is None:
         raise NotFound("Bobine introuvable")
@@ -161,7 +161,7 @@ def _get_spool(conn, spool_id: int) -> dict:
 
 # ---------- Règles partagées ----------
 
-def _require_spool(conn, spool_id: int) -> sqlite3.Row:
+def require_spool(conn, spool_id: int) -> sqlite3.Row:
     return require_row(conn, "spools", spool_id, "Bobine")
 
 
@@ -205,23 +205,23 @@ def _place(conn, spool_id: int, location: str) -> Optional[int]:
 def _stock_if_empty(conn, spool_id: int) -> None:
     """Une bobine qui arrive à 0 g n'est plus rangée nulle part : elle repasse en STOCK (emplacement neutre,
     jamais affiché pour une terminée), quel que soit son emplacement ; la place ou l'étagère se libère."""
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     if spool["location"] != STOCK and _state(conn, spool).remaining_g == 0:
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE id = ?", (spool_id,))
 
 
-def _last_event_at(conn, spool_id: int) -> Optional[str]:
+def last_event_at(conn, spool_id: int) -> Optional[str]:
     return conn.execute("SELECT MAX(at) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
 
 
-def _add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int) -> dict:
+def add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int) -> dict:
     _refuse_if_exited(spool)
     if spool["location"] == ORDERED:
         raise Conflict("Bobine commandée : rangez-la d'abord")
     conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
                  (spool["id"], at or now_at(), grams))
     _stock_if_empty(conn, spool["id"])
-    return _get_spool(conn, spool["id"])
+    return spool_out_by_id(conn, spool["id"])
 
 
 def _resolve_spool_body(conn, body: SpoolBody) -> dict:
@@ -301,7 +301,7 @@ def create_spool(body: SpoolBody, conn: DB):
     _location_kind(conn, body.location)
     spool_id = _insert_spool(conn, _resolve_spool_body(conn, body))
     moved = _place(conn, spool_id, body.location)
-    return {**_get_spool(conn, spool_id), "moved_to_stock": moved}
+    return {**spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
 class BatchBody(BaseModel):
@@ -335,12 +335,12 @@ def create_spools_batch(body: BatchBody, conn: DB):
 
 @router.get("/spools/{spool_id}")
 def get_spool(spool_id: int, conn: DB):
-    return _get_spool(conn, spool_id)
+    return spool_out_by_id(conn, spool_id)
 
 
 @router.put("/spools/{spool_id}")
 def update_spool(spool_id: int, body: SpoolBody, conn: DB):
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     _check_move(conn, spool, body.location)
     v = _resolve_spool_body(conn, body)
     top = conn.execute("SELECT MAX(remaining_g) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
@@ -349,12 +349,12 @@ def update_spool(spool_id: int, body: SpoolBody, conn: DB):
     conn.execute(f"UPDATE spools SET {', '.join(c + ' = ?' for c in SPOOL_COLS)} WHERE id = ?",
                  [v[c] for c in SPOOL_COLS] + [spool_id])
     moved = _place(conn, spool_id, body.location)
-    return {**_get_spool(conn, spool_id), "moved_to_stock": moved}
+    return {**spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
 @router.delete("/spools/{spool_id}")
 def delete_spool(spool_id: int, request: Request, conn: DB):
-    _require_spool(conn, spool_id)
+    require_spool(conn, spool_id)
     files = photo_filenames(conn, spool_id)
     # relevés et photos (lignes) partent avec la bobine (ON DELETE CASCADE)
     conn.execute("DELETE FROM spools WHERE id = ?", (spool_id,))
@@ -365,29 +365,29 @@ def delete_spool(spool_id: int, request: Request, conn: DB):
 
 @router.post("/spools/{spool_id}/duplicate")
 def duplicate_spool(spool_id: int, conn: DB):
-    src = _require_spool(conn, spool_id)
+    src = require_spool(conn, spool_id)
     # ni relevés, ni photos, ni sortie de stock ; emplacement STOCK (« Commandé » pour une bobine commandée)
     location = ORDERED if src["location"] == ORDERED else STOCK
     cur = conn.execute(
         f"INSERT INTO spools({', '.join(SPOOL_COLS)}, location, created_at)"
         f" VALUES ({', '.join('?' * len(SPOOL_COLS))}, ?, ?)",
         [src[c] for c in SPOOL_COLS] + [location, now_at()])
-    return _get_spool(conn, cur.lastrowid)
+    return spool_out_by_id(conn, cur.lastrowid)
 
 
 @router.put("/spools/{spool_id}/location")
 def set_location(spool_id: int, body: LocationBody, conn: DB):
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     _check_move(conn, spool, body.location)
     moved = _place(conn, spool_id, body.location)
-    return {"spool": _get_spool(conn, spool_id), "moved_to_stock": moved}
+    return {"spool": spool_out_by_id(conn, spool_id), "moved_to_stock": moved}
 
 
 # ---------- Restant ----------
 
 @router.post("/spools/{spool_id}/remaining")
 def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     _refuse_if_exited(spool)
     initial = spool["initial_net_g"]
     value = Fraction(repr(body.value))  # valeur décimale exacte saisie
@@ -400,7 +400,7 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
             raise Invalid(f"Restant hors limites (0 à {initial} g)")
         net = value
     else:
-        tare = _get_spool(conn, spool_id)["effective_tare_g"]
+        tare = spool_out_by_id(conn, spool_id)["effective_tare_g"]
         if tare is None:
             raise Invalid("Poids de la bobine vide inconnu")
         net = value - tare
@@ -408,17 +408,17 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
             raise Invalid(f"Poids brut inférieur au poids de la bobine vide ({tare} g)")
         if net > initial:
             raise Invalid(f"Restant supérieur au poids initial ({initial} g)")
-    return _add_event(conn, spool, body.at, round_cents(net))  # arrondi au gramme, demi vers le haut
+    return add_event(conn, spool, body.at, round_cents(net))  # arrondi au gramme, demi vers le haut
 
 
 @router.post("/spools/{spool_id}/finish")
 def finish_spool(conn: DB, spool_id: int, body: Optional[AtBody] = None):
-    return _add_event(conn, _require_spool(conn, spool_id), body.at if body else None, 0)
+    return add_event(conn, require_spool(conn, spool_id), body.at if body else None, 0)
 
 
 @router.get("/spools/{spool_id}/events")
 def list_events(spool_id: int, conn: DB):
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     out, before = [], spool["initial_net_g"]
     for e in _events(conn, spool_id):
         out.append({**dict(e), "before_g": before})
@@ -432,7 +432,7 @@ def _require_event(conn, event_id: int) -> sqlite3.Row:
 
 @router.put("/events/{event_id}")
 def update_event(event_id: int, body: EventBody, conn: DB):
-    spool = _require_spool(conn, _require_event(conn, event_id)["spool_id"])
+    spool = require_spool(conn, _require_event(conn, event_id)["spool_id"])
     if body.remaining_g > spool["initial_net_g"]:
         raise Invalid(f"Restant hors limites (0 à {spool['initial_net_g']} g)")
     if spool["exit_at"] and body.at > spool["exit_at"]:
@@ -455,7 +455,7 @@ def delete_event(event_id: int, conn: DB):
 
 def _exit_at(conn, spool_id: int, at: Optional[str]) -> str:
     """Date de sortie validée ; par défaut maintenant (ou le dernier relevé s'il est plus récent)."""
-    last = _last_event_at(conn, spool_id)
+    last = last_event_at(conn, spool_id)
     if at is None:
         return max(now_at(), last or "")
     if last is not None and at < last:
@@ -474,12 +474,12 @@ def _save_exit(conn, spool_id: int, body: ExitBody) -> dict:
     conn.execute("UPDATE spools SET exit_type = ?, exit_at = ?, sale_price_cents = ?, sale_customer_id = ? WHERE id = ?",
                  (body.type, at, price, customer, spool_id))
     _place(conn, spool_id, "STOCK")
-    return _get_spool(conn, spool_id)
+    return spool_out_by_id(conn, spool_id)
 
 
 @router.post("/spools/{spool_id}/exit")
 def exit_spool(spool_id: int, body: ExitBody, conn: DB):
-    spool = _require_spool(conn, spool_id)
+    spool = require_spool(conn, spool_id)
     if spool["exit_at"]:
         raise Conflict("Bobine déjà sortie du stock")
     return _save_exit(conn, spool_id, body)
@@ -487,23 +487,23 @@ def exit_spool(spool_id: int, body: ExitBody, conn: DB):
 
 @router.put("/spools/{spool_id}/exit")
 def correct_exit(spool_id: int, body: ExitBody, conn: DB):
-    if not _require_spool(conn, spool_id)["exit_at"]:
+    if not require_spool(conn, spool_id)["exit_at"]:
         raise Conflict("Bobine non sortie du stock")
     return _save_exit(conn, spool_id, body)
 
 
 @router.delete("/spools/{spool_id}/exit")
 def cancel_exit(spool_id: int, conn: DB):
-    if not _require_spool(conn, spool_id)["exit_at"]:
+    if not require_spool(conn, spool_id)["exit_at"]:
         raise Conflict("Bobine non sortie du stock")
     conn.execute("UPDATE spools SET exit_type = NULL, exit_at = NULL, sale_price_cents = NULL, sale_customer_id = NULL"
                  " WHERE id = ?", (spool_id,))
-    return _get_spool(conn, spool_id)
+    return spool_out_by_id(conn, spool_id)
 
 
 @router.get("/spools/{spool_id}/exit-preview")
 def exit_preview(conn: DB, spool_id: int, at: Optional[str] = None):
-    _require_spool(conn, spool_id)
+    require_spool(conn, spool_id)
     try:
         at = _optional_at(at)
     except ValueError as exc:

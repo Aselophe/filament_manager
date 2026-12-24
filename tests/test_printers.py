@@ -1,4 +1,4 @@
-"""Imprimantes déclarées (bêta) : avec ou sans AMS, une ou plusieurs ; places, accueil, sauvegarde."""
+"""Imprimantes déclarées : avec ou sans AMS, une ou plusieurs ; places, accueil, sauvegarde."""
 import io
 import json
 import sqlite3
@@ -6,10 +6,7 @@ import zipfile
 
 import pytest
 
-from conftest import ADDON_DIR, make_filament
-
-if not (ADDON_DIR / "app" / "routers" / "printers.py").is_file():
-    pytest.skip("module sans imprimantes déclarées", allow_module_level=True)
+from conftest import make_filament
 
 
 def printers(client):
@@ -171,7 +168,7 @@ def test_archive_of_the_normal_module_with_other_places(client):
 
 
 def test_normal_module_finds_its_external_places(client):
-    """Le module normal, qui ignore les imprimantes, lit le nombre de supports externes dans les paramètres."""
+    """Une version sans imprimantes (0.7.2 et avant) lit le nombre de supports externes dans les paramètres."""
     add(client)
     conn = sqlite3.connect(client.data_dir / "filaments.db")
     assert conn.execute("SELECT value FROM settings WHERE key = 'external_slots'").fetchone()[0] == "2"
@@ -181,7 +178,7 @@ def test_normal_module_finds_its_external_places(client):
 
 
 def test_backup_can_go_to_the_normal_module_and_come_back(client):
-    """Le module normal n'a que deux supports externes : au-delà, la bobine y arrive dans le stock ; la bêta la remet en place."""
+    """Une version sans imprimantes n'a que deux supports externes : au-delà, la bobine y arrive dans le stock ; ici elle reprend sa place."""
     add(client)
     add(client, "Mini")
     second, third = spool(client, "EXT2"), spool(client, "EXT3")

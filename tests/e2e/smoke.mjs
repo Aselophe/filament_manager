@@ -1572,7 +1572,7 @@ try {
     await open("/");
     const quick = page.getByRole("navigation", { name: "Raccourcis" });
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "raccourcis-390.png") });
-    assert.deepEqual((await quick.locator(".quick").allInnerTexts()).map((t) => t.trim()), [...(BETA ? ["Scanner", "Impression"] : ["Scanner"]), "Commande", "Compta"]);
+    assert.deepEqual((await quick.locator(".quick").allInnerTexts()).map((t) => t.trim()), ["Scanner", "Impression", "Commande", "Compta"]);
     // le dernier bouton touche le bord droit : pas de colonne vide à la place du bouton retiré
     const bar = await quick.boundingBox();
     const last = await quick.locator(".quick").last().boundingBox();
@@ -1618,8 +1618,7 @@ try {
     await page.locator("dialog").getByRole("button", { name: "Fermer" }).click();
   });
 
-  step("(bz) poids exact retiré : au-delà du restant, refusé (bêta)", async () => {
-    if (!BETA) return;
+  step("(bz) poids exact retiré : au-delà du restant, refusé", async () => {
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, initial_net_g: 200 });
     await open(`/bobine/${s.id}`);
     const box = page.locator(".quick-minus");
@@ -1650,8 +1649,7 @@ try {
     await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(ca) impression terminée : corriger, choisir la bobine, retirer ; ignorer (bêta)", async () => {
-    if (!BETA) return;
+  step("(ca) impression terminée : corriger, choisir la bobine, retirer ; ignorer", async () => {
     const add = (extra) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, ...extra });
     const a = await add({}), b = await add({ initial_net_g: 5 }), c = await add({ note: "à choisir" });
     // propositions écrites comme le fait le suivi (services/print_log), sans Home Assistant
@@ -1707,8 +1705,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ (bêta)", async () => {
-    if (!BETA) return;
+  step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ", async () => {
     await open("/parametres?ouvrir=suivi-des-impressions");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Suivi des impressions" }) });
     await card.getByText(/Home Assistant ne répond pas/).waitFor();
@@ -1744,8 +1741,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("PUT", "api/settings", { print_mode: "proposer" });
   });
 
-  step("(cc) noter une impression d'après son fichier, sans Home Assistant (bêta)", async () => {
-    if (!BETA) return;
+  step("(cc) noter une impression d'après son fichier, sans Home Assistant", async () => {
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
     await open("/");
     await page.locator(".quick", { hasText: "Impression" }).click();
@@ -1765,8 +1761,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(cd) ajouter une imprimante sans AMS, puis la retirer (bêta)", async () => {
-    if (!BETA) return;
+  step("(cd) ajouter une imprimante sans AMS, puis la retirer", async () => {
     await open("/parametres");
     const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Mon installation" }) });
     await card.getByRole("button", { name: "Ajouter une imprimante" }).click();
@@ -1786,8 +1781,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     assert.equal((await api("GET", "api/printers")).length, 1);
   });
 
-  step("(ce) ce que l'imprimante voit : sur chaque place, bobine proposée ; bouton Impression pendant une impression (bêta)", async () => {
-    if (!BETA) return;
+  step("(ce) ce que l'imprimante voit : sur chaque place, bobine proposée ; bouton Impression pendant une impression", async () => {
     const taken = (await api("GET", "api/spools")).map((x) => x.location); // des parcours précédents ont rempli des places
     const { code: at, label: where } = (await api("GET", "api/locations")).find((l) => l.kind === "ams" && !taken.includes(l.code));
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
@@ -1822,8 +1816,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await api("DELETE", `api/spools/${s.id}`);
   });
 
-  step("(cf) page laissée ouverte : tout se met à jour, rien ne tourne après l'avoir quittée (bêta)", async () => {
-    if (!BETA) return;
+  step("(cf) page laissée ouverte : tout se met à jour, rien ne tourne après l'avoir quittée", async () => {
     const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
     own.setDefaultTimeout(5000);
     const units = await api("GET", "api/ams-units"), full = `AMS${units.at(-1).number}`;
@@ -1920,16 +1913,10 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Oui, retirer" }).click(); // double confirmation
     await page.getByText("AMS retiré").waitFor();
-    if (BETA) {
-      await card.locator("li", { hasText: "Mon imprimante" }).first().getByRole("button", { name: "Modifier" }).click();
-      await page.getByRole("dialog").getByLabel("Bobines posées sur l'imprimante").selectOption("0");
-      await page.getByRole("dialog").locator("button[type=submit]").click();
-      await page.getByText("Imprimante enregistrée").waitFor();
-    } else {
-      await card.getByLabel("Supports externes").selectOption("0");
-      await card.getByRole("button", { name: "Enregistrer l'installation" }).click();
-      await page.getByText("Installation enregistrée").waitFor();
-    }
+    await card.locator("li", { hasText: "Mon imprimante" }).first().getByRole("button", { name: "Modifier" }).click();
+    await page.getByRole("dialog").getByLabel("Bobines posées sur l'imprimante").selectOption("0");
+    await page.getByRole("dialog").locator("button[type=submit]").click();
+    await page.getByText("Imprimante enregistrée").waitFor();
     await open("/");
     await page.locator("h2", { hasText: "AMS 1" }).waitFor();
     assert.equal(await page.locator("h2", { hasText: "AMS 2" }).count(), 0);

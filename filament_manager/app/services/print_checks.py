@@ -1,0 +1,138 @@
+"""Pendant qu'une bobine est en place : en reste-t-il assez, et est-ce bien celle qui est notée ?
+
+Un doute (place vide, autre matière, couleur très différente) n'est montré qu'après deux lectures de suite :
+on peut être en train de changer la bobine. « C'est normal » le fait taire tant que rien ne change à cette place."""
+import json
+import re
+
+from ..locations import printer_units
+from ..routers.spools import spool_out_by_id
+from .print_job import needed
+from .print_places import place_code, printer_places
+
+ACCEPTED_KEY = "print_doubts_ok"  # paramètre interne : doutes déclarés normaux
+MAX_ACCEPTED = 50
+# les couleurs saisies dans le logiciel d'impression sont approximatives : seul un écart franc compte
+COLOR_GAP = 50
+_FAMILY = re.compile(r"(PCTG|PETG|PET|PLA|ABS|ASA|TPU|TPE|PAHT|PA\d*|NYLON|PC|PVA|BVOH|HIPS|PPS|PPA|PP|PE|EVA|PHA)(?![A-Z])")
+_SAME = {"PCTG": "PET", "PETG": "PET", "TPE": "TPU", "PAHT": "PA", "NYLON": "PA"}
+
+
+def family(material: str | None) -> str | None:
+    """Famille de matière : « PLA-CF » -> PLA, « PETG HF » -> PET, « PA6-GF » -> PA ; None si elle n'est pas connue."""
+    m = _FAMILY.match((material or "").strip().upper())
+    if m is None:
+        return None
+    name = "PA" if re.fullmatch(r"PA\d*", m[1]) else m[1]
+    return _SAME.get(name, name)
+
+
+def _lab(hex_color: str) -> tuple[float, float, float]:
+    rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb)
+    xyz = ((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b,
+           (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+    x, y, z = (t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in xyz)
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+def color_gap(a: str, b: str) -> float:
+    """Écart visible entre deux couleurs #RRGGBB (0 : la même, 100 : noir et blanc)."""
+    return sum((x - y) ** 2 for x, y in zip(_lab(a), _lab(b))) ** 0.5
+
+
+def _kind(place: str, seen: dict, spool: dict | None) -> str | None:
+    external = place.startswith("External")
+    if seen.get("empty") is True:
+        # support externe : « vide » veut dire qu'aucun filament n'y est réglé, pas qu'il n'y a pas de bobine
+        return "vide" if spool and not external else None
+    if spool is None:
+        return None  # la place montre déjà ce que l'imprimante y voit
+    if seen.get("unknown") is True:
+        return None
+    there, noted = family(seen.get("type")), family(spool["material"])
+    if there and noted and there != noted:
+        return "matiere"
+    color = str(seen.get("color") or "")
+    if there and re.fullmatch(r"#[0-9A-Fa-f]{6}([Ff]{2})?", color) and (seen.get("colors") or 1) == 1 \
+            and not spool["translucent"] and re.fullmatch(r"#[0-9A-Fa-f]{6}", spool["color_hex"] or "") \
+            and color_gap(color[:7], spool["color_hex"]) > COLOR_GAP:
+        return "couleur"
+    return None
+
+
+def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
+    """Places où l'imprimante voit autre chose que Filothèque : [{ key, kind, code, place, … }], sans ceux déclarés normaux."""
+    if not reading["loaded"]:
+        return []
+    names = printer_places(conn, printer_id)
+    in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
+    accepted = accepted_doubts(conn)
+    out = []
+    for place, seen in reading["loaded"].items():
+        code = place_code(conn, printer_id, place)
+        if code is None:
+            continue
+        spool = spool_out_by_id(conn, in_place[code]) if code in in_place else None
+        kind = _kind(place, seen, spool)
+        key = json.dumps([code, kind, spool and spool["id"], seen.get("type"), seen.get("color")])
+        if kind and key not in accepted:
+            out.append({"key": key, "kind": kind, "code": code, "place": names[code], "seen_type": seen.get("type"),
+                        "seen_color": str(seen.get("color") or "")[:7] or None,
+                        "spool_id": spool and spool["id"], "label": spool and spool["label"]})
+    return out
+
+
+def doubtful_places(conn, keys: set[str]) -> set[str]:
+    """Emplacements de doutes vus pendant l'impression, sans ceux déclarés normaux depuis."""
+    accepted = accepted_doubts(conn)
+    return {json.loads(k)[0] for k in keys if k not in accepted}
+
+
+def accepted_doubts(conn) -> list[str]:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (ACCEPTED_KEY,)).fetchone()
+    try:
+        value = json.loads(row["value"]) if row else []
+    except ValueError:
+        value = []
+    return value if isinstance(value, list) else []
+
+
+def accept(conn, key: str) -> None:
+    keys = [k for k in accepted_doubts(conn) if k != key] + [key]
+    conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (ACCEPTED_KEY, json.dumps(keys[-MAX_ACCEPTED:])))
+
+
+def uses(conn, printer_id: int, job: dict) -> list[dict]:
+    """Ce que l'impression en cours utilise : [{ place, spool_id, label, color_hex, translucent, remaining_g, grams }].
+    grams : prévus pour toute l'impression, ou None ; bobine None si aucune n'est notée à cette place."""
+    names = printer_places(conn, printer_id)
+    in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
+    # place inconnue : sûr seulement s'il n'y a qu'une bobine
+    only = next(iter(in_place)) if len(in_place) == 1 else None
+    planned = needed(job, bool(printer_units(conn, printer_id))) or ({job["active"]: None} if job["active"] or len(names) == 1 else {})
+    out = []
+    for place, grams in planned.items():
+        code = place_code(conn, printer_id, place) if place else only
+        if code is None:
+            continue
+        spool = spool_out_by_id(conn, in_place[code]) if code in in_place else {}
+        out.append({"place": names[code], "spool_id": spool.get("id"), "grams": grams and int(grams + 0.5),
+                    **{k: spool.get(k) for k in ("label", "color_hex", "translucent", "remaining_g")}})
+    return out
+
+
+def shortages(conn, printer_id: int, job: dict) -> list[dict]:
+    """Bobines où il reste moins que ce que l'impression demande : [{ place, spool_id, label, grams, remaining_g }]."""
+    out = []
+    for u in uses(conn, printer_id, job):
+        if u["spool_id"] is None or not u["grams"]:
+            continue
+        # déjà imprimés, pas encore validés : ils ne sont plus sur la bobine
+        waiting = conn.execute("SELECT COALESCE(SUM(l.grams), 0) FROM print_lines l JOIN prints p ON p.id = l.print_id"
+                               " WHERE p.status = 'attente' AND l.spool_id = ?", (u["spool_id"],)).fetchone()[0]
+        left = max(0, u["remaining_g"] - waiting)
+        if u["grams"] > left:
+            out.append({**{k: u[k] for k in ("place", "spool_id", "label", "grams")}, "remaining_g": left})
+    return out

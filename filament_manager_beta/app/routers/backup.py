@@ -69,7 +69,7 @@ def write_archive(conn: sqlite3.Connection, data_dir: Path, target) -> None:
             kept.append(row)
             present.append(name)
     tables["photos"] = kept
-    # le module normal refuserait une place qu'il n'a pas : ces bobines y arrivent dans le stock, et la bêta les remet en place
+    # une version sans imprimantes (0.7.2 et avant) refuserait une place qu'elle n'a pas : ces bobines y arrivent dans le stock
     places = {str(s["id"]): s["location"] for s in tables.get("spools", []) if beyond_normal(s["location"])}
     tables["spools"] = [{**s, "location": "STOCK"} if str(s["id"]) in places else s for s in tables.get("spools", [])]
     payload = {"format": FORMAT, "version": VERSION, "tables": tables, "places": places}
@@ -150,7 +150,7 @@ def _extract_photos(zf: zipfile.ZipFile, filenames: list[str], dest: Path) -> No
 
 
 def _restore_printers(conn: sqlite3.Connection, printers: list[dict], places: list[dict]) -> None:
-    """Sauvegarde sans imprimantes (module normal, version plus ancienne) : une imprimante de départ avec toutes les places.
+    """Sauvegarde sans imprimantes (version 0.7.2 ou avant) : une imprimante de départ avec toutes les places.
     Celles d'ici, `printers` et `places`, sont gardées si elles ont les mêmes places."""
     for query in FIRST_PRINTER:
         conn.execute(query)
@@ -163,7 +163,7 @@ def _restore_printers(conn: sqlite3.Connection, printers: list[dict], places: li
 
 
 def _put_back(conn: sqlite3.Connection, places) -> None:
-    """Bobines dont la place n'existe que dans la bêta (voir write_archive)."""
+    """Bobines dont la place n'existe pas dans une version sans imprimantes (voir write_archive)."""
     known = {l["code"] for l in all_locations(conn) if beyond_normal(l["code"])}
     for spool_id, code in places.items() if isinstance(places, dict) else ():
         if isinstance(code, str) and code in known and spool_id.isdigit():

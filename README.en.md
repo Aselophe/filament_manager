@@ -22,7 +22,7 @@
 With dozens of spools, you end up not knowing **what is left**, **where they are**, **which settings work** and
 **what they cost**. Filothèque answers these questions from the Home Assistant sidebar:
 
-- a **dashboard** showing every slot of your AMS units and external holders, with the remaining weight of the spool
+- a **dashboard** showing every spool on your printers, with or without an AMS, with the remaining weight of the spool
   and the settings to use;
 - **remaining weight tracking** in percent, in grams or by weighing the spool (the empty spool is subtracted);
 - **products** (brand, model, material, colour) with their settings per nozzle, your review and your warnings;
@@ -32,13 +32,15 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 
 ## Features
 
-- **Home**: AMS (AMS, AMS 2 Pro, AMS lite, AMS HT) and external holders; a ring shows what is left; temperatures,
+- **Home**: spools on your printers, with or without an AMS (AMS, AMS 2 Pro, AMS lite, AMS HT…); a ring shows what is left; temperatures,
   K factor and flow for the mounted nozzle; tap an empty slot to load a spool (filters by brand, material,
   colour; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g), change, store or
   finish a spool, and read its print settings and manufacturer data.
 - **Spools and products**: grouped list with search and filters, details page with history and photos, several
   identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
   manufacturer data and nozzle settings shared by all colours, QR code labels (single or A4 sheet).
+- **Printers and prints**: printers of any brand, with or without an AMS; log a print by hand or from its slicer file, with
+  history and cost; optionally follow prints through Home Assistant and get the grams to remove suggested when they end.
 - **Reviews and warnings**: rate each product from 1 to 10, comment, mark it *discontinued*, *blocked* or
   *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
 - **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,
@@ -68,7 +70,7 @@ Or by hand:
 2. Open **Gestion filaments** (the app is called Filothèque; reload the page if it isn't listed), click **Install**, then **Start**.
 3. Turn on **Show in sidebar**.
 
-First steps: **Settings → My setup** (your AMS units, external holders, storage places), then brands and
+First steps: **Settings → My setup** (your printers, their AMS units if any, storage places), then brands and
 materials, your nozzles, a first product and a first spool. On the home page, tap an empty AMS slot to load it.
 
 ## Regular and beta add-ons
@@ -78,7 +80,10 @@ features first). They can run side by side and **keep separate data**: nothing y
 regular add-on on its own, even when the feature is released there. To copy your data, download a backup
 (**Settings > Backup**) in one add-on and restore it in the other. A restore replaces all data of the add-on
 that receives it (a safety copy is kept) and works when that add-on is the **same version or newer**; a backup
-from a newer version is refused without changing anything.
+from a newer version is refused, or restored without its new features.
+
+Moving from the beta to the regular add-on? **Stop the beta afterwards**: alert settings and the followed printer are
+copied too, so every message would arrive twice.
 
 From the regular add-on to the beta, one button in the beta does both: **Settings > Data from the normal add-on**.
 
