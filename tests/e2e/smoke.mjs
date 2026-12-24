@@ -2032,6 +2032,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
         assert.equal(await at(), `#/bobine/${s.id}`, sel);
       }
       await open("/");
+      await page.addStyleTag({ content: ".live-warning a { max-width: 110px; letter-spacing: 2px } .live-warning > span { max-width: 130px }" }); // sur plusieurs lignes
       await middle(".live-warning a");
       assert.match(await at(), /^#\/parametres/);
       await open("/");

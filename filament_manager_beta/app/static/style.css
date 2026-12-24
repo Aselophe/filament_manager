@@ -1037,6 +1037,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 /* le lien du titre couvre toute la carte, celui d'un filament toute sa ligne ; boutons et liens restent au-dessus */
 .live, .live-uses .linked, .live-warning .btn, .live-warning a { position: relative; }
 .live-uses .linked, .live-warning .btn, .live-warning a { z-index: 1; }
+.live-warning a { display: inline-block; } /* sur deux lignes, le vide au bout de la première est encore le lien */
 .live-link { display: flex; justify-content: space-between; color: inherit; text-decoration: none; }
 .live-link::before { content: "›"; content: "›" / ""; order: 1; color: var(--muted); }
 .live-link::after, .live-uses .linked a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
