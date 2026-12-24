@@ -82,7 +82,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 ### ⭐ Mon avis et ⚠ avertissements
 - Sur chaque filament : **note de 1 à 10**, commentaire, statut **OK / Plus livrable / Bloqué / Pas
   compatible**, visibles partout où on choisit une bobine.
-- **Avertissements** que vous définissez (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés sur une
+- **Avertissements** que vous définissez (« Appliquer de la colle », « Se coince dans l'AMS »…), cochés sur un
   filament, pour une couleur ou pour toutes : rappelés chaque fois qu'une de ces bobines est mise sur l'imprimante, et toujours
   consultables via un triangle ⚠.
 

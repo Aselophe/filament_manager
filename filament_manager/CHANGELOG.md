@@ -6,7 +6,8 @@ Toutes les nouveautés essayées dans la bêta. Vos données sont gardées telle
 
 **À savoir si vous suivez vos impressions** : à la fin, les grammes sont maintenant retirés tout seuls, même pour une impression ratée ou
 arrêtée. En cas de doute sur la bobine ou le poids, l'accueil demande d'abord. Pour être toujours consulté : Paramètres > Suivi des
-impressions > « Me proposer les grammes ». Si vous aviez déjà choisi, votre choix est gardé.
+impressions > « Me demander avant de retirer ». Si vous n'aviez jamais touché à ce réglage, il passe en automatique ; sinon, votre
+choix est gardé. Les impressions déjà en attente ne changent pas.
 
 Mots et écrans plus simples
 - « Références » s'appelle maintenant « Filaments », et « gamme » disparaît : ce sont les réglages communs à « toutes les couleurs ».

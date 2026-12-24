@@ -41,7 +41,7 @@ Everything stays at home: no external resources, no account, no data sent anywhe
   and nozzle settings shared by all colours of a filament, QR code labels (single or A4 sheet).
 - **Printers and prints**: printers of any brand, with or without an AMS; log a print by hand or from its slicer file, with
   history and cost; optionally follow prints through Home Assistant and have the grams removed when they end; on a
-  Bambu Lab, also the picture of the part, end time, temperatures, AMS humidity, live camera and a photo of the finished part; result, notes (good, flawed, failed, test) and settings
+  Bambu Lab, also the picture of the part, end time, temperatures, AMS humidity, live camera and a photo of the finished part; result (good, flawed, failed, test), notes and settings
   kept with each print; Bambu Lab spools are
   recognised by their chip when placed in the AMS.
 - **Reviews and warnings**: rate each filament from 1 to 10, comment, mark it *discontinued*, *blocked* or
