@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.16-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.19-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -88,7 +88,9 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
 grammes sur les bobines, tant que leur restant n'a pas été modifié depuis. Les menus **Matière**, **Couleur**, **Référence** et
-**Résultat** filtrent l'historique.
+**Résultat** filtrent l'historique, et les boutons du haut choisissent la période en cours (jour, semaine depuis lundi, mois,
+année). Au-dessus de la liste : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
+filtré. Avec un seul résultat choisi, sa part reste celle de toutes les impressions des autres filtres.
 
 **Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
 reviennent sur l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. La fenêtre montre les deux restants

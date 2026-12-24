@@ -1342,6 +1342,7 @@ export const EN = {
   "Recherche de vos imprimantes…": "Looking for your printers…",
   "Home Assistant ne répond pas : vos imprimantes ne peuvent pas être proposées.":
     "Home Assistant is not responding: your printers cannot be listed.",
+  "Aujourd'hui": "Today", "Semaine": "Week", "1 ignorée": "1 ignored", "{0} ignorées": "{0} ignored",
   "Changer la bobine": "Change the spool", "Bobine changée": "Spool changed", "Notée :": "Recorded:",
   "Bobine notée par erreur": "Spool recorded by mistake", "Bobine qui a vraiment servi": "Spool actually used",
   "Choisissez la bobine qui a servi": "Choose the spool that was used", "Aucune impression ne correspond.": "No matching print.",

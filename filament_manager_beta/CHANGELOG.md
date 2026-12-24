@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.7.19-beta.1
+
+- Page Impressions : l'historique montre les réussies et les ratées, avec leur nombre, leurs grammes, leur part et leur prix,
+  pour ce qui est filtré, ou pour tout sans filtre. « Avec défauts » et « Tests » ont leur ligne s'il y en a.
+- Choix de la période : aujourd'hui, semaine, mois ou année en cours.
+
 ## 0.7.17-beta.1
 
 - Fiche de la bobine : une courbe du consommé, en grammes et en %, en haut de « Historique du restant ». Un point par relevé noté, à sa
