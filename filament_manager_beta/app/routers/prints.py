@@ -149,6 +149,14 @@ def undo_print(print_id: int, conn: DB):
     return {"ok": True}
 
 
+@router.delete("/{print_id}")
+def forget_print(print_id: int, conn: DB):
+    """Efface une impression notée à la main ; ses grammes reviennent."""
+    conn.execute("BEGIN IMMEDIATE")
+    print_log.forget(conn, print_id)
+    return {"ok": True}
+
+
 @router.post("/{print_id}/ignore")
 def ignore_print(print_id: int, conn: DB):
     conn.execute("BEGIN IMMEDIATE")

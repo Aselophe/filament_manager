@@ -209,6 +209,15 @@ def undo(conn, print_id: int) -> None:
     conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))
 
 
+def forget(conn, print_id: int) -> None:
+    """Efface une impression notée à la main par erreur et remet ses grammes, comme si elle n'avait jamais été notée."""
+    if not require_row(conn, "prints", print_id, WHAT)["manual"]:
+        raise Conflict("Seule une impression notée à la main peut être effacée")
+    _require(conn, print_id, "retiree")
+    undo(conn, print_id)
+    conn.execute("DELETE FROM prints WHERE id = ?", (print_id,))
+
+
 def ignore(conn, print_id: int) -> None:
     _require(conn, print_id, "attente")
     conn.execute("UPDATE prints SET status = 'ignoree' WHERE id = ?", (print_id,))

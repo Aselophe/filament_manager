@@ -11,6 +11,7 @@ import { isPrinterLocation, locationLabel, locationOptions } from "../locations.
 import { lotSummary } from "../lot.js";
 import { emptyCheck } from "../empty-check.js";
 import { minusControls } from "../minus.js";
+import { quickPrint } from "../quick-print.js";
 import { resultButton, resultRows, weight } from "../print-results.js";
 import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
@@ -253,7 +254,8 @@ async function renderNew(root, query) {
 // ---------- Fiche ----------
 
 async function renderSpool(root, id) {
-  const open = { prints: false }; // liste dépliée : le reste quand la fiche est redessinée
+  // liste dépliée, et impression notée par « −50 g » : gardées quand la fiche est redessinée
+  const open = { prints: false, noted: null };
   async function draw() {
     const [spool, events, photos, refs, nozzles, prints] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
@@ -302,7 +304,9 @@ function header(s) {
         : h("button", { type: "button", class: "btn small", onclick: () => openLabel(s.id) }, "Étiquette")));
 }
 
-function remainingCard({ spool: s, reload }) {
+function remainingCard({ spool: s, prints, open, reload }) {
+  const noted = prints.prints.find((p) => p.id === open.noted);
+  const removed = (id) => { open.noted = id; return reload(); };
   const exited = Boolean(s.exit_at);
   const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
   let mode = "percent";
@@ -350,11 +354,13 @@ function remainingCard({ spool: s, reload }) {
         if (Number.isNaN(value)) throw new Error("Nombre invalide");
         await api.post(`api/spools/${s.id}/remaining`, { mode, value });
         toast("Restant enregistré", "ok");
+        open.noted = null; // corrigé depuis : plus rien à annuler
         await reload();
       });
     },
   },
-  toCheck(s) ? null : minusControls(s, reload),
+  toCheck(s) ? null : minusControls(s, removed),
+  noted ? quickPrint(noted, reload) : null, // sous les boutons : ils ne bougent pas entre deux touchers
   h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
   h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
   hint);
