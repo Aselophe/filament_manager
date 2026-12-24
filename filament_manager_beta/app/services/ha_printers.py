@@ -72,7 +72,7 @@ TEMPLATE = """
       {%- endfor -%}
     {%- endif -%}
     {%- for key in ['active', 'empty', 'unknown', 'type', 'color', 'slot', 'file', 'remain', 'remain_enabled',
-                    'remaining_weight_g', 'tag_uid'] if key in a -%}
+                    'remaining_weight_g', 'tag_uid', 'tray_uuid'] if key in a -%}
       {%- if a[key] is string or a[key] is number -%}{%- set found.more = dict(found.more, **{key: a[key]}) -%}{%- endif -%}
     {%- endfor -%}
     {%- if a.get('cols') is iterable and a.get('cols') is not string -%}
@@ -187,6 +187,12 @@ def _left(more: dict) -> dict:
     return {"percent": round(percent) if known else None, "grams": None if grams is None else round(grams)}
 
 
+def _chip(more: dict) -> str | None:
+    """Numéro de la bobine lu sur sa puce Bambu Lab, le même des deux côtés ; None sans puce."""
+    chip = str(more.get("tray_uuid") or "").strip().upper()
+    return chip if re.fullmatch(r"[0-9A-F]{16,64}", chip) and chip.strip("0") else None
+
+
 def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
     weight = next((r for r in rows if r.get("unit") == "g" and not r["options"]), None)
     if weight:
@@ -209,7 +215,8 @@ def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
         place = _part_place(r.get("part"), more.get("slot"), dual)
         if place is None:
             continue
-        reading["loaded"][place] = {k: more.get(k) for k in ("empty", "unknown", "type", "color", "colors")} | _left(more)
+        reading["loaded"][place] = {k: more.get(k) for k in ("empty", "unknown", "type", "color", "colors")} \
+                | _left(more) | {"chip": _chip(more)}
         if more.get("active") is True:
             reading["active"] = place
 

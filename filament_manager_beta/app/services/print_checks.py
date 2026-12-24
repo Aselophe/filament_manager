@@ -7,6 +7,7 @@ import re
 
 from ..locations import printer_units
 from ..routers.spools import spool_out_by_id
+from . import print_chips
 from .print_job import needed
 from .print_places import place_code, printer_places
 
@@ -41,7 +42,19 @@ def color_gap(a: str, b: str) -> float:
     return sum((x - y) ** 2 for x, y in zip(_lab(a), _lab(b))) ** 0.5
 
 
-def _kind(place: str, seen: dict, spool: dict | None) -> str | None:
+def _kind(conn, place: str, seen: dict, spool: dict | None) -> str | None:
+    """Ce qui ne va pas à cette place. Une puce qui en sait plus que la matière et la couleur passe d'abord."""
+    if spool and seen.get("empty") is not True and print_chips.owner(conn, seen.get("chip")) not in (None, spool["id"]):
+        return "puce"
+    kind = _look_kind(place, seen, spool)
+    if kind is None and spool and seen.get("chip") and print_chips.owner(conn, seen["chip"]) is None \
+            and print_chips.has_chip(conn, spool["id"]):
+        return "puce"  # une autre bobine Bambu Lab, jamais vue
+    return kind
+
+
+def _look_kind(place: str, seen: dict, spool: dict | None) -> str | None:
+    """D'après la matière et la couleur seulement."""
     external = place.startswith("External")
     if seen.get("empty") is True:
         # support externe : « vide » veut dire qu'aucun filament n'y est réglé, pas qu'il n'y a pas de bobine
@@ -61,6 +74,17 @@ def _kind(place: str, seen: dict, spool: dict | None) -> str | None:
     return None
 
 
+def looks_like(conn, code: str, place: str, seen: dict, spool: dict) -> bool:
+    """Matière connue, et rien ne dit que c'est une autre bobine, ou « C'est normal » l'a fait taire."""
+    kind = _look_kind(place, seen, spool)
+    return family(seen.get("type")) is not None and (kind is None or _key(code, kind, seen, spool) in accepted_doubts(conn))
+
+
+def _key(code: str, kind: str | None, seen: dict, spool: dict | None) -> str:
+    what = [seen.get("chip")] if kind == "puce" else [seen.get("type"), seen.get("color")]
+    return json.dumps([code, kind, spool and spool["id"], *what])
+
+
 def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
     """Places où l'imprimante voit autre chose que Filothèque : [{ key, kind, code, place, … }], sans ceux déclarés normaux."""
     if not reading["loaded"]:
@@ -74,12 +98,14 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
         if code is None:
             continue
         spool = spool_out_by_id(conn, in_place[code]) if code in in_place else None
-        kind = _kind(place, seen, spool)
-        key = json.dumps([code, kind, spool and spool["id"], seen.get("type"), seen.get("color")])
+        kind = _kind(conn, place, seen, spool)
+        key = _key(code, kind, seen, spool)
         if kind and key not in accepted:
+            known = print_chips.owner(conn, seen.get("chip")) if kind == "puce" else None
             out.append({"key": key, "kind": kind, "code": code, "place": names[code], "seen_type": seen.get("type"),
                         "seen_color": str(seen.get("color") or "")[:7] or None,
-                        "spool_id": spool and spool["id"], "label": spool and spool["label"]})
+                        "spool_id": spool and spool["id"], "label": spool and spool["label"],
+                        "recognised": known and spool_out_by_id(conn, known)["label"]})
     return out
 
 
@@ -98,8 +124,26 @@ def accepted_doubts(conn) -> list[str]:
     return value if isinstance(value, list) else []
 
 
+def _chip_doubt(key: str) -> tuple[int, str] | None:
+    """(bobine notée, puce lue) d'un doute sur une puce."""
+    try:
+        doubt = json.loads(key)
+    except ValueError:
+        return None
+    if isinstance(doubt, list) and len(doubt) == 4 and doubt[1] == "puce" and isinstance(doubt[2], int) and isinstance(doubt[3], str):
+        return doubt[2], doubt[3]
+    return None
+
+
 def accept(conn, key: str) -> None:
-    keys = [k for k in accepted_doubts(conn) if k != key] + [key]
+    """« C'est normal ». Pour une puce, « C'est bien elle » : elle est celle de la bobine notée."""
+    keys = [k for k in accepted_doubts(conn) if k != key]
+    doubt = _chip_doubt(key)
+    if doubt and conn.execute("SELECT 1 FROM spools WHERE id = ?", (doubt[0],)).fetchone():
+        print_chips.link(conn, doubt[1], doubt[0])
+        # une réponse d'avant sur cette bobine ou cette puce ne vaut plus : le même désaccord doit pouvoir revenir
+        keys = [k for k in keys if not (old := _chip_doubt(k)) or old[0] != doubt[0] and old[1] != doubt[1]]
+    keys.append(key)
     conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                  (ACCEPTED_KEY, json.dumps(keys[-MAX_ACCEPTED:])))
 

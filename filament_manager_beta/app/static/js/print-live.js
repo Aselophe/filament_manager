@@ -13,15 +13,21 @@ export function doubtText(d) {
   const noted = `« ${d.label} » y est notée.`;
   if (d.kind === "absente") return `L'imprimante a aussi : ${d.place}.`;
   if (d.kind === "vide") return `${d.place} : l'imprimante voit la place vide, ${noted}`;
+  if (d.kind === "puce") return d.recognised ? `${d.place} : l'AMS reconnaît « ${d.recognised} », ${noted}`
+    : `${d.place} : l'AMS y voit une autre bobine Bambu Lab, ${noted}`;
   if (d.kind === "matiere") return `${d.place} : l'imprimante y voit du ${d.seen_type}, ${noted}`;
   return `${d.place} : l'imprimante y voit une autre couleur, ${noted}`;
 }
 
-/** Contenu d'une place d'après l'imprimante : « vide », « PLA · 62 % », « PLA · 340 g ». */
+/** Bouton d'un doute, et ce qui est dit après : une puce est associée à la bobine notée, le reste n'est plus signalé. */
+export const doubtAnswer = (d) => (d.kind === "puce" ? { label: "C'est bien elle", done: "Noté : l'AMS la reconnaîtra" }
+  : { label: "C'est normal", done: "Noté : plus d'avertissement pour cette place" });
+
+/** Contenu d'une place d'après l'imprimante : « vide », « PLA · 62 % », « PLA · 340 g », « PLA · 62 % · reconnue ». */
 export function trayText(t) {
   if (t.empty) return "vide";
   const left = t.grams !== null ? grams(t.grams) : t.percent !== null ? `${t.percent} %` : null;
-  return [t.type || "bobine non reconnue", left].filter(Boolean).join(" · ");
+  return [t.type || "bobine non reconnue", left, t.known ? "reconnue" : null].filter(Boolean).join(" · ");
 }
 
 /** Le même avec sa pastille de couleur. */
@@ -38,11 +44,12 @@ function progressBar(percent) {
 
 function printerBlock(l, refresh, camera) {
   const doubt = (d) => {
+    const answer = doubtAnswer(d);
     const ok = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([ok], async () => {
       await api.post("api/prints/doubts/ok", { key: d.key });
-      toast("Noté : plus d'avertissement pour cette place", "ok");
+      toast(answer.done, "ok");
       await refresh();
-    }) }, "C'est normal");
+    }) }, answer.label);
     return h("li", { class: "live-warning" },
       d.kind === "couleur" && d.seen_color ? swatch(d.seen_color, "dot") : null,
       h("span", {}, doubtText(d),
@@ -153,6 +160,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
   draw();
   if (prints.watching) {
     root.addEventListener("input", touch); // la même fonction : ajoutée une seule fois, même si la page est redessinée
+    const placed = (list) => JSON.stringify(list.map((l) => l.spools)), shown = placed(live); // bobines notées toutes seules
     const ids = (p) => [...p.pending, ...p.recent].map((x) => `${x.id}${x.status}`).join();
     const timer = setInterval(async () => {
       if (!holder.isConnected) { clearInterval(timer); return; } // autre page, ou page redessinée
@@ -162,7 +170,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
         const [next, now] = await Promise.all([api.get("api/prints/live"), api.get("api/prints")]);
         if (!holder.isConnected) return;
         live = next;
-        if (ids(now) !== ids(prints) && !busy(root)) { clearInterval(timer); await refresh(); return; }
+        if ((ids(now) !== ids(prints) || placed(live) !== shown) && !busy(root)) { clearInterval(timer); await refresh(); return; }
         if (JSON.stringify(live) !== before) draw();
       } catch { /* module qui redémarre : on réessaie au tour suivant */ }
     }, EVERY_MS);

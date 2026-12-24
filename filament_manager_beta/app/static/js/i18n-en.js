@@ -1280,6 +1280,10 @@ export const EN = {
     "For another print: the current one is already followed and will appear here when it ends.",
   "{0} : l'imprimante y voit du {1}, « {2} » y est notée.": "{0}: the printer sees {1} there, \"{2}\" is recorded.",
   "{0} : l'imprimante y voit une autre couleur, « {1} » y est notée.": "{0}: the printer sees another color there, \"{1}\" is recorded.",
+  "{0} : l'AMS reconnaît « {1} », « {2} » y est notée.": "{0}: the AMS recognises \"{1}\", \"{2}\" is recorded there.",
+  "{0} : l'AMS y voit une autre bobine Bambu Lab, « {1} » y est notée.": "{0}: the AMS sees another Bambu Lab spool, \"{1}\" is recorded there.",
+  "C'est bien elle": "It is this one", "Noté : l'AMS la reconnaîtra": "Noted: the AMS will recognise it", "reconnue": "recognised",
+  "Puce Bambu Lab": "Bambu Lab chip", "Reconnue par l'AMS": "Recognised by the AMS",
   "C'est normal": "That's fine", "Noté : plus d'avertissement pour cette place": "Noted: no more warning for this place",
   "Noter une impression": "Log a print", "Fichier d'impression (facultatif)": "Print file (optional)",
   "Remplit les grammes. Fichier .gcode, .gcode.3mf ou .bgcode de votre logiciel d'impression ; il est lu ici, jamais envoyé.":

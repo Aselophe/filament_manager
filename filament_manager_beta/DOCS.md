@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.4-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.6-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -56,6 +56,12 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 
 - **Ce que voit l'imprimante** (Bambu Lab) : chaque place de l'accueil montre la matière, la couleur, et le reste si la bobine a
   une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
+- **Bobines Bambu Lab reconnues** : notez une bobine à sa place une première fois ; sa marque doit contenir « Bambu ».
+  L'application retient sa puce en une minute environ, et la place affiche « reconnue ». Si l'accueil signale une autre couleur
+  ou matière alors que c'est la bonne, touchez **C'est normal**. Ensuite, mettez-la dans n'importe quelle place de l'AMS : elle
+  y est notée toute seule, et celle qui y était notée repasse en « Stock ». Une bobine terminée ou sortie du stock ne revient
+  jamais toute seule. Si l'AMS en reconnaît une autre que celle notée, l'accueil le dit : **C'est bien elle** associe la puce à
+  la bobine notée. Les autres marques n'ont pas cette puce.
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce (images supprimées toutes seules ensuite, sauf
   celles des 10 dernières impressions). La page **Impressions** montre aussi la caméra pendant
