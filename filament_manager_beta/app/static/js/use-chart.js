@@ -5,7 +5,7 @@ import { h, setText, svg } from "./ui.js";
 
 const LABEL_W = 48, LABEL_YEAR_W = 60; // place d'une date sous la courbe, sans et avec son année
 const HEIGHT = 200;
-const PAD = { left: 48, right: 44, top: 12, bottom: 36 };
+const PAD = { left: 54, right: 44, top: 12, bottom: 36 };
 
 /** Nombre avec une décimale au plus : 32.5, 40. */
 const short = (v) => Number(v.toFixed(1));
@@ -63,7 +63,7 @@ export function useChart(events, initialG) {
   function draw() {
     const width = Math.max(240, box.clientWidth);
     const right = width - PAD.right, base = HEIGHT - PAD.bottom;
-    const y = (pct) => base - (pct / scale.max) * (base - PAD.top);
+    const y = (pct) => base - (Math.max(0, pct) / scale.max) * (base - PAD.top);
     const spots = useXs(points, PAD.left + 8, right - 8).map((x, i) => ({ x, y: y(points[i].pct) }));
     const pick = (e) => {
       const r = box.getBoundingClientRect();
@@ -71,7 +71,7 @@ export function useChart(events, initialG) {
       if (i !== picked) { picked = i; draw(); }
     };
     const text = (x, ty, anchor, value) => svg("text", { class: "tick", x, y: ty, "text-anchor": anchor }, value);
-    const many = points.length > 40; // beaucoup de relevés : des points plus petits, sans contour qui couperait la courbe
+    const many = (right - PAD.left) / points.length < 14; // points serrés : plus petits, sans contour qui couperait la courbe
     const p = points[picked];
     setText(detail, `${dateTimeFr(p.at)} · ${grams(p.grams)} · ${short(p.pct)} %`);
     box.replaceChildren(svg("svg", { class: "chart", width, height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: "img",
@@ -79,7 +79,7 @@ export function useChart(events, initialG) {
       onpointermove: (e) => { if (e.pointerType === "mouse") pick(e); } },
     scale.ticks.map((t) => [
       svg("line", { class: t.pct ? "grid" : "axis", x1: PAD.left, x2: right, y1: y(t.pct), y2: y(t.pct) }),
-      text(PAD.left - 6, y(t.pct) + 4, "end", `${short(t.grams)} g`),
+      text(PAD.left - 6, y(t.pct) + 4, "end", Number.isInteger(short(t.grams)) ? grams(t.grams) : `${short(t.grams)} g`),
       text(right + 6, y(t.pct) + 4, "start", `${short(t.pct)} %`)]).flat(),
     svg("line", { class: "use-guide", x1: spots[picked].x, x2: spots[picked].x, y1: PAD.top, y2: base }),
     svg("polyline", { class: "use-line", points: spots.map((s) => `${s.x},${s.y}`).join(" ") }),

@@ -1942,7 +1942,8 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     assert.equal(await chart.locator(".use-dot").count(), 3);
     await chart.scrollIntoViewIfNeeded();
     const first = await chart.locator(".use-dot").first().boundingBox();
-    await page.mouse.click(first.x + 3, first.y + 3);
+    // toucher : un clic sans passage de souris avant
+    await chart.locator("svg").dispatchEvent("click", { clientX: first.x + 3, clientY: first.y + 3 });
     await chart.getByText(`02.01.${YEAR} 10:00 · 100 g · 10 %`).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "courbe-consomme-390.png"), fullPage: true });
