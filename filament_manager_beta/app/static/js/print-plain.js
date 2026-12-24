@@ -3,8 +3,8 @@ import { dateTimeFr } from "./format.js";
 import { endPhoto, picture } from "./print-picture.js";
 import { h, whileBusy } from "./ui.js";
 
-/** `form` : formulaire complet de l'impression `p`, caché derrière la ligne ; `send` l'envoie ; `title` : son nom. */
-export function plainLine(p, form, send, title) {
+/** `form` : formulaire complet de l'impression `p`, caché derrière la ligne ; `send` l'envoie ; `title` : son nom ; `marks` : ses notes. */
+export function plainLine(p, form, send, title, marks) {
   const total = p.lines.reduce((t, l) => t + (l.grams || 0), 0);
   const name = `impression-${p.id}`; // dit de quelle impression est chaque bouton (lecteurs d'écran)
   const edit = h("button", { type: "button", class: "btn small", "aria-describedby": name, onclick: () => {
@@ -17,7 +17,7 @@ export function plainLine(p, form, send, title) {
     onclick: () => whileBusy([edit, remove], send) }, `Retirer ${total} g`);
   form.hidden = true;
   const line = h("div", { class: "print-plain" }, endPhoto(p.photo, p.name || "Impression sans nom", true) || picture(p.picture),
-    h("div", { class: "row-main" }, h("h3", { class: "print-name", id: name }, title),
+    h("div", { class: "row-main" }, h("h3", { class: "print-name", id: name }, title), marks,
       h("span", { class: "row-sub" }, p.lines.filter((l) => l.grams).map((l) => l.label).join(" + "), " · ", dateTimeFr(p.ended_at))),
     h("div", { class: "print-plain-actions" }, edit, remove), form);
   return line;

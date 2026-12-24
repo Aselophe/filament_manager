@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.7.34-beta.1
+
+- Nouveau bouton « Notes » sur chaque impression : un texte et une évaluation de 1 à 10, facultatifs. Dans l'historique, une icône
+  montre qu'un texte est écrit, et une étoile porte le chiffre.
+- Accueil : « Comment est la pièce ? » ne reste ouvert que pour les 3 dernières impressions, les plus anciennes se ferment. Une
+  impression dont les grammes ne sont pas encore retirés reste toujours visible.
+- Une impression sans réponse reste « Terminée » : elle n'est plus comptée réussie, mais « Sans réponse ». Les résultats déjà
+  comptés ne changent pas.
+
 ## 0.7.33-beta.1
 
 - Photo de la pièce à la fin de l'impression, prise par la caméra de l'imprimante, aussi si l'impression s'arrête. Elle s'affiche quand

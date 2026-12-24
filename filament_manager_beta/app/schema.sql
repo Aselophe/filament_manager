@@ -316,3 +316,12 @@ CREATE TABLE print_line_settings (
 -- Impressions retirées toutes seules dont la personne a rangé le message de fin : l'accueil ne les montre plus.
 -- Table à part : voir version 13.
 CREATE TABLE seen_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);
+
+-- Notes sur les impressions et questions sans réponse (version 19)
+-- Tables à part : voir version 13.
+CREATE TABLE print_notes (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  note TEXT NULL,
+  score INTEGER NULL CHECK (score BETWEEN 1 AND 10));
+-- Impressions terminées et retirées toutes seules dont la personne n'a pas donné le résultat : ni réussies ni ratées.
+CREATE TABLE unanswered_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);

@@ -12,6 +12,7 @@ from ..locations import ORDERED
 from ..routers._common import require_row
 from ..routers.spools import _stock_if_finished, require_spool, spool_out_by_id
 from . import print_trace
+from .print_results import answered
 from .print_log import WHAT, _expect, _exited, _left, _quick, _ran_out, _require
 
 NOTED, FINISHED = "notee", "finie"  # ce qui retient le restant d'une bobine depuis l'impression
@@ -260,6 +261,7 @@ def undo(conn, print_id: int) -> list[str]:
                 conn.execute("UPDATE print_lines SET left_g = left_g + ? WHERE id = ?", (line["removed_g"] - change, i))
         conn.execute("DELETE FROM print_lines WHERE print_id = ? AND added = 1", (print_id,))
         conn.execute("UPDATE print_lines SET grams = COALESCE(grams, removed_g), removed_g = NULL WHERE print_id = ?", (print_id,))
+    answered(conn, print_id)  # la question se posera en validant
     conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))
     return list(dict.fromkeys(kept))
 

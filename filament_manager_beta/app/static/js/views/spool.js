@@ -14,6 +14,7 @@ import { estimateLine } from "../print-estimate.js";
 import { minusControls } from "../minus.js";
 import { picture } from "../print-picture.js";
 import { quickPrint } from "../quick-print.js";
+import { printNotes } from "../print-notes.js";
 import { resultRows, resultSelect, weight } from "../print-results.js";
 import { figuresRow } from "../print-live.js";
 import { shortText } from "../print-trace.js";
@@ -673,11 +674,11 @@ function printsCard({ prints, open, reload }) {
     resultRows(prints),
     h("details", { class: "fold", open: open.prints, ontoggle: (e) => { open.prints = e.currentTarget.open; } },
       h("summary", {}, `Voir les impressions (${prints.prints.length})`),
-      h("ul", { class: "list" }, prints.prints.map((p) => h("li", { class: "row item-row" }, picture(p.picture || p.photo),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
+      h("ul", { class: "list" }, prints.prints.map((p) => [p, printNotes(p)]).map(([p, own]) => h("li", { class: "row item-row" }, picture(p.picture || p.photo),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"), own.marks,
           h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
             p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),
-        resultSelect(p, () => reload()), figuresRow(shortText(p)?.split(" · ") || []))))));
+        resultSelect(p, () => reload()), own.button, own.text, figuresRow(shortText(p)?.split(" · ") || []))))));
 }
 
 function historyCard({ spool: s, events, reload }) {

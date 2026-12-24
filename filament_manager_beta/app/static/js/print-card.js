@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { doneBlock } from "./print-done.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
+import { printNotes } from "./print-notes.js";
 import { endPhoto, picture } from "./print-picture.js";
 import { plainLine } from "./print-plain.js";
 import { resultChoice } from "./print-results.js";
@@ -79,15 +80,16 @@ function printBlock(p, spools, several, refresh) {
       await refresh();
     });
   };
+  const own = printNotes(p);
   const form = h("form", { class: "print-block", novalidate: true, oninput: () => { form.dataset.edited = ""; },
     onsubmit: (e) => { e.preventDefault(); send(); } },
-  h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)),
+  h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)), own.marks,
   h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée : ratée",
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
     p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]))),
   notes(p).map((n) => h("p", { class: "hint" }, n)),
   endPhoto(p.photo, p.name || "Impression sans nom"),
-  editor.el, more, result?.el ?? null, err,
+  editor.el, more, result?.el ?? null, own.text, h("div", { class: "print-more" }, own.button), err,
   h("div", { class: "actions" }, ignore, remove));
   return { form, send };
 }
@@ -116,19 +118,20 @@ export async function printsCard({ pending, recent, several }, refresh, link = t
     };
     const { form, send } = printBlock(p, spools, several, done);
     forms.push(form);
-    return link && isPlain(p) ? plainLine(p, form, send, printName(p)) : form;
+    return link && isPlain(p) ? plainLine(p, form, send, printName(p), printNotes(p).marks) : form;
   });
-  const more = blocks.slice(SHOWN);
+  // les dernières, déjà retirées ou non ; plus anciennes et pas encore retirées : repliées sous une ligne
+  const open = link ? Math.max(1, SHOWN - recent.length) : SHOWN;
+  const more = blocks.slice(open);
   const ended = recent.map((p) => {
     const block = doneBlock(p, printName(p), several, () => (typing() ? block.remove() : refresh()));
     return block;
   });
   return h("section", { class: "card prints" },
     title, waiting,
-    blocks.slice(0, SHOWN),
+    blocks.slice(0, open),
     more.length ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${more.length})`), more) : null,
     ended.length ? h("div", { class: pending.length ? "print-recent" : null },
-      pending.length ? h("h3", { class: "print-name" }, "Déjà retirées du stock") : null, ended.slice(0, SHOWN),
-      ended.length > SHOWN ? h("details", { class: "fold" }, h("summary", {}, `Plus anciennes (${ended.length - SHOWN})`), ended.slice(SHOWN)) : null) : null,
+      pending.length ? h("h3", { class: "print-name" }, "Déjà retirées du stock") : null, ended) : null,
     link ? h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions") : null);
 }

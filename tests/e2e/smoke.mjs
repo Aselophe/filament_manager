@@ -54,6 +54,7 @@ const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"))
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
+const NOTES = existsSync(join(ROOT, ADDON, "app/static/js/print-notes.js"));
 const DONE = existsSync(join(ROOT, ADDON, "app/static/js/print-done.js"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
@@ -1942,6 +1943,64 @@ c = sqlite3.connect(sys.argv[1])
 c.execute("PRAGMA foreign_keys = ON")
 c.execute("DELETE FROM prints WHERE name IN ('Roulettes', 'Vase', 'Crochet')")
 c.commit()`, join(dataDir, "data", "filaments.db")]);
+  });
+
+  if (NOTES) step("(ek) notes d'une impression : texte et étoile ; trois questions de fin au plus, sans réponse = terminée", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const now = new Date(), at = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    const db = (code, ...args) => execFileSync(PY, ["-c", `
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("PRAGMA foreign_keys = ON")
+${code}
+c.commit()`, join(dataDir, "data", "filaments.db"), ...args]);
+    for (const name of ["Pièce une", "Pièce deux", "Pièce trois", "Pièce quatre"]) {
+      const { id } = await api("POST", "api/prints", { name, printer_id: null, lines: [{ spool_id: s.id, grams: 4 }] });
+      db(`c.execute("UPDATE prints SET auto = 1, manual = 0, ended_at = ? WHERE id = ?", sys.argv[2:])
+c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String(id));
+    }
+    await open("/");
+    const card = page.locator("section.card.prints"), blocks = card.locator(".print-done");
+    assert.deepEqual(await blocks.locator("h3").allInnerTexts(), ["Pièce quatre", "Pièce trois", "Pièce deux"]);
+    const last = blocks.first(), sheet = page.getByRole("dialog");
+    await last.getByRole("button", { name: "Notes" }).click();
+    await sheet.getByLabel("Votre texte (facultatif)").fill("Un peu de fils\nà 220 °C");
+    await sheet.getByRole("radio", { name: "8 sur 10" }).click();
+    for (const b of await sheet.getByRole("radio").all()) assert.ok((await b.boundingBox()).height >= 40);
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "notes-impression-390.png") });
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Notes enregistrées").waitFor();
+    await last.getByRole("img", { name: "Évaluation : 8 sur 10" }).waitFor(); // sur place : la question reste
+    await last.getByText("Un peu de fils").waitFor();
+    assert.equal(await blocks.count(), 3);
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "notes-accueil-390.png") });
+    // historique : icône et étoile dans la ligne repliée, « Terminée » sans être réussie
+    await open("/impressions");
+    const row = page.locator(".print-history", { hasText: "Pièce quatre" }), summary = row.locator("summary");
+    assert.match(await summary.innerText(), /Terminée/);
+    await summary.getByRole("img", { name: "Note écrite" }).waitFor();
+    assert.equal(await summary.locator(".score-mark text").textContent(), "8");
+    assert.equal(await page.locator(".print-history", { hasText: "Pièce une" }).locator(".score-mark").count(), 0);
+    await page.locator(".print-totals").getByText("Sans réponse").waitFor();
+    await summary.click();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "notes-historique-390.png"), fullPage: true });
+    // répondre plus tard ; vider les notes les enlève
+    await row.getByLabel("Résultat").selectOption("Réussie");
+    await page.getByText("Résultat noté : Réussie").waitFor();
+    await row.getByRole("button", { name: "Notes" }).click();
+    await sheet.getByLabel("Votre texte (facultatif)").fill("");
+    await sheet.getByRole("radio", { name: "8 sur 10" }).click(); // même chiffre : effacé
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await summary.locator(".print-marks").isVisible(), false);
+    assert.equal((await api("GET", "api/prints/history")).prints.find((p) => p.name === "Pièce quatre").result, "reussie");
+    // fiche de la bobine
+    await open(`/bobine/${s.id}`);
+    await page.getByText(/Voir les impressions/).click();
+    await page.locator(".print-results .item-row").first().getByRole("button", { name: "Notes" }).waitFor();
+    if (SHOTS) await page.locator(".print-results").screenshot({ path: join(SHOTS, "notes-bobine-390.png") });
+    await api("DELETE", `api/spools/${s.id}`);
+    db(`c.execute("DELETE FROM prints WHERE name LIKE 'Pièce %'")`);
   });
 
   if (PLAIN) step("(cy) accueil : impression sûre à valider sur une ligne, « Modifier » l'ouvre ; places avant « À racheter »", async () => {

@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.33-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.34-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -97,8 +97,8 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   - Les impressions d'avant la 0.7.22 n'ont que leur début et leur durée, si elles étaient suivies.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **À la fin d'une impression**, réussie, ratée ou arrêtée, les grammes sont retirés aussitôt : « 45 g déjà retirés de… ». Il reste
-  à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour et l'impression
-  compte comme réussie. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
+  à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour, ou dès que trois
+  impressions plus récentes sont finies : l'impression reste « Terminée », comptée « Sans réponse » et non réussie. Vous pouvez répondre plus tard dans l'historique. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
 - **Quand il y a un doute** (poids inconnu, place sans bobine notée, bobine changée pendant l'impression, fin non vue…), rien n'est
   retiré : l'accueil le dit, explique pourquoi et vous demande : corrigez, puis **Retirer**, ou **Ne rien retirer**.
 - Pour que l'application demande toujours, choisissez **Me demander avant de retirer** dans **Paramètres > Suivi des impressions**.
@@ -119,6 +119,10 @@ voir ses choix, et sa croix pour l'enlever. **Effacer les filtres** les enlève 
 Filaments ; ce bouton apparaît dès qu'un filtre est choisi. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
 filtré. Avec un seul résultat choisi, sa part reste celle de toutes les impressions des autres filtres.
 
+**Notes.** Le bouton **Notes** d'une impression, à la fin, dans l'historique ou sur la fiche de la bobine, garde un texte et une
+évaluation de 1 à 10, tous deux facultatifs. Une icône montre qu'un texte est écrit, une étoile porte l'évaluation. L'avis sur un
+filament (« Mon avis ») est à part.
+
 **Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
 reviennent sur l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. La fenêtre montre les deux restants
 avant de valider. Un restant noté à la main depuis ne bouge pas, sauf si vous cochez **Corriger aussi le restant noté
@@ -129,8 +133,8 @@ depuis** : utile après un poids estimé, ou un « −50 g » d'avant la 0.7.12,
 validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la bobine : le
 stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût de
 chaque résultat, avec le détail par bobine, et le graphique montre les réussies et les ratées mois par mois ; la fiche
-d'une bobine montre les mêmes chiffres pour elle seule. Les pièces avec défauts et les tests ont leur propre ligne : ils
-ne comptent ni comme réussis, ni comme ratés. Les retraits rapides (−50 g…) comptent
+d'une bobine montre les mêmes chiffres pour elle seule. Les pièces avec défauts, les tests et les impressions sans réponse
+ont leur propre ligne : ils ne comptent ni comme réussis, ni comme ratés. Les retraits rapides (−50 g…) comptent
 comme des impressions réussies : juste après, la fiche de la bobine permet de changer leur résultat ou de les annuler.
 Corriger le restant et ignorer une impression ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement, l'application note ses impressions « Arrêtée », donc
 ratées : notez-les plutôt à la main.

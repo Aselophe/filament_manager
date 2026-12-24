@@ -72,7 +72,7 @@ export async function storageCard() {
     const value = historySel.value;
     if (!(await reload())) return;
     const count = state.history_erases[value];
-    if (!count || await confirmBox(`Ce choix efface maintenant ${printCount(count)} de l'historique, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.`,
+    if (!count || await confirmBox(`Ce choix efface maintenant ${printCount(count)} de l'historique, avec leurs images, leurs notes et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.`,
       "Effacer", true, "Êtes-vous sûr ? Une copie de sécurité est faite d'abord, sans les images : Paramètres, Sauvegarde.")) await save(() => api.put("api/prints/storage", { history: value, confirmed: count }));
     draw();
     historySel.focus();
@@ -117,7 +117,7 @@ export async function storageCard() {
     clearHint.hidden = !waiting;
     historySel.value = state.history;
     setText(historyHint, state.history === "tout" ? "Rien n'est effacé."
-      : "Les impressions plus anciennes sont effacées, avec leurs images et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.");
+      : "Les impressions plus anciennes sont effacées, avec leurs images, leurs notes et leurs chiffres de réussies et de ratées. Vos bobines, leur restant et vos dépenses ne changent pas.");
   }
   draw();
   return h("section", { class: "card storage" },

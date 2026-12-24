@@ -31,14 +31,31 @@ export function reviewSuffix(rating, status) {
   return parts.length ? ` — ${parts.join(" · ")}` : "";
 }
 
+/** Évaluation de 1 à 10, un toucher sur le même chiffre l'efface : { el, text : « 8/10 », value() }. */
+export function ratingScale(start, label, none) {
+  let rating = start || null;
+  const el = h("div", { class: "rating-scale", role: "radiogroup", "aria-label": label });
+  const text = h("span", { class: "rating-value" });
+  const dots = Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h("button", { type: "button", role: "radio", "aria-label": `${n} sur 10`,
+    onclick: () => { rating = rating === n ? null : n; draw(); } }, String(n)));
+  el.append(...dots);
+  function draw() {
+    dots.forEach((dot, i) => {
+      dot.className = `rating-dot${rating && i < rating ? " on" : ""}`;
+      dot.setAttribute("aria-checked", String(rating === i + 1));
+    });
+    text.textContent = rating ? `${rating}/10` : none;
+  }
+  draw();
+  return { el, text, value: () => rating };
+}
+
 /** Carte « Mon avis » : statut, note (un toucher sur la même note l'efface), commentaire ; Enregistrer. */
 export function reviewCard(f, reload) {
   let status = f.usage_status || "ok";
-  let rating = f.rating || null;
   const statusRow = h("div", { class: "usage-choices", role: "radiogroup", "aria-label": "Statut" });
   const statusHint = h("p", { class: "hint" });
-  const scale = h("div", { class: "rating-scale", role: "radiogroup", "aria-label": "Note sur 10" });
-  const ratingText = h("span", { class: "rating-value" });
+  const scale = ratingScale(f.rating, "Note sur 10", "sans note");
   const text = h("textarea", { rows: 3, placeholder: "Ex. : très propre en 0.4, un peu de fils à 220 °C…",
     "aria-label": "Commentaire ou recommandation" }, f.review ?? "");
 
@@ -47,22 +64,17 @@ export function reviewCard(f, reload) {
       type: "button", class: `usage-choice ${key}`, role: "radio", "aria-checked": String(status === key),
       onclick: () => { status = key; draw(); } }, h("span", { class: "usage-sym", "aria-hidden": "true" }, sym), label)));
     statusHint.textContent = USAGE_BY_KEY[status][3];
-    scale.replaceChildren(...Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h("button", {
-      type: "button", class: `rating-dot${rating && n <= rating ? " on" : ""}`, role: "radio",
-      "aria-checked": String(rating === n), "aria-label": `${n} sur 10`,
-      onclick: () => { rating = rating === n ? null : n; draw(); } }, String(n))));
-    ratingText.textContent = rating ? `${rating}/10` : "sans note";
   }
   draw();
 
   return h("section", { class: "card review-card" },
     h("h2", {}, "Mon avis"),
     h("p", { class: "field-label" }, "Statut"), statusRow, statusHint,
-    h("p", { class: "field-label" }, "Ma note ", ratingText), scale,
+    h("p", { class: "field-label" }, "Ma note ", scale.text), scale.el,
     h("label", { class: "field-label", for: "avis-texte" }, "Commentaire ou recommandation"),
     Object.assign(text, { id: "avis-texte" }),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
-      await api.put(`api/filaments/${f.id}/review`, { rating, review: text.value, usage_status: status });
+      await api.put(`api/filaments/${f.id}/review`, { rating: scale.value(), review: text.value, usage_status: status });
       toast("Avis enregistré", "ok");
       await reload();
     }) }, "Enregistrer l'avis")));

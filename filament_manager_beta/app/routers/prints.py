@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import Conflict, NotFound
-from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_pictures, print_results, print_retention, print_trace, prints
+from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_notes, print_pictures, print_results, print_retention, print_trace, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -61,6 +61,11 @@ class LineGrams(BaseModel):
 
 class GramsBody(BaseModel):
     lines: list[LineGrams] = Field(max_length=100)
+
+
+class PrintNotes(BaseModel):
+    note: str | None = Field(default=None, max_length=print_notes.MAX_TEXT)
+    score: int | None = Field(default=None, ge=1, le=10)
 
 
 class StorageBody(BaseModel):
@@ -180,7 +185,7 @@ def matching_spools(request: Request, conn: DB, location: str = Query(max_length
 @router.get("/history")
 def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100),
                   material_id: int | None = None, color: str = "", filament_id: int | None = None,
-                  result: print_results.Result | None = None, period: Literal["jour", "semaine", "mois", "annee"] | None = None):
+                  result: print_results.Shown | None = None, period: Literal["jour", "semaine", "mois", "annee"] | None = None):
     out = print_log.history(conn, before, limit, material_id, color, filament_id, result, period)
     _add_pictures(request, out["prints"])
     return out
@@ -190,7 +195,9 @@ def print_history(request: Request, conn: DB, before: int | None = None, limit: 
 def spool_prints(spool_id: int, request: Request, conn: DB):
     """Impressions d'une bobine : chiffres de chaque résultat, et leur liste."""
     require_row(conn, "spools", spool_id, "Bobine")
-    out = print_results.for_spool(conn, spool_id)
+    out, notes = print_results.for_spool(conn, spool_id), print_notes.all_notes(conn)
+    for p in out["prints"]:
+        p.update(notes.get(p["id"], print_notes.NONE))
     _add_pictures(request, out["prints"])
     return out
 
@@ -256,6 +263,14 @@ def set_result(print_id: int, body: ResultBody, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
     print_results.mark(conn, print_id, body.result)
     print_results.seen(conn, print_id)
+    return {"ok": True}
+
+
+@router.put("/{print_id}/note")
+def save_notes(print_id: int, body: PrintNotes, conn: DB):
+    """Texte et évaluation de cette impression ; ne répond pas à la question de fin."""
+    conn.execute("BEGIN IMMEDIATE")
+    print_notes.save(conn, print_id, body.note, body.score)
     return {"ok": True}
 
 

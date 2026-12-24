@@ -595,6 +595,8 @@ p.value-count { margin-top: -4px; }
 .hbar.failed .hbar-fill { background: var(--fail); }
 .hbar.flawed .hbar-fill { background: var(--s4); }
 .hbar.test .hbar-fill { background: var(--muted); }
+.hbar.unanswered .hbar-fill { background: var(--muted); opacity: 0.5; }
+.result-dot.unanswered { opacity: 0.5; }
 .preset-row .btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
 .summary-line { margin: 2px 0; }
 .summary-line .big { font-size: 1.6rem; }
@@ -1030,10 +1032,23 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-taken { font-weight: 600; }
 .print-done > .print-warning, .print-done > .strong { margin-top: 10px; }
 .print-warning a { display: inline-flex; align-items: center; min-height: 40px; color: inherit; }
+.print-marks { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.print-marks[hidden] { display: none; }
+.note-mark, .score-mark { display: inline-flex; }
+.note-mark .icon { width: 22px; height: 22px; color: var(--primary); }
+.score-mark svg { width: 32px; height: 32px; }
+.score-mark path { fill: #ffc83d; stroke: #d98e00; stroke-width: 1; stroke-linejoin: round; }
+.score-mark text { fill: #3b2600; font-size: 13px; font-weight: 800; }
+.print-own-note { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.print-results .print-own-note { flex-basis: 100%; }
+.print-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 10px; }
+.print-more .fold[open] { flex-basis: 100%; }
+.print-results .item-row > .row-main { flex: 1 1 60%; }
+.print-more .btn { min-height: 40px; }
 .print-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .print-answers .btn { flex: 1 1 40%; min-height: 44px; }
 @media (min-width: 640px) { .print-answers .btn { flex: 0 1 auto; } }
-.print-done .fold { margin-top: 8px; padding-top: 0; border-top: 0; }
+.print-done .fold { margin-top: 0; padding-top: 0; border-top: 0; }
 .print-done .fold .btn, .print-block .btn.small, .live-warning .btn, .print-history .btn, .print-results .btn { min-height: 40px; }
 .text-link { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-weight: 600; }
 .print-figures { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }

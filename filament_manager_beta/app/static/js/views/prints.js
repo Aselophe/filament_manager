@@ -9,12 +9,13 @@ import { currentLang } from "../i18n.js";
 import { figureList, livePart } from "../print-live.js";
 import { printName, printsCard } from "../print-card.js";
 import { fixButtons, undoButton } from "../print-fix.js";
+import { printNotes } from "../print-notes.js";
 import { kLink } from "../print-k.js";
 import { endPhoto, picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { reuseButton } from "../print-reuse.js";
 import { notedText, usedItems } from "../print-trace.js";
-import { allPrints, costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultRows, resultSelect, totalText, weight } from "../print-results.js";
+import { allPrints, costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultRows, resultSelect, totalText, UNANSWERED, weight } from "../print-results.js";
 import { attempt, h, setText, swatch } from "../ui.js";
 
 const MONTHS_SHOWN = 3;
@@ -67,16 +68,18 @@ const printText = (p) => p.name || "Impression sans nom";
 /** `marked` : après un changement de résultat ; `open` : dépliée. */
 function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
-  const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : !p.completed ? "Arrêtée" : p.auto ? "Retirée toute seule" : "Terminée";
+  const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : !p.completed ? "Arrêtée" : p.auto && p.result !== UNANSWERED ? "Retirée toute seule" : "Terminée";
+  const own = printNotes(p);
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
       h("span", { class: "print-thumb" }, picture(p.picture || p.photo),
         h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null)))),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
+      h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)), own.marks,
         h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how,
-          p.result !== "reussie" && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
+          !["reussie", UNANSWERED].includes(p.result) && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
+    own.text,
     endPhoto(p.photo, printText(p)),
     figureList(usedItems(p.conditions, p.start, p.minutes)),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
@@ -86,7 +89,7 @@ function historyRow(p, several, refresh, marked, open = false) {
         p.conditions && l.spool_id && !l.settings?.k && !l.settings?.noted?.k_factor
           ? kLink(l.label, `api/prints/${p.id}/lines/${l.id}/k`, {}, refresh) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null,
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, own.button,
       p.status === "retiree" ? [reuseButton(p), fixButtons(p, refresh)] : undoButton(p, refresh),
       p.can_undo ? null : h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine n'est plus en stock."))));
   return row;
