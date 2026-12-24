@@ -1012,6 +1012,15 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-history + .print-history { border-top: 1px solid var(--border); }
 .print-dots { flex: none; display: flex; }
 .print-dots > * + * { margin-left: -8px; }
+.print-top { display: flex; align-items: center; gap: 12px; }
+.print-top-text { flex: 1; min-width: 0; }
+/* fond clair dans les deux modes : l'image du modèle est transparente, et la pièce souvent foncée */
+.print-picture { flex: none; width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: #e6e6ee; }
+.live-camera { margin-top: 10px; }
+.live-camera img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
+.live-camera img[hidden] { display: none; }
+.slot-humidity { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.slot-humidity .icon { width: 15px; height: 15px; }
 .live-holder:empty { display: none; }
 .live-block + .live-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .live-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 6px; overflow-wrap: anywhere; }

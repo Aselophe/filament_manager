@@ -2,6 +2,8 @@
 // secondes tant que l'accueil est affiché.
 import { api } from "./api.js";
 import { grams } from "./format.js";
+import { icon } from "./icons.js";
+import { cameraView, picture } from "./print-picture.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
 
 const EVERY_MS = 30_000;
@@ -34,7 +36,7 @@ function progressBar(percent) {
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
 }
 
-function printerBlock(l, refresh) {
+function printerBlock(l, refresh, camera) {
   const doubt = (d) => {
     const ok = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([ok], async () => {
       await api.post("api/prints/doubts/ok", { key: d.key });
@@ -49,12 +51,14 @@ function printerBlock(l, refresh) {
   const warnings = [...l.short.map((s) => h("li", { class: "live-warning strong" },
     h("span", {}, `Bobine insuffisante : il faut ${grams(s.grams)} de « ${s.label} », il en reste ${grams(s.remaining_g)}.`))),
   ...l.doubts.map(doubt)];
+  const head = [h("p", { class: "live-head" }, h("strong", { translate: "no" }, isPrinting(l) ? l.name || l.printer : l.printer),
+    isPrinting(l) ? h("span", { class: "muted" }, l.status === "paused" ? "en pause" : null,
+      l.name ? [l.status === "paused" ? " · " : null, h("span", { translate: "no" }, l.printer)] : null) : null,
+    isPrinting(l) && l.progress !== null ? h("span", { class: "num strong live-percent" }, `${Math.round(l.progress)} %`) : null),
+  isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null];
   return h("div", { class: "live-block" },
-    h("p", { class: "live-head" }, h("strong", { translate: "no" }, isPrinting(l) ? l.name || l.printer : l.printer),
-      isPrinting(l) ? h("span", { class: "muted" }, l.status === "paused" ? "en pause" : null,
-        l.name ? [l.status === "paused" ? " · " : null, h("span", { translate: "no" }, l.printer)] : null) : null,
-      isPrinting(l) && l.progress !== null ? h("span", { class: "num strong live-percent" }, `${Math.round(l.progress)} %`) : null),
-    isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null,
+    h("div", { class: "print-top" }, picture(l.picture), h("div", { class: "print-top-text" }, head)),
+    camera ? camera.el : null,
     l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", {},
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
@@ -64,11 +68,11 @@ function printerBlock(l, refresh) {
 }
 
 /** Carte, ou null si aucune imprimante n'imprime et que tout correspond. */
-function liveCard(live, refresh, hint) {
+function liveCard(live, refresh, hint, cameraOf) {
   const shown = live.filter((l) => isPrinting(l) || l.doubts.length);
   if (!shown.length) return null;
   return h("section", { class: "card live" }, h("h2", {}, shown.some(isPrinting) ? "En ce moment" : "À vérifier"),
-    shown.map((l) => printerBlock(l, refresh)),
+    shown.map((l) => printerBlock(l, refresh, cameraOf(l))),
     hint && shown.some(isPrinting) ? h("p", { class: "hint" }, hint) : null);
 }
 
@@ -111,21 +115,39 @@ function showTrays(root, seen) {
   }
 }
 
+/** Humidité de chaque AMS, à côté de son titre. */
+function showHumidity(root, live) {
+  for (const old of root.querySelectorAll(".slot-humidity")) old.remove();
+  for (const [code, percent] of live.flatMap((l) => Object.entries(l.humidity || {}))) {
+    const title = root.querySelector(`[data-place="${code}"]`)?.closest(".slot-group")?.querySelector("h2");
+    title?.append(h("span", { class: "slot-humidity", role: "img", title: "Humidité de l'AMS", "aria-label": `Humidité de l'AMS : ${percent} %` },
+      icon("humidite"), `${percent} %`));
+  }
+}
+
 /** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine la page,
- *  `hint` : phrase montrée sous une impression en cours. */
-export function livePart(root, live, prints, refresh, hint = null) {
+ *  `hint` : phrase montrée sous une impression en cours ; `withCamera` : montre aussi la caméra. */
+export function livePart(root, live, prints, refresh, { hint = null, withCamera = false } = {}) {
   const holder = h("div", { class: "live-holder" });
   const seen = (code) => live.map((l) => l.trays[code]).find(Boolean) || null;
+  const cameras = new Map(); // gardées d'un dessin à l'autre : l'image ne clignote pas
+  const cameraOf = (l) => {
+    if (!withCamera || !l.camera) return null;
+    if (!cameras.has(l.camera)) cameras.set(l.camera, cameraView(l.camera));
+    return cameras.get(l.camera);
+  };
   const mark = () => {
     showTrays(root, seen);
+    showHumidity(root, live);
     showShortcut(root, live.some(isPrinting));
     const active = new Set(live.map((l) => l.active).filter(Boolean));
     for (const el of root.querySelectorAll("[data-place]")) el.classList.toggle("feeding", active.has(el.dataset.place));
   };
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
   const draw = () => {
-    const card = liveCard(live, reload, hint);
+    const card = liveCard(live, reload, hint, cameraOf);
     holder.replaceChildren(...(card ? [card] : []));
+    for (const l of live) cameraOf(l)?.start();
     mark();
   };
   draw();

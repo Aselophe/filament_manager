@@ -56,6 +56,11 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 
 - **Ce que voit l'imprimante** (Bambu Lab) : chaque place de l'accueil montre la matière, la couleur, et le reste si la bobine a
   une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
+- **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
+  chaque AMS ; à la validation, chaque impression montre sa pièce. La page **Impressions** montre aussi la caméra pendant
+  l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
+  d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
+  (« LAN Mode Liveview »).
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.

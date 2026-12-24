@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 
 from ..db import connect
@@ -24,6 +25,8 @@ log = logging.getLogger(__name__)
 TARGET_PATTERN = r"^(off|persistent|(entity:)?notify\.[a-z0-9_]+)$"
 NOTIFIED_KEY = "alerts_notified"  # paramètre interne : signatures des alertes déjà annoncées (voir _signature)
 TIMEOUT_S = 10
+MAX_DOWNLOAD = 15 * 1024 * 1024
+UNREACHABLE = (OSError, ValueError, HTTPException)
 # services du domaine « notify » qui ne désignent pas un appareil
 NOT_DEVICES = ("persistent_notification", "send_message")
 # réseau interne : jamais par un proxy
@@ -46,14 +49,27 @@ def available() -> bool:
     return bool(os.environ.get("SUPERVISOR_TOKEN"))
 
 
-def call(method: str, path: str, body: dict | None = None):
+def _open(method: str, path: str, body: dict | None = None, timeout: float = TIMEOUT_S):
     base = os.environ.get("HA_API_URL", "http://supervisor/core/api")
     request = urllib.request.Request(
         f"{base}/{path}", method=method, data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={"Authorization": f"Bearer {os.environ.get('SUPERVISOR_TOKEN', '')}",
                  "Content-Type": "application/json"})
-    with _opener.open(request, timeout=TIMEOUT_S) as r:
+    return _opener.open(request, timeout=timeout)
+
+
+def call(method: str, path: str, body: dict | None = None):
+    with _open(method, path, body) as r:
         return json.load(r)
+
+
+def download(path: str, timeout: float = TIMEOUT_S) -> bytes:
+    """Fichier donné par Home Assistant (image, caméra)."""
+    with _open("GET", path, timeout=timeout) as r:
+        data = r.read(MAX_DOWNLOAD + 1)
+    if len(data) > MAX_DOWNLOAD:
+        raise ValueError("fichier trop volumineux")
+    return data
 
 
 def list_targets() -> list[dict]:

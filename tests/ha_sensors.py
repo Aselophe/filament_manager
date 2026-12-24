@@ -26,6 +26,20 @@ def sensors(status, progress=0, total=0, trays=None, name="Support casque", devi
     return rows + [row(f"{part.lower()}_{i}", "Bambu PLA", part=part, more=more, **of) for i, (part, more) in enumerate(parts)]
 
 
+def ams_humidity(part, percent, **of):
+    """Capteur d'humidité d'un AMS (ha-bambulab) ; à côté, son indice de 1 à 5, sans classe : le relevé ne le garde pas."""
+    return row(f"{part.lower()}_humidite", percent, part=part, unit="%", **of, **{"class": "humidity"})
+
+
+def media(cover="2026-12-24T10:00:00+00:00", camera="streaming", **of):
+    """Images de ha-bambulab : état = date de la dernière image, ou « unavailable »."""
+    rows = [row("image_des_pieces_selectionnees", "2026-12-24T09:00:00+00:00", **of), row("image_du_modele", cover, **of),
+            row("imprimer_un_instantane", "unknown", **of), row("camera", camera, **of)]
+    for r in rows:
+        r["entity"] = r["entity"].replace("sensor.", "camera." if r["entity"].endswith("camera") else "image.")
+    return rows
+
+
 def klipper(state, progress, filename, metres, device=PRINTER):
     of = {"device": device, "printer": "Voron"}
     return [

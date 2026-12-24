@@ -62,3 +62,8 @@ test("ce que donne une imprimante, et ses doutes, en français et en anglais", (
   const d = { place: "AMS 1 · 2", label: "Polymaker PLA Noir", seen_type: "PETG" };
   for (const kind of ["vide", "matiere", "couleur"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
 });
+
+test("caméra et humidité : textes anglais", () => {
+  assert.equal(tr("Humidité de l'AMS : 18 %"), "AMS humidity: 18 %");
+  assert.equal(tr("La caméra ne répond pas pour l'instant."), "The camera is not responding right now.");
+});
