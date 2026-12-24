@@ -69,7 +69,10 @@ def test_stopped_print_is_always_failed(client, follow):
     follow(sensors("failed", 50, 40, {A2: 40}))
     [p] = prints(client)
     assert p["failed"] is True
-    r = client.post(f"/api/prints/{p['id']}/apply", json={"lines": [{"spool_id": s["id"], "grams": 20}]})
+    lines = [{"spool_id": s["id"], "grams": 20}]
+    assert client.post(f"/api/prints/{p['id']}/apply", json={"lines": lines, "failed": False}).status_code == 409
+    assert get(client, f"/api/spools/{s['id']}")["remaining_g"] == 1000 and prints(client)  # rien n'est fait à moitié
+    r = client.post(f"/api/prints/{p['id']}/apply", json={"lines": lines})
     assert r.status_code == 200, r.text
     assert mark(client, p["id"], False).status_code == 409
     assert history(client)["prints"][0]["failed"] is True
@@ -152,6 +155,7 @@ def test_print_counts_even_when_the_spool_had_nothing_left(client):
     client.post(f"/api/spools/{s['id']}/remaining", json={"mode": "net", "value": 0})
     note(client, (s, 30), failed=True)  # restant noté trop bas : rien à retirer
     assert figures(stats(client)["failed"]) == (1, 0)
+    assert [(m["count"], m["failed"], m["unknown_cost"]) for m in history(client)["months"]] == [(1, 1, False)]
 
 
 def test_quick_removal_and_ignored_print_do_not_count(client):

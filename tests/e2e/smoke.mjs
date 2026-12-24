@@ -1786,6 +1786,27 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await block.getByRole("button", { name: "Retirer 50 g" }).click();
     await row.waitFor();
     assert.equal(await row.getByText("Ratée", { exact: true }).count(), 0);
+    // marquer dans l'historique garde la page : lignes chargées par « Voir plus », poids tapé dans une impression à valider
+    const { id } = await api("POST", "api/prints", { name: "Encore à valider", printer_id: null, lines: [{ spool_id: s.id, grams: 5 }] });
+    await api("POST", `api/prints/${id}/undo`);
+    const extra = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    for (let i = 0; i < 30; i++) await api("POST", "api/prints", { name: `Pièce ${i}`, printer_id: null, lines: [{ spool_id: extra.id, grams: 1 }] });
+    await open("/impressions");
+    const typed = page.locator(".print-block", { hasText: "Encore à valider" }).locator(".print-grams input");
+    await typed.fill("7");
+    await page.getByRole("button", { name: "Voir plus" }).click();
+    await row.locator("summary").click();
+    const failedOf = async () => (await api("GET", "api/prints/history")).months.reduce((t, m) => t + m.failed, 0);
+    const before = await failedOf();
+    await row.getByRole("button", { name: "Marquer ratée" }).click();
+    await row.getByRole("button", { name: "Marquer réussie" }).waitFor();
+    assert.equal(await failedOf(), before + 1);
+    await page.locator(".row-sub", { hasText: before ? `${before + 1} ratées` : "1 ratée" }).waitFor();
+    assert.equal(await typed.inputValue(), "7");
+    await row.getByRole("button", { name: "Marquer réussie" }).click();
+    await row.getByRole("button", { name: "Marquer ratée" }).waitFor();
+    await api("POST", `api/prints/${id}/ignore`);
+    await api("DELETE", `api/spools/${extra.id}`);
     // sur la fiche de la bobine
     await api("POST", "api/prints", { name: "Boîte", printer_id: null, lines: [{ spool_id: s.id, grams: 150 }] });
     await open(`/bobine/${s.id}`);
@@ -1800,7 +1821,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     // Comptabilité
     await open("/compta");
     const stats = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions réussies et ratées" }) });
-    await stats.getByText(/Ratées par bobine/).click();
+    await stats.getByText(/Détail par bobine/).click();
     const mine = stats.locator("li.row", { hasText: `n° ${s.id})` });
     assert.match(await mine.innerText(), /1 ratée sur 2 impressions.*200 g.*50 g.*25 %/s);
     if (SHOTS) await stats.screenshot({ path: join(SHOTS, "compta-ratees-390.png") });

@@ -88,7 +88,8 @@ grammes sur les bobines, tant que leur restant n'a pas été modifié depuis.
 **Ratée** en validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la
 bobine : le stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût
 des réussies et des ratées, avec le détail par bobine ; la fiche d'une bobine montre les siennes. Les retraits rapides
-(−50 g…) et les impressions ignorées ne comptent pas.
+(−50 g…) et les impressions ignorées ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
+l'application note ses impressions « Arrêtée », donc ratées : notez-les plutôt à la main.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

@@ -31,10 +31,11 @@ function monthsCard(months) {
     older.length ? h("details", { class: "fold" }, h("summary", {}, `Mois précédents (${older.length})`), h("ul", { class: "list" }, older)) : null);
 }
 
-function historyRow(p, several, refresh) {
+/** `marked` : après un changement de résultat ; `open` : dépliée. */
+function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
   const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
-  return h("li", { class: "print-history" }, h("details", {},
+  const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
       h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
@@ -46,8 +47,9 @@ function historyRow(p, several, refresh) {
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, refresh) : null, p.can_undo ? undoButton(p, refresh)
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
+  return row;
 }
 
 export async function render(root, _params, query = {}) {
@@ -64,7 +66,21 @@ export async function render(root, _params, query = {}) {
     const [prints, history, live] = await Promise.all([api.get("api/prints"), api.get("api/prints/history"), api.get("api/prints/live")]);
     const card = await printsCard({ ...prints, recent: [] }, refresh, false);
     const list = h("ul", { class: "list" });
-    const append = (h_) => list.append(...h_.prints.map((p) => historyRow(p, h_.several, refresh)));
+    let months = monthsCard(history.months);
+    // seuls la ligne et son mois changent : la page garde sa longueur, et ce qui est tapé dans une impression à valider
+    const marked = (p, row) => {
+      p.failed = !p.failed;
+      const next = historyRow(p, history.several, refresh, marked, true);
+      row.replaceWith(next);
+      next.querySelector(".actions button").focus();
+      const month = history.months.find((m) => p.ended_at.startsWith(m.month));
+      if (!month) return;
+      month.failed += p.failed ? 1 : -1;
+      const card = monthsCard(history.months);
+      months.replaceWith(card);
+      months = card;
+    };
+    const append = (h_) => list.append(...h_.prints.map((p) => historyRow(p, h_.several, refresh, marked)));
     append(history);
     let last = history;
     const more = h("button", { type: "button", class: "btn", hidden: !history.more, onclick: () => attempt(async () => {
@@ -78,7 +94,7 @@ export async function render(root, _params, query = {}) {
       livePart(root, live, prints, refresh, { withCamera: true,
         hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
       ...(card ? [card] : []),
-      ...(history.months.length ? [monthsCard(history.months)] : []),
+      ...(months ? [months] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length ? list
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),

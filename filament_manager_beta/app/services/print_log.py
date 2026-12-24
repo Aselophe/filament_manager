@@ -281,13 +281,13 @@ def history(conn, before: int | None, limit: int) -> dict:
                         (before, before, limit + 1)).fetchall()
     months: dict[str, dict] = {}
     for r in conn.execute("SELECT p.id, p.ended_at, l.removed_g, l.spool_id FROM prints p JOIN print_lines l ON l.print_id = p.id"
-                          " WHERE p.status = 'retiree' AND l.removed_g > 0 ORDER BY p.ended_at DESC"):
+                          " WHERE p.status = 'retiree' AND l.removed_g IS NOT NULL ORDER BY p.ended_at DESC"):
         m = months.setdefault(r["ended_at"][:7], {"prints": set(), "grams": 0, "cost_cents": 0, "unknown_cost": False})
         m["prints"].add(r["id"])
         m["grams"] += r["removed_g"]
         if r["spool_id"] in costs:
             m["cost_cents"] += line_cost(r["removed_g"], r["spool_id"], costs)
-        else:
+        elif r["removed_g"]:
             m["unknown_cost"] = True
     return {"prints": [print_out(conn, p, costs, failed) for p in rows[:limit]], "more": len(rows) > limit, "several": _several(conn),
             "months": [{"month": k, **{**m, "prints": None}, "count": len(m["prints"]), "failed": len(m["prints"] & failed)} for k, m in months.items()]}

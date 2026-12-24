@@ -391,8 +391,8 @@ function printSpoolRow(s) {
   const total = s.done.grams + s.failed.grams, count = printCount(s.done.count + s.failed.count);
   return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
     h("span", { class: "row-main" },
-      s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, s.label),
-      h("span", { class: "row-sub" }, s.failed.count ? `${failedCount(s.failed.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)} en tout`)),
+      s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, `${s.label} (supprimée)`),
+      h("span", { class: "row-sub" }, s.failed.count ? `${failedCount(s.failed.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)}`)),
     h("span", { class: "print-figures num" }, h("strong", {}, weight(s.failed.grams)), h("span", { class: "muted" }, shareText(s.failed.grams, total))));
 }
 
@@ -401,7 +401,7 @@ function printsCard(p) {
   return h("section", { class: "card print-results" },
     h("h2", {}, "Impressions réussies et ratées"),
     any ? resultRows(p) : h("p", { class: "muted" }, "Aucune impression dans la période."),
-    any ? h("details", { class: "fold" }, h("summary", {}, `Ratées par bobine (${p.spools.length})`),
+    any ? h("details", { class: "fold" }, h("summary", {}, `Détail par bobine (${p.spools.length})`),
       h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
       h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
     h("p", { class: "hint" }, "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
