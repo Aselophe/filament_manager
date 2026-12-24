@@ -1062,7 +1062,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-totals { margin-top: 12px; }
 .print-totals.boxed { padding: 12px 14px 6px; border-radius: 12px; background: var(--bg); }
 .print-totals .count { margin: 0; font-weight: 600; }
-.print-totals .bar-list > li:last-child { border-bottom: 0; }
+.print-totals .hbar { background: var(--border); }
 .print-list-title { margin: 24px 0 4px; }
 .print-history:first-child { border-top: 1px solid var(--border); }
 .print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
