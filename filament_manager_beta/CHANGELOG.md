@@ -10,6 +10,8 @@
 - Sur téléphone, « Impressions » est dans la barre du bas.
 - Mots plus simples : « Grammes » et « Balance » pour noter un restant, « Filament au départ », « Part des frais » ; « Gammes » s'appelle
   « Réglages d'impression ».
+- Comptabilité plus courte : résumé, impressions et graphique d'abord ; le reste s'ouvre en touchant son titre, comme le choix des dates
+  et les filtres du graphique. Rien n'a été retiré.
 
 ## 0.7.13-beta.1
 

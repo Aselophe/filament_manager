@@ -4,6 +4,7 @@
 import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
+import { foldCard } from "../fold-card.js";
 import { field, h, select, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
@@ -18,7 +19,8 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand",
-  chart: { series: ["buy", "use", "fail"], unit: "chf", material_id: "", brand_id: "", key: null } };
+  chart: { series: ["buy", "use", "fail"], unit: "chf", material_id: "", brand_id: "", key: null, filters: false } };
+const opened = new Set(); // cartes dépliées
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -51,6 +53,12 @@ function hbar(pct, kind = "spent") {
     h("span", { class: "hbar-fill", style: { width: `${pct}%` } }));
 }
 
+/** Carte secondaire : repliée, sauf si elle a été ouverte pendant la visite. */
+function folded(key, card) {
+  foldCard(card, opened.has(key), (open) => { if (open) opened.add(key); else opened.delete(key); });
+  return card;
+}
+
 // ---------- Période ----------
 
 function periodCard(onChange) {
@@ -76,8 +84,9 @@ function periodCard(onChange) {
   to.addEventListener("change", typed);
   return h("section", { class: "card period" },
     h("div", { class: "actions wrap preset-row", role: "group", "aria-label": "Période" }, buttons),
-    h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
-    h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite."));
+    h("details", { class: "fold", open: state.preset === "custom" }, h("summary", {}, "Choisir les dates"),
+      h("div", { class: "grid-2 period-dates" }, field("Du", from), field("Au (inclus)", to)),
+      h("p", { class: "hint" }, "Toute la page suit cette période. Date vide = sans limite.")));
 }
 
 // ---------- Résumé ----------
@@ -103,7 +112,7 @@ function summaryCard(s) {
       stat("En commande", chf(s.ordered_cents))),
     h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
       + "Utilisés : coût réel du filament consommé pour imprimer ; les bobines vendues, données ou jetées "
-      + "n'y sont pas (voir Sorties de stock)."));
+      + "n'y sont pas (voir Ventes, dons et pertes)."));
 }
 
 // ---------- Graphique ----------
@@ -268,8 +277,10 @@ function fillChart(card, d, lists, reload, redraw) {
   card.replaceChildren(
     h("h2", {}, "Graphique"),
     seriesButtons,
-    h("div", { class: "chart-controls" }, unitButtons,
-      filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id")),
+    unitButtons,
+    h("details", { class: "fold chart-filters", open: c.filters || chosen.length > 0, ontoggle: (e) => { c.filters = e.target.open; } },
+      h("summary", {}, "Filtrer (matière, marque)"),
+      h("div", { class: "grid-2" }, filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id"))),
     ...[chosen.length ? h("p", { class: "chart-filter-note muted" }, `Seulement : ${chosen.join(" · ")}`) : null,
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
@@ -329,11 +340,12 @@ function priceCard(rows, onBy) {
       + "Du moins cher au plus cher."));
 }
 
-function breakdownCard(rows) {
+function breakdownCard(rows, onBy) {
   const shown = rows.filter((r) => r.spent_cents || r.consumed_g).sort((a, b) => b.spent_cents - a.spent_cents);
   const max = Math.max(0, ...shown.map((r) => r.spent_cents));
   return h("section", { class: "card" },
-    h("h2", {}, `Répartition ${BY_WORDS[state.by]}`),
+    h("h2", {}, `Dépenses ${BY_WORDS[state.by]}`),
+    byChoice(onBy),
     shown.length
       ? h("ul", { class: "list bar-list" }, shown.map((r) => h("li", {},
         h("div", { class: "bar-row" },
@@ -376,7 +388,7 @@ function pieSvg(slices) {
 function topCard(top) {
   const slices = pieSlices(top.filaments);
   return h("section", { class: "card" },
-    h("h2", {}, "Les plus consommées"),
+    h("h2", {}, "Les plus utilisées"),
     slices.length
       ? h("div", { class: "pie-wrap" }, pieSvg(slices),
         h("ol", { class: "pie-legend" }, slices.map((x) => h("li", {},
@@ -419,7 +431,7 @@ function exitsCard(exits, s) {
   const td = (label, value, cls = "") => h("td", { class: cls, "data-label": label }, value);
   const moneyTd = (label, cents) => td(label, cents === null ? "" : chf(cents), "num right");
   return h("section", { class: "card" },
-    h("h2", {}, "Sorties de stock"),
+    h("h2", {}, "Ventes, dons et pertes"),
     h("dl", { class: "stats" },
       h("div", { class: "stat" }, h("dt", {}, "Ventes"), h("dd", { class: "num" }, chf(s.sales_cents))),
       h("div", { class: "stat" }, h("dt", {}, "Coût des ventes"), h("dd", { class: "num" }, chf(s.sold_cost_cents))),
@@ -490,7 +502,7 @@ function exportsCard() {
   const withLang = (href) => (currentLang() === "en" ? `${href}${href.includes("?") ? "&" : "?"}lang=en` : href);
   const link = (href, label) => h("a", { class: "btn", href: withLang(href), download: "" }, label);
   return h("section", { class: "card" },
-    h("h2", {}, "Exports"),
+    h("h2", {}, "Fichiers pour un tableur"),
     h("div", { class: "actions wrap" },
       link("api/export/spools.csv", "Bobines"),
       link("api/export/orders.csv", "Commandes"),
@@ -537,8 +549,8 @@ export async function render(root) {
   }
 
   function setBreakdown(rows) {
-    const p = priceCard(rows, loadBreakdown);
-    const b = breakdownCard(rows);
+    const p = folded("price", priceCard(rows, loadBreakdown));
+    const b = folded("split", breakdownCard(rows, loadBreakdown));
     if (price?.isConnected) price.replaceWith(p);
     if (split?.isConnected) split.replaceWith(b);
     price = p;
@@ -586,16 +598,17 @@ export async function render(root) {
     price = null;
     split = null;
     setBreakdown(breakdown);
+    const sales = salesCard(exits);
     body.replaceChildren(...[
       summaryCard(summary),
       printsCard(prints),
       chart,
       price,
       split,
-      topCard(top),
-      exitsCard(exits, summary),
-      salesCard(exits),
-      exportsCard()].filter(Boolean));
+      folded("top", topCard(top)),
+      folded("exits", exitsCard(exits, summary)),
+      sales && folded("sales", sales),
+      folded("exports", exportsCard())].filter(Boolean));
     // filtre ou regroupement changé pendant le chargement : cette carte seule est redemandée
     if (chartQuery().toString() !== chartQ) loadChart();
     if (state.by !== by) loadBreakdown();

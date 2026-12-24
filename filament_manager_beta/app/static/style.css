@@ -631,11 +631,9 @@ p.value-count { margin-top: -4px; }
 .key.s3, .bar.s3 { background: var(--s3); fill: var(--s3); }
 .key.s4, .bar.s4 { background: var(--s4); fill: var(--s4); }
 .key.sfail, .bar.sfail { background: var(--fail); fill: var(--fail); } /* impressions ratées : rouge qui reste distinct des quatre autres */
-.chart-controls { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 12px; align-items: end; }
-.chart-controls .field { margin: 0; }
+.chart-filters { margin: 8px 0; }
 .unit-tabs { margin: 0; align-self: end; }
 .unit-tabs .tab { min-width: 3.5em; }
-@media (max-width: 480px) { .chart-controls { grid-template-columns: 1fr 1fr; } .unit-tabs { grid-column: 1 / -1; justify-self: start; } }
 .chart-box { width: 100%; min-height: 220px; margin-top: 10px; }
 .chart { display: block; }
 .chart .grid { stroke: var(--border); stroke-width: 1; opacity: 0.6; }

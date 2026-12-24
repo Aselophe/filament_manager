@@ -46,6 +46,7 @@ const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const FAILED = existsSync(join(ROOT, ADDON, "app/services/print_results.py"));
 const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
 const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
+const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
@@ -98,6 +99,12 @@ try {
     // Paramètres repliables (bêta) : toutes les sections ouvertes pour les étapes qui y travaillent
     if (hash.startsWith("/parametres")) {
       await page.$$eval(".fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
+    }
+    // Comptabilité courte : tout ouvert pour les étapes qui y travaillent (voir (dc) pour la page telle quelle)
+    if (SHORT_STATS && hash === "/compta") {
+      await page.waitForSelector(".chart-card");
+      await page.$$eval("#main .fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
+      await page.$$eval(".period .fold, .chart-filters", (all) => all.forEach((d) => { d.open = true; }));
     }
     // nouvelle bobine : « Plus de détails » ouvert pour les étapes qui y travaillent (voir (cx) pour la page telle quelle)
     if (hash.startsWith("/bobine/nouvelle")) await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
@@ -422,7 +429,7 @@ try {
 
   step("(w) comptabilité : détail des sorties replié, ouvert d'un clic", async () => {
     await open("/compta");
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sorties de stock" }) });
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /Sorties de stock|Ventes, dons et pertes/ }) });
     await card.getByText("Ventes", { exact: true }).waitFor(); // totaux toujours visibles
     const table = card.locator("table");
     assert.equal(await table.isVisible(), false);
@@ -851,7 +858,7 @@ try {
     await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
     // les plus consommées : fromage des références, légende à droite (couleur, nom, grammes, part)
-    const top = card("Les plus consommées");
+    const top = card(/Les plus (consommées|utilisées)/);
     await top.locator("svg.pie .slice").first().waitFor();
     const legend = top.locator(".pie-legend li");
     assert.equal(await legend.count(), await top.locator("svg.pie .slice").count());
@@ -859,19 +866,20 @@ try {
     assert.match(await legend.first().locator("a").getAttribute("href"), /^#\/reference\/\d+$/);
     assert.equal(await top.getByRole("heading", { name: "Bobines" }).count(), 0); // classement des bobines retiré
     if (SHOTS) await top.screenshot({ path: join(SHOTS, "fromage-390.png") });
-    const rep = card("Répartition");
-    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
+    const rep = card(/^(Répartition|Dépenses) par/);
+    // un seul choix pour les deux cartes, montré dans chacune (elles s'ouvrent séparément)
+    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), SHORT_STATS ? 2 : 1);
     const asked = [];
     const onReq = (r) => { if (r.url().includes("/api/stats/")) asked.push(new URL(r.url()).pathname); };
     page.on("request", onReq);
-    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
-    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
-    await card("Répartition").getByText("PLA").first().waitFor();
-    assert.match(await card("Répartition").locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
+    await rep.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
+    await rep.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    await card(/^(Répartition|Dépenses) par/).getByText("PLA").first().waitFor();
+    assert.match(await card(/^(Répartition|Dépenses) par/).locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
     page.off("request", onReq);
     assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });
-    await card("Répartition").locator(".bar-name a").first().click();
+    await card(/^(Répartition|Dépenses) par/).locator(".bar-name a").first().click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.locator("a.spool-row, .empty-list").first().waitFor();
     assert.notEqual(await page.getByLabel("Matière", { exact: true }).inputValue(), "");
@@ -883,7 +891,7 @@ try {
     await open("/compta");
     await page.getByRole("button", { name: "Tout" }).click();
     await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });
-    const href = await card("Exports").getByRole("link", { name: "Commandes" }).getAttribute("href");
+    const href = await card(/^(Exports|Fichiers pour un tableur)$/).getByRole("link", { name: "Commandes" }).getAttribute("href");
     assert.equal((await fetch(`${BASE}/${href}`)).status, 200);
     await page.getByRole("button", { name: "Cette année" }).click();
   });
@@ -1839,7 +1847,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await card.waitFor({ state: "detached" });
     assert.equal(await left(), 958);
     // corriger d'abord
-    await again("Crochet");
+    await again("Patère");
     await open("/");
     await card.getByRole("button", { name: "Modifier" }).click();
     await card.locator(".print-grams input").fill("50");
@@ -1869,6 +1877,36 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const text = await page.locator("#main").evaluate((e) => e.textContent);
     for (const word of ["g net", "Poids brut", "Quote-part", "Poids net"]) assert.ok(!text.includes(word), word);
     await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (SHORT_STATS) step("(dc) Comptabilité courte : résumé, impressions, graphique ; le reste replié, gardé ouvert au retour", async () => {
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/#/compta`);
+    await page.locator("svg.chart").waitFor();
+    const heads = page.locator("#main .fold-head");
+    const titles = await heads.allInnerTexts();
+    for (const t of ["Prix moyen au kg", "Dépenses par marque", "Les plus utilisées", "Ventes, dons et pertes", "Fichiers pour un tableur"]) assert.ok(titles.includes(t), t);
+    assert.equal(await page.locator("#main .fold-head[aria-expanded='true']").count(), 0);
+    assert.equal(await page.getByLabel("Du", { exact: true }).isVisible(), false);
+    assert.equal(await page.getByLabel("Marque", { exact: true }).isVisible(), false);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-courte-390.png"), fullPage: true });
+    // autre regroupement : la carte ouverte le reste, l'autre reste fermée ; un aller-retour aussi
+    const split = page.locator("section.card", { has: page.locator("h2", { hasText: /^Dépenses par/ }) });
+    await heads.filter({ hasText: "Dépenses par marque" }).click();
+    await split.getByRole("button", { name: "Matière" }).click();
+    await heads.filter({ hasText: "Dépenses par matière" }).waitFor();
+    assert.deepEqual(await page.locator("#main .fold-head[aria-expanded='true']").allInnerTexts(), ["Dépenses par matière"]);
+    await page.evaluate(() => { location.hash = "#/"; });
+    await page.locator("h1", { hasText: "Accueil" }).waitFor();
+    await page.evaluate(() => { location.hash = "#/compta"; });
+    await split.getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    // filtre du graphique et dates : ouverts d'un toucher, et tant qu'ils servent
+    await page.getByText("Filtrer (matière, marque)").click();
+    await page.locator(".chart-card").getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
+    await page.locator(".chart-filter-note").waitFor();
+    assert.equal(await page.locator(".chart-card").getByLabel("Marque", { exact: true }).isVisible(), true);
+    await page.getByText("Choisir les dates").click();
+    await page.getByLabel("Du", { exact: true }).waitFor();
   });
 
   step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ", async () => {
