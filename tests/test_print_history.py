@@ -96,6 +96,7 @@ def test_filters_offer_only_what_was_used(client, two):
     note(client, (a, 10))
     ref, = history(client)["references"]
     assert (ref["filament_id"], ref["material"], ref["color_name"], ref["label"]) == (a["filament_id"], "PLA", "Noir", a["label"])
+    assert (ref["color_hex"], ref["translucent"]) == (get(client, f"/api/filaments/{a['filament_id']}")["color_hex"], False)
     pid = note(client, (b, 10))
     client.post(f"/api/prints/{pid}/undo")  # à valider : pas encore dans l'historique
     assert len(history(client)["references"]) == 1

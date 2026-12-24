@@ -1355,7 +1355,7 @@ export const EN = {
   "Effacer les filtres": "Clear filters", "Aujourd'hui": "Today", "Semaine": "Week", "1 ignorée": "1 ignored", "{0} ignorées": "{0} ignored",
   "Changer la bobine": "Change the spool", "Bobine changée": "Spool changed", "Notée :": "Recorded:",
   "Bobine notée par erreur": "Spool recorded by mistake", "Bobine qui a vraiment servi": "Spool actually used",
-  "Choisissez la bobine qui a servi": "Choose the spool that was used", "Aucune impression ne correspond.": "No matching print.", "Impressions faites": "Prints made",
+  "Choisissez la bobine qui a servi": "Choose the spool that was used", "Aucune impression ne correspond.": "No matching print.", "Impressions faites": "Prints made", "Enlever": "Remove", "Cette semaine": "This week",
   "reste à {0}": "stays at {0}", "terminée, reste à 0 g": "finished, stays at 0 g",
   "Corriger aussi le restant noté depuis": "Also correct the weight noted since",
   "Bobine pesée depuis : ne cochez pas, son restant est déjà juste. Cochez après un « −50 g » ou un poids estimé.":

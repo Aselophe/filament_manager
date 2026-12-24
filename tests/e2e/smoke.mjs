@@ -2025,10 +2025,26 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await page.waitForFunction((n) => document.querySelectorAll(".print-history").length === n, wanted.length);
       assert.deepEqual(await names(), wanted);
     };
-    await page.getByLabel("Couleur").selectOption("Marron");
+    // un bouton par filtre : ouvre ses choix, se colore une fois choisi, et sa croix l'enlève
+    const filters = page.locator(".print-filters"), panel = page.locator(".pill-panel");
+    const open1 = (label) => filters.locator(".pill-open", { hasText: label }).click();
+    const pick = async (label, choice) => { await open1(label); await panel.getByRole("button", { name: choice, exact: true }).click(); };
+    const drop = (label) => filters.getByRole("button", { name: new RegExp(`^Enlever ${label}`) }).click();
+    await open1("Couleur");
+    assert.equal(await panel.getByRole("button", { name: "Marron" }).locator(".swatch").evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(107, 66, 38)");
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-couleurs-390.png"), fullPage: true });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.keyboard.press("Escape");
+    assert.ok(await panel.isHidden());
+    await pick("Couleur", "Marron");
+    assert.ok(await panel.isHidden());
     await only("Boîte ratée", "Boîte marron");
+    assert.equal(await filters.locator(".pill.on").count(), 1);
     await page.getByText("2 impressions · 25 g").waitFor();
-    assert.deepEqual(await page.getByLabel("Référence").locator("option").allTextContents(), ["Toutes", b.label]);
+    await open1("Référence");
+    assert.deepEqual(await panel.getByRole("button").allTextContents(), [b.label]);
+    await open1("Référence");
+    assert.ok(await panel.isHidden());
     const figures = page.locator(".print-totals .bar-row"), title = page.getByRole("heading", { name: "Impressions faites" });
     assert.deepEqual((await figures.allTextContents()).map((t) => t.replace(/\s/g, " ")),
       ["Réussies1 impression · prix inconnu20 g80 %", "Ratées1 impression · prix inconnu5 g20 %"]);
@@ -2038,15 +2054,15 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       return [head.top - box.bottom, first.top - head.bottom];
     });
     assert.ok(gap[0] >= 16 && gap[1] >= 0, `écart ${gap}`);
-    await page.locator(".print-filters").getByLabel("Résultat").selectOption("defauts");
+    await pick("Résultat", "Avec défauts");
     await page.getByText("Aucune impression ne correspond.").waitFor();
     assert.ok(await title.isHidden());
-    await page.locator(".print-filters").getByLabel("Résultat").selectOption("ratee");
+    await pick("Résultat", "Ratées");
     await only("Boîte ratée");
     assert.ok(await title.isVisible());
     assert.match((await figures.allTextContents()).join("|"), /^Ratées[^|]*20\s%$/); // sa part de l'ensemble
     // un résultat changé met les chiffres à jour ; la période s'ajoute aux autres choix
-    await page.getByRole("button", { name: "Aujourd'hui" }).click();
+    await pick("Période", "Aujourd'hui");
     await only("Boîte ratée");
     await rows.locator("summary").click();
     await rows.locator(".result-select").selectOption("reussie");
@@ -2058,8 +2074,16 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await clear.click();
     await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
     assert.ok(await clear.isHidden());
-    assert.deepEqual(await page.locator(".print-filters select").evaluateAll((l) => l.map((x) => x.value)), ["", "", "", ""]);
-    assert.equal(await page.locator('.print-filters [aria-pressed="true"]').textContent(), "Tout");
+    assert.equal(await filters.locator(".pill.on").count(), 0);
+    assert.deepEqual(await filters.locator(".pill-open").allTextContents(), ["Période", "Matière", "Couleur", "Référence", "Résultat"]);
+    // la croix n'enlève que son filtre
+    await pick("Couleur", "Marron");
+    await pick("Résultat", "Ratées");
+    await only("Boîte ratée");
+    await drop("Résultat");
+    await only("Boîte ratée", "Boîte marron");
+    await drop("Couleur");
+    await page.waitForFunction(() => document.querySelectorAll(".print-history").length >= 3);
     // même bouton sur Bobines et Références, recherche comprise
     for (const path of ["/bobines", "/references"]) {
       await open(path);
@@ -2076,8 +2100,6 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await open("/impressions");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "historique-filtre-390.png"), fullPage: true });
-    await page.locator(".print-filters").getByLabel("Résultat").selectOption("");
-    await page.getByLabel("Couleur").selectOption("");
     // une autre bobine avait servi
     const row = rows.filter({ hasText: "Crochet" });
     await row.locator("summary").click();

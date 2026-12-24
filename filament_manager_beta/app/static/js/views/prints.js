@@ -1,7 +1,9 @@
 // Page « Impressions » : noter une impression, celles à valider, total par mois et historique.
 import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
-import { clearFilters, facetMenus } from "../facet-menus.js";
+import { clearFilters } from "../facet-menus.js";
+import { facetOptions, foldColor, pruneFacets } from "../facets.js";
+import { filterPills } from "../filter-pills.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { figureList, livePart } from "../print-live.js";
@@ -12,14 +14,32 @@ import { reuseButton } from "../print-reuse.js";
 import { openSpoolChange } from "../print-spool.js";
 import { notedText, usedItems } from "../print-trace.js";
 import { allPrints, costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultRows, resultSelect, totalText, weight } from "../print-results.js";
-import { attempt, field, h, select, setText, swatch } from "../ui.js";
+import { attempt, h, setText, swatch } from "../ui.js";
 
 const MONTHS_SHOWN = 3;
 
 // Filtres de l'historique, conservés le temps de la session (retour depuis une fiche).
 const filters = { material_id: "", color: "", filament_id: "", result: "", period: "" };
-const PERIODS = [["", "Tout"], ["jour", "Aujourd'hui"], ["semaine", "Semaine"], ["mois", "Mois"], ["annee", "Année"]];
-const RESULT_FILTER = [["", "Tous"], ...RESULT_ROWS.map(([value, label]) => [value, label])];
+const PERIODS = [["jour", "Aujourd'hui"], ["semaine", "Cette semaine"], ["mois", "Ce mois"], ["annee", "Cette année"]];
+const FACETS = ["material_id", "color", "filament_id"];
+
+/** Filtres de l'historique : chacun ne propose que ce qui existe parmi les références, selon les autres choix. */
+function historyFilters(references) {
+  const materials = [...new Map(references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
+  const facet = (key, dot = () => null) => () => facetOptions(references, filters, { brands: [], materials }, FACETS)[key]
+    .map(([value, text]) => ({ value, text, dot: dot(value) }));
+  const colorDot = (match) => (value) => {
+    const r = references.find((x) => match(x, value));
+    return swatch(r.color_hex, "", r.translucent);
+  };
+  return [
+    { key: "period", label: "Période", options: () => PERIODS.map(([value, text]) => ({ value, text })) },
+    { key: "material_id", label: "Matière", options: facet("material_id") },
+    { key: "color", label: "Couleur", round: true, options: facet("color", colorDot((r, v) => foldColor(r.color_name) === foldColor(v))) },
+    { key: "filament_id", label: "Référence", options: facet("filament_id", colorDot((r, v) => String(r.filament_id) === v)) },
+    { key: "result", label: "Résultat", options: () => RESULT_ROWS.map(([value, text, kind]) => ({ value, text, dot: h("span", { class: `result-dot ${kind}`, "aria-hidden": "true" }) })) },
+  ];
+}
 
 const monthName = (m) => {
   const t = new Date(`${m}-15T12:00:00`).toLocaleDateString(currentLang() === "en" ? "en" : "fr", { month: "long", year: "numeric" });
@@ -151,23 +171,18 @@ export async function render(root, _params, query = {}) {
       more.hidden = !last.more;
     }) }, "Voir plus");
     show(history);
-    const markPeriod = () => periods.forEach((b, i) => b.setAttribute("aria-pressed", String(PERIODS[i][0] === filters.period)));
-    const periods = PERIODS.map(([value, label]) => h("button", { type: "button", class: "btn small", onclick: () => {
-      filters.period = value;
-      markPeriod();
+    // des choix gardés de la session qui ne donnent plus rien (référence supprimée) sont oubliés
+    Object.assign(filters, pruneFacets(history.references, filters, null));
+    const pills = filterPills(historyFilters(history.references), filters, (key) => {
+      Object.assign(filters, pruneFacets(history.references, filters, key));
       refilter();
-    } }, label));
-    const result = select(RESULT_FILTER, filters.result, { onchange: () => { filters.result = result.value; refilter(); } });
-    const materials = [...new Map(history.references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
-    const menus = facetMenus(history.references, filters, { brands: [], materials }, refilter, ["material_id", "color", "filament_id"], [field("Résultat", result)]);
+    });
     const clear = clearFilters(() => {
       for (const k of Object.keys(filters)) filters[k] = "";
-      menus.refill();
-      result.value = "";
-      markPeriod();
+      pills.update();
       refilter();
-    }, () => periods[0]);
-    markPeriod();
+    }, () => pills.first());
+    pills.bar.append(clear.el);
     clear.update(filters);
     if (historyUrl() !== chosen) refilter(); // choix qui a changé, ou qui ne donne plus rien : oublié
     target.append(
@@ -178,7 +193,7 @@ export async function render(root, _params, query = {}) {
       ...(card ? [card] : []),
       ...(months ? [months] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || Object.values(filters).some(Boolean)
-        ? [h("div", { class: "print-filters" }, h("div", { class: "preset-row", role: "group", "aria-label": "Période" }, periods), menus, clear.el), totals, title, list]
+        ? [pills.el, totals, title, list]
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),
       ...(prints.watching ? [] : [h("p", { class: "hint" }, "Votre imprimante est dans Home Assistant ? ",
