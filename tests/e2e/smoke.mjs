@@ -2032,13 +2032,20 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
         assert.equal(await at(), `#/bobine/${s.id}`, sel);
       }
       await open("/");
+      await middle(".live-warning a");
+      assert.match(await at(), /^#\/parametres/);
+      await open("/");
       await middle(".live-warning .btn");
       await page.locator(".live-warning").waitFor({ state: "detached" });
       assert.deepEqual([accepted, await at()], [1, "#/"]);
-      await page.getByRole("link", { name: /En ce moment/ }).focus(); // et au clavier
+      await page.getByRole("link", { name: "En ce moment", exact: true }).focus(); // et au clavier
       await page.keyboard.press("Enter");
       await page.locator("h1", { hasText: "Impressions" }).waitFor();
       assert.equal(await page.locator(".live h2 a").count(), 0); // déjà sur la page : pas de lien
+      Object.assign(live, { status: "idle", name: null, progress: null, uses: [], doubts: [{ key: "k", kind: "absente", place: "AMS HT 1" }] });
+      await open("/"); // sans impression, rien à ouvrir
+      await page.locator(".live h2", { hasText: "À vérifier" }).waitFor();
+      assert.equal(await page.locator(".live h2 a").count(), 0);
     } finally {
       await page.unroute("**/api/prints/live");
       await page.unroute("**/api/prints/doubts/ok");
