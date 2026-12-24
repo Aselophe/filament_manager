@@ -56,6 +56,13 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
   « À racheter » (aussi par message de Home Assistant, si vous le voulez), bobines en commande.
 - Raccourcis : scanner un code-barres, nouvelle commande, comptabilité.
 
+### 🖨️ Imprimantes et impressions
+- Imprimantes de **toutes marques**, une ou plusieurs, avec ou sans AMS.
+- **Noter une impression** à la main ou d'après le fichier du logiciel d'impression (`.gcode`, `.gcode.3mf`, `.bgcode`) ;
+  historique, filament utilisé et coût par mois.
+- **Suivi facultatif** par Home Assistant (Bambu Lab, Klipper, Creality, Elegoo, Prusa, OctoPrint…) : impression en cours,
+  bobine insuffisante, grammes à retirer proposés à la fin.
+
 ### 🧵 Bobines et références
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
   cumul par référence (neuves, entamées, terminées, restant, coût).

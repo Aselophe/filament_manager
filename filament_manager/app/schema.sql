@@ -218,3 +218,56 @@ CREATE TABLE customers (
   CHECK (COALESCE(TRIM(first_name), '') <> '' OR COALESCE(TRIM(last_name), '') <> ''));
 ALTER TABLE spools ADD COLUMN sale_customer_id INTEGER NULL REFERENCES customers(id) ON DELETE SET NULL;
 CREATE INDEX spools_sale_customer ON spools(sale_customer_id);
+
+-- Suivi des impressions (version 12)
+-- Imprimantes déclarées, avec ou sans AMS. printer_places : à qui est chaque place d'imprimante, « AMS<numéro> » (l'unité
+-- entière) ou « EXT », « EXT2 »… (bobine posée directement sur l'imprimante). ha : appareil Home Assistant suivi et ses
+-- capteurs (JSON) ; vide : imprimante non suivie.
+CREATE TABLE printers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  ha TEXT NULL);
+CREATE TABLE printer_places (
+  code TEXT PRIMARY KEY,
+  printer_id INTEGER NOT NULL REFERENCES printers(id) ON DELETE CASCADE);
+-- Impressions : à valider (attente), retirées du stock, ou ignorées. Numéros jamais réutilisés (AUTOINCREMENT) : une page
+-- restée ouverte ne valide pas une autre impression. reason : pourquoi le retrait automatique a préféré demander.
+-- grams : poids proposé, vide s'il est à taper ; removed_g : poids retiré, par le relevé event_id.
+-- left_g : restant attendu avant ce retrait ; s'il a changé (bobine pesée entre-temps), l'accueil le signale.
+-- label, color_hex : la bobine telle qu'elle était, si elle est supprimée ensuite.
+CREATE TABLE prints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NULL,
+  printer_id INTEGER NULL REFERENCES printers(id) ON DELETE SET NULL,
+  printer TEXT NULL,
+  started_at TEXT NULL,
+  ended_at TEXT NOT NULL,
+  completed INTEGER NOT NULL CHECK (completed IN (0,1)),
+  total_g INTEGER NULL,
+  status TEXT NOT NULL DEFAULT 'attente' CHECK (status IN ('attente','retiree','ignoree')),
+  manual INTEGER NOT NULL DEFAULT 0 CHECK (manual IN (0,1)),
+  auto INTEGER NOT NULL DEFAULT 0 CHECK (auto IN (0,1)),
+  reason TEXT NULL);
+CREATE TABLE print_lines (
+  id INTEGER PRIMARY KEY,
+  print_id INTEGER NOT NULL REFERENCES prints(id) ON DELETE CASCADE,
+  place TEXT NULL,
+  spool_id INTEGER NULL REFERENCES spools(id) ON DELETE SET NULL,
+  grams INTEGER NULL,
+  left_g INTEGER NULL,
+  removed_g INTEGER NULL,
+  event_id INTEGER NULL REFERENCES remaining_events(id) ON DELETE SET NULL,
+  after_g INTEGER NULL,
+  added INTEGER NOT NULL DEFAULT 0 CHECK (added IN (0,1)),
+  label TEXT NULL,
+  color_hex TEXT NULL);
+CREATE INDEX prints_status ON prints(status);
+CREATE INDEX print_lines_print ON print_lines(print_id);
+CREATE INDEX print_lines_spool ON print_lines(spool_id);
+CREATE INDEX print_lines_event ON print_lines(event_id);
+-- Imprimante de départ : reçoit toutes les places déjà déclarées
+INSERT INTO printers(name) VALUES ('Mon imprimante');
+INSERT INTO printer_places(code, printer_id) SELECT 'AMS' || number, (SELECT MIN(id) FROM printers) FROM ams_units;
+INSERT INTO printer_places(code, printer_id) SELECT codes.code, (SELECT MIN(id) FROM printers)
+  FROM (SELECT 'EXT' AS code, 1 AS n UNION SELECT 'EXT2', 2) AS codes
+  WHERE codes.n <= COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'external_slots'), 1);

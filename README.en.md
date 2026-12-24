@@ -39,6 +39,8 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 - **Spools and products**: grouped list with search and filters, details page with history and photos, several
   identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
   manufacturer data and nozzle settings shared by all colours, QR code labels (single or A4 sheet).
+- **Printers and prints**: printers of any brand, with or without an AMS; log a print by hand or from its slicer file, with
+  history and cost; optionally follow prints through Home Assistant and get the grams to remove suggested when they end.
 - **Reviews and warnings**: rate each product from 1 to 10, comment, mark it *discontinued*, *blocked* or
   *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
 - **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,

@@ -5,8 +5,10 @@ import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
 import { foldColor } from "./facets.js";
 import { matcher } from "./text-search.js";
-import { attempt, confirmBox, h, modal, swatch, toast, whileBusy } from "./ui.js";
+import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
+import { trayLine } from "./print-live.js";
+import { minusControls } from "./minus.js";
 import { avoid, reviewBadges } from "./review.js";
 import { settingList, specList } from "./spec-forms.js";
 import { remindWarnings } from "./warnings.js";
@@ -56,9 +58,13 @@ function confirmFinish(s, slot) {
       h("button", { type: "button", class: "btn primary danger-fill", onclick: () => close("terminer") }, "Oui, elle est finie"))));
 }
 
-/** « Mettre une bobine » dans `slot` (vide ou à remplacer). Résout true si une bobine a été placée. */
-export async function openLoadSheet(slot, current = null) {
-  const list = await candidates(slot.location, current);
+/** « Mettre une bobine » dans `slot` (vide ou à remplacer). `seen` : ce que l'imprimante y voit, ou null ; les bobines qui y
+ *  ressemblent sont alors en tête. Résout true si une bobine a été placée. */
+export async function openLoadSheet(slot, current = null, seen = null) {
+  const there = seen && !seen.empty ? seen : null;
+  const [list, matching] = await Promise.all([candidates(slot.location, current),
+    there ? api.get(`api/prints/matches?location=${encodeURIComponent(slot.location)}`) : []]);
+  const rankOf = new Map(matching.map((id, i) => [id, i]));
   return modal(current ? `Changer : ${slot.label}` : `Mettre une bobine : ${slot.label}`, (close) => {
     const results = h("div", { class: "pick-results" });
     const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)", "aria-label": "Rechercher une bobine",
@@ -117,15 +123,19 @@ export async function openLoadSheet(slot, current = null) {
       const ok = (set, v) => !set.size || set.has(v);
       const shown = list.filter((s) => found([s.label, s.note], s.id)
         && ok(picked.brand, s.brand) && ok(picked.material, s.material) && ok(picked.color, colorOf(s)));
-      const started = shown.filter((s) => s.status === "entamee");
-      const fresh = shown.filter((s) => s.status !== "entamee");
+      const alike = shown.filter((s) => rankOf.has(s.id)).sort((a, b) => rankOf.get(a.id) - rankOf.get(b.id));
+      const others = shown.filter((s) => !rankOf.has(s.id));
+      const started = others.filter((s) => s.status === "entamee");
+      const fresh = others.filter((s) => s.status !== "entamee");
       const section = (title, rows) => (rows.length ? [h("h3", { class: "pick-title" }, `${title} (${rows.length})`),
         h("ul", { class: "list pick-list" }, rows.map(row))] : []);
-      results.replaceChildren(...(shown.length ? [...section("Entamées", started), ...section("Neuves", fresh)]
+      results.replaceChildren(...(shown.length ? [...section("Correspondent", alike), ...section("Entamées", started), ...section("Neuves", fresh)]
         : [h("p", { class: "muted empty-list" }, list.length ? "Aucune bobine ne correspond." : "Aucune bobine neuve ou entamée.")]));
     }
     draw();
     return h("div", { class: "sheet-body" },
+      there ? h("p", { class: "tray-seen" }, "L'imprimante y voit : ", trayLine(there)) : null,
+      there?.type && !rankOf.size ? h("p", { class: "hint" }, "Aucune bobine rangée ne correspond : choisissez-la dans la liste, ou ajoutez-la.") : null,
       list.length > 5 ? search : null,
       facets.length ? h("div", { class: "facet-box" }, facets) : null,
       current ? h("p", { class: "hint" }, `Ensuite, vous choisirez où ranger ${current.label}.`) : null,
@@ -163,9 +173,9 @@ function openSpec(s) {
 /** Bobine présente dans `slot` : retirer ce qui est imprimé, changer, remettre au stock, terminer, fiche,
  *  réglages d'impression (buse montée `nozzle`, ou null) et fiche fabricant.
  *  Résout true si quelque chose a changé (l'accueil se redessine) ; « Changer de bobine » enchaîne sur la liste. */
-export async function openSlotSheet(slot, nozzle) {
+export async function openSlotSheet(slot, nozzle, seen = null) {
   const choice = await slotMenu(slot, nozzle);
-  if (choice === "changer") return openLoadSheet(slot, slot.spool);
+  if (choice === "changer") return openLoadSheet(slot, slot.spool, seen);
   return choice === true;
 }
 
@@ -174,18 +184,12 @@ function slotMenu(slot, nozzle) {
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
       icon(ic), h("span", {}, label));
-    const minusButtons = [50, 100, 250].map((g) => h("button", { type: "button", class: "chip-btn", disabled: s.remaining_g <= 0,
-      "aria-label": `Retirer ${g} g`, onclick: () => whileBusy(minusButtons, async () => {
-        await api.post(`api/spools/${s.id}/remaining`, { mode: "net", value: Math.max(0, s.remaining_g - g) });
-        toast(`−${g} g`, "ok");
-        close(true);
-      }) }, `−${g} g`));
     return h("div", { class: "sheet-body" },
       h("div", { class: "sheet-spool" }, ring(s, "md"),
         h("div", { class: "row-main" },
           h("span", { class: "row-title" }, s.label),
           h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)}`))),
-      h("div", { class: "quick-minus" }, h("span", { class: "hint" }, "Imprimé :"), minusButtons),
+      minusControls(s, () => close(true)),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
         act("Ranger", "", "retirer", async () => {

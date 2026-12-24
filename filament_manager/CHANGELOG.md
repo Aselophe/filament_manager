@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## 0.7.4
+
+Les nouveautés essayées dans la bêta : vos imprimantes et le suivi des impressions. Vos données sont gardées telles quelles.
+
+- Mes imprimantes : déclarez les vôtres, de n'importe quelle marque, avec ou sans AMS (Paramètres > Mon installation).
+  Vos AMS et vos supports externes sont repris tels quels dans « Mon imprimante », à renommer.
+- Poids exact : à côté de −50, −100 et −250 g, un champ pour taper les grammes donnés par votre logiciel d'impression.
+- Nouvelle page Impressions : notez une impression à la main ou avec le fichier de votre logiciel d'impression, retrouvez
+  l'historique, le filament utilisé et son coût par mois. Une impression retirée du stock peut être annulée.
+- Suivi des impressions (facultatif, coupé au départ) : si votre imprimante est dans Home Assistant, choisissez-la dans
+  Paramètres > Suivi des impressions. L'accueil montre l'impression en cours, ses bobines et les grammes prévus, prévient
+  si une bobine ne suffira pas, puis propose les grammes à retirer. Au choix, il les retire tout seul quand tout est sûr.
+- Bambu Lab, Klipper, Creality, Elegoo, Prusa et OctoPrint sont reconnues ; les autres se règlent capteur par capteur. Ce
+  que chaque marque donne est expliqué dans la documentation. Aucune intégration n'est obligatoire.
+- Bambu Lab : chaque place de l'accueil montre ce que l'imprimante y voit (matière, couleur, et le reste quand l'AMS le
+  connaît), et « Choisir la bobine » propose d'abord celles de votre stock qui correspondent.
+
 ## 0.7.2
 
 - Code-barres inconnu : « Associer à une référence existante » ouvre de nouveau la liste des références (le bouton ne faisait

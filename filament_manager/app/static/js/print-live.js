@@ -1,0 +1,149 @@
+// « En ce moment » (accueil) : impression en cours, bobine insuffisante, place qui ne correspond pas. Relu toutes les trente
+// secondes tant que l'accueil est affiché.
+import { api } from "./api.js";
+import { grams } from "./format.js";
+import { h, swatch, toast, whileBusy } from "./ui.js";
+
+const EVERY_MS = 30_000;
+
+/** Phrase d'un doute : ce que l'imprimante voit, ce qui est noté. */
+export function doubtText(d) {
+  const noted = `« ${d.label} » y est notée.`;
+  if (d.kind === "absente") return `L'imprimante a aussi : ${d.place}.`;
+  if (d.kind === "vide") return `${d.place} : l'imprimante voit la place vide, ${noted}`;
+  if (d.kind === "matiere") return `${d.place} : l'imprimante y voit du ${d.seen_type}, ${noted}`;
+  return `${d.place} : l'imprimante y voit une autre couleur, ${noted}`;
+}
+
+/** Contenu d'une place d'après l'imprimante : « vide », « PLA · 62 % », « PLA · 340 g ». */
+export function trayText(t) {
+  if (t.empty) return "vide";
+  const left = t.grams !== null ? grams(t.grams) : t.percent !== null ? `${t.percent} %` : null;
+  return [t.type || "bobine non reconnue", left].filter(Boolean).join(" · ");
+}
+
+/** Le même avec sa pastille de couleur. */
+export const trayLine = (t) => [t.color ? swatch(t.color, "dot") : null, h("span", {}, trayText(t))];
+
+/** Une impression est-elle en cours ? */
+export const isPrinting = (l) => l.status === "printing" || l.status === "paused";
+
+function progressBar(percent) {
+  const p = Math.max(0, Math.min(100, Math.round(percent)));
+  return h("span", { class: "bar", role: "progressbar", "aria-label": "Avancement", "aria-valuenow": p, "aria-valuemin": 0, "aria-valuemax": 100 },
+    h("span", { class: "bar-fill", style: { width: `${p}%` } }));
+}
+
+function printerBlock(l, refresh) {
+  const doubt = (d) => {
+    const ok = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([ok], async () => {
+      await api.post("api/prints/doubts/ok", { key: d.key });
+      toast("Noté : plus d'avertissement pour cette place", "ok");
+      await refresh();
+    }) }, "C'est normal");
+    return h("li", { class: "live-warning" },
+      d.kind === "couleur" && d.seen_color ? swatch(d.seen_color, "dot") : null,
+      h("span", {}, doubtText(d),
+        d.kind === "absente" ? [" ", h("a", { href: "#/parametres?ouvrir=mon-installation" }, "L'ajouter à mon installation")] : null), ok);
+  };
+  const warnings = [...l.short.map((s) => h("li", { class: "live-warning strong" },
+    h("span", {}, `Bobine insuffisante : il faut ${grams(s.grams)} de « ${s.label} », il en reste ${grams(s.remaining_g)}.`))),
+  ...l.doubts.map(doubt)];
+  return h("div", { class: "live-block" },
+    h("p", { class: "live-head" }, h("strong", { translate: "no" }, isPrinting(l) ? l.name || l.printer : l.printer),
+      isPrinting(l) ? h("span", { class: "muted" }, l.status === "paused" ? "en pause" : null,
+        l.name ? [l.status === "paused" ? " · " : null, h("span", { translate: "no" }, l.printer)] : null) : null,
+      isPrinting(l) && l.progress !== null ? h("span", { class: "num strong live-percent" }, `${Math.round(l.progress)} %`) : null),
+    isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null,
+    l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", {},
+      u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
+      h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
+        h("span", { class: "row-sub" }, u.place)),
+      u.grams ? h("span", { class: "num" }, `${grams(u.grams)} prévus`) : null))) : null,
+    warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
+}
+
+/** Carte, ou null si aucune imprimante n'imprime et que tout correspond. */
+function liveCard(live, refresh, hint) {
+  const shown = live.filter((l) => isPrinting(l) || l.doubts.length);
+  if (!shown.length) return null;
+  return h("section", { class: "card live" }, h("h2", {}, shown.some(isPrinting) ? "En ce moment" : "À vérifier"),
+    shown.map((l) => printerBlock(l, refresh)),
+    hint && shown.some(isPrinting) ? h("p", { class: "hint" }, hint) : null);
+}
+
+/** Quelqu'un est en train de taper ou une fenêtre est ouverte : redessiner l'accueil effacerait son travail. */
+function busy(root) {
+  if (document.querySelector("dialog[open]")) return true;
+  if (root.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return true;
+  return root.dataset.touched === "1";
+}
+
+/** Une impression à valider est en train d'être corrigée. */
+const touch = (e) => { if (e.target.closest(".print-block")) e.currentTarget.dataset.touched = "1"; };
+
+/** Bouton « Impression » de l'accueil : l'impression suivie en cours, plutôt qu'une fenêtre vide où la noter une deuxième fois. */
+function showShortcut(root, printing) {
+  const link = root.querySelector(".quick-print");
+  if (!link) return;
+  link.href = printing ? "#/impressions" : "#/impressions?noter=1";
+  link.setAttribute("aria-label", printing ? "Impression en cours" : "Noter une impression");
+}
+
+/** Écrit sur chaque place de l'accueil ce que l'imprimante y voit. */
+function showTrays(root, seen) {
+  for (const place of root.querySelectorAll("[data-place]")) {
+    const t = seen(place.dataset.place), line = place.querySelector(".slot-seen");
+    line.hidden = !t;
+    if (t) line.replaceChildren(...[h("span", { class: "slot-seen-by" }, "Imprimante : "), ...trayLine(t)].filter(Boolean));
+    if (place.matches(".slot.empty")) {
+      const there = t && !t.empty;
+      place.classList.toggle("occupied", Boolean(there));
+      const name = place.querySelector(".slot-loc").textContent;
+      place.setAttribute("aria-label", there ? `${name} : ${trayText(t)}, choisir la bobine` : `${name} : vide, mettre une bobine`);
+    }
+  }
+  // des places vides en une ligne compacte : seulement si l'imprimante n'y voit rien non plus
+  for (const group of root.querySelectorAll(".slot-group[data-empty]")) {
+    const there = group.querySelector(".occupied"), count = group.querySelector(".slot-count");
+    group.classList.toggle("all-empty", !there);
+    count.textContent = there ? `0/${group.querySelectorAll("[data-place]").length}` : "vide";
+  }
+}
+
+/** Emplacement de la carte, tenu à jour ; `prints` : réponse d'api/prints affichée, `refresh` redessine la page,
+ *  `hint` : phrase montrée sous une impression en cours. */
+export function livePart(root, live, prints, refresh, hint = null) {
+  const holder = h("div", { class: "live-holder" });
+  const seen = (code) => live.map((l) => l.trays[code]).find(Boolean) || null;
+  const mark = () => {
+    showTrays(root, seen);
+    showShortcut(root, live.some(isPrinting));
+    const active = new Set(live.map((l) => l.active).filter(Boolean));
+    for (const el of root.querySelectorAll("[data-place]")) el.classList.toggle("feeding", active.has(el.dataset.place));
+  };
+  const reload = async () => { live = await api.get("api/prints/live"); draw(); };
+  const draw = () => {
+    const card = liveCard(live, reload, hint);
+    holder.replaceChildren(...(card ? [card] : []));
+    mark();
+  };
+  draw();
+  if (prints.watching) {
+    root.addEventListener("input", touch); // la même fonction : ajoutée une seule fois, même si la page est redessinée
+    const ids = (p) => [...p.pending, ...p.recent].map((x) => `${x.id}${x.status}`).join();
+    const timer = setInterval(async () => {
+      if (!holder.isConnected) { clearInterval(timer); return; } // autre page, ou page redessinée
+      if (document.hidden) return;
+      try {
+        const before = JSON.stringify(live);
+        const [next, now] = await Promise.all([api.get("api/prints/live"), api.get("api/prints")]);
+        if (!holder.isConnected) return;
+        live = next;
+        if (ids(now) !== ids(prints) && !busy(root)) { clearInterval(timer); await refresh(); return; }
+        if (JSON.stringify(live) !== before) draw();
+      } catch { /* module qui redémarre : on réessaie au tour suivant */ }
+    }, EVERY_MS);
+  }
+  return { el: holder, mark, seen };
+}

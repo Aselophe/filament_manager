@@ -16,6 +16,7 @@ import * as orders from "./views/orders.js";
 import * as settings from "./views/settings.js";
 import * as stats from "./views/stats.js";
 import * as customers from "./views/customers.js";
+import * as prints from "./views/prints.js";
 import * as labels from "./views/labels.js";
 
 // [motif du hash, vue, rubrique de navigation active]
@@ -34,6 +35,7 @@ const ROUTES = [
   [/^\/compta$/, stats, "compta"],
   [/^\/clients$/, customers, "clients"],
   [/^\/client\/(\d+)$/, customers, "clients"],
+  [/^\/impressions$/, prints, "impressions"],
   [/^\/parametres$/, settings, "parametres"],
 ];
 
@@ -42,6 +44,7 @@ const NAV = [
   ["accueil", "Accueil", "#/", true],
   ["bobines", "Bobines", "#/bobines", true],
   ["references", "Références", "#/references", true],
+  ["impressions", "Impressions", "#/impressions", false],
   ["commandes", "Commandes", "#/commandes", false],
   ["clients", "Clients", "#/clients", false],
   ["buses", "Buses", "#/buses", false],
