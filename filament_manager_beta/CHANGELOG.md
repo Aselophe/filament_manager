@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.7.11-beta.1
+
+- Image de la pièce aussi dans l'historique de la page Impressions et sur la fiche de la bobine.
+- Les images sont gardées jusqu'à ce que la bobine soit finie, et toujours pour les 30 dernières impressions ; 300 au plus.
+  Une impression faite avant la 0.7.6, notée à la main, ou dont l'image a déjà été supprimée, n'en a pas.
+
 ## 0.7.9-beta.1
 
 - Impressions réussies et ratées : la Comptabilité montre leur nombre, leurs grammes, leur part et leur coût pour la période

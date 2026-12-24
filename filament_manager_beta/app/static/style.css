@@ -1025,6 +1025,10 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-top-text { flex: 1; min-width: 0; }
 /* fond clair dans les deux modes : l'image du modèle est transparente, et la pièce souvent foncée */
 .print-picture { flex: none; width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: #e6e6ee; }
+/* historique : les couleurs dans un coin de l'image, ou à sa place s'il n'y en a pas */
+.print-thumb { flex: none; position: relative; }
+.print-thumb .print-picture, .print-results .print-picture { display: block; width: 48px; height: 48px; }
+.print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
 .live-camera { margin-top: 10px; }
 .live-camera img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
 .live-camera img[hidden] { display: none; }
