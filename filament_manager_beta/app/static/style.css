@@ -1078,6 +1078,14 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-list-title { margin: 24px 0 4px; }
 .print-history:first-child { border-top: 1px solid var(--border); }
 .print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
+/* photo de fin : ce que la caméra a vu quand l'impression a fini */
+.end-photo { display: block; position: relative; width: 100%; max-width: 420px; margin: 4px 0 12px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; }
+.end-photo img { display: block; width: 100%; height: auto; }
+.end-photo.small { flex: none; width: 84px; height: 56px; margin: 0; border-radius: 10px; }
+.end-photo.small img { height: 100%; object-fit: cover; }
+.photo-full { display: block; width: 100%; height: auto; border-radius: 10px; }
+.k-link { position: relative; z-index: 1; align-self: flex-start; margin: 0; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.k-link:hover { text-decoration: underline; }
 .live-camera { margin-top: 10px; }
 .camera-view { display: block; position: relative; width: 100%; max-width: 560px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #000; cursor: pointer; }
 .camera-view img, .camera-view video { display: block; width: 100%; height: auto; }

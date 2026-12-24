@@ -36,7 +36,8 @@ def _apply(conn, data_dir: Path) -> int:
     conn.executemany("DELETE FROM prints WHERE id = ?", [(p["id"],) for p in old])
     conn.commit()
     for p in old:
-        print_pictures.print_file(data_dir, p).unlink(missing_ok=True)
+        for f in (print_pictures.print_file(data_dir, p), print_pictures.photo_file(data_dir, p)):
+            f.unlink(missing_ok=True)
     print_pictures.clean(conn, data_dir)
     return len(old)
 

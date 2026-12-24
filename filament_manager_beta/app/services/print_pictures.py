@@ -1,7 +1,8 @@
-"""Images des impressions : celle du modèle, gardée en petit pour chaque impression, et la caméra de l'imprimante.
+"""Images des impressions : celle du modèle, gardée en petit pour chaque impression, la photo de fin et la caméra de l'imprimante.
 
 Home Assistant n'a que l'image de l'impression en cours : elle est copiée dès qu'elle arrive, puis rangée avec l'impression
-quand celle-ci finit. Fichiers de DATA_DIR/prints : `en-cours-<imprimante>.png`, puis `<impression>-<date de fin>.png`. La date
+quand celle-ci finit. Fichiers de DATA_DIR/prints : `en-cours-<imprimante>.png`, puis `<impression>-<date de fin>.png`,
+et `<impression>-<date de fin>-fin.jpg` pour la photo de fin (voir print_photos). La date
 évite qu'après une sauvegarde restaurée, une impression montre l'image d'une autre qui avait le même numéro."""
 import io
 import re
@@ -46,6 +47,15 @@ def print_file(data_dir: Path, p) -> Path:
 
 def print_url(data_dir: Path, p) -> str | None:
     return f"api/prints/{p['id']}/picture?v={_digits(p)}" if print_file(data_dir, p).is_file() else None
+
+
+def photo_file(data_dir: Path, p) -> Path:
+    """Photo de la caméra à la fin de l'impression."""
+    return _dir(data_dir) / f"{p['id']}-{_digits(p)}-fin.jpg"
+
+
+def photo_url(data_dir: Path, p) -> str | None:
+    return f"api/prints/{p['id']}/photo?v={_digits(p)}" if photo_file(data_dir, p).is_file() else None
 
 
 def keep_current(data_dir: Path, printer_id: int, entity: str) -> bool:
@@ -115,7 +125,7 @@ def size(f: Path) -> int:
 
 def _files(data_dir: Path) -> set[Path]:
     folder = _dir(data_dir)
-    return {f for f in folder.iterdir() if re.fullmatch(r"\d+-\d+\.png", f.name)} if folder.is_dir() else set()
+    return {f for f in folder.iterdir() if re.fullmatch(r"\d+-\d+(\.png|-fin\.jpg)", f.name)} if folder.is_dir() else set()
 
 
 def pictures(conn, data_dir: Path) -> tuple[list[Picture], set[Path]]:
@@ -126,7 +136,7 @@ def pictures(conn, data_dir: Path) -> tuple[list[Picture], set[Path]]:
         spools.setdefault(l["print_id"], set()).add(l["spool_id"])
     found = [Picture(f, size(f), n, p["status"] == "attente", p["ended_at"][:10], spools.get(p["id"], set()))
              for n, p in enumerate(conn.execute("SELECT * FROM prints ORDER BY id DESC").fetchall())
-             if (f := print_file(data_dir, p)) in files]
+             for f in (print_file(data_dir, p), photo_file(data_dir, p)) if f in files]
     return found, files - {p.file for p in found}
 
 

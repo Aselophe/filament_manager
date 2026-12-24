@@ -5,6 +5,7 @@ import { colorButtons, colorPair } from "./color-doubt.js";
 import { grams } from "./format.js";
 import { icon } from "./icons.js";
 import { cameraView } from "./print-camera.js";
+import { kLink } from "./print-k.js";
 import { picture } from "./print-picture.js";
 import { duration, SPEEDS } from "./print-trace.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
@@ -146,7 +147,8 @@ function printerBlock(l, refresh, camera, detailed, redraw) {
     l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", { class: u.label ? "linked" : null },
       u.color_hex ? swatch(u.color_hex, "dot", u.translucent) : null,
       h("span", { class: "row-main" }, u.label ? h("a", { href: `#/bobine/${u.spool_id}` }, u.label) : h("span", {}, "Bobine non notée"),
-        h("span", { class: "row-sub" }, [u.place, kText(u)].filter(Boolean).map((text) => h("span", {}, text)))),
+        h("span", { class: "row-sub" }, [u.place, kText(u)].filter(Boolean).map((text) => h("span", {}, text))),
+        detailed && l.figures && u.spool_id && !u.k ? kLink(u.label, "api/prints/k", { spool_id: u.spool_id }, refresh) : null),
       u.grams ? h("span", { class: "num" }, (l.uses.length === 1 && l.total_g && printedText({ ...l, total_g: u.grams })) || `${grams(u.grams)} prévus`) : null))) : null,
     warnings.length ? h("ul", { class: "live-warnings" }, warnings) : null);
 }

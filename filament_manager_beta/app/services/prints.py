@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..db import connect
-from . import ha_printers, notify, print_log, print_pictures, print_trace
+from . import ha_printers, notify, print_log, print_photos, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
@@ -223,7 +223,9 @@ def watch_prints(data_dir: Path) -> int:
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
             if watch["device"] in readings:
-                state, recorded, owner = _look(conn, printer, state, readings[watch["device"]], auto)
+                before = state
+                state, recorded, owner = _look(conn, printer, before, readings[watch["device"]], auto)
+                state["photo"] = print_photos.due(before, state["now"], recorded, GAP_S)
                 kept[str(printer_id)] = state
                 # avant les messages, qui peuvent être lents : arrêté là, le module n'enregistrerait pas deux fois l'impression
                 _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
@@ -234,6 +236,8 @@ def watch_prints(data_dir: Path) -> int:
                     if owner is not None:
                         print_pictures.give(conn, Path(data_dir), printer_id, owner)
                     _keep_picture(Path(data_dir), printer_id, state)
+                    if (photo := state["photo"]) and print_photos.take(conn, Path(data_dir), photo["print"], state["now"]["camera"]):
+                        state["photo"] = None
                 except Exception:  # une image en moins ne doit rien empêcher d'autre
                     log.exception("Suivi des impressions : image non gardée")
                 count += len(recorded)

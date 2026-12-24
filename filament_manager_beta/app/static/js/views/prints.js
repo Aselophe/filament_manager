@@ -8,7 +8,8 @@ import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { figureList, livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
-import { picture } from "../print-picture.js";
+import { kLink } from "../print-k.js";
+import { endPhoto, picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { reuseButton } from "../print-reuse.js";
 import { openSpoolChange } from "../print-spool.js";
@@ -65,6 +66,8 @@ const changeButton = (p, lines, refresh) => h("button", { type: "button", class:
   if (await openSpoolChange(p, lines)) await refresh();
 }) }, "Changer la bobine");
 
+const printText = (p) => p.name || "Impression sans nom";
+
 /** `marked` : après un changement de résultat ; `open` : dépliée. */
 function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
@@ -72,18 +75,21 @@ function historyRow(p, several, refresh, marked, open = false) {
   const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
-      h("span", { class: "print-thumb" }, picture(p.picture),
+      h("span", { class: "print-thumb" }, picture(p.picture || p.photo),
         h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null)))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
         h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how,
           p.result !== "reussie" && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
+    endPhoto(p.photo, printText(p)),
     figureList(usedItems(p.conditions, p.start, p.minutes)),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null,
-        notedText(l.settings, p.conditions) ? h("span", { class: "row-sub" }, notedText(l.settings, p.conditions)) : null),
+        notedText(l.settings, p.conditions) ? h("span", { class: "row-sub" }, notedText(l.settings, p.conditions)) : null,
+        p.conditions && l.spool_id && !l.settings?.k && !l.settings?.noted?.k_factor
+          ? kLink(l.label, `api/prints/${p.id}/lines/${l.id}/k`, {}, refresh) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
     h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
       p.status === "retiree" ? reuseButton(p) : null,
