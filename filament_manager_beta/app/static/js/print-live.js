@@ -231,7 +231,9 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
   const draw = () => {
     const card = liveCard(live, reload, hint, cameraOf, !withCamera);
+    const focused = holder.contains(document.activeElement) ? document.activeElement : null;
     holder.replaceChildren(...(card ? [card] : []));
+    if (focused?.isConnected) focused.focus({ preventScroll: true }); // la caméra, gardée d'un dessin à l'autre
     for (const l of live) cameraOf(l)?.start();
     mark();
   };

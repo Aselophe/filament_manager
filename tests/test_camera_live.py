@@ -81,6 +81,14 @@ def test_only_the_files_of_the_stream(client, camera, core):
     assert len(core.asked) == asked
 
 
+def test_second_viewer_does_not_cut_the_first(client, camera, core):
+    """Le flux est partagé : le demander de nouveau, même sans succès, n'arrête pas la page qui le regarde."""
+    client.post(f"{camera}/stream")
+    core.answer = {"success": False, "error": {}}
+    client.post(f"{camera}/stream")
+    assert client.get(f"{camera}/stream/segment/12.m4s").content == b"video"
+
+
 @pytest.mark.parametrize("answer", [{"success": False, "error": {"code": "start_stream_failed", "message": "non"}},
                                     {"success": True, "result": {"url": "/api/autre"}}, {"success": True, "result": None}])
 def test_camera_without_a_stream(client, camera, core, answer):

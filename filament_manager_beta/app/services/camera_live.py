@@ -35,7 +35,6 @@ def _ask(entity: str) -> dict:
 
 def start(entity: str) -> bool:
     """Demande le flux ; faux si la caméra n'en a pas, ou si Home Assistant ne répond pas."""
-    _streams.pop(entity, None)
     try:
         found = _ADDRESS.fullmatch(_ask(entity)["result"]["url"])
     except (*notify.UNREACHABLE, WebSocketException, KeyError, TypeError, AttributeError):
@@ -47,9 +46,10 @@ def start(entity: str) -> bool:
 
 def file(entity: str, path: str, query: str) -> tuple[bytes, str] | None:
     """(contenu, type) d'une liste ou d'un morceau de la vidéo ; None s'il n'y est pas ou plus."""
-    if entity not in _streams or not FILE.fullmatch(path):
+    address = _streams.get(entity)
+    if address is None or not FILE.fullmatch(path):
         return None
     try:
-        return notify.fetch(f"{_streams[entity]}/{path}{'?' if query else ''}{query}", FILE_TIMEOUT_S)
+        return notify.fetch(f"{address}/{path}{'?' if query else ''}{query}", FILE_TIMEOUT_S)
     except notify.UNREACHABLE:
         return None

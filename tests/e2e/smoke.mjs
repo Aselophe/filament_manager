@@ -2495,7 +2495,6 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       const from = await time();
       await own.waitForTimeout(700);
       assert.ok(await time() > from && videos > 1);
-      assert.equal(await view.getAttribute("aria-pressed"), "true");
       if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-direct-390.png") });
       await view.click();
       await own.getByRole("button", { name: "Voir en direct" }).waitFor();

@@ -1289,6 +1289,7 @@ export const EN = {
   "Fin vers {0}": "Ends around {0}", "Fin demain vers {0}": "Ends tomorrow around {0}", "Fin le {0} vers {1}": "Ends on {0} around {1}",
   "réglée : {0}": "set to {0}", "réglé : {0}": "set to {0}", "Buse gauche": "Left nozzle", "Buse droite": "Right nozzle",
   "Couche": "Layer", "Vitesse": "Speed", "Silencieux": "Silent", "K noté {0}": "Saved K {0}",
+  "La caméra s'ouvre : cela prend quelques secondes.": "The camera is opening: this takes a few seconds.",
   "Voir en direct": "Watch live", "Connexion au direct…": "Connecting to the live view…", "En direct": "Live", "Images rapprochées": "Frequent pictures",
   "Quelques secondes de retard. Touchez l'image pour arrêter.": "A few seconds behind. Tap the picture to stop.",
   "Le direct ne marche pas avec cette caméra : une image par seconde environ. Touchez l'image pour arrêter.":
