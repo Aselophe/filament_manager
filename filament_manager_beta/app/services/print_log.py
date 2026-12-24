@@ -68,9 +68,29 @@ def _lines(conn, printer_id: int, job: dict) -> tuple[list[dict], float]:
     return [{**l, "grams": l["grams"] and _round(l["grams"])} for l in lines if l["grams"] is None or _round(l["grams"])], total
 
 
+def _printed(conn, spool_id: int) -> int:
+    """Grammes retirés de cette bobine par des impressions suivies. Ajoutés au restant, ils donnent un chiffre qui ne bouge que
+    si la personne note autre chose : valider, annuler ou corriger une impression suivie n'y change rien."""
+    return conn.execute("SELECT COALESCE(SUM(l.removed_g), 0) FROM print_lines l JOIN prints p ON p.id = l.print_id"
+                        " WHERE l.spool_id = ? AND p.status = 'retiree' AND p.manual = 0", (spool_id,)).fetchone()[0]
+
+
 def start_places(conn, printer_id: int) -> dict[str, list[int]]:
-    """{ emplacement : [bobine, restant] } au début de l'impression."""
-    return {code: [spool_id, _left(conn, spool_id)] for code, spool_id in loaded_spools(conn, printer_id).items()}
+    """{ emplacement : [bobine, restant, grammes retirés par des impressions] } au début de l'impression."""
+    return {code: [spool_id, _left(conn, spool_id), _printed(conn, spool_id)] for code, spool_id in loaded_spools(conn, printer_id).items()}
+
+
+def _noted_since(conn, start: list[int]) -> bool:
+    """La personne a noté un restant de cette bobine depuis (peut-être cette impression). Début d'avant la 0.7.32 : sans les
+    grammes des impressions, tout changement compte."""
+    spool_id, left, *printed = start
+    return left + sum(printed) != _left(conn, spool_id) + (_printed(conn, spool_id) if printed else 0)
+
+
+def _already(conn, printer_id: int, job: dict) -> bool:
+    """Peut-être déjà enregistrée, en entier ou en partie."""
+    return job["resumed"] or job["start"] is not None and conn.execute("SELECT 1 FROM prints WHERE printer_id = ? AND started_at = ?",
+                                                     (printer_id, job["start"])).fetchone() is not None
 
 
 def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, start: dict | None, doubtful: set[str], auto: bool) -> str | None:
@@ -86,9 +106,9 @@ def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, sta
         return "ecart"
     if not auto:  # la suite se voit déjà dans la proposition
         return None
-    if not job["completed"]:
-        return "arretee"
-    if any(l["grams"] is None for l in lines):
+    if _already(conn, printer_id, job):
+        return "double"
+    if job["guessed"] or any(l["grams"] is None for l in lines):
         return "poids"
     if any(l["spool_id"] is None for l in lines):
         return "bobine"
@@ -96,12 +116,9 @@ def _reason(conn, printer_id: int, job: dict, lines: list[dict], total: int, sta
         return "place"
     if total - sum(l["grams"] for l in lines) > len(lines):
         return "partage"
-    left = {l["code"]: _left(conn, l["spool_id"]) for l in lines}
-    if any(start[code][1] != g for code, g in left.items()):
+    if any(_noted_since(conn, start[l["code"]]) for l in lines):
         return "pesee"
-    if any(l["grams"] >= left[l["code"]] for l in lines):
-        return "vide"
-    return None
+    return None  # plus de grammes que le restant : la bobine sera à vérifier
 
 
 def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | None, doubtful: set[str], auto: bool,
@@ -170,8 +187,9 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
         if proposed != spool_id:
             print_trace.spool_replaced(conn, line_id, proposed, spool_id, again=True)
         finished = after == 0 and out["status"] != "terminee" and _ran_out(conn, line_id, spool_id)
-        if removed or finished:
-            # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
+        if grams or finished:
+            # même si rien n'a pu être retiré : le relevé garde le rang de l'impression, pour les corrections (voir print_correct).
+            # Jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
             add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), after, finished)
             event_id = conn.execute("SELECT MAX(id) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
             if not quick:
@@ -199,45 +217,11 @@ def _expect(conn, spool_id: int, change: int) -> None:
     conn.execute("UPDATE print_lines SET left_g = left_g + ? WHERE spool_id = ?", (change, spool_id))
 
 
-def _blocked(conn, print_id: int) -> str | None:
-    """Ce qui empêche de remettre les grammes, ou None."""
-    ours = {r[0] for r in conn.execute("SELECT event_id FROM print_lines WHERE print_id = ?", (print_id,))}
-    for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND (removed_g > 0 OR event_id IS NOT NULL)", (print_id,)).fetchall():
-        if l["spool_id"] is None:
-            return f"« {l['label']} » a été supprimée"
-        if require_spool(conn, l["spool_id"])["exit_at"]:
-            return f"« {l['label']} » n'est plus en stock"
-        last = conn.execute("SELECT id FROM remaining_events WHERE spool_id = ? ORDER BY at DESC, id DESC LIMIT 1",
-                            (l["spool_id"],)).fetchone()
-        own = conn.execute("SELECT remaining_g FROM remaining_events WHERE id = ?", (l["event_id"],)).fetchone()
-        if own is None or own["remaining_g"] != l["after_g"] or last["id"] not in ours:
-            return f"le restant de « {l['label']} » a changé depuis"
-    return None
-
-
-def undo(conn, print_id: int) -> None:
-    """Remet les grammes retirés, ou reprend une impression ignorée : elle est de nouveau à valider."""
-    p = _require(conn, print_id, "retiree", "ignoree")
-    if p["status"] == "retiree":
-        blocked = _blocked(conn, print_id)
-        if blocked:
-            raise Conflict(f"Impossible d'annuler : {blocked}")
-        for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND event_id IS NOT NULL ORDER BY id DESC", (print_id,)).fetchall():
-            conn.execute("DELETE FROM remaining_events WHERE id = ?", (l["event_id"],))
-            if not _quick(p):
-                _expect(conn, l["spool_id"], l["removed_g"])
-        conn.execute("DELETE FROM print_lines WHERE print_id = ? AND added = 1", (print_id,))
-        conn.execute("UPDATE print_lines SET grams = COALESCE(grams, removed_g), removed_g = NULL WHERE print_id = ?", (print_id,))
-    conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))
-
-
-def forget(conn, print_id: int) -> None:
-    """Efface une impression notée à la main par erreur et remet ses grammes, comme si elle n'avait jamais été notée."""
-    if not require_row(conn, "prints", print_id, WHAT)["manual"]:
-        raise Conflict("Seule une impression notée à la main peut être effacée")
-    _require(conn, print_id, "retiree")
-    undo(conn, print_id)
-    conn.execute("DELETE FROM prints WHERE id = ?", (print_id,))
+def _exited(conn, print_id: int) -> str | None:
+    """Nom d'une bobine de l'impression sortie du stock : ses grammes ne peuvent plus changer."""
+    row = conn.execute("SELECT l.label FROM print_lines l JOIN spools s ON s.id = l.spool_id WHERE l.print_id = ? AND s.exit_at IS NOT NULL"
+                       " AND (l.removed_g > 0 OR l.event_id IS NOT NULL)", (print_id,)).fetchone()
+    return row and row["label"]
 
 
 def ignore(conn, print_id: int) -> None:
@@ -287,15 +271,16 @@ def print_out(conn, p: sqlite3.Row, costs: dict[int, int], marks: dict[int, str]
             "conditions": print_trace.shown(used_settings),
             "removed_g": sum(l["removed_g"] for l in used),
             "cost_cents": sum(l["cost_cents"] for l in used) if used and all("cost_cents" in l for l in used) else None,
-            "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _blocked(conn, p["id"]) is None}
+            "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _exited(conn, p["id"]) is None}
 
 
 def home(conn) -> dict:
-    """À valider, et retirées toutes seules depuis moins d'un jour ; de la plus récente à la plus ancienne."""
+    """À valider, et retirées toutes seules depuis moins d'un jour, tant que la personne n'a pas répondu ; de la plus récente à
+    la plus ancienne."""
     costs = known_costs(conn)
     since = (datetime.now() - timedelta(hours=RECENT_H)).strftime("%Y-%m-%dT%H:%M:%S")
-    rows = conn.execute("SELECT * FROM prints WHERE status = 'attente' OR (status = 'retiree' AND auto = 1 AND ended_at > ?)"
-                        " ORDER BY id DESC", (since,)).fetchall()
+    rows = conn.execute("SELECT * FROM prints WHERE status = 'attente' OR (status = 'retiree' AND auto = 1 AND ended_at > ?"
+                        " AND id NOT IN (SELECT print_id FROM seen_prints)) ORDER BY id DESC", (since,)).fetchall()
     marks = results(conn)
     out = [print_out(conn, p, costs, marks) for p in rows]
     return {"pending": [p for p in out if p["status"] == "attente"], "recent": [p for p in out if p["status"] == "retiree"],

@@ -53,6 +53,7 @@ const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"))
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
+const DONE = existsSync(join(ROOT, ADDON, "app/static/js/print-done.js"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
 const QUALITY = existsSync(join(ROOT, ADDON, "app/static/js/explain.js"));
@@ -1861,6 +1862,87 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
   });
 
+  if (DONE) step("(ej) fin d'impression : grammes déjà retirés, seule la pièce reste à juger ; corriger plus tard", async () => {
+    const add = (extra) => api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01`, ...extra });
+    const s = await add({}), low = await add({ initial_net_g: 10 });
+    // retirée toute seule, comme le fait le suivi (services/print_log)
+    const now = new Date(), at = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    const ended = async (name, completed, ...lines) => {
+      const { id } = await api("POST", "api/prints", { name, printer_id: null, lines: lines.map(([x, grams]) => ({ spool_id: x.id, grams })) });
+      execFileSync(PY, ["-c", `
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("UPDATE prints SET auto = 1, manual = 0, completed = ?, ended_at = ? WHERE id = ?", sys.argv[2:])
+c.commit()`, join(dataDir, "data", "filaments.db"), String(completed), at, String(id)]);
+      return id;
+    };
+    const left = async (x) => (await api("GET", `api/spools/${x.id}`)).remaining_g;
+    await ended("Roulettes", 1, [s, 4]);
+    await open("/");
+    const card = page.locator("section.card.prints"), block = (name) => card.locator(".print-done", { hasText: name });
+    assert.equal(await card.locator("h2").innerText(), "Impression terminée");
+    const text = await block("Roulettes").innerText();
+    assert.match(text, /4\sg déjà retirés de/);
+    assert.match(text, /Comment est la pièce/);
+    assert.doesNotMatch(text, /Retirer/); // rien ne laisse croire qu'il reste à retirer
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "fin-impression-390.png") });
+    for (const b of await block("Roulettes").locator(".print-answers button").all()) assert.ok((await b.boundingBox()).height >= 40);
+    // répondre range le message et ne retire rien de plus
+    await block("Roulettes").getByRole("button", { name: "Avec défauts" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(s), 996);
+    const roulettes = (await api("GET", "api/prints/history")).prints.find((p) => p.name === "Roulettes");
+    assert.equal(roulettes.result, "defauts");
+    // arrêtée, bobine à 0 g : estimée, à vérifier ; OK suffit
+    await ended("Vase", 0, [low, 25]);
+    await open("/");
+    assert.match(await block("Vase").innerText(), /Environ 10\sg déjà retirés de/);
+    assert.match(await block("Vase").innerText(), /comptée comme ratée/);
+    await block("Vase").getByRole("link", { name: "vérifier la bobine" }).waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "fin-impression-arretee-390.png"), fullPage: true });
+    await block("Vase").getByRole("button", { name: "OK" }).click();
+    await block("Vase").waitFor({ state: "detached" });
+    assert.equal((await api("GET", `api/spools/${low.id}`)).status === "terminee", false);
+    // corriger les grammes, puis annuler : le stock suit
+    await ended("Crochet", 1, [s, 30]);
+    await open("/");
+    const before = await left(s);
+    await block("Crochet").getByText("Corriger", { exact: true }).click();
+    if (SHOTS) await block("Crochet").screenshot({ path: join(SHOTS, "fin-impression-corriger-390.png") });
+    for (const b of await block("Crochet").locator(".fold button").all()) assert.ok((await b.boundingBox()).height >= 40);
+    await block("Crochet").getByRole("button", { name: "Corriger les grammes" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await sheet.getByText("Changez au moins un poids").waitFor();
+    await sheet.locator("input").fill("12");
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "corriger-grammes-390.png") });
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Grammes corrigés").waitFor();
+    assert.equal(await left(s), before + 18);
+    await block("Crochet").getByText(/12\sg déjà retirés/).waitFor();
+    await block("Crochet").getByText("Corriger", { exact: true }).click();
+    await block("Crochet").getByRole("button", { name: "Annuler le retrait" }).click();
+    await card.getByText("Rien n'est encore retiré du stock.").waitFor();
+    assert.equal(await left(s), before + 30);
+    await card.getByRole("button", { name: "Modifier" }).click();
+    await card.getByRole("button", { name: w("Ignorer") }).click();
+    await page.waitForFunction(() => ![...document.querySelectorAll(".print-name")].some((x) => x.textContent === "Crochet"));
+    // l'historique offre les mêmes corrections, même plus tard
+    await open("/impressions");
+    const row = page.locator(".print-history", { hasText: "Roulettes" });
+    await row.locator("summary").click();
+    await row.getByRole("button", { name: "Corriger les grammes" }).waitFor();
+    if (SHOTS) await row.screenshot({ path: join(SHOTS, "historique-corriger-390.png") });
+    for (const x of [s, low]) await api("DELETE", `api/spools/${x.id}`);
+    // les chiffres des parcours suivants ne les comptent pas
+    execFileSync(PY, ["-c", `
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("PRAGMA foreign_keys = ON")
+c.execute("DELETE FROM prints WHERE name IN ('Roulettes', 'Vase', 'Crochet')")
+c.commit()`, join(dataDir, "data", "filaments.db")]);
+  });
+
   if (PLAIN) step("(cy) accueil : impression sûre à valider sur une ligne, « Modifier » l'ouvre ; places avant « À racheter »", async () => {
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
     const again = async (name) => {
@@ -2008,7 +2090,11 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const { watch } = (await api("GET", "api/printers"))[0];
     assert.equal(watch.device, voron);
     assert.equal(watch.sensors.filament, "sensor.v_fil");
-    await card.getByLabel("À la fin d'une impression").selectOption("auto");
+    const end = card.getByLabel("À la fin d'une impression");
+    if (DONE) assert.equal(await end.inputValue(), "auto"); // personne n'a choisi : tout seul
+    await end.selectOption("proposer");
+    await page.waitForFunction(async () => (await (await fetch("api/settings")).json()).print_mode === "proposer");
+    await end.selectOption("auto");
     await page.waitForFunction(async () => (await (await fetch("api/settings")).json()).print_mode === "auto");
     await device.selectOption("");
     await page.waitForFunction(async () => (await (await fetch("api/printers")).json())[0].watch === null);
@@ -2426,7 +2512,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       answer = { grams: 300, can_correct: false, wait: true, never_noted: false };
       await own.emulateMedia({ colorScheme: "dark" });
       await own.reload();
-      await line.getByText("attendez que l'impression soit finie et validée").waitFor();
+      await line.getByText("attendez que l'impression soit finie").waitFor();
       assert.equal(await fix.count(), 0);
       if (SHOTS) await card.screenshot({ path: join(SHOTS, "reste-ams-attente-390.png") });
       answer = { grams: 300, can_correct: true, wait: false, never_noted: false };

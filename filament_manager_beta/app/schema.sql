@@ -311,3 +311,8 @@ CREATE TABLE print_conditions (
 CREATE TABLE print_line_settings (
   line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
   data TEXT NOT NULL);
+
+-- Message de fin rangé (version 18)
+-- Impressions retirées toutes seules dont la personne a rangé le message de fin : l'accueil ne les montre plus.
+-- Table à part : voir version 13.
+CREATE TABLE seen_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);

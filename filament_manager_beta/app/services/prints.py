@@ -1,8 +1,8 @@
 """Suivi des impressions : toutes les trente secondes, regarde les imprimantes suivies dans Home Assistant (facultatif).
 
 Une imprimante déclarée peut suivre un appareil Home Assistant (printers.ha), de n'importe quelle marque : voir ha_printers.
-Quand une impression finit, ses grammes sont proposés sur l'accueil, ou retirés si `print_mode` vaut « auto » et que tout est
-sûr (voir print_log). Les impressions en cours sont gardées dans un fichier, hors de la base : elles survivent à un
+Quand une impression finit, ses grammes sont retirés si tout est sûr (voir print_log) ; sinon, ou si `print_mode` vaut
+« proposer », ils sont proposés sur l'accueil. Les impressions en cours sont gardées dans un fichier, hors de la base : elles survivent à un
 redémarrage du module, sans revenir avec une sauvegarde restaurée."""
 import json
 import logging
@@ -14,7 +14,7 @@ from urllib.parse import quote
 from ..db import connect
 from . import ha_printers, notify, print_log, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
-from .print_job import follow, leftover
+from .print_job import continues, follow, leftover
 from .print_places import place_code
 from .print_trays import chips, matches, settle, trays, undeclared
 
@@ -28,10 +28,14 @@ UNREACHABLE = notify.UNREACHABLE
 TEXTS = {
     "fr": {"short_title": "Bobine insuffisante", "short": "{job} ({printer}) : il faut {grams} g de {spool}, il en reste {left} g.",
            "done_title": "Impression terminée", "stopped_title": "Impression arrêtée", "done": "{job} ({printer}) : {state}",
-           "auto": "{grams} g retirés du stock.", "ask": "à valider dans Filothèque.", "unnamed": "Impression"},
+           "auto": "{taken} déjà retirés du stock.", "guess": "environ {taken} déjà retirés du stock.", "grams": "{grams} g de {spool}",
+           "and": " et ", "zero": "rien à retirer, déjà à 0 g selon l'appli.", "how": "Comment est la pièce ?",
+           "ask": "rien n'est encore retiré, à valider dans Filothèque.", "unnamed": "Impression"},
     "en": {"short_title": "Not enough filament", "short": "{job} ({printer}): {grams} g of {spool} needed, {left} g left.",
            "done_title": "Print finished", "stopped_title": "Print stopped", "done": "{job} ({printer}): {state}",
-           "auto": "{grams} g removed from stock.", "ask": "to check in Filothèque.", "unnamed": "Print"},
+           "auto": "{taken} already removed from stock.", "guess": "about {taken} already removed from stock.", "grams": "{grams} g of {spool}",
+           "and": " and ", "zero": "nothing to remove, already at 0 g according to the app.", "how": "How is the part?",
+           "ask": "nothing removed yet, to check in Filothèque.", "unnamed": "Print"},
 }
 
 
@@ -90,12 +94,18 @@ class _Messages:
                                                     spool=m["label"], left=m["remaining_g"]) for m in missing)
         return self._send("short_title", text, f"filotheque_manque_{printer['id']}")
 
+    def _taken(self, conn, p) -> str:
+        """Ce qui est déjà retiré, et la question qui reste ; une impression arrêtée est toujours ratée."""
+        used = conn.execute("SELECT label, removed_g FROM print_lines WHERE print_id = ? AND removed_g > 0 ORDER BY id", (p["id"],)).fetchall()
+        taken = self.words["and"].join(self.words["grams"].format(grams=l["removed_g"], spool=l["label"]) for l in used)
+        text = self.words["zero"] if not used else self.words["auto" if p["completed"] else "guess"].format(taken=taken)
+        return f"{text} {self.words['how']}" if p["completed"] else text
+
     def ended(self, conn, printer, print_id: int) -> None:
         if not self._on("tout"):
             return
         p = conn.execute("SELECT * FROM prints WHERE id = ?", (print_id,)).fetchone()
-        grams = conn.execute("SELECT SUM(removed_g) FROM print_lines WHERE print_id = ?", (print_id,)).fetchone()[0]
-        state = self.words["auto"].format(grams=grams) if p["status"] == "retiree" else self.words["ask"]
+        state = self._taken(conn, p) if p["status"] == "retiree" else self.words["ask"]
         self._send("done_title" if p["completed"] else "stopped_title",
                    self.words["done"].format(job=p["name"] or self.words["unnamed"], printer=printer["name"], state=state),
                    f"filotheque_fin_{printer['id']}")
@@ -159,7 +169,12 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
     doubtful = {*(before or {}).get("doubtful", []), *shown}
-    recorded = []
+    recorded, last = [], state.get("last") if state else None
+    if before and jobs:
+        jobs[0]["resumed"] = "first" in before and continues(last, before)
+        last = {k: before[k] if before[k] else now[k] for k in ("job", "start", "progress", "length")}
+        if len(jobs) > 1:  # une autre a déjà fini
+            last = {k: now[k] for k in last}
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
@@ -177,12 +192,14 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         same = before if before and not jobs else {}
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
+        first = same.get("first", {})
+        seen["first"] = {k: now[k] if first.get(k) is None else first[k] for k in ("progress", "length")}
         seen["warned"] = same.get("warned", [])
         seen["held"] = print_trace.sample(same.get("held"), now)
         seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
-    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
+    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "last": last, "doubts": current,
             "shown": shown, "chips": kept, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None], owner
 
 
@@ -213,7 +230,7 @@ def watch_prints(data_dir: Path) -> int:
             log.warning("Suivi des impressions : Home Assistant ne répond pas (%s)", e)
             return 0
         kv = dict(conn.execute("SELECT key, value FROM settings").fetchall())
-        messages, auto = _Messages(kv), kv.get("print_mode") == "auto"
+        messages, auto = _Messages(kv), kv.get("print_mode", "auto") == "auto"
         states, kept, count = _load(path), {}, 0
         # une impression qui finit d'abord : sa bobine, déjà passée sur une autre imprimante, lui est encore attribuée
         ending = lambda p: bool((states.get(str(p[0])) or {}).get("seen")) \

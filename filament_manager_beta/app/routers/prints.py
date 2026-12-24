@@ -46,6 +46,15 @@ class SpoolBody(BaseModel):
     also: list[int] = Field(default=[], max_length=2)  # bobines dont le restant noté à la main depuis est corrigé aussi
 
 
+class LineGrams(BaseModel):
+    id: int
+    grams: int = Field(ge=0, le=100_000)
+
+
+class GramsBody(BaseModel):
+    lines: list[LineGrams] = Field(max_length=100)
+
+
 class StorageBody(BaseModel):
     history: Literal[tuple(print_retention.HISTORY)] | None = None  # absent : inchangé
     pictures: Literal[tuple(print_pictures.RULES)] | None = None
@@ -218,7 +227,22 @@ def set_result(print_id: int, body: ResultBody, conn: DB):
     """Note le résultat ; le stock ne change pas."""
     conn.execute("BEGIN IMMEDIATE")
     print_results.mark(conn, print_id, body.result)
+    print_results.seen(conn, print_id)
     return {"ok": True}
+
+
+@router.post("/{print_id}/seen")
+def set_seen(print_id: int, conn: DB):
+    """Message de fin rangé, sans rien changer d'autre."""
+    print_results.seen(conn, print_id)
+    return {"ok": True}
+
+
+@router.post("/{print_id}/grams")
+def change_grams(print_id: int, body: GramsBody, conn: DB):
+    """Les grammes retirés n'étaient pas les bons ; `kept` : bobines dont le restant, noté depuis, n'a pas bougé."""
+    conn.execute("BEGIN IMMEDIATE")
+    return {"kept": print_correct.change_grams(conn, print_id, {l.id: l.grams for l in body.lines})}
 
 
 @router.get("/{print_id}/lines/{line_id}/spool")
@@ -241,15 +265,14 @@ def change_spool(print_id: int, line_id: int, body: SpoolBody, conn: DB):
 @router.post("/{print_id}/undo")
 def undo_print(print_id: int, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
-    print_log.undo(conn, print_id)
-    return {"ok": True}
+    return {"kept": print_correct.undo(conn, print_id)}
 
 
 @router.delete("/{print_id}")
 def forget_print(print_id: int, conn: DB):
     """Efface une impression notée à la main ; ses grammes reviennent."""
     conn.execute("BEGIN IMMEDIATE")
-    print_log.forget(conn, print_id)
+    print_correct.forget(conn, print_id)
     return {"ok": True}
 
 

@@ -14,6 +14,6 @@ test("le chiffre de l'AMS est une estimation", () => {
 test("dessous : quel chiffre croire, ou pourquoi attendre", () => {
   assert.equal(estimateNote(e), "Le calcul de l'application est en général plus juste.");
   assert.equal(estimateNote({ ...e, never_noted: true }), "Jamais notée : l'application la compte pleine.");
-  assert.equal(estimateNote({ ...e, never_noted: true, wait: true, can_correct: false }), "Pour corriger, attendez que l'impression soit finie et validée.");
+  assert.equal(estimateNote({ ...e, never_noted: true, wait: true, can_correct: false }), "Pour corriger, attendez que l'impression soit finie, et validée si l'accueil le demande.");
   for (const x of [e, { ...e, never_noted: true }, { ...e, wait: true }]) assert.notEqual(tr(estimateNote(x)), estimateNote(x));
 });

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.7.32-beta.1
+
+- Fin d'une impression suivie : les grammes sont retirés tout seuls, qu'elle soit réussie, ratée ou arrêtée. Le message le dit
+  clairement (« 4 g déjà retirés de… ») et demande seulement comment est la pièce. Répondre ne retire rien de plus.
+- Une impression arrêtée retire ce qui a été imprimé, estimé selon l'avancement. En cas de doute sur la bobine ou le poids,
+  l'accueil demande comme avant, et précise que rien n'est encore retiré.
+- Nouveau : « Corriger les grammes ». « Annuler le retrait » marche aussi quand la bobine a servi depuis.
+- Les impressions déjà en attente ne changent pas. Si vous aviez choisi « Me proposer les grammes », ce choix est gardé : pour
+  changer, Paramètres > Suivi des impressions.
+
 ## 0.7.31-beta.1
 
 Contrôle de toute l'application avec l'œil d'un débutant. Vos données ne changent pas.

@@ -7,11 +7,11 @@ import { filterPills } from "../filter-pills.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { figureList, livePart } from "../print-live.js";
-import { printName, printsCard, undoButton } from "../print-card.js";
+import { printName, printsCard } from "../print-card.js";
+import { fixButtons, undoButton } from "../print-fix.js";
 import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { reuseButton } from "../print-reuse.js";
-import { openSpoolChange } from "../print-spool.js";
 import { notedText, usedItems } from "../print-trace.js";
 import { allPrints, costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultRows, resultSelect, totalText, weight } from "../print-results.js";
 import { attempt, h, setText, swatch } from "../ui.js";
@@ -61,15 +61,10 @@ function monthsCard(months) {
     older.length ? h("details", { class: "fold" }, h("summary", {}, `Mois précédents (${older.length})`), h("ul", { class: "list" }, older)) : null);
 }
 
-const changeButton = (p, lines, refresh) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
-  if (await openSpoolChange(p, lines)) await refresh();
-}) }, "Changer la bobine");
-
 /** `marked` : après un changement de résultat ; `open` : dépliée. */
 function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
-  const counted = p.lines.filter((l) => l.removed_g || (l.removed_g === 0 && l.grams)); // aussi celles déjà à 0 g selon l'appli
-  const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
+  const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : !p.completed ? "Arrêtée" : p.auto ? "Retirée toute seule" : "Terminée";
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
       h("span", { class: "print-thumb" }, picture(p.picture),
@@ -85,10 +80,9 @@ function historyRow(p, several, refresh, marked, open = false) {
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null,
         notedText(l.settings, p.conditions) ? h("span", { class: "row-sub" }, notedText(l.settings, p.conditions)) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
-      p.status === "retiree" ? reuseButton(p) : null,
-      p.can_undo ? undoButton(p, refresh)
-      : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null,
+      p.status === "retiree" ? [reuseButton(p), fixButtons(p, refresh)] : undoButton(p, refresh),
+      p.can_undo ? null : h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine n'est plus en stock."))));
   return row;
 }
 
