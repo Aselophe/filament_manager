@@ -141,6 +141,20 @@ def minutes_left(client):
     return end and round((datetime.fromisoformat(end) - datetime.now(timezone.utc)).total_seconds() / 60)
 
 
+def test_the_end_is_never_taken_for_the_start(client, follow):
+    """Début perdu en route : l'impression en cours n'est pas une nouvelle, et sa fin, même repoussée, n'est pas son début."""
+    def look(end, start="unknown"):
+        rows = [{**r, "state": start} if r["entity"].endswith("heure_de_debut") else r for r in progress_details(end=end)]
+        return follow(without_icons(running(rows)))
+    look("2099-01-01T00:00:00+00:00")
+    assert get(client, "/api/prints/live")[0]["start"] is None
+    assert look("2099-01-01T03:00:00+00:00") == 0
+    look("2099-01-01T03:00:00+00:00", "2026-12-24T10:00:00+00:00")
+    assert look("2099-01-01T03:00:00+00:00") == 0
+    assert get(client, "/api/prints/live")[0]["start"] == "2026-12-24T10:00:00+00:00"
+    assert get(client, "/api/prints")["pending"] == []
+
+
 def test_layer_and_times_without_icons(client, follow):
     follow(without_icons(running(progress_details())))
     assert (figures(client)["layer"], figures(client)["end"]) == ([120, 240], "2099-01-01T00:00:00+00:00")
