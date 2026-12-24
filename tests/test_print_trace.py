@@ -120,7 +120,7 @@ def test_duration(client, follow, monkeypatch):
 
 
 def test_start_and_duration_of_older_prints(client):
-    """Suivies avant la 0.7.17 : le début et la fin étaient déjà notés."""
+    """Suivies avant la 0.7.18 : le début et la fin étaient déjà notés."""
     from datetime import datetime
     s = spool(client)
     i = note(client, (s, 10))

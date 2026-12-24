@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.17-beta.1
+## 0.7.18-beta.1
 
 - Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,
   couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
@@ -9,6 +9,12 @@
 - Heure de début et durée dans l'historique, aussi pour les impressions déjà suivies avant.
 - « En ce moment » montre l'heure de début, le temps restant et les grammes déjà imprimés (« ≈ 35 / 90 g »), estimés d'après
   l'avancement. La page Impressions ajoute le temps d'impression.
+
+## 0.7.17-beta.1
+
+- Fiche de la bobine : une courbe du consommé, en grammes et en %, en haut de « Historique du restant ». Un point par relevé noté, à sa
+  date et à son heure ; touchez-en un pour lire ses chiffres. Sans relevé, il n'y a pas de courbe.
+- Un restant corrigé à la hausse fait redescendre la courbe : ce n'est pas une consommation.
 
 ## 0.7.16-beta.1
 

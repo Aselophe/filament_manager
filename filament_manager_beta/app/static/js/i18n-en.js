@@ -1374,4 +1374,5 @@ export const EN = {
     "On the right: what failed, and its share of what the spool printed.",
   "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine.":
     "Share of the grams removed for prints. A stopped print is always a failed one; choose the result of the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
+  "Consommé": "Used", "Consommé, en grammes et en %": "Used, in grams and in %",
 };

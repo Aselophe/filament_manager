@@ -5,7 +5,7 @@ import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
 import { foldCard } from "../fold-card.js";
-import { field, h, select, swatch, toast } from "../ui.js";
+import { field, h, select, svg, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
 import { currentLang, tr } from "../i18n.js";
@@ -116,18 +116,6 @@ function summaryCard(s) {
 }
 
 // ---------- Graphique ----------
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function svg(tag, attrs = {}, ...children) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
-    else if (v !== null && v !== undefined) el.setAttribute(k, v);
-  }
-  for (const c of children.flat()) if (c !== null && c !== undefined) el.append(c);
-  return el;
-}
 
 /** Barre au sommet arrondi (4 px), posée sur la ligne de base. */
 function barPath(x, w, yTop, yBase) {
