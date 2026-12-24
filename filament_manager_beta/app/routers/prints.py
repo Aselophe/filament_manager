@@ -45,6 +45,12 @@ def live_prints(request: Request, conn: DB):
     return prints.live(conn, request.app.state.data_dir)
 
 
+@router.get("/matches")
+def matching_spools(request: Request, conn: DB, location: str = Query(max_length=30)):
+    """Bobines du stock qui ressemblent à ce que l'imprimante voit à cet emplacement, la plus probable d'abord."""
+    return prints.matching_spools(conn, request.app.state.data_dir, location)
+
+
 @router.get("/history")
 def print_history(conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100)):
     return print_log.history(conn, before, limit)

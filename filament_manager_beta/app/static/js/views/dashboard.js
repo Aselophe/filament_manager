@@ -123,6 +123,8 @@ function orderedCard(ordered, refresh) {
 
 /** Accueil redessiné après un changement fait dans une fenêtre rapide (défini par render). */
 let refreshHome = async () => {};
+/** Ce que l'imprimante voit à un emplacement, ou null (défini par render). */
+let seenAt = () => null;
 
 function slotCard(slot, nozzle, printInfo = "tout") {
   const s = slot.spool;
@@ -130,9 +132,10 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   if (!s) {
     // place vide : un toucher propose d'y mettre une bobine
     return h("button", { type: "button", class: "slot empty", "data-place": slot.location, "aria-label": `${slot.label} : vide, mettre une bobine`,
-      onclick: async () => { if (await openLoadSheet(slot)) await refreshHome(); } },
+      onclick: async () => { if (await openLoadSheet(slot, null, seenAt(slot.location))) await refreshHome(); } },
     h("span", { class: "slot-hole", "aria-hidden": "true" }, icon("ajouter")), title,
-    h("div", { class: "slot-empty" }, "Vide"));
+    h("div", { class: "slot-empty" }, "Vide"), h("div", { class: "slot-seen", hidden: true }),
+    h("div", { class: "slot-choose" }, "Choisir la bobine"));
   }
   // températures : réglage de la buse montée, sinon plage de la fiche fabricant ; puis K, débit, vitesse
   const { temps, tuning } = slotLines(nozzle ? s.settings : null, s.spec);
@@ -147,7 +150,7 @@ function slotCard(slot, nozzle, printInfo = "tout") {
   // la carte ouvre la fiche ; le bouton ⇄ ouvre la fenêtre rapide (changer, remettre au stock, terminée…)
   const quick = h("button", { type: "button", class: "slot-quick", "aria-label": `Changer ou retirer : ${slot.label}`,
     title: "Changer, retirer, réglages, fiche fabricant…",
-    onclick: async () => { if (await openSlotSheet(slot, nozzle)) await refreshHome(); } },
+    onclick: async () => { if (await openSlotSheet(slot, nozzle, seenAt(slot.location))) await refreshHome(); } },
   h("span", { "aria-hidden": "true" }, "⇄"));
   return h("div", { class: "slot-wrap", "data-place": slot.location }, quick, warnButton(s.label, s.warnings, "on-slot"), slotLink(s, title, lines, reserve));
 }
@@ -162,6 +165,7 @@ function slotLink(s, title, lines, reserve) {
       h("div", { class: "slot-label" }, s.label)),
     h("div", { class: "slot-remaining" },
       h("span", { class: "num strong" }, `${s.percent} %`), h("span", { class: "num muted" }, grams(s.remaining_g))),
+    h("div", { class: "slot-seen", hidden: true }),
     h("div", { class: "slot-reserve" }, reserveText(reserve)),
     lines);
 }
@@ -204,11 +208,12 @@ export async function render(root) {
     api.get("api/prints/live")]);
   const printed = await printsCard(prints, () => refreshHome());
   const live = livePart(root, now, prints, () => refreshHome());
+  seenAt = live.seen;
   // une section par AMS, puis les bobines posées sur les imprimantes (Paramètres > Mon installation)
   // un AMS sans bobine se résume à une ligne de places vides, compacte
   const group = (g) => {
     const used = g.slots.filter((slot) => slot.spool).length;
-    return h("section", { class: `slot-group${used ? "" : " all-empty"}` },
+    return h("section", { class: `slot-group${used ? "" : " all-empty"}`, "data-empty": used ? null : "" },
       h("h2", {}, g.title, h("span", { class: "slot-count" }, used ? `${used}/${g.slots.length}` : "vide")),
       h("div", { class: "slots" }, g.slots.map((slot) => slotCard(slot, d.mounted_nozzle, app.home_print_info))));
   };
@@ -222,7 +227,7 @@ export async function render(root) {
         d.mounted_nozzle ? `Buse montée : ${d.mounted_nozzle.label}` : "Aucune buse montée")),
     h("nav", { class: "quick-actions", "aria-label": "Raccourcis" },
       quickScan(),
-      h("a", { class: "quick", href: "#/impressions?noter=1", "aria-label": "Noter une impression" }, icon("impressions"), "Impression"),
+      h("a", { class: "quick quick-print" }, icon("impressions"), "Impression"), // adresse : voir print-live.js
       h("a", { class: "quick", href: "#/commande/nouvelle" }, icon("commandes"), "Commande"),
       h("a", { class: "quick", href: "#/compta" }, icon("compta"), "Compta")),
     ...(d.has_spools ? [] : [firstStepsCard()]),

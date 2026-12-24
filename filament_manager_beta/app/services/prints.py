@@ -13,9 +13,10 @@ from pathlib import Path
 
 from ..db import connect
 from . import ha_printers, notify, print_log
-from .print_checks import doubtful_places, doubts, shortages
+from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
+from .print_trays import matches, trays, undeclared
 
 log = logging.getLogger(__name__)
 
@@ -176,20 +177,36 @@ def watch_prints(data_dir: Path) -> int:
         conn.close()
 
 
-def live(conn, data_dir: Path) -> list[dict]:
-    """Ce qui se passe maintenant sur chaque imprimante suivie, d'après la dernière lecture."""
-    out = []
+def _fresh(conn, data_dir: Path):
+    """(imprimante, état) de celles qui ont une lecture récente."""
     states = _load(Path(data_dir) / STATE_FILE)
     for p in conn.execute("SELECT * FROM printers ORDER BY id").fetchall():
         state, watch = states.get(str(p["id"])), read_watch(p["ha"])
         if state is None or watch is None or state["device"] != watch["device"] or time.time() - state["at"] > STALE_S:
             continue
+        yield p, state
+
+
+def matching_spools(conn, data_dir: Path, location: str) -> list[int]:
+    """Bobines du stock qui ressemblent à ce que l'imprimante voit à cet emplacement."""
+    for p, state in _fresh(conn, data_dir):
+        if tray := trays(conn, p["id"], state["now"]).get(location):
+            return matches(conn, tray)
+    return []
+
+
+def live(conn, data_dir: Path) -> list[dict]:
+    """Ce qui se passe maintenant sur chaque imprimante suivie, d'après la dernière lecture."""
+    out = []
+    for p, state in _fresh(conn, data_dir):
         now, seen = state["now"], state["seen"]
         active = seen is not None and now["status"] in ha_printers.ACTIVE
         shown = set(state.get("shown", []))
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
                     "progress": seen["progress"] if active else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
+                    "trays": trays(conn, p["id"], now),
+                    "uses": uses(conn, p["id"], seen) if active else [],
                     "short": shortages(conn, p["id"], seen) if active else [],
-                    "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown]})
+                    "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown] + undeclared(conn, p["id"], now)})
     return out

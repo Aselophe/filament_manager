@@ -1,6 +1,6 @@
 """Pendant qu'une bobine est en place : en reste-t-il assez, et est-ce bien celle qui est notée ?
 
-Un doute (place vide, bobine pas notée, autre matière, couleur très différente) n'est montré qu'après deux lectures de suite :
+Un doute (place vide, autre matière, couleur très différente) n'est montré qu'après deux lectures de suite :
 on peut être en train de changer la bobine. « C'est normal » le fait taire tant que rien ne change à cette place."""
 import json
 import re
@@ -47,7 +47,7 @@ def _kind(place: str, seen: dict, spool: dict | None) -> str | None:
         # support externe : « vide » veut dire qu'aucun filament n'y est réglé, pas qu'il n'y a pas de bobine
         return "vide" if spool and not external else None
     if spool is None:
-        return "inconnue" if not external and seen.get("empty") is False else None
+        return None  # la place montre déjà ce que l'imprimante y voit
     if seen.get("unknown") is True:
         return None
     there, noted = family(seen.get("type")), family(spool["material"])
@@ -67,7 +67,7 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
         return []
     names = printer_places(conn, printer_id)
     in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
-    accepted = _accepted(conn)
+    accepted = accepted_doubts(conn)
     out = []
     for place, seen in reading["loaded"].items():
         code = place_code(conn, printer_id, place)
@@ -85,11 +85,11 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
 
 def doubtful_places(conn, keys: set[str]) -> set[str]:
     """Emplacements de doutes vus pendant l'impression, sans ceux déclarés normaux depuis."""
-    accepted = _accepted(conn)
+    accepted = accepted_doubts(conn)
     return {json.loads(k)[0] for k in keys if k not in accepted}
 
 
-def _accepted(conn) -> list[str]:
+def accepted_doubts(conn) -> list[str]:
     row = conn.execute("SELECT value FROM settings WHERE key = ?", (ACCEPTED_KEY,)).fetchone()
     try:
         value = json.loads(row["value"]) if row else []
@@ -99,27 +99,40 @@ def _accepted(conn) -> list[str]:
 
 
 def accept(conn, key: str) -> None:
-    keys = [k for k in _accepted(conn) if k != key] + [key]
+    keys = [k for k in accepted_doubts(conn) if k != key] + [key]
     conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                  (ACCEPTED_KEY, json.dumps(keys[-MAX_ACCEPTED:])))
 
 
-def shortages(conn, printer_id: int, job: dict) -> list[dict]:
-    """Bobines où il reste moins que ce que l'impression demande : [{ place, spool_id, label, grams, remaining_g }]."""
+def uses(conn, printer_id: int, job: dict) -> list[dict]:
+    """Ce que l'impression en cours utilise : [{ place, spool_id, label, color_hex, translucent, remaining_g, grams }].
+    grams : prévus pour toute l'impression, ou None ; bobine None si aucune n'est notée à cette place."""
     names = printer_places(conn, printer_id)
     in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
+    # place inconnue : sûr seulement s'il n'y a qu'une bobine
+    only = next(iter(in_place)) if len(in_place) == 1 else None
+    planned = needed(job, bool(printer_units(conn, printer_id))) or ({job["active"]: None} if job["active"] or len(names) == 1 else {})
     out = []
-    for place, grams in needed(job, bool(printer_units(conn, printer_id))).items():
-        # place inconnue : sûr seulement s'il n'y a qu'une bobine
-        code = place_code(conn, printer_id, place) if place else next(iter(in_place)) if len(in_place) == 1 else None
-        if code not in in_place:
+    for place, grams in planned.items():
+        code = place_code(conn, printer_id, place) if place else only
+        if code is None:
             continue
-        spool, grams = spool_out_by_id(conn, in_place[code]), int(grams + 0.5)
+        spool = spool_out_by_id(conn, in_place[code]) if code in in_place else {}
+        out.append({"place": names[code], "spool_id": spool.get("id"), "grams": grams and int(grams + 0.5),
+                    **{k: spool.get(k) for k in ("label", "color_hex", "translucent", "remaining_g")}})
+    return out
+
+
+def shortages(conn, printer_id: int, job: dict) -> list[dict]:
+    """Bobines où il reste moins que ce que l'impression demande : [{ place, spool_id, label, grams, remaining_g }]."""
+    out = []
+    for u in uses(conn, printer_id, job):
+        if u["spool_id"] is None or not u["grams"]:
+            continue
         # déjà imprimés, pas encore validés : ils ne sont plus sur la bobine
         waiting = conn.execute("SELECT COALESCE(SUM(l.grams), 0) FROM print_lines l JOIN prints p ON p.id = l.print_id"
-                               " WHERE p.status = 'attente' AND l.spool_id = ?", (spool["id"],)).fetchone()[0]
-        left = max(0, spool["remaining_g"] - waiting)
-        if grams > left:
-            out.append({"place": names[code], "spool_id": spool["id"], "label": spool["label"], "grams": grams,
-                        "remaining_g": left})
+                               " WHERE p.status = 'attente' AND l.spool_id = ?", (u["spool_id"],)).fetchone()[0]
+        left = max(0, u["remaining_g"] - waiting)
+        if u["grams"] > left:
+            out.append({**{k: u[k] for k in ("place", "spool_id", "label", "grams")}, "remaining_g": left})
     return out

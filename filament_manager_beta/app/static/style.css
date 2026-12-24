@@ -1017,12 +1017,22 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .live-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .live-percent { margin-left: auto; }
 .live .bar { display: block; width: 100%; }
+.live-uses { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.live-uses li { display: flex; align-items: center; gap: 10px; }
+.live-uses a { font-weight: 600; color: inherit; }
 .live-warnings { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-warning { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #fff3d1; color: #6b4a00; }
 .live-warning > span:not(.swatch) { flex: 1; min-width: 0; }
 .live-warning .btn { flex: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .live-warning { background: #3d3214; color: #ffd36b; } }
 :root[data-theme="dark"] .live-warning { background: #3d3214; color: #ffd36b; }
+.slot-seen { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.slot-seen[hidden], .slot-choose, .slot.empty.occupied .slot-empty, .slot.empty .slot-seen-by { display: none; }
+.slot.empty.occupied { flex-wrap: wrap; border-style: solid; }
+.slot.empty.occupied .slot-seen { flex-basis: 100%; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+.slot.empty.occupied .slot-choose { display: block; flex-basis: 100%; font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+.slot.empty:not(.occupied) .slot-seen { display: none; }
+.tray-seen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-weight: 600; }
 .feeding > .slot, .slot.feeding { outline: 2px solid var(--primary); outline-offset: -2px; }
 .watch-printer + .watch-printer { margin-top: 6px; }
 .watch-printer .hint { display: block; margin: -4px 0 10px; }

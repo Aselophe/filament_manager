@@ -35,6 +35,12 @@ def place_code(conn, printer_id: int, place: str) -> str | None:
     return codes[nth - 1] if 1 <= nth <= len(codes) else None
 
 
+def unit_name(place: str) -> str | None:
+    """« AMS 2 Tray 3 » -> « AMS 2 » ; None pour un support externe ou une place inconnue."""
+    m = re.fullmatch(r"(AMS \d+) Tray \d+|(AMS HT \d+)", place)
+    return m and (m[1] or m[2])
+
+
 def place_name(place: str) -> str:
     """Nom lisible d'une place que l'imprimante déclarée n'a pas."""
     parsed = _parse(place)

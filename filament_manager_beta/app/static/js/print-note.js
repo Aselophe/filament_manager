@@ -1,5 +1,6 @@
 // « Noter une impression » : à la main, ou d'après le fichier du logiciel d'impression, lu ici sans être envoyé.
 import { api } from "./api.js";
+import { isPrinting } from "./print-live.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
 import { readPrintFile } from "./slicer-file.js";
 import { errorLine, field, formModal, h, select, toast } from "./ui.js";
@@ -19,7 +20,8 @@ export function suggestSpool(filament, spools, taken = new Set()) {
 
 /** Ouvre la fenêtre ; vrai si une impression a été enregistrée. */
 export async function openNoteDialog() {
-  const [spools, printers] = await Promise.all([usableSpools(), api.get("api/printers")]);
+  const [spools, printers, live] = await Promise.all([usableSpools(), api.get("api/printers"), api.get("api/prints/live")]);
+  const followed = live.filter(isPrinting);
   const total = h("p", { class: "muted num" });
   const editor = linesEditor(spools, (g) => { total.textContent = g ? `Total : ${g} g` : ""; });
   const nameIn = h("input", { type: "text", autocomplete: "off", maxlength: 200 });
@@ -56,6 +58,7 @@ export async function openNoteDialog() {
   editor.add({ place: null, grams: null });
 
   const done = await formModal("Noter une impression", [
+    followed.length ? h("p", { class: "tray-seen" }, "Pour une autre impression : celle en cours est déjà suivie et apparaîtra ici à la fin.") : null,
     field("Fichier d'impression (facultatif)", fileIn,
       "Remplit les grammes. Fichier .gcode, .gcode.3mf ou .bgcode de votre logiciel d'impression ; il est lu ici, jamais envoyé."),
     err, plateHolder,

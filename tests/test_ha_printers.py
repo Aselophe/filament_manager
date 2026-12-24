@@ -117,3 +117,16 @@ def test_places_belong_to_their_printer(client):
 def test_template_makes_options_a_list():
     """Certaines intégrations donnent un ensemble (set), que Home Assistant ne sait pas écrire en JSON : tout le relevé échouait."""
     assert "(a.get('options') or []) | map('string') | list" in ha_printers.TEMPLATE
+
+
+@pytest.mark.parametrize("more,percent,grams", [
+    ({"remain": 62, "remain_enabled": True, "tag_uid": "2E1E33A300000100"}, 62, None),
+    ({"remain": 0, "remain_enabled": True, "tag_uid": "0000000000000000"}, None, None),  # sans puce : ne veut rien dire
+    ({"remain": 100, "remain_enabled": False, "tag_uid": "2E1E33A300000100"}, None, None),  # estimation coupée dans l'imprimante
+    ({"remain": -1, "remain_enabled": True, "tag_uid": "2E1E33A300000100"}, None, None),
+    ({"remain": 40, "remain_enabled": True, "remaining_weight_g": 340.4}, None, 340),
+    ({}, None, None)])
+def test_what_is_left_according_to_the_ams(seen, more, percent, grams):
+    tray = {"slot": 2, "active": True, "empty": False, "type": "PLA", "color": "#FF0000FF", "colors": 1}
+    t = seen(sensors("idle", parts=[("P1S_01P_AMS_1", {**tray, **more})]))["loaded"]["AMS 1 Tray 2"]
+    assert (t["percent"], t["grams"]) == (percent, grams)
