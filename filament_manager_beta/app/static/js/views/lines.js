@@ -34,7 +34,7 @@ async function renderList(root) {
     brands.at(-1).lines.push(l);
   }
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Gammes")),
+    h("div", { class: "page-head" }, h("h1", {}, "Réglages d'impression")),
     h("p", { class: "hint" }, "Une gamme = une marque, un modèle (s'il y en a un) et une matière. Sa fiche fabricant et ses réglages "
       + "par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche."),
     ...(brands.length ? brands.map((b) => h("section", { class: "card" },

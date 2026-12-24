@@ -152,7 +152,7 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   function updateHints() {
     const f = isNew ? null : filaments.find((x) => String(x.id) === filamentSel.value);
     initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? String(NEW_NET_G) : "";
-    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
+    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids de la bobine neuve selon la référence (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
       setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
@@ -173,7 +173,7 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   const reference = h("div", { class: "span-2" }, referencePicker(filamentSel, filaments));
   const order = [field("Commande", orderSel), field("Date d'achat", dateIn, "Vide = date de la commande")];
   const price = field(`Prix d'achat (${currencySymbol()})`, priceIn);
-  const weights = [field("Poids net initial (g)", initialIn, initialHint), field("Type de bobine", supportSel),
+  const weights = [field("Filament au départ (g)", initialIn, initialHint), field("Type de bobine", supportSel),
     field("Poids de la bobine vide (g)", tareIn, tareHint)];
   const note = h("div", { class: "span-2" }, field("Note", noteIn));
   let isNew = false; // « Nouveau filament » choisi
@@ -215,9 +215,9 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   function values(newFilament) {
     const n = spool ? 1 : quantity();
     if (n === null) throw new Error("Quantité : nombre entier de 1 à 50");
-    const initial = readNumber(initialIn, parseGrams, "Poids net initial");
+    const initial = readNumber(initialIn, parseGrams, "Filament au départ");
     // dit ici : refusé par le serveur, ce serait après la création du nouveau filament
-    if (initial !== null && initial <= 0) throw new Error("Poids net initial : plus que 0 g attendu");
+    if (initial !== null && initial <= 0) throw new Error("Filament au départ : plus que 0 g attendu");
     if (!dateIn.value && !orderSel.value) throw new Error("Indiquez la date d'achat");
     return {
       quantity: n,
@@ -351,7 +351,7 @@ function header(s) {
 function remainingCard({ spool: s, prints, open, reload }) {
   const noted = prints.prints.find((p) => p.id === open.noted);
   const exited = Boolean(s.exit_at);
-  const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
+  const modes = [["percent", "%"], ["net", "Grammes"], ["gross", "Balance"]];
   let mode = "percent";
   const input = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "big-input",
     "aria-label": "Nouveau restant", disabled: exited });
@@ -632,10 +632,10 @@ function infoCard({ spool: s, refs }) {
     ["Commande", order ? h("a", { href: `#/commande/${order.id}` }, orderLabel(order)) : "Sans commande"],
     ["Date d'achat", dateFr(s.purchase_date)],
     ["Prix d'achat", chf(s.price_cents)],
-    ["Quote-part des frais", chf(s.fee_share_cents)],
+    ["Part des frais", chf(s.fee_share_cents)],
     ["Coût réel", chf(s.real_cost_cents)],
     ["Coût au kg", chf(s.cost_per_kg_cents)],
-    ["Poids net initial", grams(s.initial_net_g)],
+    ["Filament au départ", grams(s.initial_net_g)],
     ["Type de bobine", support],
     ["Bobine vide", tare],
     ["Entamée le", dateTimeFr(s.opened_at)],
@@ -708,7 +708,7 @@ async function editEvent(s, e, reload) {
       },
     },
     field("Date", atIn),
-    field("Restant (g net)", gIn, `0 à ${grams(s.initial_net_g)}`),
+    field("Restant (g)", gIn, `0 à ${grams(s.initial_net_g)}`),
     err,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {

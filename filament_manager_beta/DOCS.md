@@ -119,7 +119,7 @@ dans la page Bobines pour une planche A4 à imprimer en taille réelle et à dé
 l'étiquette ouvre la fiche de la bobine. Le code se lit avec le bouton Scanner de l'application, pas avec l'appareil photo
 du téléphone.
 
-**Réglages d'impression.** Dans **Gammes**, remplissez une seule fois la fiche d'une **gamme** (marque,
+**Réglages d'impression.** Dans **Plus** → **Réglages d'impression**, remplissez une seule fois la fiche d'une **gamme** (marque,
 modèle s'il y en a un, et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
 
 **Retrouver.** La recherche accepte plusieurs mots dans n'importe quel ordre, avec ou sans accents

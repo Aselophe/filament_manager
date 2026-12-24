@@ -7,6 +7,9 @@
 - Commande, date, poids et note sont rangés sous « Plus de détails ».
 - Accueil plus court : une impression où tout est sûr se valide sur une ligne, « Modifier » permet de la corriger d'abord. « À
   racheter » passe sous vos bobines en place.
+- Sur téléphone, « Impressions » est dans la barre du bas.
+- Mots plus simples : « Grammes » et « Balance » pour noter un restant, « Filament au départ », « Part des frais » ; « Gammes » s'appelle
+  « Réglages d'impression ».
 
 ## 0.7.13-beta.1
 

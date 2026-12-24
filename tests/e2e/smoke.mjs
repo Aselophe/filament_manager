@@ -921,7 +921,7 @@ try {
     const white = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id: petg.material_id,
       color_name: "Blanc", color_hex: "#FFFFFF" });
     await open("/reglages");
-    await page.locator("h1", { hasText: "Gammes" }).waitFor();
+    await page.locator("h1", { hasText: PLAIN ? "Réglages d'impression" : "Gammes" }).waitFor();
     await page.locator("a.line-row", { hasText: "PolyLite" }).click();
     await page.locator("h1", { hasText: "Polymaker PolyLite" }).waitFor();
     const spec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
@@ -1282,7 +1282,7 @@ try {
     await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
   });
 
-  if (ONE_FORM) step("(cx) bobine d'un nouveau filament : un seul formulaire, référence créée ou reprise", async () => {
+  if (ONE_FORM) step("(da) bobine d'un nouveau filament : un seul formulaire, référence créée ou reprise", async () => {
     const count = async () => (await api("GET", "api/filaments")).length;
     const before = await count();
     const fill = async (color) => {
@@ -1327,18 +1327,18 @@ try {
     // un champ replié est faux : il se montre
     await fill();
     await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
-    await page.getByLabel("Poids net initial (g)").fill("abc");
+    await page.getByLabel("Filament au départ (g)").fill("abc");
     await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
     await page.getByRole("button", { name: "Créer la bobine" }).click();
-    await page.getByText("Poids net initial : nombre invalide").waitFor();
-    assert.equal(await page.getByLabel("Poids net initial (g)").isVisible(), true);
+    await page.getByText("Filament au départ : nombre invalide").waitFor();
+    assert.equal(await page.getByLabel("Filament au départ (g)").isVisible(), true);
     // ce que le serveur refuserait est dit avant de créer la référence
     await page.getByLabel("Nom de la couleur").fill("Jamais créée");
-    for (const [label, value, error] of [["Poids net initial (g)", "0", "Poids net initial : plus que 0 g attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
+    for (const [label, value, error] of [["Filament au départ (g)", "0", "Filament au départ : plus que 0 g attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
       await page.getByLabel(label).fill(value);
       await page.getByRole("button", { name: "Créer la bobine" }).click();
       await page.getByText(error).waitFor();
-      await page.getByLabel("Poids net initial (g)").fill("");
+      await page.getByLabel("Filament au départ (g)").fill("");
     }
     assert.equal(await count(), before + 2);
     for (const s of [first, second, third]) await api("DELETE", `api/spools/${s.id}`);
@@ -1847,6 +1847,27 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await card.waitFor({ state: "detached" });
     assert.equal(await left(), 908);
     await api("DELETE", `api/stock-alerts/${alert.id}`);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (PLAIN) step("(cz) barre du bas : les impressions à un toucher ; les cinq cases tiennent ; mots simples", async () => {
+    await open("/");
+    const shown = () => page.$$eval(".nav-item", (all) => all.filter((e) => e.offsetWidth).map((e) => ({ text: e.innerText.trim(), cut: e.scrollWidth > e.clientWidth })));
+    assert.deepEqual((await shown()).map((x) => x.text), ["Accueil", "Bobines", "Impressions", "Références", "Plus"]);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.deepEqual((await shown()).filter((x) => x.cut), [], `${width} px`);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `barre-${width}.png`) });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".nav-items").getByText("Impressions").click();
+    await page.locator("h1", { hasText: "Impressions" }).waitFor();
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-02-01`, tare_g: 250 });
+    await open(`/bobine/${s.id}`);
+    await page.getByRole("tab", { name: "Balance" }).click();
+    await page.getByRole("tab", { name: "Grammes" }).waitFor();
+    const text = await page.locator("#main").evaluate((e) => e.textContent);
+    for (const word of ["g net", "Poids brut", "Quote-part", "Poids net"]) assert.ok(!text.includes(word), word);
     await api("DELETE", `api/spools/${s.id}`);
   });
 

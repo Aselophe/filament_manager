@@ -412,7 +412,7 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
             raise Invalid("Poids de la bobine vide inconnu")
         net = value - tare
         if net < 0:
-            raise Invalid(f"Poids brut inférieur au poids de la bobine vide ({tare} g)")
+            raise Invalid(f"Poids sur la balance inférieur à celui de la bobine vide ({tare} g)")
         if net > initial:
             raise Invalid(f"Restant supérieur au poids initial ({initial} g)")
     return add_event(conn, spool, body.at, round_cents(net))  # arrondi au gramme, demi vers le haut

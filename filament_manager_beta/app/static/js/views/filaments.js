@@ -296,7 +296,7 @@ function filamentForm(f, lists, prefill = {}) {
     colorCode.field,
     colorCode.extras,
     h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")),
-    field("Poids net nominal (g)", nominalIn, "Poids de filament d'une bobine neuve"),
+    field("Filament d'une bobine neuve (g)", nominalIn, "Sans le poids du support"),
     h("div", { class: "span-2" },
       h("div", { class: "field" },
         h("span", { class: "field-label" }, "Codes-barres"),
@@ -309,8 +309,8 @@ function filamentForm(f, lists, prefill = {}) {
 
   function read() {
     const identity = readIdentity(fields);
-    const nominal = readNumber(nominalIn, parseGrams, "Poids net nominal");
-    if (nominal === null || nominal <= 0) throw new Error("Poids net nominal : nombre de grammes positif attendu");
+    const nominal = readNumber(nominalIn, parseGrams, "Filament d'une bobine neuve");
+    if (nominal === null || nominal <= 0) throw new Error("Filament d'une bobine neuve : nombre de grammes positif attendu");
     if (codeIn.value.trim()) addCode(); // code saisi mais pas encore ajouté
     return {
       ...identity,
