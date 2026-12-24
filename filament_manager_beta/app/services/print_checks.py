@@ -160,7 +160,8 @@ def _noted_k(conn, filament_id: int | None) -> float | None:
 def uses(conn, printer_id: int, job: dict, loaded: dict | None = None) -> list[dict]:
     """Ce que l'impression en cours utilise : [{ place, spool_id, label, color_hex, translucent, remaining_g, grams, k, k_noted }].
     grams : prévus pour toute l'impression, ou None ; bobine None si aucune n'est notée à cette place.
-    k : valeur de l'imprimante si elle la donne (`loaded`, lecture de ses places), sinon celle notée dans l'application."""
+    k : valeur de l'imprimante si elle la donne (`loaded`, lecture de ses places), sinon celle notée dans l'application ;
+    None sans `loaded`."""
     names = printer_places(conn, printer_id)
     in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
     # place inconnue : sûr seulement s'il n'y a qu'une bobine
@@ -173,7 +174,7 @@ def uses(conn, printer_id: int, job: dict, loaded: dict | None = None) -> list[d
             continue
         spool = spool_out_by_id(conn, in_place[code]) if code in in_place else {}
         given = ((loaded or {}).get(place) or {}).get("k")
-        k = given or _noted_k(conn, spool.get("filament_id"))
+        k = given or (_noted_k(conn, spool.get("filament_id")) if loaded is not None else None)
         out.append({"k": k, "k_noted": bool(k and not given), "place": names[code], "spool_id": spool.get("id"), "grams": grams and int(grams + 0.5),
                     **{k: spool.get(k) for k in ("label", "color_hex", "translucent", "remaining_g")}})
     return out

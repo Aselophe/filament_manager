@@ -40,6 +40,20 @@ def test_an_end_already_past_is_not_shown(client, follow):
     assert figures(client)["end"] is None
 
 
+def test_end_is_shown_even_if_the_start_is_not_known(client, follow):
+    """ha-bambulab installé pendant l'impression."""
+    rows = [r if r["entity"] != "sensor.x2d chambre_heure_de_debut" else {**r, "state": "unknown"} for r in progress_details()]
+    assert any(r["state"] == "unknown" for r in rows)
+    follow(running(rows))
+    assert figures(client)["end"] == "2099-01-01T00:00:00+00:00"
+
+
+def test_sensors_renamed_with_the_words_of_the_application(client, follow):
+    names = {"a": ("Temp buse",), "b": ("Température plateau",), "c": ("Temp caisson",)}
+    follow(running(temperatures(names=names, a=(220,), b=(60,), c=(38,))))
+    assert figures(client)["temps"] == {"nozzle": [220, None], "bed": [60, None], "chamber": [38, None]}
+
+
 def test_nothing_at_rest_and_nothing_from_another_brand(client, follow):
     follow(running(temperatures(buse=(30, 0)), progress_details(), status="idle"))
     assert figures(client) is None

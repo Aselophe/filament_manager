@@ -1,7 +1,7 @@
 """Réglages et mesures de l'impression en cours, donnés par ha-bambulab : températures, couches, vitesse, heure de fin.
 
 Ses capteurs sont traduits : les températures sont reconnues à leur nom, dans les langues de ses traductions ; le reste, à
-son icône ou à ses états possibles. La valeur K n'est donnée que par les A1 et P1 (voir _bambu_details) : ailleurs, c'est celle
+son icône ou à ses états possibles. La valeur K n'est donnée que par les A1, A2 et P1 (voir _bambu_details) : ailleurs, c'est celle
 des réglages notés dans l'application."""
 import re
 from datetime import datetime, timezone
@@ -10,8 +10,8 @@ SPEEDS = ("silent", "standard", "sport", "ludicrous")
 TARGET = (r"target|cible|ziel|objecti|objetivo|c[ií][lľ]ov|cieľov|m[åa]l(?:e)?temp|doel|docelow|alvo|definida|целев|hedef|목표|目标|目標"
           r"|เป้าหมาย|المستهدفة|στόχο")
 _PARTS = [(name, re.compile(words, re.IGNORECASE)) for name, words in (
-    ("bed", r"\bbed|\blit\b|\bllit\b|podložk|druckbett|βάσης|\bcama\b|piatto|베드|stołu|\bmesa\b|\bbase\b|стола|เตียง|\btabla\b|[热熱]床|سرير"),
-    ("chamber", r"chamber|chambre|carcas|cambra|c[áâ]mara|\bcamera\b|komor|kabine|kammer|druckraum|θαλάμου|챔버|kamer|obudow"
+    ("bed", r"\bbed|\blit\b|\bllit\b|podložk|druckbett|βάσης|\bcama\b|piatto|베드|stołu|\bmesa\b|\bbase\b|стола|เตียง|\btabla\b|[热熱]床|سرير|\bplateau"),
+    ("chamber", r"chamber|chambre|caisson|carcas|cambra|c[áâ]mara|\bcamera\b|komor|kabine|kammer|druckraum|θαλάμου|챔버|kamer|obudow"
                 r"|compartim|камеры|ห้อง|hazne|打印仓|室|機箱|حجرة"),
     ("left", r"\bleft|gauche|esquerr?|\blevé|ľav|efterladt|\blink|αριστερ|izquierd|sinistr|남은|왼|lewej|\bлев|ซ้าย|\bsol\b|左|اليسرى"),
     ("right", r"\bright|droite|dreta|\bprav|højre|\brecht|δεξι|derech|destr|오른|prawej|direit|\bправ|ขวา|\bsağ|右|اليمنى"),
@@ -46,10 +46,10 @@ def _layer(rows: list[dict]) -> list[int] | None:
     return sorted(found) if len(found) == 2 and max(found) else None
 
 
-def _end(rows: list[dict], start: str | None) -> str | None:
-    """Fin prévue : la plus tardive des deux heures de ha-bambulab, si elle est à venir."""
+def _end(rows: list[dict]) -> str | None:
+    """Fin prévue : des deux heures de ha-bambulab, début et fin, celle qui est à venir."""
     for r in rows:
-        if r.get("class") != "timestamp" or r.get("icon") != "mdi:clock" or r["state"] == start:
+        if r.get("class") != "timestamp" or r.get("icon") != "mdi:clock":
             continue
         try:
             if datetime.fromisoformat(r["state"]) > datetime.now(timezone.utc):
@@ -59,11 +59,11 @@ def _end(rows: list[dict], start: str | None) -> str | None:
     return None
 
 
-def read(rows: list[dict], start: str | None) -> dict:
+def read(rows: list[dict]) -> dict:
     """{ temps: { partie: [mesurée, réglée] }, layer, speed, end } ; ce que Home Assistant ne donne pas est absent ou None."""
     temps: dict[str, list] = {}
     for r in rows:
         if r.get("class") == "temperature" and r.get("unit") == "°C" and (found := kind(_name(r))):
             temps.setdefault(found[0], [None, None])[found[1]] = _number(r["state"])
     speed = next((r["state"] for r in rows if set(SPEEDS) <= set(r["options"]) and r["state"] in SPEEDS), None)
-    return {"temps": {k: v for k, v in temps.items() if v[0] is not None}, "layer": _layer(rows), "speed": speed, "end": _end(rows, start)}
+    return {"temps": {k: v for k, v in temps.items() if v[0] is not None}, "layer": _layer(rows), "speed": speed, "end": _end(rows)}

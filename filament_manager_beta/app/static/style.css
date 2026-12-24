@@ -1047,7 +1047,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 /* un point entre deux valeurs, jamais au début d'une ligne */
 .live-figures, .live-uses .row-sub { display: flex; flex-wrap: wrap; }
 .live-figures { gap: 2px 0; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
-.live-figures span, .live-uses .row-sub span { white-space: nowrap; }
+.live-figures span, .live-uses .row-sub span + span { white-space: nowrap; }
 .live-figures span:not(:last-child)::after, .live-uses .row-sub span:not(:last-child)::after { content: "·"; content: "·" / ","; margin: 0 6px; }
 .live-details { margin: 10px 0 0; }
 @media (min-width: 900px) { .live-details { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } }

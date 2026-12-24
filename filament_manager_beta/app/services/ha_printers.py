@@ -267,7 +267,7 @@ def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | No
                "figures": None, "sensors": sensors}
     if _is_bambu(rows):
         _bambu_details(reading, rows, parts)
-        reading["figures"] = print_figures.read(rows, reading["start"])
+        reading["figures"] = print_figures.read(rows)
         if raw in OFF:  # ce qui y était la dernière fois n'est peut-être plus là
             reading.update(loaded={}, active=None, humidity={}, picture=None, camera=None)
     else:

@@ -2086,14 +2086,17 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     own.setDefaultTimeout(5000);
     const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, spools: {},
       humidity: {}, picture: null, camera: null,
-      uses: [{ place: "AMS 1 · 2", spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 412, k: 0.025, k_noted: true }],
+      uses: [{ place: "Bambu Lab X2D du garage · Externe 2", spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 412, k: 0.025, k_noted: true }],
       figures: { temps: { nozzle: [218, 220], left: [218, 220], right: [41, null], bed: [60, 60], chamber: [38, null] }, layer: [120, 353], speed: "standard",
         end: new Date(Date.now() + 60_000).toISOString() } };
     await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
     const fits = async () => { // rien ne dépasse, ni ne passe sous les grammes
       assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const [k, g] = [await own.locator(".live-uses .row-sub span", { hasText: "K noté" }).boundingBox(), await own.locator(".live-uses .num").boundingBox()];
-      assert.ok(k.x + k.width <= g.x || k.y >= g.y + g.height);
+      const g = await own.locator(".live-uses .num").boundingBox();
+      for (const el of await own.locator(".live-uses .row-sub span").all()) {
+        const k = await el.boundingBox();
+        assert.ok(k.x + k.width <= g.x || k.y >= g.y + g.height, await el.innerText());
+      }
     };
     try {
       await own.goto(`${BASE}/#/`);
