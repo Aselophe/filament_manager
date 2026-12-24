@@ -8,8 +8,10 @@ import { matcher } from "./text-search.js";
 import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
 import { trayLine } from "./print-live.js";
+import { emptyCheck } from "./empty-check.js";
 import { minusControls } from "./minus.js";
 import { avoid, reviewBadges } from "./review.js";
+import { toCheck } from "./spool-state.js";
 import { settingList, specList } from "./spec-forms.js";
 import { remindWarnings } from "./warnings.js";
 
@@ -27,16 +29,32 @@ async function candidates(location, current) {
   return usable.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "fr") || a.id - b.id);
 }
 
+const FINISHED = "terminee"; // réponse de chooseStorage : la bobine n'est pas rangée, elle est finie
+
 /** Où ranger une bobine qui quitte l'imprimante : Stock et les emplacements de stock (Paramètres > Mon
- *  installation). Une bobine vide ou une installation sans autre emplacement va au Stock sans question.
- *  Résout le code choisi, ou null si la fenêtre est fermée. */
+ *  installation) ; sans autre emplacement, elle va au Stock sans question. À 0 g selon l'appli : « Elle est finie » est aussi
+ *  proposé. Résout le code choisi, FINISHED, ou null si la fenêtre est fermée. */
 async function chooseStorage(spool) {
   const places = (await loadLocations()).filter((l) => l.kind === "stock" || l.kind === "storage");
-  if (spool.remaining_g <= 0 || places.length <= 1) return places[0]?.code || "STOCK";
+  const unsure = toCheck(spool);
+  if (places.length <= 1 && !unsure) return places[0]?.code || "STOCK";
   return modal(`Où ranger ${spool.label} ?`, (close) => h("div", { class: "sheet-body" },
-    h("p", { class: "hint" }, `Il reste ${grams(spool.remaining_g)} (${spool.percent} %).`),
+    h("p", { class: "hint" }, unsure ? "0 g selon l'appli. S'il en reste, choisissez où la ranger."
+      : `Il reste ${grams(spool.remaining_g)} (${spool.percent} %).`),
     h("div", { class: "store-choices" }, places.map((l) => h("button", { type: "button", class: "sheet-action store-choice",
-      onclick: () => close(l.code) }, icon(l.kind === "stock" ? "bobines" : "accueil"), h("span", {}, l.label))))));
+      onclick: () => close(l.code) }, icon(l.kind === "stock" ? "bobines" : "accueil"), h("span", {}, l.label))),
+    unsure ? h("button", { type: "button", class: "sheet-action store-choice danger", onclick: () => close(FINISHED) },
+      icon("supprimer"), h("span", {}, "Elle est finie")) : null)));
+}
+
+/** Applique la réponse de chooseStorage ; résout ce qui est dit ensuite de la bobine. */
+async function takeAway(spool, place) {
+  if (place === FINISHED) {
+    await api.post(`api/spools/${spool.id}/finish`, {});
+    return "bobine terminée";
+  }
+  await api.put(`api/spools/${spool.id}/location`, { location: place });
+  return `bobine rangée (${locationLabel(place)})`;
 }
 
 /** Confirmation de « Terminée » : quelle bobine, ce qu'il en reste (mise en garde s'il en reste), où la
@@ -99,14 +117,14 @@ export async function openLoadSheet(slot, current = null, seen = null) {
     const row = (s) => h("li", {},
       h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
         if (avoid(s.usage_status) && !(await confirmBox(
-          `${s.label} est marquée « ${s.usage_status === "bloquee" ? "Bloquée" : "Pas compatible"} » dans votre avis. La mettre quand même dans ${slot.label} ?`,
-          "La mettre quand même"))) return;
+          `${s.label} est marqué « ${s.usage_status === "bloquee" ? "Bloqué" : "Pas compatible"} » dans votre avis. Le mettre quand même dans ${slot.label} ?`,
+          "Le mettre quand même"))) return;
         const place = current ? await chooseStorage(current) : null;
         if (current && !place) return; // fenêtre « Où ranger » fermée : rien ne change
         await attempt(async () => {
-          if (current) await api.put(`api/spools/${current.id}/location`, { location: place });
+          if (current) await takeAway(current, place);
           const r = await api.put(`api/spools/${s.id}/location`, { location: slot.location });
-          toast(current ? `${s.label} : ${slot.label} · l'ancienne rangée (${locationLabel(place)})` : `${s.label} : ${slot.label}`, "ok");
+          toast(current ? `${s.label} : ${slot.label} · ${place === FINISHED ? "l'ancienne est terminée" : `l'ancienne rangée (${locationLabel(place)})`}` : `${s.label} : ${slot.label}`, "ok");
           close(true);
           await remindWarnings(r.spool, slot.label);
         });
@@ -152,10 +170,10 @@ function infoSheet(title, s, content) {
     h("div", { class: "sheet-spool" }, ring(s, "md"), h("span", { class: "row-title" }, s.label)),
     content(close),
     h("div", { class: "actions" },
-      h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir la référence"))));
+      h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir le filament"))));
 }
 
-/** Réglages de la référence pour la buse montée. */
+/** Réglages de ce filament pour la buse montée. */
 function openSettings(s, nozzle) {
   return infoSheet("Réglages d'impression", s, (close) => (nozzle
     ? [h("p", { class: "muted" }, `Buse montée : ${nozzle.label}`),
@@ -189,15 +207,14 @@ function slotMenu(slot, nozzle) {
         h("div", { class: "row-main" },
           h("span", { class: "row-title" }, s.label),
           h("span", { class: "row-sub" }, `${s.percent} % · ${grams(s.remaining_g)}`))),
-      minusControls(s, () => close(true)),
+      (toCheck(s) ? emptyCheck : minusControls)(s, () => close(true)),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
         act("Ranger", "", "retirer", async () => {
           const place = await chooseStorage(s);
           if (!place) return;
           await attempt(async () => {
-            await api.put(`api/spools/${s.id}/location`, { location: place });
-            toast(`${slot.label} libéré : bobine rangée (${locationLabel(place)})`, "ok");
+            toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
             close(true);
           });
         }),
@@ -207,8 +224,7 @@ function slotMenu(slot, nozzle) {
             const place = await chooseStorage(s);
             if (!place) return;
             await attempt(async () => {
-              await api.put(`api/spools/${s.id}/location`, { location: place });
-              toast(`${slot.label} libéré : bobine rangée (${locationLabel(place)})`, "ok");
+              toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
               close(true);
             });
             return;

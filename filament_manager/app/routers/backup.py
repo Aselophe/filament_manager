@@ -15,14 +15,17 @@ from starlette.background import BackgroundTask
 from ..db import FIRST_PRINTER, connect
 from ..errors import Invalid, NotFound
 from ..locations import DEFAULT_SETTINGS, DEFAULT_TABLES, all_locations, beyond_normal
-from ..services import auto_backup, normal_module
+from ..services import auto_backup, normal_module, print_pictures
 from ..services.auto_backup import data_lock
+from ..services.print_retention import HISTORY_KEY
 from ..services.prints import STATE_FILE
 
 # tables ajoutées après coup : absentes d'une sauvegarde plus ancienne = vides (avertissements et colis : 0.5.x)
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
                    "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
-                   "printers", "printer_places", "prints", "print_lines", "spool_chips")
+                   "printers", "printer_places", "prints", "print_lines", "spool_chips",
+                   "unsure_empty", "ran_out_lines", "print_results", "print_conditions", "print_line_settings",
+                   "seen_prints", "print_notes", "unanswered_prints")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 
@@ -124,6 +127,12 @@ def _validate(zf: zipfile.ZipFile, current_tables: list[str]) -> dict:
         # sauvegarde d'avant « Mon installation » : configuration par défaut (celle d'alors)
         if t in current_tables and t not in tables:
             tables[t] = [dict(r) for r in rows]
+    if "print_results" in current_tables and "print_results" not in tables and "failed_prints" in tables:
+        # sauvegarde de la version 15 : seules les ratées y sont notées
+        old = tables["failed_prints"]
+        if not isinstance(old, list) or not all(isinstance(r, dict) for r in old):
+            raise Invalid(UNRECOGNIZED)
+        tables["print_results"] = [{**r, "result": "ratee"} for r in old]
     for t in OPTIONAL_TABLES:
         # sauvegarde d'avant les alertes de stock ou les réglages par gamme : rien de saisi
         if t in current_tables and t not in tables:
@@ -193,8 +202,8 @@ def _replace_data(conn: sqlite3.Connection, tables: dict, names: list[str], plac
         _put_back(conn, places)
         # sauvegarde d'avant la version 7 : bobines terminées encore dans l'AMS, remises en STOCK comme par la migration
         conn.execute("UPDATE spools SET location = 'STOCK' WHERE location <> 'STOCK' AND "
-                     "(SELECT e.remaining_g FROM remaining_events e WHERE e.spool_id = spools.id "
-                     "ORDER BY e.at DESC, e.id DESC LIMIT 1) = 0")
+                     "(SELECT e.remaining_g = 0 AND e.id NOT IN (SELECT event_id FROM unsure_empty) FROM remaining_events e WHERE e.spool_id = spools.id "
+                     "ORDER BY e.at DESC, e.id DESC LIMIT 1) = 1")
         # chaque bobine doit être à un emplacement de la configuration restaurée
         known = {l["code"] for l in all_locations(conn)}
         if any(r[0] not in known for r in conn.execute("SELECT DISTINCT location FROM spools")):
@@ -224,6 +233,28 @@ def restore_archive(data_dir: Path, archive: Path, keep: tuple[str, ...] = ()) -
         return _restore(Path(data_dir), archive, keep)
 
 
+def _write_safety_copy(conn: sqlite3.Connection, data_dir: Path) -> Path:
+    backups = data_dir / "backups"
+    backups.mkdir(exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    safety = backups / f"avant-import-{stamp}.zip"
+    n = 1
+    while safety.exists():
+        n += 1
+        safety = backups / f"avant-import-{stamp}-{n}.zip"
+    try:
+        write_archive(conn, data_dir, safety)
+    except BaseException:
+        safety.unlink(missing_ok=True)
+        raise
+    return safety
+
+
+def keep_safety_copy(conn: sqlite3.Connection, data_dir: Path) -> None:
+    """Avant d'effacer d'anciennes impressions (voir services/print_retention). `data_lock` déjà pris."""
+    _prune_safety_copies(_write_safety_copy(conn, Path(data_dir)).parent)
+
+
 def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
     work = Path(tempfile.mkdtemp(prefix="import-", dir=data_dir))
     conn = connect(data_dir)
@@ -241,19 +272,7 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
             tables = payload["tables"]
             _keep_settings(conn, tables, keep)
             # Validation terminée : seulement maintenant on écrit quelque chose.
-            backups = data_dir / "backups"
-            backups.mkdir(exist_ok=True)
-            stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
-            safety = backups / f"avant-import-{stamp}.zip"
-            n = 1
-            while safety.exists():
-                n += 1
-                safety = backups / f"avant-import-{stamp}-{n}.zip"
-            try:
-                write_archive(conn, data_dir, safety)
-            except BaseException:
-                safety.unlink(missing_ok=True)
-                raise
+            safety = _write_safety_copy(conn, data_dir)
             try:
                 _extract_photos(zf, [r["filename"] for r in tables["photos"]], work / "photos")
                 _replace_data(conn, tables, names, payload.get("places"))
@@ -264,8 +283,9 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
         # cet échange, la base est neuve mais le dossier photos est l'ancien (la copie de
         # sécurité permet de revenir en arrière).
         _swap_photos(data_dir, work / "photos")
+        print_pictures.restored(data_dir)
         (data_dir / STATE_FILE).unlink(missing_ok=True)  # impression en cours : ses bobines ne sont peut-être plus les mêmes
-        _prune_safety_copies(backups)
+        _prune_safety_copies(safety.parent)
     finally:
         conn.close()
         shutil.rmtree(work, ignore_errors=True)
@@ -275,9 +295,10 @@ def _restore(data_dir: Path, archive: Path, keep: tuple[str, ...]) -> dict:
 def _keep_settings(conn: sqlite3.Connection, tables: dict, keep: tuple[str, ...]) -> None:
     current = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM settings")}
     present = {r.get("key") for r in tables["settings"]}
+    # durées de conservation : un ancien choix ne doit rien effacer de ce qui revient ; l'historique repasse à « Tout garder »
     # un réglage de `keep` jamais choisi ici est retiré aussi de l'archive : il reste par défaut
-    kept = {*keep, *(k for k in INSTALL_SETTINGS if k not in present)}
-    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in kept] \
+    kept = {*keep, print_pictures.RULE_KEY, *(k for k in INSTALL_SETTINGS if k not in present)}
+    tables["settings"] = [r for r in tables["settings"] if r.get("key") not in {*kept, HISTORY_KEY}] \
         + [current[k] for k in sorted(kept) if k in current]
 
 
@@ -289,7 +310,7 @@ def import_backup(request: Request, file: UploadFile = File(...)):
         return restore_archive(data_dir, Path(tmp.name))
 
 
-# ---------- Copies de sécurité (écrites avant chaque restauration) ----------
+# ---------- Copies de sécurité (écrites avant chaque restauration, ou avant d'effacer d'anciennes impressions) ----------
 
 def _safety_copies(backups: Path) -> list[tuple[Path, datetime]]:
     """Copies de sécurité présentes, de la plus récente à la plus ancienne."""

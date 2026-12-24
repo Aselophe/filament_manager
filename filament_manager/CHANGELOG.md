@@ -1,5 +1,45 @@
 # Journal des modifications
 
+## 0.8.0
+
+Toutes les nouveautés essayées dans la bêta. Vos données sont gardées telles quelles.
+
+**À savoir si vous suivez vos impressions** : à la fin, les grammes sont maintenant retirés tout seuls, même pour une impression ratée ou
+arrêtée. En cas de doute sur la bobine ou le poids, l'accueil demande d'abord. Pour être toujours consulté : Paramètres > Suivi des
+impressions > « Me proposer les grammes ». Si vous aviez déjà choisi, votre choix est gardé.
+
+Mots et écrans plus simples
+- « Références » s'appelle maintenant « Filaments », et « gamme » disparaît : ce sont les réglages communs à « toutes les couleurs ».
+- Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu.
+- Les filtres sont de petits boutons à toucher ; « Effacer les filtres » apparaît dès qu'il y en a un.
+- Accueil, fiche d'une bobine, commande et Comptabilité plus courts : l'essentiel d'abord, le reste s'ouvre en touchant son titre.
+- Sur téléphone, « Impressions » est dans la barre du bas.
+
+Impression en cours (imprimante suivie dans Home Assistant)
+- Heure de début, fin prévue, temps restant et grammes déjà imprimés, avec les températures.
+- Bambu Lab, si Home Assistant les donne : image de la pièce et humidité des AMS, et dans la page Impressions, la caméra ; touchez son
+  image pour la voir en direct.
+
+Fin d'une impression
+- Le message dit ce qui a été retiré et demande seulement comment est la pièce : réussie, avec défauts, ratée ou test. Seules les 3
+  dernières questions restent ouvertes ; une impression sans réponse n'est comptée ni réussie, ni ratée.
+- Bambu Lab : photo de la pièce prise par la caméra à la fin, à agrandir d'un toucher. Pas de photo si la lumière est éteinte.
+- « Corriger les grammes », « Changer la bobine » et « Annuler le retrait », même si la bobine a servi depuis.
+
+Impressions faites
+- Historique, Comptabilité et fiche de la bobine montrent le nombre, les grammes et le coût de chaque résultat. Une impression arrêtée compte comme ratée, y compris celles déjà dans l'historique.
+- Chaque nouvelle impression garde ses réglages (températures, vitesse, valeur K…). « Reprendre ces réglages » les remet dans ceux du filament.
+- « −50 g », « −100 g », « −250 g » et le poids exact comptent maintenant comme une impression.
+- « Notes » sur chaque impression : un texte et une évaluation de 1 à 10.
+- « Noter la valeur K », quand l'imprimante ne la donne pas (X2D, X1, H2, P2S).
+- Filtres par période, matière, couleur, filament et résultat.
+- Paramètres > Historique et images : choisissez combien de temps garder les images et l'historique.
+
+Bobines
+- Une bobine qui arrive à 0 g selon le calcul n'est plus « Terminée » d'office : elle affiche « À vérifier » et vous répondez.
+- Fiche de la bobine : une courbe du filament utilisé. Avec une puce Bambu Lab, le reste estimé par l'AMS est aussi affiché.
+- Couleur différente dans l'imprimante : le message montre les deux couleurs et propose de corriger.
+
 ## 0.7.5
 
 - Bobines Bambu Lab reconnues par leur puce : mettez-en une dans l'AMS, elle est notée toute seule à la bonne place. Celle qui y

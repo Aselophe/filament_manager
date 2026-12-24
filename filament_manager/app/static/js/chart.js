@@ -1,11 +1,13 @@
 // Graphique de la comptabilité : séries, échelle et étiquettes (calculs purs, testés sans navigateur).
 
-/** Séries dans leur ordre fixe : la couleur suit la série, jamais son rang (classes CSS s1…s4). */
+/** Séries dans leur ordre fixe ; `slot` : leur couleur (classes CSS s1…s4, sgood, sfail), qui suit la série, jamais son rang. */
 export const SERIES = [
-  { key: "buy", label: "Achats", chf: "total_cents", kg: "bought_g" },
-  { key: "use", label: "Consommation", chf: "consumed_cost_cents", kg: "consumed_g" },
-  { key: "sale", label: "Ventes", chf: "sales_cents", kg: "sold_g" },
-  { key: "out", label: "Dons et pertes", chf: "given_lost_cents", kg: "given_lost_g" },
+  { key: "buy", slot: 1, label: "Achats", chf: "total_cents", kg: "bought_g" },
+  { key: "use", slot: 2, label: "Consommation", chf: "consumed_cost_cents", kg: "consumed_g" },
+  { key: "good", slot: "good", label: "Réussies", chf: "success_cost_cents", kg: "success_g" },
+  { key: "fail", slot: "fail", label: "Ratées", chf: "failed_cost_cents", kg: "failed_g" },
+  { key: "sale", slot: 3, label: "Ventes", chf: "sales_cents", kg: "sold_g" },
+  { key: "out", slot: 4, label: "Dons et pertes", chf: "given_lost_cents", kg: "given_lost_g" },
 ];
 
 /** Valeur d'une série pour une période, en CHF ou en kg. */
@@ -49,7 +51,7 @@ export function pieSlices(items, max = PIE_MAX) {
   const rest = kept.slice(head.length);
   const slices = head.map((x, i) => ({ id: x.filament_id, label: x.label, grams: x.consumed_g, slot: i + 1 }));
   if (rest.length) {
-    slices.push({ id: null, label: `Autres (${rest.length} références)`, count: rest.length,
+    slices.push({ id: null, label: `Autres (${rest.length} filaments)`, count: rest.length,
       grams: rest.reduce((n, x) => n + x.consumed_g, 0), slot: slices.length + 1 });
   }
   return slices.map((x) => ({ ...x, pct: (x.grams / total) * 100 }));

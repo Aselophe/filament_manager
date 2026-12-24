@@ -25,7 +25,7 @@ With dozens of spools, you end up not knowing **what is left**, **where they are
 - a **dashboard** showing every spool on your printers, with or without an AMS, with the remaining weight of the spool
   and the settings to use;
 - **remaining weight tracking** in percent, in grams or by weighing the spool (the empty spool is subtracted);
-- **products** (brand, model, material, colour) with their settings per nozzle, your review and your warnings;
+- **filaments** (brand, model, material, colour) with their settings per nozzle, your review and your warnings;
 - **orders**, shipping fees spread over the spools, the **real cost** of each spool and **accounting**.
 
 Everything stays at home: no external resources, no account, no data sent anywhere.
@@ -36,13 +36,15 @@ Everything stays at home: no external resources, no account, no data sent anywhe
   K factor and flow for the mounted nozzle; tap an empty slot to load a spool (filters by brand, material,
   colour; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g), change, store or
   finish a spool, and read its print settings and manufacturer data.
-- **Spools and products**: grouped list with search and filters, details page with history and photos, several
-  identical spools at once, barcodes (camera or USB scanner), quick colour picker, product lines with
-  manufacturer data and nozzle settings shared by all colours, QR code labels (single or A4 sheet).
+- **Spools and filaments**: grouped list with search and filters, details page with history and photos, several
+  identical spools at once, barcodes (camera or USB scanner), quick colour picker, manufacturer data
+  and nozzle settings shared by all colours of a filament, QR code labels (single or A4 sheet).
 - **Printers and prints**: printers of any brand, with or without an AMS; log a print by hand or from its slicer file, with
-  history and cost; optionally follow prints through Home Assistant and get the grams to remove suggested when they end; Bambu Lab spools are
+  history and cost; optionally follow prints through Home Assistant and have the grams removed when they end; on a
+  Bambu Lab, also the picture of the part, end time, temperatures, AMS humidity, live camera and a photo of the finished part; result, notes (good, flawed, failed, test) and settings
+  kept with each print; Bambu Lab spools are
   recognised by their chip when placed in the AMS.
-- **Reviews and warnings**: rate each product from 1 to 10, comment, mark it *discontinued*, *blocked* or
+- **Reviews and warnings**: rate each filament from 1 to 10, comment, mark it *discontinued*, *blocked* or
   *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
 - **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,
   breakdowns, chart, CSV exports, stock alerts (also as Home Assistant messages if you want).
@@ -72,7 +74,7 @@ Or by hand:
 3. Turn on **Show in sidebar**.
 
 First steps: **Settings → My setup** (your printers, their AMS units if any, storage places), then brands and
-materials, your nozzles, a first product and a first spool. On the home page, tap an empty AMS slot to load it.
+materials, your nozzles and a first spool. On the home page, tap an empty AMS slot to load it.
 
 ## Regular and beta add-ons
 

@@ -9,7 +9,16 @@ import {
 } from "../format.js";
 import { isPrinterLocation, locationLabel, locationOptions } from "../locations.js";
 import { lotSummary } from "../lot.js";
+import { emptyCheck } from "../empty-check.js";
+import { estimateLine } from "../print-estimate.js";
 import { minusControls } from "../minus.js";
+import { picture } from "../print-picture.js";
+import { quickPrint } from "../quick-print.js";
+import { printNotes } from "../print-notes.js";
+import { resultRows, resultSelect, weight } from "../print-results.js";
+import { figuresRow } from "../print-live.js";
+import { shortText } from "../print-trace.js";
+import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
   attempt, backLink, bar, confirmBox, errorLine, field, go, h, modal, numberInput, readNumber, select, setText, swatch, toast,
@@ -18,8 +27,11 @@ import {
 import { reviewBadges, reviewSuffix } from "../review.js";
 import { remindWarnings } from "../warnings.js";
 import { currencySymbol } from "../format.js";
+import { useChart } from "../use-chart.js";
 import { customerPicker } from "../customers.js";
 import { matcher } from "../text-search.js";
+import { knownFilament } from "../known-filament.js";
+import { loadLists, newFilamentFields } from "./filaments.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -71,24 +83,27 @@ function referencePicker(sel, filaments) {
     results.hidden = !hits.length;
   }
   const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)",
-    "aria-label": "Rechercher une référence", autocomplete: "off", oninput: filter });
+    "aria-label": "Rechercher un filament", autocomplete: "off", oninput: filter });
   sel.addEventListener("change", drawPreview);
   drawPreview();
   results.hidden = true;
   if (!sel.id) sel.id = "choix-reference";
   return h("div", { class: "field ref-picker" },
-    h("label", { class: "field-label", for: sel.id }, "Référence"),
+    h("label", { class: "field-label", for: sel.id }, "Filament"),
     filaments.length > 6 ? search : null,
     results,
     h("div", { class: "ref-select-row" }, preview, sel),
     note);
 }
 
+const NEW_NET_G = 1000; // filament d'une bobine neuve d'un nouveau filament, sauf autre poids tapé
+
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
- * (création en lot) — spoolBody() retire ces deux champs. */
-function spoolForm(spool, refs, prefill = {}) {
+ * (création en lot) — spoolBody() retire ces deux champs. `fresh` (création) : champs d'un nouveau filament ; read() met
+ * alors ses valeurs dans new_filament, et filament_id vaut null. */
+function spoolForm(spool, refs, prefill = {}, fresh = null) {
   const { filaments, orders, brands } = refs;
-  const filamentSel = select([["", "Choisir une référence…"],
+  const filamentSel = select([["", "Choisir un filament…"],
     ...filaments.map((f) => [f.id, f.label + reviewSuffix(f.rating, f.usage_status)])],
     spool ? spool.filament_id : prefill.filament_id);
   const orderSel = select([["", "Sans commande"], ...orders.map((o) => [o.id, orderLabel(o)])],
@@ -140,9 +155,9 @@ function spoolForm(spool, refs, prefill = {}) {
   const tareHint = h("span", { class: "hint" });
 
   function updateHints() {
-    const f = filaments.find((x) => String(x.id) === filamentSel.value);
-    initialIn.placeholder = f ? String(f.nominal_net_g) : "";
-    setText(initialHint, f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
+    const f = isNew ? null : filaments.find((x) => String(x.id) === filamentSel.value);
+    initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? String(NEW_NET_G) : "";
+    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids habituel de ce filament (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
       setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
@@ -154,41 +169,76 @@ function spoolForm(spool, refs, prefill = {}) {
   }
   filamentSel.addEventListener("change", updateHints);
   supportSel.addEventListener("change", updateHints);
-  updateHints();
   // Changement de commande : la date d'achat est vidée pour que le serveur prenne la date de la
   // nouvelle commande ; sans commande, une date est requise (date enregistrée, sinon aujourd'hui).
   orderSel.addEventListener("change", () => {
     dateIn.value = orderSel.value ? "" : (spool ? spool.purchase_date : todayInput());
   });
 
-  const el = h("div", { class: "form-grid" },
-    h("div", { class: "span-2" }, referencePicker(filamentSel, filaments)),
-    field("Commande", orderSel),
-    field("Date d'achat", dateIn, "Vide = date de la commande"),
-    spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
-    field(`Prix d'achat (${currencySymbol()})`, priceIn),
-    spool ? null : modeRadios,
-    spool ? null : lotLine,
-    field("Poids net initial (g)", initialIn, initialHint),
-    field("Type de bobine", supportSel),
-    field("Poids de la bobine vide (g)", tareIn, tareHint),
-    spool ? null : locationField,
-    h("div", { class: "span-2" }, field("Note", noteIn)));
+  const reference = h("div", { class: "span-2" }, referencePicker(filamentSel, filaments));
+  const order = [field("Commande", orderSel), field("Date d'achat", dateIn, "Vide = date de la commande")];
+  const price = field(`Prix d'achat (${currencySymbol()})`, priceIn);
+  const weights = [field("Filament au départ (g)", initialIn, initialHint), field("Type de bobine", supportSel),
+    field("Poids de la bobine vide (g)", tareIn, tareHint)];
+  const note = h("div", { class: "span-2" }, field("Note", noteIn));
+  let isNew = false; // « Nouveau filament » choisi
+  let el, more;
+  if (spool) {
+    el = h("div", { class: "form-grid" }, reference, order, price, weights, note);
+    updateHints();
+  } else {
+    // l'essentiel d'abord ; le reste sous « Plus de détails », ouvert quand la bobine s'ajoute à une commande
+    const what = h("div", { class: "span-2 form-grid" }), extra = h("div", { class: "form-grid" });
+    const tabs = [["Filament connu", false], ["Nouveau filament", true]].map(([label, value]) =>
+      h("button", { type: "button", role: "tab", class: "tab", onclick: () => choose(value) }, label));
+    const choose = (value) => {
+      isNew = value;
+      tabs.forEach((t, i) => t.setAttribute("aria-selected", String(Boolean(i) === value)));
+      what.replaceChildren(...(value ? fresh.main : [reference]));
+      extra.replaceChildren(...(value ? fresh.more : []));
+      updateHints();
+    };
+    more = h("details", { class: "fold span-2 more-details", open: Boolean(prefill.order_id) }, h("summary", {}, "Plus de détails"),
+      h("p", { class: "hint" }, "Commande, date, poids, type de bobine, note…"), extra, h("div", { class: "form-grid" }, order, weights, note));
+    choose(!filaments.length);
+    el = h("div", { class: "form-grid" },
+      filaments.length ? h("div", { class: "tabs span-2", role: "tablist", "aria-label": "Filament" }, tabs) : null,
+      what, price, field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"), modeRadios, lotLine, locationField, more);
+  }
 
   function read() {
-    if (!filamentSel.value) throw new Error("Choisissez une référence");
+    if (!isNew && !filamentSel.value) throw new Error("Choisissez un filament");
+    const newFilament = isNew ? fresh.read() : null;
+    try {
+      return values(newFilament);
+    } catch (e) {
+      if (more) more.open = true; // le champ à corriger est peut-être replié
+      throw e;
+    }
+  }
+
+  function values(newFilament) {
     const n = spool ? 1 : quantity();
     if (n === null) throw new Error("Quantité : nombre entier de 1 à 50");
+    const initial = readNumber(initialIn, parseGrams, "Filament au départ");
+    // dit ici : refusé par le serveur, ce serait après la création du nouveau filament
+    if (initial !== null && initial <= 0) throw new Error("Filament au départ : plus que 0 g attendu");
+    const price = readNumber(priceIn, parseAmountToCents, "Prix d'achat");
+    if (price < 0) throw new Error("Prix d'achat : 0 ou plus attendu");
+    const tare = readNumber(tareIn, parseGrams, "Poids de la bobine vide");
+    if (tare < 0) throw new Error("Poids de la bobine vide : 0 g ou plus attendu");
+    if (!dateIn.value && !orderSel.value) throw new Error("Indiquez la date d'achat");
     return {
       quantity: n,
       price_mode: priceMode,
-      filament_id: Number(filamentSel.value),
+      filament_id: isNew ? null : Number(filamentSel.value),
+      new_filament: newFilament,
       order_id: orderSel.value ? Number(orderSel.value) : null,
       purchase_date: dateIn.value || null,
-      price_cents: readNumber(priceIn, parseAmountToCents, "Prix d'achat"),
-      initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
+      price_cents: price,
+      initial_net_g: initial ?? (isNew ? NEW_NET_G : null),
       support: supportSel.value || null,
-      tare_g: readNumber(tareIn, parseGrams, "Poids de la bobine vide"),
+      tare_g: tare,
       location: spool ? spool.location : locationSel.value,
       note: noteIn.value.trim() || null,
     };
@@ -196,8 +246,8 @@ function spoolForm(spool, refs, prefill = {}) {
   return { el, read };
 }
 
-/** Corps de POST/PUT api/spools (sans les champs de lot). */
-function spoolBody({ quantity, price_mode: _mode, ...body }) {
+/** Corps de POST/PUT api/spools (sans les champs de lot ni ceux d'un nouveau filament). */
+function spoolBody({ quantity, price_mode: _mode, new_filament: _new, ...body }) {
   return body;
 }
 
@@ -210,15 +260,20 @@ async function loadRefs() {
 // ---------- Création ----------
 
 async function renderNew(root, query) {
-  const refs = await loadRefs();
+  const [refs, lists] = await Promise.all([loadRefs(), loadLists()]);
   root.append(h("div", { class: "page-head" }, h("h1", {}, "Nouvelle bobine")));
-  if (!refs.filaments.length) {
-    root.append(h("section", { class: "card" },
-      h("p", {}, "Aucune référence de filament. Créez d'abord une référence (marque, modèle, matière, couleur)."),
-      h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Créer une référence")));
-    return;
-  }
-  const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id });
+  const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id }, newFilamentFields(lists));
+  /** Référence du nouveau filament : celle qui existe déjà, sinon créée ; un nouvel essai retrouve celle du premier. */
+  let madeId = null;
+  const filamentFor = async (values) => {
+    if (!values.new_filament) return values.filament_id;
+    const known = knownFilament(refs.filaments, values.new_filament);
+    if (known) return known.id;
+    const created = await api.post("api/filaments", { ...values.new_filament, nominal_net_g: values.initial_net_g });
+    refs.filaments.push(created);
+    madeId = created.id;
+    return created.id;
+  };
   const save = h("button", { type: "submit", class: "btn primary" }, "Créer la bobine");
   root.append(h("form", {
     class: "card",
@@ -228,6 +283,7 @@ async function renderNew(root, query) {
         save.disabled = true;
         try {
           const values = form.read();
+          values.filament_id = await filamentFor(values);
           if (values.quantity > 1) {
             await api.post("api/spools/batch",
               { quantity: values.quantity, price_mode: values.price_mode, spool: spoolBody(values) });
@@ -236,7 +292,7 @@ async function renderNew(root, query) {
             return;
           }
           const created = await api.post("api/spools", spoolBody(values));
-          toast("Bobine créée", "ok");
+          toast(values.new_filament && values.filament_id !== madeId ? "Bobine créée : vous aviez déjà ce filament" : "Bobine créée", "ok");
           movedMessage(created.moved_to_stock);
           go(`#/bobine/${created.id}`);
         } finally {
@@ -250,12 +306,14 @@ async function renderNew(root, query) {
 // ---------- Fiche ----------
 
 async function renderSpool(root, id) {
+  const open = { prints: false, fix: false, noted: null }; // parties dépliées (gardées quand la fiche est redessinée), impression juste notée
   async function draw() {
-    const [spool, events, photos, refs, nozzles] = await Promise.all([
+    const [spool, events, photos, refs, nozzles, prints, estimate] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
-      loadRefs(), api.get("api/nozzles")]);
+      loadRefs(), api.get("api/nozzles"), api.get(`api/prints/by-spool/${id}`),
+      api.get(`api/prints/estimate/${id}`).catch(() => null)]); // en moins, elle n'empêche pas la fiche
     const settings = await api.get(`api/filaments/${spool.filament_id}/settings`);
-    const ctx = { spool, events, photos, refs, nozzles, settings, reload };
+    const ctx = { spool, events, prints, estimate, open, photos, refs, nozzles, settings, reload };
     root.replaceChildren(...[
       backLink("#/bobines", "Bobines"),
       header(spool),
@@ -264,12 +322,15 @@ async function renderSpool(root, id) {
       spool.exit_at ? exitCard(ctx) : null,
       settingsCard(ctx),
       infoCard(ctx),
+      printsCard(ctx),
       historyCard(ctx),
       photosCard(ctx),
       editCard(ctx),
     ].filter(Boolean));
   }
-  async function reload() {
+  /** `noted` : impression juste notée par « −50 g », à montrer ; tout autre changement la fait oublier. */
+  async function reload(noted = null) {
+    open.noted = noted;
     const y = window.scrollY;
     await attempt(draw);
     window.scrollTo(0, y);
@@ -287,7 +348,7 @@ function header(s) {
       h("h1", {}, s.label),
       h("p", { class: "muted" },
         // sortie ou terminée : « Vendue le 03.11.2026 » dit déjà tout
-        h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : STATUS_LABELS[s.status]),
+        h("span", { class: `status status-${s.status}` }, spoolPlace(s, locationLabel).out ? outText(s) : toCheck(s) ? "À vérifier" : STATUS_LABELS[s.status]),
         ` · n° ${s.id}${spoolPlace(s, locationLabel).out ? "" : ` · ${locationLabel(s.location)}`}`),
       s.status === "sortie" && s.exit_type === "vendue"
         ? h("p", { class: "sold-to" }, "Client : ", s.sale_customer
@@ -297,9 +358,10 @@ function header(s) {
         : h("button", { type: "button", class: "btn small", onclick: () => openLabel(s.id) }, "Étiquette")));
 }
 
-function remainingCard({ spool: s, reload }) {
+function remainingCard({ spool: s, prints, estimate, open, reload }) {
+  const noted = prints.prints.find((p) => p.id === open.noted);
   const exited = Boolean(s.exit_at);
-  const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
+  const modes = [["percent", "%"], ["net", "Grammes"], ["gross", "Balance"]];
   let mode = "percent";
   const input = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "big-input",
     "aria-label": "Nouveau restant", disabled: exited });
@@ -317,7 +379,7 @@ function remainingCard({ spool: s, reload }) {
     if (mode === "percent") {
       unit.textContent = "%";
       input.placeholder = String(s.percent);
-      setText(hint, `Pourcentage du poids initial (${grams(s.initial_net_g)}).`);
+      setText(hint, `Pourcentage du filament au départ (${grams(s.initial_net_g)}).`);
     } else if (mode === "net") {
       unit.textContent = "g";
       input.placeholder = String(s.remaining_g);
@@ -349,20 +411,24 @@ function remainingCard({ spool: s, reload }) {
       });
     },
   },
-  minusControls(s, reload),
-  h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
-  h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
-  hint);
+  toCheck(s) ? null : minusControls(s, reload),
+  noted ? quickPrint(noted, () => reload(noted.id)) : null, // sous les boutons : ils ne bougent pas entre deux touchers
+  h("details", { class: "fold fix-remaining", open: toCheck(s) || open.fix, ontoggle: (e) => { open.fix = e.currentTarget.open; } },
+    h("summary", {}, "Corriger le restant"),
+    h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
+    h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
+    hint));
 
   return h("section", { class: "card" },
     h("h2", {}, "Restant"),
     h("div", { class: "remaining-big" }, bar(s.percent),
       h("span", { class: "num strong" }, `${s.percent} %`),
       h("span", { class: "num" }, `${grams(s.remaining_g)} / ${grams(s.initial_net_g)}`)),
+    estimateLine(s, estimate, reload),
     exited ? h("p", { class: "muted" }, "Bobine sortie du stock : le restant ne peut plus être modifié.")
       : s.status === "commandee"
         ? h("p", { class: "muted" }, "Bobine commandée : quand elle arrive, rangez-la (Emplacement, ci-dessous) pour noter son restant.")
-        : form);
+        : toCheck(s) ? [emptyCheck(s, reload), form] : form);
 }
 
 function actionsCard(ctx) {
@@ -384,17 +450,17 @@ function actionsCard(ctx) {
   if (!exited && s.status !== "terminee" && s.status !== "commandee") {
     buttons.push(h("button", { type: "button", class: "btn", onclick: async () => {
       const left = s.remaining_g > 0 ? ` Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli.` : "";
-      if (!(await confirmBox(`Marquer la bobine comme terminée ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
-        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Terminer"))) return;
+      if (!(await confirmBox(`Cette bobine est finie ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
+        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Oui, elle est finie"))) return;
       await attempt(async () => {
         await api.post(`api/spools/${s.id}/finish`, {});
         toast("Bobine terminée", "ok");
         await reload();
       });
-    } }, "Terminer"));
+    } }, "Bobine finie"));
   }
   if (!exited) {
-    buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Sortir du stock"));
+    buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Vendre, donner ou jeter"));
   }
   const rare = [];
   rare.push(h("button", { type: "button", class: "btn small ghost", onclick: () => attempt(async () => {
@@ -449,7 +515,7 @@ function exitCard(ctx) {
 
 async function openExitDialog({ spool: s, reload }) {
   const correcting = Boolean(s.exit_at);
-  const saved = await modal(correcting ? "Corriger la sortie" : "Sortir du stock", (close) => {
+  const saved = await modal(correcting ? "Corriger la sortie" : "Vendre, donner ou jeter", (close) => {
     let type = s.exit_type || "vendue";
     let costCents = null;
     let priceTouched = correcting && s.sale_price_cents !== null;
@@ -460,12 +526,12 @@ async function openExitDialog({ spool: s, reload }) {
       value: correcting ? s.exit_at.slice(0, 16) : nowLocalInput() });
     const priceIn = numberInput(priceTouched ? amountInput(s.sale_price_cents) : "", "0.00");
     priceIn.addEventListener("input", () => { priceTouched = true; update(); });
-    const priceField = field(`Prix de vente obtenu (${currencySymbol()})`, priceIn, "Pré-rempli avec le coût de sortie ; modifiable.");
+    const priceField = field(`Prix de vente (${currencySymbol()})`, priceIn, "Proposé : la valeur du filament restant.");
     const picker = customerPicker(correcting ? s.sale_customer : null);
-    const costLine = h("p", { class: "muted" }, "Calcul du coût de sortie…");
+    const costLine = h("p", { class: "muted" }, "Calcul de la valeur restante…");
     const resultLine = h("p", { class: "strong" });
     const err = errorLine();
-    const save = h("button", { type: "submit", class: "btn primary" }, correcting ? "Enregistrer" : "Sortir du stock");
+    const save = h("button", { type: "submit", class: "btn primary" }, "Enregistrer");
 
     function update() {
       priceField.hidden = type !== "vendue";
@@ -489,7 +555,7 @@ async function openExitDialog({ spool: s, reload }) {
         const r = await api.get(`api/spools/${s.id}/exit-preview${qs}`);
         if (t !== previewToken) return;
         costCents = r.exit_cost_cents;
-        setText(costLine, `Coût de sortie (restant de cette bobine, à son coût réel) : ${chf(costCents)}`);
+        setText(costLine, `Valeur du filament restant : ${chf(costCents)}`);
         if (!priceTouched) priceIn.value = amountInput(costCents);
         err.show("");
       } catch (e) {
@@ -531,8 +597,8 @@ async function openExitDialog({ spool: s, reload }) {
         }
       },
     },
-    h("fieldset", { class: "radios" }, h("legend", {}, "Motif"), types),
-    field("Date de sortie", dateIn),
+    h("fieldset", { class: "radios" }, h("legend", {}, "Que devient-elle ?"), types),
+    field("Date", dateIn),
     priceField,
     picker.el,
     costLine,
@@ -564,40 +630,60 @@ function settingsCard({ spool: s, nozzles, settings }) {
   return h("section", { class: "card" },
     h("h2", {}, "Réglages d'impression"),
     body,
-    h("a", { class: "btn small", href: `#/reference/${s.filament_id}` }, "Réglages de la référence"));
+    h("a", { class: "btn small", href: `#/reference/${s.filament_id}` }, "Réglages de ce filament"));
 }
 
 function infoCard({ spool: s, refs }) {
   const order = refs.orders.find((o) => o.id === s.order_id);
-  const tare = s.effective_tare_g === null ? "inconnu"
-    : `${grams(s.effective_tare_g)}${s.tare_g === null ? " (défaut de la marque)" : ""}`;
-  const support = SUPPORT_LABELS[s.support] || "Non renseigné";
+  const known = (label, value, shown) => (value === null || value === undefined || value === "" ? null : [label, shown ?? value]);
+  // seulement ce qui est renseigné : le reste s'ajoute avec « Modifier »
   const rows = [
     ["Matière", s.material],
     ["Marque", s.brand],
-    ["Fournisseur", s.supplier || "—"],
-    ["Commande", order ? h("a", { href: `#/commande/${order.id}` }, orderLabel(order)) : "Sans commande"],
-    ["Date d'achat", dateFr(s.purchase_date)],
-    ["Prix d'achat", chf(s.price_cents)],
-    ["Quote-part des frais", chf(s.fee_share_cents)],
-    ["Coût réel", chf(s.real_cost_cents)],
-    ["Coût au kg", chf(s.cost_per_kg_cents)],
-    ["Poids net initial", grams(s.initial_net_g)],
-    ["Type de bobine", support],
-    ["Bobine vide", tare],
-    ["Entamée le", dateTimeFr(s.opened_at)],
-    ["Terminée le", dateTimeFr(s.finished_at)],
-    ...(s.chip ? [["Puce Bambu Lab", "Reconnue par l'AMS"]] : []),
-    ["Note", s.note || "—"],
-  ];
+    known("Fournisseur", s.supplier),
+    order ? ["Commande", h("a", { href: `#/commande/${order.id}` }, orderLabel(order))] : null,
+    known("Date d'achat", s.purchase_date, dateFr(s.purchase_date)),
+    known("Prix d'achat", s.price_cents, chf(s.price_cents)),
+    s.fee_share_cents ? ["Part des frais", chf(s.fee_share_cents)] : null,
+    s.fee_share_cents ? ["Coût réel", chf(s.real_cost_cents)] : null,
+    known("Coût au kg", s.cost_per_kg_cents, chf(s.cost_per_kg_cents)),
+    ["Filament au départ", grams(s.initial_net_g)],
+    known("Type de bobine", SUPPORT_LABELS[s.support]),
+    known("Bobine vide", s.effective_tare_g, `${grams(s.effective_tare_g)}${s.tare_g === null ? " (défaut de la marque)" : ""}`),
+    known("Entamée le", s.opened_at, dateTimeFr(s.opened_at)),
+    known("Terminée le", s.finished_at, dateTimeFr(s.finished_at)),
+    s.chip ? ["Puce Bambu Lab", "Reconnue par l'AMS"] : null,
+    known("Note", s.note),
+  ].filter(Boolean);
   return h("section", { class: "card" },
-    h("h2", {}, "Informations"),
+    h("div", { class: "card-head" }, h("h2", {}, "Informations"),
+      h("button", { type: "button", class: "btn small", "aria-label": "Modifier la fiche", onclick: () => {
+        const edit = document.querySelector("details.edit-card");
+        edit.open = true;
+        edit.scrollIntoView({ block: "start" });
+        edit.querySelector("summary").focus({ preventScroll: true });
+      } }, "Modifier")),
     h("dl", { class: "info" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
+}
+
+/** Impressions faites avec cette bobine : chiffres par résultat, et celui de chacune à changer ; null s'il n'y en a pas. */
+function printsCard({ prints, open, reload }) {
+  if (!prints.prints.length) return null;
+  return h("section", { class: "card print-results" },
+    h("h2", {}, "Impressions"),
+    resultRows(prints),
+    h("details", { class: "fold", open: open.prints, ontoggle: (e) => { open.prints = e.currentTarget.open; } },
+      h("summary", {}, `Voir les impressions (${prints.prints.length})`),
+      h("ul", { class: "list" }, prints.prints.map((p) => [p, printNotes(p)]).map(([p, own]) => h("li", { class: "row item-row" }, picture(p.picture || p.photo),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"), own.marks,
+          h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
+            p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),
+        resultSelect(p, () => reload()), own.button, own.text, figuresRow(shortText(p)?.split(" · ") || []))))));
 }
 
 function historyCard({ spool: s, events, reload }) {
   const items = [h("li", { class: "event" },
-    h("span", { class: "event-main" }, h("span", {}, "Poids initial"),
+    h("span", { class: "event-main" }, h("span", {}, "Filament au départ"),
       h("span", { class: "num strong" }, grams(s.initial_net_g))))];
   for (const e of events) {
     const used = e.before_g - e.remaining_g;
@@ -614,6 +700,7 @@ function historyCard({ spool: s, events, reload }) {
   }
   return h("section", { class: "card" },
     h("h2", {}, "Historique du restant"),
+    useChart(events, s.initial_net_g),
     h("ul", { class: "list events" }, items),
     events.length ? null : h("p", { class: "muted" }, "Aucun relevé pour l'instant."));
 }
@@ -640,7 +727,7 @@ async function editEvent(s, e, reload) {
       },
     },
     field("Date", atIn),
-    field("Restant (g net)", gIn, `0 à ${grams(s.initial_net_g)}`),
+    field("Restant (g)", gIn, `0 à ${grams(s.initial_net_g)}`),
     err,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {

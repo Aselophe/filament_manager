@@ -10,7 +10,7 @@ function checklist(all, checked, locked = new Set()) {
     const box = h("input", { type: "checkbox", checked: checked.has(w.id) || locked.has(w.id), disabled: locked.has(w.id) });
     boxes.set(w.id, box);
     return h("li", {}, h("label", { class: `check${locked.has(w.id) ? " locked" : ""}` }, box,
-      h("span", {}, w.name), locked.has(w.id) ? h("span", { class: "source gamme" }, "gamme") : null));
+      h("span", {}, w.name), locked.has(w.id) ? h("span", { class: "source gamme" }, "toutes les couleurs") : null));
   }));
   const ids = () => [...boxes].filter(([id, b]) => b.checked && !locked.has(id)).map(([id]) => id);
   return { list, ids };
@@ -26,8 +26,8 @@ export async function filamentWarningsCard(f, lineHref, reload) {
   if (!all.length) return h("section", { class: "card" }, title, noneYet());
   const { list, ids } = checklist(all, new Set(mine.own), new Set(mine.line));
   return h("section", { class: "card" }, title,
-    h("p", { class: "hint" }, "Rappelés chaque fois qu'une bobine de cette référence est mise sur l'imprimante. ",
-      mine.line.length ? ["Ceux marqués « gamme » se changent sur ", h("a", { href: lineHref }, "la page de la gamme"), "."] : null),
+    h("p", { class: "hint" }, "Rappelés chaque fois qu'une bobine de ce filament est mise sur l'imprimante. ",
+      mine.line.length ? ["Ceux marqués « toutes les couleurs » se changent sur ", h("a", { href: lineHref }, "leur page commune"), "."] : null),
     list,
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
       await api.put(`api/filaments/${f.id}/warnings`, { ids: ids() });
@@ -40,11 +40,11 @@ export async function filamentWarningsCard(f, lineHref, reload) {
 export async function lineWarningsCard(key, reload) {
   const qs = new URLSearchParams(key);
   const [all, checked] = await Promise.all([api.get("api/warnings"), api.get(`api/lines/warnings?${qs}`)]);
-  const title = h("h2", {}, "Avertissements de la gamme");
+  const title = h("h2", {}, "Avertissements");
   if (!all.length) return h("section", { class: "card" }, title, noneYet());
   const { list, ids } = checklist(all, new Set(checked));
   return h("section", { class: "card" }, title,
-    h("p", { class: "hint" }, "Repris par chaque couleur de la gamme ; rappelés quand une de ses bobines est mise sur l'imprimante."),
+    h("p", { class: "hint" }, "Pour toutes les couleurs ; rappelés quand une de ses bobines est mise sur l'imprimante."),
     list,
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {
       await api.put("api/lines/warnings", { ...key, ids: ids() });

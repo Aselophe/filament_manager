@@ -34,9 +34,9 @@ async function renderList(root) {
     brands.at(-1).lines.push(l);
   }
   root.append(
-    h("div", { class: "page-head" }, h("h1", {}, "Gammes")),
-    h("p", { class: "hint" }, "Une gamme = une marque, un modèle (s'il y en a un) et une matière. Sa fiche fabricant et ses réglages "
-      + "par buse valent pour toutes ses couleurs ; chaque couleur peut en changer depuis sa fiche."),
+    h("div", { class: "page-head" }, h("h1", {}, "Réglages d'impression")),
+    h("p", { class: "hint" }, "Touchez un filament pour noter ses températures et ses réglages. Ils valent pour toutes ses couleurs ; "
+      + "une couleur peut aussi avoir les siens."),
     ...(brands.length ? brands.map((b) => h("section", { class: "card" },
       h("h2", {}, b.name),
       h("ul", { class: "list" }, b.lines.map((l) => {
@@ -50,7 +50,7 @@ async function renderList(root) {
             h("span", { class: "row-sub" }, sub)),
           h("span", { class: "line-swatches" }, l.colors.slice(0, 8).map((c) => swatch(c.color_hex, "", c.translucent)))));
       }))))
-      : [h("section", { class: "card" }, emptyState("reglages", "Aucune référence pour l'instant."))]));
+      : [h("section", { class: "card" }, emptyState("reglages", "Aucun filament pour l'instant."))]));
 }
 
 async function renderLine(root, query) {
@@ -62,7 +62,7 @@ async function renderLine(root, query) {
     root.replaceChildren(
       h("div", { class: "page-head" }, h("h1", {}, `${d.brand} ${lineName(d)}`)),
       h("p", { class: "muted" }, `${d.material} · ${plural(d.colors.length, "couleur", "couleurs")} · `,
-        h("a", { href: "#/reglages" }, "Toutes les gammes")),
+        h("a", { href: "#/reglages" }, "Tous les réglages")),
       specCard(d),
       settingsCard(d, nozzles),
       warningsCard,
@@ -102,12 +102,12 @@ async function renderLine(root, query) {
           h("div", { class: "row-actions" },
             h("button", { type: "button", class: "btn small", onclick: async () => {
               const saved = await editValues({ title: `Réglages — ${n.label}`, fields: SETTING_FIELDS, values: st,
-                hint: "Pour toutes les couleurs de la gamme. Champ vide = non renseigné.",
+                hint: "Pour toutes les couleurs. Champ vide = non renseigné.",
                 save: (body) => api.put(`api/lines/settings/${n.id}`, { ...key, ...body }) });
               if (saved) { toast("Réglages enregistrés", "ok"); await reload(); }
             } }, st ? "Modifier" : "Saisir"),
             st ? h("button", { type: "button", class: "btn small danger", onclick: async () => {
-              if (!(await confirmBox(`Supprimer les réglages de la gamme pour la buse « ${n.label} » ?`, "Supprimer", true))) return;
+              if (!(await confirmBox(`Supprimer les réglages de toutes les couleurs pour la buse « ${n.label} » ?`, "Supprimer", true))) return;
               await attempt(async () => {
                 await api.del(`api/lines/settings/${n.id}?${qs}`);
                 toast("Réglages supprimés", "ok");
@@ -127,7 +127,7 @@ async function renderLine(root, query) {
         return h("li", {}, h("a", { class: "row line-color", href: `#/reference/${c.id}` },
           swatch(c.color_hex, "", c.translucent),
           h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.color_name),
-            h("span", { class: "row-sub" }, own.length ? `Avec ses propres valeurs : ${own.join(" · ")}` : "Reprend la gamme"))));
+            h("span", { class: "row-sub" }, own.length ? `Avec ses propres valeurs : ${own.join(" · ")}` : "Comme les autres couleurs"))));
       })),
       h("p", { class: "hint" }, "Touchez une couleur pour changer une valeur pour elle seule."));
   }

@@ -87,14 +87,14 @@ def _get(conn: sqlite3.Connection, alert_id: int) -> dict:
 
 def _check(conn: sqlite3.Connection, body: AlertBody, own_id: int | None = None) -> None:
     if (body.material_id is None) == (body.filament_id is None):
-        raise Invalid("Choisissez une matière ou une référence")
+        raise Invalid("Choisissez une matière ou un filament")
     if body.color_name and body.material_id is None:
         raise Invalid("La couleur ne s'applique qu'à une matière")
     materials, filaments = _targets(conn)
     if body.material_id is not None and body.material_id not in materials:
         raise Invalid("Matière inconnue")
     if body.filament_id is not None and body.filament_id not in filaments:
-        raise Invalid("Référence inconnue")
+        raise Invalid("Filament inconnu")
     color = (body.color_name or "").casefold()
     for other in conn.execute("SELECT * FROM stock_alerts WHERE id IS NOT ?", (own_id,)):
         same = (other["filament_id"] == body.filament_id if body.filament_id is not None

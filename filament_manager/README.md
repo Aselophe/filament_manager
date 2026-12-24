@@ -3,8 +3,8 @@
 Module complémentaire pour Home Assistant pour gérer son stock de bobines de filament d'imprimante 3D. L'application s'appelle **Filothèque** et s'ouvre dans la barre latérale.
 
 - Accueil avec les bobines de vos imprimantes, de toutes marques, avec ou sans AMS : restant, réglages d'impression, changement de bobine en un toucher.
-- Bobines (restant en %, en grammes ou par pesée), références, gammes et réglages par buse.
-- Votre avis sur chaque référence (note, commentaire, bloquée, plus livrable, pas compatible) et vos avertissements (« Appliquer de la colle »…), rappelés au chargement.
+- Bobines (restant en %, en grammes ou par pesée), filaments et réglages par buse.
+- Votre avis sur chaque filament (note, commentaire, bloqué, plus livrable, pas compatible) et vos avertissements (« Appliquer de la colle »…), rappelés au chargement.
 - Impressions : grammes retirés à la main, d'après le fichier d'impression ou d'après l'imprimante suivie dans Home Assistant ; historique et coût.
 - Commandes avec répartition des frais, coût réel par bobine, ventes et clients, comptabilité et exports CSV.
 - Sauvegarde, restauration et sauvegarde automatique.

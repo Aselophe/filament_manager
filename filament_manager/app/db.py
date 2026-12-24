@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 19
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -42,9 +42,27 @@ MIGRATION_V11 = _SCHEMA_TEXT.split(V11_MARKER, 1)[1].split(V12_MARKER, 1)[0]
 V13_MARKER = "-- Puces des bobines Bambu Lab (version 13)"
 # Section « version 12 » : imprimantes déclarées et impressions, appliquée aussi par la migration 11 -> 12.
 MIGRATION_V12 = _SCHEMA_TEXT.split(V12_MARKER, 1)[1].split(V13_MARKER, 1)[0]
-# Dernière section : puces des bobines, appliquée aussi par la migration 12 -> 13.
-MIGRATION_V13 = _SCHEMA_TEXT.split(V13_MARKER, 1)[1]
-# Fin de cette section : imprimante de départ, créée aussi pour une sauvegarde qui n'en a pas (voir routers/backup).
+# Section « version 13 » : puces des bobines, appliquée aussi par la migration 12 -> 13.
+V14_MARKER = "-- Bobines à 0 g à confirmer (version 14)"
+MIGRATION_V13 = _SCHEMA_TEXT.split(V13_MARKER, 1)[1].split(V14_MARKER, 1)[0]
+V15_MARKER = "-- Impressions ratées (version 15)"
+# Section « version 14 » : bobines à 0 g à confirmer, appliquée aussi par la migration 13 -> 14.
+MIGRATION_V14 = _SCHEMA_TEXT.split(V14_MARKER, 1)[1].split(V15_MARKER, 1)[0]
+V16_MARKER = "-- Résultat des impressions (version 16)"
+V17_MARKER = "-- Réglages de chaque impression (version 17)"
+V18_MARKER = "-- Message de fin rangé (version 18)"
+V19_MARKER = "-- Notes sur les impressions et questions sans réponse (version 19)"
+# Section « version 15 » : impressions ratées, appliquée aussi par la migration 14 -> 15.
+MIGRATION_V15 = _SCHEMA_TEXT.split(V15_MARKER, 1)[1].split(V16_MARKER, 1)[0]
+# Section « version 16 » : résultat des impressions, appliquée aussi par la migration 15 -> 16.
+MIGRATION_V16 = _SCHEMA_TEXT.split(V16_MARKER, 1)[1].split(V17_MARKER, 1)[0]
+# Section « version 17 » : réglages de chaque impression, appliquée aussi par la migration 16 -> 17.
+MIGRATION_V17 = _SCHEMA_TEXT.split(V17_MARKER, 1)[1].split(V18_MARKER, 1)[0]
+# Section « version 18 » : messages de fin rangés, appliquée aussi par la migration 17 -> 18.
+MIGRATION_V18 = _SCHEMA_TEXT.split(V18_MARKER, 1)[1].split(V19_MARKER, 1)[0]
+# Dernière section : notes et questions sans réponse, appliquée aussi par la migration 18 -> 19.
+MIGRATION_V19 = _SCHEMA_TEXT.split(V19_MARKER, 1)[1]
+# Fin de la section « version 12 » : imprimante de départ, créée aussi pour une sauvegarde qui n'en a pas (voir routers/backup).
 FIRST_PRINTER = [q for q in MIGRATION_V12.split("-- Imprimante de départ", 1)[1].split("\n", 1)[1].split(";") if q.strip()]
 
 
@@ -125,6 +143,30 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 12:
         # 12 -> 13 : puces des bobines Bambu Lab (table vide) ; aucune ligne modifiée.
         conn.executescript("BEGIN;\n" + MIGRATION_V13 + "PRAGMA user_version = 13;\nCOMMIT;")
+        version = 13
+    if version == 13:
+        # 13 -> 14 : bobines à 0 g à confirmer (tables vides : celles déjà à 0 g restent terminées) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V14 + "PRAGMA user_version = 14;\nCOMMIT;")
+        version = 14
+    if version == 14:
+        # 14 -> 15 : impressions terminées marquées ratées (table vide) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V15 + "PRAGMA user_version = 15;\nCOMMIT;")
+        version = 15
+    if version == 15:
+        # 15 -> 16 : d'autres résultats que « ratée » ; celles marquées ratées le restent.
+        conn.executescript("BEGIN;\n" + MIGRATION_V16 + "PRAGMA user_version = 16;\nCOMMIT;")
+        version = 16
+    if version == 16:
+        # 16 -> 17 : réglages de chaque impression (tables vides) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V17 + "PRAGMA user_version = 17;\nCOMMIT;")
+        version = 17
+    if version == 17:
+        # 17 -> 18 : messages de fin rangés (table vide) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V18 + "PRAGMA user_version = 18;\nCOMMIT;")
+        version = 18
+    if version == 18:
+        # 18 -> 19 : notes et questions sans réponse (tables vides) ; les résultats déjà comptés ne changent pas.
+        conn.executescript("BEGIN;\n" + MIGRATION_V19 + "PRAGMA user_version = 19;\nCOMMIT;")
     return conn
 
 

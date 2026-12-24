@@ -219,10 +219,10 @@ export async function openCode(raw) {
   }
   const choice = await modal("Code-barres inconnu", (close) => h("div", {},
     h("p", {}, `Code-barres inconnu : ${code}`),
-    h("p", { class: "muted" }, "Aucune référence ne porte ce code."),
+    h("p", { class: "muted" }, "Aucun filament ne porte ce code."),
     h("div", { class: "actions stack" },
-      h("button", { type: "button", class: "btn primary", onclick: () => close("new") }, "Nouvelle référence avec ce code"),
-      h("button", { type: "button", class: "btn", onclick: () => close("link") }, "Associer à une référence existante"))));
+      h("button", { type: "button", class: "btn primary", onclick: () => close("new") }, "Nouveau filament avec ce code"),
+      h("button", { type: "button", class: "btn", onclick: () => close("link") }, "Associer à un filament existant"))));
   if (choice === "new") go(`#/reference/nouvelle?barcode=${encodeURIComponent(code)}`);
   else if (choice === "link") await linkToFilament(code);
 }
@@ -231,10 +231,10 @@ export async function openCode(raw) {
 async function linkToFilament(code) {
   const filaments = await attempt(() => api.get("api/filaments"));
   if (!filaments) return;
-  const linked = await modal("Associer le code à une référence", (close) => {
+  const linked = await modal("Associer le code à un filament", (close) => {
     const err = errorLine();
     const list = h("ul", { class: "list picker" });
-    const search = h("input", { type: "search", "aria-label": "Rechercher une référence",
+    const search = h("input", { type: "search", "aria-label": "Rechercher un filament",
       placeholder: "Rechercher (marque, modèle, couleur)", autocomplete: "off" });
 
     async function pick(f) {
@@ -254,15 +254,15 @@ async function linkToFilament(code) {
       list.replaceChildren(...(rows.length
         ? rows.map((f) => h("li", {}, h("button", { type: "button", class: "row picker-row", onclick: () => pick(f) },
           swatch(f.color_hex, "", f.translucent), h("span", { class: "row-title" }, f.label))))
-        : [h("li", { class: "muted empty-list" }, filaments.length ? "Aucune référence ne correspond."
-          : "Aucune référence pour l'instant.")]));
+        : [h("li", { class: "muted empty-list" }, filaments.length ? "Aucun filament ne correspond."
+          : "Aucun filament pour l'instant.")]));
     }
     search.addEventListener("input", draw);
     draw();
     return h("div", {}, h("p", {}, `Code-barres ${code}`), h("div", { class: "searchbar" }, search), err, list);
   });
   if (linked) {
-    toast("Code-barres associé à la référence", "ok");
+    toast("Code-barres associé au filament", "ok");
     go(`#/reference/${linked.id}`);
   }
 }

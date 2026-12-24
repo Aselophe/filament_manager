@@ -6,11 +6,12 @@ import { colorText, grams, settingsText } from "../format.js";
 import { SETTING_FIELDS, SPEC_FIELDS } from "../specs.js";
 import { editValues, settingsLine, specList } from "../spec-forms.js";
 import { lineHref, lineName } from "./lines.js";
-import { facetMenus } from "../facet-menus.js";
+import { clearFilters, facetPills } from "../facet-menus.js";
 import { matchesFacets } from "../facets.js";
 import { openAlertDialog } from "../alert-dialog.js";
 import { alertRule } from "../alerts.js";
 import { cumulRows, cumulText, groupReferences } from "../grouping.js";
+import { emptyState } from "../icons.js";
 import { PALETTE } from "../palette.js";
 import { parseGrams } from "../parse.js";
 import { selectWithAdd } from "../quick-create.js";
@@ -43,9 +44,10 @@ async function renderList(root) {
   const count = h("p", { class: "muted count" });
 
   function refresh() {
+    clear.update({ ...facets, search });
     const found = matcher(search);
     const rows = filaments.filter((f) => found([f.label, ...f.barcodes]) && matchesFacets(f, facets));
-    count.textContent = rows.length === 1 ? "1 référence" : `${rows.length} références`;
+    count.textContent = rows.length === 1 ? "1 filament" : `${rows.length} filaments`;
     if (grouped && rows.length) {
       // recherche ou menu choisi : tout ouvert, pour ne cacher aucun résultat
       const expandAll = Boolean(search.trim()) || Object.values(facets).some(Boolean);
@@ -53,8 +55,7 @@ async function renderList(root) {
       return;
     }
     list.replaceChildren(h("ul", { class: "list spool-list" }, rows.length ? rows.map((f) => filamentRow(f))
-      : h("li", { class: "muted empty-list" },
-        filaments.length ? "Aucune référence ne correspond." : "Aucune référence pour l'instant.")));
+      : h("li", { class: "muted empty-list" }, "Aucun filament ne correspond.")));
   }
 
   const groupBox = h("input", { type: "checkbox", checked: grouped, onchange: () => {
@@ -65,24 +66,35 @@ async function renderList(root) {
 
   // Entrée sur un code-barres (douchette USB) ouvre la référence correspondante.
   const input = acceptScanner(h("input", { type: "search", placeholder: "Rechercher (marque, modèle, couleur, code-barres)",
-    value: search, "aria-label": "Rechercher une référence",
+    value: search, "aria-label": "Rechercher un filament",
     oninput: () => { search = input.value; refresh(); } }));
+
+  const pills = facetPills(filaments, facets, { brands, materials }, refresh);
+  const clear = clearFilters(() => {
+    for (const k of Object.keys(facets)) facets[k] = "";
+    search = input.value = "";
+    pills.update();
+    refresh();
+  }, () => pills.first());
+  clear.el.classList.add("ghost");
+  pills.bar.append(clear.el);
 
   root.append(
     h("div", { class: "page-head" },
-      h("h1", {}, "Références"),
+      h("h1", {}, "Filaments"),
       h("div", { class: "head-actions" },
         scanButton(),
-        h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Nouvelle référence"))),
-    h("div", { class: "searchbar" }, input),
-    facetMenus(filaments, facets, { brands, materials }, refresh),
-    h("div", { class: "list-tools" }, h("label", { class: "check" }, groupBox, "Regrouper par marque")),
-    count,
-    list);
-  refresh();
+        h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Nouveau filament"))),
+    h("p", { class: "hint" }, "Un filament, c'est une marque, une matière et une couleur. Vous pouvez en avoir plusieurs bobines."),
+    ...(filaments.length ? [
+      h("div", { class: "searchbar" }, input),
+      pills.el,
+      h("div", { class: "list-tools" }, count, h("label", { class: "check" }, groupBox, "Regrouper par marque")),
+      list] : [h("section", { class: "card" }, emptyState("references", "Aucun filament pour l'instant. Il se crée tout seul avec votre première bobine."))]));
+  if (filaments.length) refresh();
 }
 
-const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 référence" : `${n} références` }, String(n));
+const countBadge = (n) => h("span", { class: "group-count", "aria-label": n === 1 ? "1 filament" : `${n} filaments` }, String(n));
 
 /** Marque > matière > modèle (s'il y en a un) > couleur : ouverts de base, repliables. */
 function groupedRows(tree, expandAll) {
@@ -127,7 +139,7 @@ function filamentRow(f, colorOnly = false) {
 
 const DIAMETERS = [1.75, 2.85];
 
-async function loadLists() {
+export async function loadLists() {
   const [brands, materials, colors] = await Promise.all([
     api.get("api/brands"), api.get("api/materials"), api.get("api/colors")]);
   return { brands, materials, colors };
@@ -202,8 +214,22 @@ function colorCodeField(input) {
   };
 }
 
-/** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
-function filamentForm(f, { brands, materials, colors }, prefill = {}) {
+/** Nouvelle bobine : l'essentiel d'un nouveau filament ({ main, more }, champs du formulaire et de « Plus de détails ») ;
+ *  read() renvoie le corps de POST api/filaments, sans le poids. */
+export function newFilamentFields(lists) {
+  const { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips } = identityFields(null, { ...lists, colors: [] }); // la palette seule : formulaire court
+  return {
+    main: [selectWithAdd("Marque", brandSel, "api/brands", "Nouvelle marque"),
+      selectWithAdd("Matière", materialSel, "api/materials", "Nouvelle matière"),
+      h("div", { class: "span-2" }, field("Modèle (facultatif)", modelIn)),
+      chips, field("Nom de la couleur", colorNameIn), colorCode.field],
+    more: [colorCode.extras, h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")), field("Diamètre", diamSel)],
+    read: () => readIdentity({ brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel }),
+  };
+}
+
+/** Ce qui distingue une référence d'une autre : marque, modèle, matière, couleur, diamètre. */
+function identityFields(f, { brands, materials, colors }) {
   const brandSel = select([["", "Choisir une marque…"], ...brands.map((b) => [b.id, b.name])], f?.brand_id);
   const modelIn = h("input", { type: "text", value: f?.model ?? "", placeholder: "Ex. : PLA Basic", autocomplete: "off" });
   const materialSel = select([["", "Choisir une matière…"], ...materials.map((m) => [m.id, m.name])], f?.material_id);
@@ -224,6 +250,29 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     colorChips("Palette", PALETTE, (c) => pick(c, false)));
   const diameters = DIAMETERS.includes(f?.diameter_mm ?? 1.75) ? DIAMETERS : [...DIAMETERS, f.diameter_mm];
   const diamSel = select(diameters.map((d) => [d, `${d} mm`]), f?.diameter_mm ?? 1.75);
+  return { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips };
+}
+
+function readIdentity({ brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel }) {
+  if (!brandSel.value) throw new Error("Choisissez une marque");
+  if (!materialSel.value) throw new Error("Choisissez une matière");
+  const colorName = colorNameIn.value.trim();
+  if (!colorName) throw new Error("Indiquez le nom de la couleur");
+  return {
+    brand_id: Number(brandSel.value),
+    model: modelIn.value.trim(),
+    material_id: Number(materialSel.value),
+    color_name: colorName,
+    color_hex: colorCode.value(),
+    translucent: translucentIn.checked,
+    diameter_mm: Number(diamSel.value),
+  };
+}
+
+/** Champs de la référence ; read() renvoie le corps complet attendu par POST/PUT api/filaments. */
+function filamentForm(f, lists, prefill = {}) {
+  const fields = identityFields(f, lists);
+  const { brandSel, modelIn, materialSel, colorNameIn, colorCode, translucentIn, diamSel, chips } = fields;
   const nominalIn = numberInput(String(f?.nominal_net_g ?? 1000), "1000");
   const noteIn = h("textarea", { rows: 2 }, f?.note ?? "");
 
@@ -259,7 +308,7 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     colorCode.field,
     colorCode.extras,
     h("div", { class: "field" }, h("label", { class: "check" }, translucentIn, "Translucide")),
-    field("Poids net nominal (g)", nominalIn, "Poids de filament d'une bobine neuve"),
+    field("Filament d'une bobine neuve (g)", nominalIn, "Sans le poids du support"),
     h("div", { class: "span-2" },
       h("div", { class: "field" },
         h("span", { class: "field-label" }, "Codes-barres"),
@@ -271,22 +320,12 @@ function filamentForm(f, { brands, materials, colors }, prefill = {}) {
     h("div", { class: "span-2" }, field("Note", noteIn)));
 
   function read() {
-    if (!brandSel.value) throw new Error("Choisissez une marque");
-    if (!materialSel.value) throw new Error("Choisissez une matière");
-    const model = modelIn.value.trim();
-    const colorName = colorNameIn.value.trim();
-    if (!colorName) throw new Error("Indiquez le nom de la couleur");
-    const nominal = readNumber(nominalIn, parseGrams, "Poids net nominal");
-    if (nominal === null || nominal <= 0) throw new Error("Poids net nominal : nombre de grammes positif attendu");
+    const identity = readIdentity(fields);
+    const nominal = readNumber(nominalIn, parseGrams, "Filament d'une bobine neuve");
+    if (nominal === null || nominal <= 0) throw new Error("Filament d'une bobine neuve : nombre de grammes positif attendu");
     if (codeIn.value.trim()) addCode(); // code saisi mais pas encore ajouté
     return {
-      brand_id: Number(brandSel.value),
-      model,
-      material_id: Number(materialSel.value),
-      color_name: colorName,
-      color_hex: colorCode.value(),
-      translucent: translucentIn.checked,
-      diameter_mm: Number(diamSel.value),
+      ...identity,
       nominal_net_g: nominal,
       note: noteIn.value.trim() || null,
       barcodes: [...codes],
@@ -310,10 +349,10 @@ async function renderNew(root, query) {
     diameter_mm: source.diameter_mm, nominal_net_g: source.nominal_net_g, note: source.note,
     color_name: "", color_hex: "#888888", translucent: false, barcodes: [] };
   const form = filamentForm(base, lists, { barcode: query.barcode });
-  const save = h("button", { type: "submit", class: "btn primary" }, "Créer la référence");
+  const save = h("button", { type: "submit", class: "btn primary" }, "Créer le filament");
   root.append(
     h("div", { class: "page-head" },
-      h("h1", {}, source ? `Nouvelle référence (copie de ${source.label})` : "Nouvelle référence")),
+      h("h1", {}, source ? `Nouveau filament (copie de ${source.label})` : "Nouveau filament")),
     h("form", {
       class: "card",
       onsubmit: (e) => {
@@ -344,11 +383,11 @@ async function renderNew(root, query) {
               }
             }
             if (failedCopies) {
-              toast(`Référence créée, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés (${failedCopies})`);
+              toast(`Filament créé, mais des réglages ou des valeurs de fiche n'ont pas pu être copiés (${failedCopies})`);
               go(`#/reference/${created.id}`);
               return;
             }
-            toast("Référence créée", "ok");
+            toast("Filament créé", "ok");
             go(`#/reference/${created.id}`);
           } finally {
             save.disabled = false;
@@ -371,7 +410,7 @@ async function renderFilament(root, id) {
     const ctx = { f, settings, nozzles, lists, spec, reload };
     // replaceChildren écrirait « null » pour un bloc absent (pas d'alerte) : on les retire
     root.replaceChildren(...[
-      backLink("#/references", "Références"),
+      backLink("#/references", "Filaments"),
       h("div", { class: "spool-head" },
         swatch(f.color_hex, "xl", f.translucent),
         h("div", {}, h("h1", {}, f.label),
@@ -419,31 +458,29 @@ function barcodesCard(f) {
     h("h2", {}, "Codes-barres"),
     f.barcodes.length
       ? h("ul", { class: "list codes" }, f.barcodes.map((c) => h("li", { class: "code" }, h("span", { class: "num" }, c))))
-      : h("p", { class: "muted" }, "Aucun code-barres. Ajoutez-en dans « Modifier la référence »."));
+      : h("p", { class: "muted" }, "Aucun code-barres. Ajoutez-en dans « Modifier le filament »."));
 }
 
-/** Lien vers la gamme de la référence (marque + modèle + matière). */
+/** Lien vers les réglages communs à toutes les couleurs (marque + modèle + matière). */
 function lineLink(spec) {
   const l = spec.line;
-  return h("a", { href: lineHref(l) }, `Gamme ${l.brand} ${lineName(l)}`);
+  return h("a", { href: lineHref(l) }, `${l.brand} ${lineName(l)}`);
 }
 
 function specCard({ f, spec, reload }) {
   return h("section", { class: "card" },
     h("h2", {}, "Fiche fabricant"),
     specList(spec.effective, spec.sources, true)
-      || h("p", { class: "muted" }, "Rien de renseigné. Remplissez la fiche de la gamme : elle vaut pour toutes ses couleurs."),
+      || h("p", { class: "muted" }, "Rien de noté : températures conseillées, séchage… Une seule saisie suffit pour toutes les couleurs."),
     h("div", { class: "actions wrap" },
       h("button", { type: "button", class: "btn", onclick: async () => {
         const saved = await editValues({ title: `Fiche fabricant — ${f.color_name} seulement`, fields: SPEC_FIELDS,
           values: spec.own, placeholders: spec.gamme,
-          hint: "Pour cette couleur seulement. En gris : la valeur de la gamme, reprise si le champ reste vide.",
+          hint: "Pour cette couleur seulement. En gris : la valeur commune à toutes les couleurs, gardée si le champ reste vide.",
           save: (body) => api.put(`api/filaments/${f.id}/spec`, body) });
         if (saved) { toast("Fiche enregistrée", "ok"); await reload(); }
       } }, "Modifier pour cette couleur"),
-      h("a", { class: "btn", href: lineHref(spec.line) }, "Modifier la gamme")),
-    h("p", { class: "hint" }, "« gamme » : valeur commune à toutes les couleurs (", lineLink(spec),
-      ") ; « couleur » : valeur propre à celle-ci."));
+      h("a", { class: "btn", href: lineHref(spec.line) }, "Modifier pour toutes les couleurs")));
 }
 
 function settingsCard({ f, settings, nozzles, spec, reload }) {
@@ -458,7 +495,7 @@ function settingsCard({ f, settings, nozzles, spec, reload }) {
     notice = h("p", { class: "muted" }, "Aucune buse montée. ", h("a", { href: "#/buses" }, "Choisir la buse montée"));
   } else if (!byNozzle.has(mounted.id)) {
     notice = h("p", { class: "notice" }, `Aucun réglage pour la buse montée (${mounted.label}). `
-      + "Saisissez-les pour cette couleur, ou pour toute la gamme.");
+      + "Saisissez-les pour cette couleur, ou pour toutes les couleurs.");
   }
   return h("section", { class: "card" },
     h("h2", {}, "Réglages d'impression"),
@@ -479,24 +516,23 @@ function settingsCard({ f, settings, nozzles, spec, reload }) {
             onclick: () => copySettings(f, n, st, sources, reload) }, "Copier depuis…") : null,
           st?.own ? h("button", { type: "button", class: "btn small danger", onclick: async () => {
             const question = st.gamme
-              ? `Retirer les valeurs propres à cette couleur pour la buse « ${n.label} » ? Celles de la gamme s'appliqueront.`
+              ? `Retirer les valeurs propres à cette couleur pour la buse « ${n.label} » ? Les réglages communs à toutes les couleurs s'appliqueront.`
               : `Supprimer les réglages pour la buse « ${n.label} » ?`;
             if (!(await confirmBox(question, st.gamme ? "Retirer" : "Supprimer", true))) return;
             await attempt(async () => {
               await api.del(`api/filaments/${f.id}/settings/${n.id}`);
-              toast(st.gamme ? "Réglages de la gamme rétablis" : "Réglages supprimés", "ok");
+              toast(st.gamme ? "Réglages communs rétablis" : "Réglages supprimés", "ok");
               await reload();
             });
-          } }, st.gamme ? "Revenir à la gamme" : "Supprimer") : null));
+          } }, st.gamme ? "Revenir aux réglages communs" : "Supprimer") : null));
     })) : null,
-    h("p", { class: "hint" }, "« gamme » : réglage commun à toutes les couleurs (", lineLink(spec),
-      ") ; « couleur » : propre à celle-ci."));
+    h("p", { class: "hint" }, "Réglages communs à toutes les couleurs : ", lineLink(spec)));
 }
 
 async function editSettings(f, nozzle, st, reload) {
   const saved = await editValues({ title: `Réglages — ${nozzle.label}`, fields: SETTING_FIELDS,
     values: st?.own_values || null, placeholders: st?.gamme || null,
-    hint: st?.gamme ? "Pour cette couleur seulement. En gris : la valeur de la gamme, reprise si le champ reste vide."
+    hint: st?.gamme ? "Pour cette couleur seulement. En gris : la valeur commune à toutes les couleurs, gardée si le champ reste vide."
       : "Pour cette couleur seulement. Champ vide = non renseigné.",
     save: (body) => api.put(`api/filaments/${f.id}/settings/${nozzle.id}`, body) });
   if (saved) {
@@ -521,13 +557,13 @@ async function copySettings(f, nozzle, st, sources, reload) {
 function editCard({ f, lists, reload }) {
   const form = filamentForm(f, lists);
   return h("details", { class: "card edit-card" },
-    h("summary", {}, h("h2", {}, "Modifier la référence")),
+    h("summary", {}, h("h2", {}, "Modifier le filament")),
     h("form", {
       onsubmit: (e) => {
         e.preventDefault();
         attempt(async () => {
           await api.put(`api/filaments/${f.id}`, form.read());
-          toast("Référence enregistrée", "ok");
+          toast("Filament enregistré", "ok");
           await reload();
           window.scrollTo(0, 0); // le nom, en haut de la fiche, a pu changer
         });
@@ -536,14 +572,14 @@ function editCard({ f, lists, reload }) {
     form.el,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {
-        const ok = await confirmBox(`Supprimer la référence « ${f.label} » ? Ses codes-barres et les réglages `
-          + "d'impression liés à cette référence seront aussi supprimés.", "Supprimer", true);
+        const ok = await confirmBox(`Supprimer le filament « ${f.label} » ? Ses codes-barres et ses réglages `
+          + "d'impression seront aussi supprimés.", "Supprimer", true);
         if (!ok) return;
         await attempt(async () => {
           await api.del(`api/filaments/${f.id}`);
-          toast("Référence supprimée", "ok");
+          toast("Filament supprimé", "ok");
           go("#/references");
         });
-      } }, "Supprimer la référence"),
+      } }, "Supprimer le filament"),
       h("button", { type: "submit", class: "btn primary" }, "Enregistrer"))));
 }
