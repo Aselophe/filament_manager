@@ -5,6 +5,11 @@
 - Page Impressions : dans l'historique, les totaux (réussies, ratées…) sont dans leur propre cadre, bien séparés de la liste, qui a
   maintenant son titre « Impressions faites ».
 
+## 0.7.23-beta.1
+
+- Historique des impressions : « Reprendre ces réglages » remplit les réglages du filament avec ceux d'une ancienne impression (températures,
+  valeur K, débit). Vous les vérifiez avant d'enregistrer. Avec plusieurs bobines, le bouton n'apparaît pas.
+
 ## 0.7.22-beta.1
 
 - Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,

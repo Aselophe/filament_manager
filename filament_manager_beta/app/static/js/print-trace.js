@@ -51,3 +51,26 @@ export function shortText({ conditions: c, settings, minutes }) {
     c.chamber ? `Caisson ${degrees(c.chamber)}` : null, k ? `K ${k}` : null,
     c.speed && c.speed !== "standard" ? SPEEDS[c.speed] : null, time].filter(Boolean).join(" · ") || null;
 }
+
+/** La bobine d'une impression qui n'en a utilisé qu'une ; null si une autre a servi, même non notée, ou si elle est supprimée. */
+export function onlyLine(lines) {
+  const used = lines.filter((l) => l.removed_g || l.grams);
+  return used.length === 1 && used[0].spool_id ? used[0] : null;
+}
+
+/** Valeurs à reprendre pour le filament : celles de l'imprimante d'abord, puis celles qui étaient notées. Sans la buse quand
+ *  deux ont servi (laquelle ?), ni un caisson seulement mesuré. */
+export function reusable(conditions, settings) {
+  const c = conditions || {}, nozzles = c.nozzles || [];
+  const given = { nozzle_temp_c: nozzles.length === 1 ? nozzles[0].temp : null, bed_temp_c: c.bed, chamber_temp_c: c.chamber_set ? c.chamber : null,
+    k_factor: settings?.k };
+  const out = { ...settings?.noted, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v)) };
+  if (nozzles.length > 1) delete out.nozzle_temp_c;
+  return out;
+}
+
+/** Valeurs propres à la couleur une fois `values` reprises ; `st` : ses réglages d'aujourd'hui pour la buse, s'il y en a. */
+export function reused(values, st) {
+  const own = Object.fromEntries(Object.entries(values).map(([name, v]) => [name, v === st?.gamme?.[name] ? null : v]));
+  return { ...st?.own_values, ...own };
+}

@@ -2557,6 +2557,20 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       assert.match(await text(row), /Réglages notés : K 0.025 · Débit 0.98/);
       for (const width of [320, 390]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
       if (SHOTS) await row.screenshot({ path: join(SHOTS, "reglages-historique-390.png") });
+      const mounted = (await api("GET", "api/nozzles")).find((n) => n.mounted);
+      const before = (await api("GET", `api/filaments/${petg.id}/settings`)).find((x) => x.nozzle_id === mounted.id);
+      await row.getByRole("button", { name: "Reprendre ces réglages" }).click();
+      const dialog = own.getByRole("dialog");
+      assert.equal(await dialog.getByLabel("Température plateau").inputValue(), "70");
+      assert.equal(await dialog.getByLabel("Facteur K").inputValue(), "0.025");
+      assert.equal(await dialog.getByLabel("Température caisson").inputValue(), String(before?.own_values?.chamber_temp_c ?? ""));
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "reglages-repris-390.png") });
+      await dialog.locator("button[type=submit]").click();
+      await own.getByText("Réglages enregistrés").waitFor();
+      const after = (await api("GET", `api/filaments/${petg.id}/settings`)).find((x) => x.nozzle_id === mounted.id);
+      assert.deepEqual([after.bed_temp_c, after.k_factor, after.flow_ratio], [70, 0.025, 0.98]);
+      if (before?.own) await api("PUT", `api/filaments/${petg.id}/settings/${mounted.id}`, before.own_values);
+      else await api("DELETE", `api/filaments/${petg.id}/settings/${mounted.id}`);
       await own.goto(`${BASE}/#/bobine/${s.id}`);
       const list = own.locator(".print-results");
       await list.getByText(/Voir les impressions/).click();
@@ -2570,6 +2584,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await row.locator("summary").click();
       assert.equal(await row.locator(".stat").count(), 0);
       assert.doesNotMatch(await text(row), /Réglages notés/);
+      assert.equal(await row.getByRole("button", { name: "Reprendre ces réglages" }).count(), 0);
     } finally { await own.close(); await api("DELETE", `api/spools/${s.id}`); }
   });
 
