@@ -1632,7 +1632,7 @@ try {
     await page.getByText("Indiquez un poids en grammes").waitFor();
     await box.getByLabel("Autre poids (g)").fill("36,6");
     await page.keyboard.press("Enter");
-    await page.getByText("−37 g").waitFor();
+    await page.locator("#toast", { hasText: "−37 g" }).waitFor(); // pas la ligne de l'historique, qui arrive juste après
     assert.equal((await api("GET", `api/spools/${s.id}`)).remaining_g, 163);
     // même champ dans la fenêtre rapide de l'accueil
     const [ams] = await api("GET", "api/ams-units");
