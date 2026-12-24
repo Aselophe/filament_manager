@@ -3,7 +3,7 @@
 ## 0.7.26-beta.1
 
 - « Effacer les filtres » est maintenant toujours visible sur Bobines, Références et dans l'historique des impressions. Il est grisé
-  quand il n'y a rien à effacer.
+  quand il n'y a rien à effacer. Sur Bobines, « Étiquettes » est maintenant à côté du nombre de bobines.
 
 ## 0.7.25-beta.1
 

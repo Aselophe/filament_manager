@@ -98,7 +98,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
 grammes sur les bobines, tant que leur restant n'a pas été modifié depuis. Les boutons **Période** (jour, semaine depuis
 lundi, mois ou année en cours), **Matière**, **Couleur**, **Référence** et **Résultat** filtrent l'historique : touchez-en un pour
-voir ses choix, et sa croix pour l'enlever. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
+voir ses choix, et sa croix pour l'enlever. **Effacer les filtres** les enlève tous, comme sur Bobines et Références. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
 filtré. Avec un seul résultat choisi, sa part reste celle de toutes les impressions des autres filtres.
 
 **Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
