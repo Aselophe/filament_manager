@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.7.17-beta.1
+
+- Fiche de la bobine : une courbe du consommé, en grammes et en %, en haut de « Historique du restant ». Un point par relevé noté, à sa
+  date et à son heure ; touchez-en un pour lire ses chiffres. Sans relevé, il n'y a pas de courbe.
+- Un restant corrigé à la hausse fait redescendre la courbe : ce n'est pas une consommation.
+
 ## 0.7.16-beta.1
 
 - Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,

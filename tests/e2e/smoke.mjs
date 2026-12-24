@@ -51,6 +51,7 @@ const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js")
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
+const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
 const YEAR = new Date().getFullYear();
@@ -1924,6 +1925,28 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     assert.equal(await page.locator(".chart-card").getByLabel("Marque", { exact: true }).isVisible(), true);
     await page.getByText("Choisir les dates").click();
     await page.getByLabel("Du", { exact: true }).waitFor();
+  });
+
+  if (USE_CHART) step("(dd) fiche de la bobine : courbe du consommé, un point par relevé ; aucun relevé, pas de courbe", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-01-01`, initial_net_g: 1000 });
+    await open(`/bobine/${s.id}`);
+    await page.getByText("Aucun relevé pour l'instant.").waitFor();
+    assert.equal(await page.locator(".use-chart").count(), 0);
+    for (const [at, value] of [["01-02T10:00", 900], ["01-05T18:30", 600], ["01-06T09:15", 675]]) {
+      await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value, at: `${YEAR}-${at}` });
+    }
+    await page.reload();
+    const chart = page.locator(".use-chart");
+    await chart.getByText(`06.01.${YEAR} 09:15 · 325 g · 32.5 %`).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await chart.locator(".use-dot").count(), 3);
+    await chart.scrollIntoViewIfNeeded();
+    const first = await chart.locator(".use-dot").first().boundingBox();
+    await page.mouse.click(first.x + 3, first.y + 3);
+    await chart.getByText(`02.01.${YEAR} 10:00 · 100 g · 10 %`).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "courbe-consomme-390.png"), fullPage: true });
+    await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ", async () => {

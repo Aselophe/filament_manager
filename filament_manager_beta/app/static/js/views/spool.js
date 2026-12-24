@@ -23,6 +23,7 @@ import {
 import { reviewBadges, reviewSuffix } from "../review.js";
 import { remindWarnings } from "../warnings.js";
 import { currencySymbol } from "../format.js";
+import { useChart } from "../use-chart.js";
 import { customerPicker } from "../customers.js";
 import { matcher } from "../text-search.js";
 import { knownFilament } from "../known-filament.js";
@@ -686,6 +687,7 @@ function historyCard({ spool: s, events, reload }) {
   }
   return h("section", { class: "card" },
     h("h2", {}, "Historique du restant"),
+    useChart(events, s.initial_net_g),
     h("ul", { class: "list events" }, items),
     events.length ? null : h("p", { class: "muted" }, "Aucun relevé pour l'instant."));
 }

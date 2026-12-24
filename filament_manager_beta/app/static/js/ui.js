@@ -26,6 +26,19 @@ function append(el, children) {
   }
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Comme h(), pour un élément SVG ; ses textes sont posés tels quels. */
+export function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined) el.append(c);
+  return el;
+}
+
 let toastTimer = null;
 
 /** Message temporaire en bas de l'écran. kind : "error" | "ok". */

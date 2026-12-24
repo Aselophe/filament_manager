@@ -649,6 +649,15 @@ p.value-count { margin-top: -4px; }
 .table-scroll { overflow-x: auto; } /* cinq colonnes : le tableau défile, pas la page */
 .chart-values { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
 .chart-filter-note { margin: 6px 0 0; }
+/* Fiche de la bobine : courbe du consommé, couleur de « Consommation » */
+.use-chart { margin-bottom: 14px; }
+.use-chart .chart-box { min-height: 200px; margin-top: 0; }
+.use-chart .chart { cursor: pointer; }
+.use-chart .use-line { fill: none; stroke: var(--s2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.use-chart .use-dot { fill: var(--s2); stroke: var(--surface); stroke-width: 2; }
+.use-chart .use-dot.small { stroke: none; }
+.use-chart .chart-detail { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.use-chart .use-guide { stroke: var(--muted); stroke-width: 1; }
 
 /* Commandes à recevoir : orange = pas livrée, jaune = partielle (texte foncé ou blanc lisible) */
 .receipt-pill { white-space: nowrap; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-left: 8px; }
