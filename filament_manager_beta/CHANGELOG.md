@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## 0.7.34-beta.1
+
+- Nouveau bouton « Notes » sur chaque impression : un texte et une évaluation de 1 à 10, facultatifs. Dans l'historique, une icône
+  montre qu'un texte est écrit, et une étoile porte le chiffre.
+- Accueil : « Comment est la pièce ? » ne reste ouvert que pour les 3 dernières impressions, les plus anciennes se ferment. Une
+  impression dont les grammes ne sont pas encore retirés reste toujours visible.
+- Une impression sans réponse reste « Terminée » : elle n'est plus comptée réussie, mais « Sans réponse ». Les résultats déjà
+  comptés ne changent pas.
+
+## 0.7.33-beta.1
+
+- Photo de la pièce à la fin de l'impression, prise par la caméra de l'imprimante, aussi si l'impression s'arrête. Elle s'affiche quand
+  on vous demande comment est la pièce, et reste dans l'historique ; touchez-la pour l'agrandir. Elle est gardée aussi longtemps que
+  l'image du modèle (Paramètres > Historique et images). Si la lumière est éteinte ou la caméra coupée, il n'y a pas de photo.
+- Valeur K que l'imprimante ne donne pas (X2D, X1, H2, P2S) : « Noter la valeur K », pendant l'impression ou dans l'historique. Elle
+  est gardée avec l'impression et pour le filament.
+
 ## 0.7.32-beta.1
 
 - Fin d'une impression suivie : les grammes sont retirés tout seuls, qu'elle soit réussie, ratée ou arrêtée. Le message le dit

@@ -49,10 +49,12 @@ const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
 const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const CAMERA_LIVE = existsSync(join(ROOT, ADDON, "app/services/camera_live.py"));
+const END_PHOTO = existsSync(join(ROOT, ADDON, "app/services/print_photos.py"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
+const NOTES = existsSync(join(ROOT, ADDON, "app/static/js/print-notes.js"));
 const DONE = existsSync(join(ROOT, ADDON, "app/static/js/print-done.js"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
@@ -1943,6 +1945,64 @@ c.execute("DELETE FROM prints WHERE name IN ('Roulettes', 'Vase', 'Crochet')")
 c.commit()`, join(dataDir, "data", "filaments.db")]);
   });
 
+  if (NOTES) step("(ek) notes d'une impression : texte et étoile ; trois questions de fin au plus, sans réponse = terminée", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const now = new Date(), at = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    const db = (code, ...args) => execFileSync(PY, ["-c", `
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("PRAGMA foreign_keys = ON")
+${code}
+c.commit()`, join(dataDir, "data", "filaments.db"), ...args]);
+    for (const name of ["Pièce une", "Pièce deux", "Pièce trois", "Pièce quatre"]) {
+      const { id } = await api("POST", "api/prints", { name, printer_id: null, lines: [{ spool_id: s.id, grams: 4 }] });
+      db(`c.execute("UPDATE prints SET auto = 1, manual = 0, ended_at = ? WHERE id = ?", sys.argv[2:])
+c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String(id));
+    }
+    await open("/");
+    const card = page.locator("section.card.prints"), blocks = card.locator(".print-done");
+    assert.deepEqual(await blocks.locator("h3").allInnerTexts(), ["Pièce quatre", "Pièce trois", "Pièce deux"]);
+    const last = blocks.first(), sheet = page.getByRole("dialog");
+    await last.getByRole("button", { name: "Notes" }).click();
+    await sheet.getByLabel("Votre texte (facultatif)").fill("Un peu de fils\nà 220 °C");
+    await sheet.getByRole("radio", { name: "8 sur 10" }).click();
+    for (const b of await sheet.getByRole("radio").all()) assert.ok((await b.boundingBox()).height >= 40);
+    if (SHOTS) await sheet.screenshot({ path: join(SHOTS, "notes-impression-390.png") });
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("Notes enregistrées").waitFor();
+    await last.getByRole("img", { name: "Évaluation : 8 sur 10" }).waitFor(); // sur place : la question reste
+    await last.getByText("Un peu de fils").waitFor();
+    assert.equal(await blocks.count(), 3);
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, "notes-accueil-390.png") });
+    // historique : icône et étoile dans la ligne repliée, « Terminée » sans être réussie
+    await open("/impressions");
+    const row = page.locator(".print-history", { hasText: "Pièce quatre" }), summary = row.locator("summary");
+    assert.match(await summary.innerText(), /Terminée/);
+    await summary.getByRole("img", { name: "Note écrite" }).waitFor();
+    assert.equal(await summary.locator(".score-mark text").textContent(), "8");
+    assert.equal(await page.locator(".print-history", { hasText: "Pièce une" }).locator(".score-mark").count(), 0);
+    await page.locator(".print-totals").getByText("Sans réponse").waitFor();
+    await summary.click();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "notes-historique-390.png"), fullPage: true });
+    // répondre plus tard ; vider les notes les enlève
+    await row.getByLabel("Résultat").selectOption("Réussie");
+    await page.getByText("Résultat noté : Réussie").waitFor();
+    await row.getByRole("button", { name: "Notes" }).click();
+    await sheet.getByLabel("Votre texte (facultatif)").fill("");
+    await sheet.getByRole("radio", { name: "8 sur 10" }).click(); // même chiffre : effacé
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await summary.locator(".print-marks").isVisible(), false);
+    assert.equal((await api("GET", "api/prints/history")).prints.find((p) => p.name === "Pièce quatre").result, "reussie");
+    // fiche de la bobine
+    await open(`/bobine/${s.id}`);
+    await page.getByText(/Voir les impressions/).click();
+    await page.locator(".print-results .item-row").first().getByRole("button", { name: "Notes" }).waitFor();
+    if (SHOTS) await page.locator(".print-results").screenshot({ path: join(SHOTS, "notes-bobine-390.png") });
+    await api("DELETE", `api/spools/${s.id}`);
+    db(`c.execute("DELETE FROM prints WHERE name LIKE 'Pièce %'")`);
+  });
+
   if (PLAIN) step("(cy) accueil : impression sûre à valider sur une ligne, « Modifier » l'ouvre ; places avant « À racheter »", async () => {
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
     const again = async (name) => {
@@ -2839,6 +2899,79 @@ c.commit()`, join(dataDir, "data", "filaments.db")]);
       assert.doesNotMatch(await text(row), /Réglages notés/);
       assert.equal(await row.getByRole("button", { name: "Reprendre ces réglages" }).count(), 0);
     } finally { await own.close(); await api("DELETE", `api/spools/${s.id}`); }
+  });
+
+  step("(dk) photo de fin : à valider et dans l'historique, agrandie d'un toucher ; valeur K à noter", async () => {
+    if (!END_PHOTO) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const nozzle = (await api("GET", "api/nozzles")).find((n) => n.mounted);
+    const before = (await api("GET", `api/filaments/${petg.id}/settings`)).find((x) => x.nozzle_id === nozzle?.id);
+    const { id } = await api("POST", "api/prints", { name: "Couvercle", lines: [{ spool_id: s.id, grams: 4 }] });
+    const conditions = { nozzles: [{ side: null, temp: 235, mm: 0.4 }], bed: 35, chamber: null, chamber_set: false, speed: "standard", speed_pct: 100, layers: null };
+    const photo = `api/prints/${id}/photo?v=1`;
+    let noted = null;
+    const svg = { contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#456"/><rect x="380" y="260" width="200" height="140" fill="#1e60d0"/></svg>' };
+    await page.route("**/api/prints/history*", async (r) => {
+      const json = await (await r.fetch()).json();
+      for (const p of json.prints.filter((x) => x.id === id)) {
+        Object.assign(p, { photo, conditions });
+        p.lines[0].settings = noted && { k: null, noted: { k_factor: noted } };
+      }
+      return r.fulfill({ json });
+    });
+    await page.route("**/api/prints/*/photo*", (r) => r.fulfill(svg));
+    await page.route(`**/api/prints/${id}/lines/*/k`, (r) => { noted = r.request().postDataJSON().k; return r.fulfill({ json: { ok: true } }); });
+    const pending = { id: 902, name: "Support", printer: "X2D", status: "attente", ended_at: `${YEAR}-01-02T10:00:00`, completed: true, manual: false, auto: false, reason: null,
+      can_undo: false, removed_g: 0, cost_cents: null, total_g: 5, picture: null, photo, lines: [{ id: 1, place: null, grams: 5, removed_g: 0, spool_id: null, label: null, color_hex: null }] };
+    const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    try {
+      await open("/impressions");
+      const row = page.locator(".print-history", { hasText: "Couvercle" });
+      assert.equal(await row.locator(".print-thumb .print-picture").getAttribute("src"), photo); // pas d'image du modèle
+      await row.locator("summary").click();
+      const button = row.getByRole("button", { name: "Agrandir la photo de la pièce" });
+      await button.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => document.querySelector(".end-photo img").naturalWidth > 0);
+      await fits();
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "photo-fin-historique-390.png"), fullPage: true });
+      await button.click();
+      const box = await page.getByRole("dialog", { name: "Couvercle" }).locator("img").boundingBox();
+      assert.ok(box.width > 300);
+      await page.getByRole("button", { name: "Fermer" }).click();
+      await row.getByRole("button", { name: /^Noter la valeur K/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Valeur K" });
+      await dialog.getByLabel("Valeur K").fill("5");
+      await dialog.getByRole("button", { name: "Enregistrer" }).click();
+      await dialog.getByText("un nombre entre 0 et 2 attendu").waitFor();
+      await dialog.getByLabel("Valeur K").fill("0,022");
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "valeur-k-390.png") });
+      await dialog.getByRole("button", { name: "Enregistrer" }).click();
+      await dialog.waitFor({ state: "detached" });
+      assert.equal(noted, 0.022);
+      await row.locator("summary").click();
+      await row.getByText("K 0.022").waitFor();
+      assert.equal(await row.locator(".k-link").count(), 0);
+      await page.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [pending], recent: [], several: false } }));
+      await open("/");
+      await page.locator(".print-block .end-photo img").waitFor();
+      await fits();
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, "photo-fin-valider-390.png"), fullPage: true });
+      if (DONE) { // déjà retirée : la photo aide à dire comment est la pièce
+        await page.unroute("**/api/prints");
+        const line = { ...pending.lines[0], removed_g: 5, spool_id: s.id, label: s.label, color_hex: "#112233", remaining_g: 700, ran_out: false };
+        const done = { ...pending, status: "retiree", auto: true, removed_g: 5, can_undo: true, result: "reussie", lines: [line] };
+        await page.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [done], several: false } }));
+        await open("/");
+        await page.locator(".print-done .end-photo img").waitFor();
+        await fits();
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, "photo-fin-question-390.png"), fullPage: true });
+      }
+    } finally {
+      for (const url of ["**/api/prints/history*", "**/api/prints/*/photo*", `**/api/prints/${id}/lines/*/k`, "**/api/prints"]) await page.unroute(url);
+      await api("DELETE", `api/prints/${id}`);
+      await api("DELETE", `api/spools/${s.id}`);
+      assert.deepEqual((await api("GET", `api/filaments/${petg.id}/settings`)).find((x) => x.nozzle_id === nozzle?.id), before);
+    }
   });
 
   step("(cu) image de la pièce dans l'historique et sur la fiche de la bobine", async () => {

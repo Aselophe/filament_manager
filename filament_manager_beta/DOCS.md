@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.32-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.34-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -78,10 +78,13 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   pendant l'impression, avec une image toutes les dix secondes. Touchez-la pour la voir en direct, touchez-la encore pour arrêter. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
+- **Photo de fin** (Bambu Lab, avec ha-bambulab) : dès que l'impression finit ou s'arrête, l'application garde ce que montre la caméra.
+  La photo aide à dire si la pièce est réussie, et reste dans l'historique ; elle suit les mêmes durées que les images. Rien n'est
+  envoyé à l'imprimante : si la lumière du caisson est éteinte, il n'y a pas de photo. L'application réessaie pendant deux minutes.
 - **Réglages de l'impression en cours** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'heure de début, la fin prévue, le temps restant et les températures
   de la buse, du plateau et du caisson ; la page **Impressions** ajoute le temps d'impression, les températures réglées, chaque buse, la couche et la
   vitesse. Home Assistant ne donne la valeur K que pour les A1, A2 et P1 : pour les autres (X2D, X1, H2, P2S), c'est celle que vous
-  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ».
+  avez notée dans les réglages du filament pour la buse montée, écrite « K noté ». **Noter la valeur K**, dans la page **Impressions**, l'ajoute pendant l'impression ou après.
 - **« ≈ 35 / 90 g »** : grammes déjà imprimés, estimés d'après l'avancement, sur le poids prévu. Avec plusieurs bobines, c'est le
   total : Home Assistant ne dit pas combien chacune a déjà donné.
 - **Réglages gardés avec chaque impression** : dépliez une impression de l'historique pour voir les températures, le diamètre de
@@ -94,8 +97,8 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   - Les impressions d'avant la 0.7.22 n'ont que leur début et leur durée, si elles étaient suivies.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **À la fin d'une impression**, réussie, ratée ou arrêtée, les grammes sont retirés aussitôt : « 45 g déjà retirés de… ». Il reste
-  à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour et l'impression
-  compte comme réussie. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
+  à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour, ou dès que trois
+  impressions plus récentes sont finies : l'impression reste « Terminée », comptée « Sans réponse » et non réussie. Vous pouvez répondre plus tard dans l'historique. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
 - **Quand il y a un doute** (poids inconnu, place sans bobine notée, bobine changée pendant l'impression, fin non vue…), rien n'est
   retiré : l'accueil le dit, explique pourquoi et vous demande : corrigez, puis **Retirer**, ou **Ne rien retirer**.
 - Pour que l'application demande toujours, choisissez **Me demander avant de retirer** dans **Paramètres > Suivi des impressions**.
@@ -115,6 +118,10 @@ lundi, mois ou année en cours), **Matière**, **Couleur**, **Filament** et **R�
 voir ses choix, et sa croix pour l'enlever. **Effacer les filtres** les enlève tous, comme sur Bobines et
 Filaments ; ce bouton apparaît dès qu'un filtre est choisi. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
 filtré. Avec un seul résultat choisi, sa part reste celle de toutes les impressions des autres filtres.
+
+**Notes.** Le bouton **Notes** d'une impression, à la fin, dans l'historique ou sur la fiche de la bobine, garde un texte et une
+évaluation de 1 à 10, tous deux facultatifs. Une icône montre qu'un texte est écrit, une étoile porte l'évaluation. L'avis sur un
+filament (« Mon avis ») est à part.
 
 **Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
 reviennent sur l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. La fenêtre montre les deux restants

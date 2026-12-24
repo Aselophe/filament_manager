@@ -15,7 +15,7 @@ function star(score) {
   const path = document.createElementNS(NS, "path"), text = document.createElementNS(NS, "text");
   path.setAttribute("d", STAR);
   text.setAttribute("x", "16");
-  text.setAttribute("y", "21.5");
+  text.setAttribute("y", "22");
   text.setAttribute("text-anchor", "middle");
   text.textContent = score;
   svg.append(path, text);

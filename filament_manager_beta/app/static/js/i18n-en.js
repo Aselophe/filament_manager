@@ -1294,6 +1294,12 @@ export const EN = {
   "Humidité de l'AMS": "AMS humidity", "Humidité de l'AMS : {0} %": "AMS humidity: {0} %",
   "Début": "Start", "Début {0}": "Started {0}", "Début hier {0}": "Started yesterday {0}", "Début le {0}": "Started on {0}",
   "Reste ≈ {0}": "≈ {0} left", "Temps d'impression": "Print time", "≈ {0} imprimés": "≈ {0} printed",
+  "Photo de fin": "End photo", "Agrandir la photo de la pièce": "Enlarge the photo of the part",
+  "Photo de la pièce à la fin de l'impression": "Photo of the part at the end of the print",
+  "Noter la valeur K": "Enter the K value", "Noter la valeur K : {0}": "Enter the K value: {0}", "Valeur K": "K value", "Valeur K notée": "K value saved",
+  "Votre imprimante ne la donne pas à Home Assistant. Elle est gardée avec cette impression, et pour ce filament.":
+    "Your printer does not give it to Home Assistant. It is kept with this print, and for this filament.",
+  "Valeur K : un nombre entre 0 et 2 attendu": "K value: a number between 0 and 2 is expected",
   "Couches": "Layers", "Durée": "Duration", "mesuré": "measured", "Réglages notés : {0}": "Saved settings: {0}",
   "{0} (imprimante)": "{0} (printer)", "Buses {0}": "Nozzles {0}",
   "Fin vers {0}": "Ends around {0}", "Fin demain vers {0}": "Ends tomorrow around {0}", "Fin le {0} vers {1}": "Ends on {0} around {1}",
@@ -1412,8 +1418,8 @@ export const EN = {
   "impression": "print", "impression depuis le {0}": "print since {0}", "impressions depuis le {0}": "prints since {0}",
   "1 image": "1 picture", "{0} images": "{0} pictures",
   "Images des pièces": "Pictures of the parts", "Les effacer": "Delete them", "Automatiquement (conseillé)": "Automatically (recommended)",
-  "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 au plus.":
-    "A picture is kept until the spool is finished. The last 30 always stay, in case a spool is marked as finished by mistake; 300 at most.",
+  "Une image est gardée jusqu'à ce que la bobine soit finie. Les 30 dernières restent toujours, au cas où une bobine serait marquée finie par erreur ; 300 impressions au plus.":
+    "A picture is kept until the spool is finished. The last 30 always stay, in case a spool is marked as finished by mistake; 300 prints at most.",
   "Dès que la bobine est finie": "As soon as the spool is finished", "Une bobine finie perd ses images dans l'heure.": "A finished spool loses its pictures within the hour.",
   "Après plusieurs bobines finies": "After several finished spools", "Bobines finies gardées": "Finished spools kept", "Les {0} dernières": "The last {0}",
   "Les {0} dernières bobines finies gardent leurs images, comme celles qui servent encore.": "The last {0} finished spools keep their pictures, like those still in use.",
