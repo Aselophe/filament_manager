@@ -68,8 +68,9 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   la bobine notée. Les autres marques n'ont pas cette puce.
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce et la garde
-  dans l'historique et sur la fiche de la bobine, jusqu'à ce que la bobine soit finie. La page **Impressions** montre aussi la caméra pendant
-  l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
+  dans l'historique et sur la fiche de la bobine, jusqu'à ce que la bobine soit finie. Les 30 dernières impressions gardent
+  toujours la leur ; au-delà de 300 images, les plus anciennes sont supprimées. La page **Impressions** montre aussi la caméra
+  pendant l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.

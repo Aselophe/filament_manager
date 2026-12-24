@@ -1026,15 +1026,19 @@ def finish(client, s):
 @with_media
 def test_pictures_are_kept_until_the_spools_are_finished(client, ha, follow, monkeypatch):
     from app.services import print_pictures
-    monkeypatch.setattr(print_pictures, "KEPT", 1)
-    done, used, other = spool(client), spool(client, color="Rouge"), spool(client, color="Bleu")
-    only_done, shared, still_used = printed(client, ha, follow, done), printed(client, ha, follow, done, used), printed(client, ha, follow, used)
+    monkeypatch.setattr(print_pictures, "KEPT", 2)
+    done, sold, used, other = (spool(client, color=c) for c in ("Noir", "Vert", "Rouge", "Bleu"))
+    printed(client, ha, follow, done)
+    printed(client, ha, follow, sold)
+    shared, still_used = printed(client, ha, follow, done, used), printed(client, ha, follow, used)
     waiting = printed(client, ha, follow)
-    finish(client, done)
-    last = printed(client, ha, follow, other)
-    finish(client, other)
-    assert pieces(client) == [shared, still_used, waiting, last]  # la dernière reste, même bobine finie : elle peut l'être par erreur
-    assert only_done not in pieces(client)
+    recent = printed(client, ha, follow, other)
+    for s in (done, other):
+        finish(client, s)
+    assert client.post(f"/api/spools/{sold['id']}/exit", json={"type": "vendue", "sale_price_cents": 500}).status_code == 200
+    last = printed(client, ha, follow)
+    # `recent` reste, même bobine finie : elle peut l'être par erreur
+    assert pieces(client) == [shared, still_used, waiting, recent, last]
 
 
 @with_media
