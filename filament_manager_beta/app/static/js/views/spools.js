@@ -216,9 +216,8 @@ export async function render(root, _params, query = {}) {
         field("Lieu", placeSel)),
       h("div", { class: "list-tools" },
         h("label", { class: "check" }, expandBox, "Tout déplier"),
-        clear.el,
         h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes"))]),
-    count,
+    h("div", { class: "list-tools" }, count, clear.el),
     list);
   await refresh();
 }
