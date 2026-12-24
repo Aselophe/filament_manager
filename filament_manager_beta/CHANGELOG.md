@@ -8,6 +8,10 @@
   ou sur la fiche de la bobine. Le stock ne bouge pas.
 - Une impression arrêtée est toujours comptée ratée, y compris celles déjà dans l'historique.
 
+## 0.7.8-beta.1
+
+- Accueil : touchez la carte « En ce moment » pour ouvrir la page Impressions. Toucher un filament ouvre toujours sa fiche.
+
 ## 0.7.7-beta.1
 
 - Une bobine qui arrive à 0 g selon le calcul n'est plus « Terminée » d'office : le poids noté à la main n'est pas toujours
