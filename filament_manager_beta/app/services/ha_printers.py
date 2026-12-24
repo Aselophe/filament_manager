@@ -16,6 +16,7 @@ Une place est nommée comme par ha-bambulab, « AMS 2 Tray 3 », « AMS HT 1 »,
 """
 import math
 import re
+from datetime import datetime, timezone
 
 from . import notify, print_figures
 
@@ -244,11 +245,19 @@ def _other_details(reading: dict, rows: list[dict], filament: dict | None) -> No
         reading["total"] = sum(reading["trays"].values())
 
 
+def _past(state: str) -> bool:
+    try:
+        return datetime.fromisoformat(state) <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):  # pas une heure, ou sans fuseau
+        return False
+
+
 def _start(rows: list[dict]) -> str | None:
-    """Début de l'impression : le capteur de début, ou le plus ancien de « début » et « fin » (ha-bambulab : même icône)."""
+    """Début de l'impression : le capteur de début ; sinon, des deux heures de ha-bambulab, début et fin, la plus ancienne si
+    elle est passée (seule la fin peut être connue)."""
     times = [r for r in rows if r.get("class") == "timestamp" and _text(r["state"])]
     named = [r for r in times if _has(r, r"clock-start|_start|debut")]
-    return min((r["state"] for r in named or times if named or r.get("icon") == "mdi:clock"), default=None)
+    return min((r["state"] for r in named or times if named or (_is_bambu(rows) and _past(r["state"]))), default=None)
 
 
 def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | None) -> dict | None:

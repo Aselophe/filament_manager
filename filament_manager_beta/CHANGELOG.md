@@ -4,6 +4,12 @@
 
 - « Effacer les filtres » n'apparaît de nouveau que si un filtre est choisi, à la même place qu'avant la 0.7.26.
 
+## 0.7.27-beta.1
+
+- « En ce moment » : l'heure de fin, le temps restant et la couche s'affichent aussi quand Home Assistant ne donne pas l'icône de ces
+  capteurs (cas d'une X2D). Si l'heure de fin manque ou est fausse, elle est calculée d'après le capteur « Temps restant ».
+- Le nombre de couches est donc aussi gardé avec les prochaines impressions de ces imprimantes.
+
 ## 0.7.26-beta.1
 
 - « Effacer les filtres » est maintenant toujours visible sur Bobines, Références et dans l'historique des impressions. Il est grisé

@@ -1,10 +1,10 @@
 """Réglages et mesures de l'impression en cours, donnés par ha-bambulab : températures, couches, vitesse, heure de fin.
 
-Ses capteurs sont traduits : les températures sont reconnues à leur nom, dans les langues de ses traductions ; le reste, à
-son icône ou à ses états possibles. La valeur K n'est donnée que par les A1, A2 et P1 (voir _bambu_details) : ailleurs, c'est celle
-des réglages notés dans l'application."""
+Ses capteurs sont traduits : températures, couches et temps restant sont reconnus à leur nom, dans les langues de ses
+traductions, car Home Assistant ne donne pas toujours leur icône ; le reste, à sa classe ou à ses états possibles. La valeur K
+n'est donnée que par les A1, A2 et P1 (voir _bambu_details) : ailleurs, c'est celle des réglages notés dans l'application."""
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 SPEEDS = ("silent", "standard", "sport", "ludicrous")
 TARGET = (r"target|cible|ziel|objecti|objetivo|c[ií][lľ]ov|cieľov|m[åa]l(?:e)?temp|doel|docelow|alvo|definida|целев|hedef|목표|目标|目標"
@@ -17,6 +17,10 @@ _PARTS = [(name, re.compile(words, re.IGNORECASE)) for name, words in (
     ("right", r"\bright|droite|dreta|\bprav|højre|\brecht|δεξι|derech|destr|오른|prawej|\bwłaściwy|direit|\bправ|ขวา|\bsağ|右|اليمنى"),
     ("nozzle", r"nozzle|buse|broquet|boquilla|trysk|dýz|dyse|düse|ακροφυσ|ugello|노즐|dysz|\bbico|сопла|หัวฉีด|nozul|[喷噴]嘴|فوهة"))]
 _TARGET = re.compile(TARGET, re.IGNORECASE)
+_LAYER = re.compile(r"layer|couche|\bcap[ae]|vrst|\blag\b|schicht|στρώμα|στρωμάτ|\bstrato|livelli|레이어|\blaag|\blagen|warstw|camada|\bсло[йёе]"
+                    r"|ชั้น|เลเยอร์|katman|[层層]|طبق", re.IGNORECASE)
+_LEFT = re.compile(r"restant|remaining|verbleib|resterend|rimanent|zb[yý]vaj|ost[aá]vaj|υπολειπ|남은|pozosta|остав|เหลือ|\bkalan|剩[余餘]|متبق", re.IGNORECASE)
+HOURS = {"h": 1, "min": 1 / 60}
 
 
 def kind(name: str) -> tuple[str, bool] | None:
@@ -48,22 +52,31 @@ def _diameter(value) -> float | None:
 
 
 def _layer(rows: list[dict]) -> list[int] | None:
-    """[couche en cours, nombre de couches] : les deux seuls nombres sans unité à l'icône de buse."""
-    found = [int(r["state"]) for r in rows if r.get("icon") == "mdi:printer-3d-nozzle" and not r.get("unit")
-             and str(r["state"]).isdecimal()]
+    """[couche en cours, nombre de couches] : deux nombres sans unité, reconnus à leur nom ou à l'icône de buse."""
+    found = [int(r["state"]) for r in rows if not r.get("unit") and str(r["state"]).isdecimal()
+             and (_LAYER.search(_name(r)) or r.get("icon") == "mdi:printer-3d-nozzle")]
     return sorted(found) if len(found) == 2 else None
 
 
 def _end(rows: list[dict]) -> str | None:
-    """Fin prévue : des deux heures de ha-bambulab, début et fin, celle qui est à venir."""
+    """Fin prévue : des deux heures de ha-bambulab, début et fin, celle qui est à venir ; sinon d'après le temps restant."""
+    now = datetime.now(timezone.utc)
     for r in rows:
-        if r.get("class") != "timestamp" or r.get("icon") != "mdi:clock":
+        if r.get("class") != "timestamp":
             continue
         try:
-            if datetime.fromisoformat(r["state"]) > datetime.now(timezone.utc):
+            if datetime.fromisoformat(r["state"]) > now:
                 return r["state"]
         except (TypeError, ValueError):  # « unknown », ou heure sans fuseau
             continue
+    for r in rows:
+        # en secondes : le laser, pas l'impression
+        if r.get("class") == "duration" and r.get("unit") in HOURS and _LEFT.search(_name(r)):
+            try:
+                left = timedelta(hours=float(r["state"]) * HOURS[r["unit"]])
+                return (now + left).isoformat(timespec="seconds") if left > timedelta(0) else None
+            except (TypeError, ValueError, OverflowError):  # « unavailable »
+                return None
     return None
 
 
