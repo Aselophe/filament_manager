@@ -221,3 +221,13 @@ test("anglais : heures de l'impression en cours", () => {
   for (const [fr, en] of [["Début 14:10", "Started 14:10"], ["Début hier 22:05", "Started yesterday 22:05"], ["Début le 20.12 22:05", "Started on 20.12 22:05"],
     ["Reste ≈ 2 h 31", "≈ 2 h 31 left"], ["Début", "Start"], ["Temps d'impression", "Print time"], ["≈ 35 / 90 g imprimés", "≈ 35 / 90 g printed"]]) assert.equal(tr(fr), en);
 });
+
+test("historique : total de ce qui est filtré, d'un seul résultat, avec les ignorées à part", async () => {
+  const { totalText } = await import("../../filament_manager_beta/app/static/js/print-results.js");
+  const none = { count: 0, grams: 0, cost_cents: 0, unknown_cost: false };
+  const figures = { reussie: { count: 2, grams: 300, cost_cents: 600, unknown_cost: false }, defauts: none,
+    ratee: { count: 1, grams: 50, cost_cents: 0, unknown_cost: true }, test: none };
+  assert.equal(totalText(figures), "3 impressions · 350 g · 6.00 CHF + prix inconnus");
+  assert.equal(totalText(figures, "ratee"), "1 impression · 50 g · prix inconnu");
+  assert.equal(totalText(figures, "", 2).split(" · ").at(-1), "2 ignorées");
+});

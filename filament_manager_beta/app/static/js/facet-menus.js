@@ -25,5 +25,14 @@ export function facetMenus(filaments, state, lists, onChange, keys = FACET_KEYS,
   // des choix gardés de la session qui ne donnent plus rien (référence supprimée) sont oubliés
   Object.assign(state, pruneFacets(filaments, state, null));
   fill();
-  return h("div", { class: "facet-grid" }, ...keys.map((k) => field(LABELS[k], menus[k])), ...extra);
+  const el = h("div", { class: "facet-grid" }, ...keys.map((k) => field(LABELS[k], menus[k])), ...extra);
+  el.refill = fill; // après un changement de `state` fait ailleurs
+  return el;
+}
+
+/** Bouton « Effacer les filtres », caché tant que rien n'est choisi : { el, update(choix) }. `clear` remet tout à vide, puis
+ *  `focus` (premier champ de la page) reprend la main, le bouton disparaissant. */
+export function clearFilters(clear, focus) {
+  const el = h("button", { type: "button", class: "btn small", hidden: true, onclick: () => { clear(); focus()?.focus(); } }, "Effacer les filtres");
+  return { el, update(chosen) { el.hidden = !Object.values(chosen).some((v) => String(v ?? "").trim()); } };
 }

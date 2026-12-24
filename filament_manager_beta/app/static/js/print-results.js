@@ -16,6 +16,8 @@ export const printCount = (n) => (n === 1 ? "1 impression" : `${n} impressions`)
 
 export const failedCount = (n) => (n === 1 ? "1 ratée" : `${n} ratées`);
 
+const ignoredCount = (n) => (n === 1 ? "1 ignorée" : `${n} ignorées`);
+
 /** Coût du filament, en disant si des prix manquent ; vide si rien n'a été retiré. */
 export function costText({ grams: g, cost_cents: cents, unknown_cost: unknown }) {
   if (!g) return "";
@@ -68,10 +70,19 @@ export const RESULT_ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec 
 export const allPrints = (figures) => RESULTS.reduce((t, [k]) => ({ count: t.count + figures[k].count, grams: t.grams + figures[k].grams }),
   { count: 0, grams: 0 });
 
-/** Une ligne par résultat : nombre, coût, grammes et part des grammes ; « Avec défauts » et « Tests » seulement s'il y en a. */
-export function resultRows(figures) {
+/** « 12 impressions · 340 g · 7.50 CHF » : ensemble, ou un seul résultat (`only`) ; `ignored` : impressions ignorées en plus. */
+export function totalText(figures, only = "", ignored = 0) {
+  const parts = only ? [figures[only]] : Object.values(figures);
+  const sum = (key) => parts.reduce((t, x) => t + x[key], 0);
+  const all = { grams: sum("grams"), cost_cents: sum("cost_cents"), unknown_cost: parts.some((x) => x.unknown_cost) };
+  return [printCount(sum("count")), weight(all.grams), costText(all), ignored ? ignoredCount(ignored) : ""].filter(Boolean).join(" · ");
+}
+
+/** Une ligne par résultat : nombre, coût, grammes et part des grammes ; « Avec défauts » et « Tests » seulement s'il y en a.
+ *  `only` : ce résultat seul, avec sa part de l'ensemble. */
+export function resultRows(figures, only = "") {
   const total = allPrints(figures).grams;
-  return h("ul", { class: "list bar-list" }, RESULT_ROWS.filter(([k]) => k === "reussie" || k === "ratee" || figures[k].count).map(([k, label, kind]) => {
+  return h("ul", { class: "list bar-list" }, RESULT_ROWS.filter(([k]) => only ? k === only : k === "reussie" || k === "ratee" || figures[k].count).map(([k, label, kind]) => {
     const x = figures[k];
     return h("li", {}, h("div", { class: "bar-row" },
       h("span", { class: "bar-name" }, label, h("span", { class: "row-sub" }, [printCount(x.count), costText(x)].filter(Boolean).join(" · "))),

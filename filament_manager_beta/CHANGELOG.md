@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.7.18-beta.1
+## 0.7.20-beta.1
 
 - Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,
   couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
@@ -9,6 +9,14 @@
 - Heure de début et durée dans l'historique, aussi pour les impressions déjà suivies avant.
 - « En ce moment » montre l'heure de début, le temps restant et les grammes déjà imprimés (« ≈ 35 / 90 g »), estimés d'après
   l'avancement. La page Impressions ajoute le temps d'impression.
+
+## 0.7.19-beta.1
+
+- Page Impressions : l'historique montre les réussies et les ratées, avec leur nombre, leurs grammes, leur part et leur prix,
+  pour ce qui est filtré, ou pour tout sans filtre. « Avec défauts » et « Tests » ont leur ligne s'il y en a.
+- Choix de la période : aujourd'hui, semaine, mois ou année en cours.
+- « Effacer les filtres » remet tous les choix à zéro : Impressions, Bobines et Références. Le bouton n'apparaît que si un
+  filtre ou une recherche est actif.
 
 ## 0.7.17-beta.1
 

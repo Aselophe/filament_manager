@@ -2,7 +2,7 @@
 // regroupée marque > matière > couleur, avec le cumul de chaque référence.
 import { api } from "../api.js";
 import { acceptScanner, scanButton } from "../barcode.js";
-import { facetMenus } from "../facet-menus.js";
+import { clearFilters, facetMenus } from "../facet-menus.js";
 import { foldColor } from "../facets.js";
 import { chf, colorText, dateFr, EXIT_LABELS, grams, spoolPlace, STATUS_LABELS } from "../format.js";
 import { toCheck } from "../spool-state.js";
@@ -129,6 +129,7 @@ export async function render(root, _params, query = {}) {
 
   async function refresh() {
     const t = ++token;
+    clear.update(filters);
     const p = new URLSearchParams();
     for (const k of ["q", "material_id", "brand_id", "status", "location"]) if (filters[k]) p.set(k, filters[k]);
     // recherche dans « Actives » : les terminées et sorties trouvées sont signalées sous la liste
@@ -170,7 +171,6 @@ export async function render(root, _params, query = {}) {
   const bind = (key, el, prop = "value") => {
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
       filters[key] = el[prop];
-      if (el.type !== "search") markFilters();
       clearTimeout(typing);
       if (el.type === "search") typing = setTimeout(refresh, 250);
       else refresh();
@@ -187,11 +187,20 @@ export async function render(root, _params, query = {}) {
     refresh();
   } });
   // Filtres toujours visibles (choix du projet : pas de menu « Filtres » à ouvrir).
-  const markFilters = () => {};
   const filtersFold = (content) => h("div", { class: "filters-body" }, content);
   const stateSel = bind("status", select(STATE_OPTIONS, filters.status));
   const places = placeFilterOptions();
   if (!places.some(([v]) => v === filters.location)) filters.location = ""; // emplacement retiré depuis
+
+  const placeSel = bind("location", select(places, filters.location));
+  const menus = facetMenus(owned, filters, { brands, materials }, refresh);
+  const clear = clearFilters(() => {
+    clearTimeout(typing);
+    Object.assign(filters, NO_FILTERS);
+    menus.refill();
+    for (const el of [search, stateSel, placeSel]) el.value = "";
+    refresh();
+  }, () => menus.querySelector("select"));
 
   root.append(
     h("div", { class: "page-head" },
@@ -201,14 +210,14 @@ export async function render(root, _params, query = {}) {
         h("a", { class: "btn primary", href: "#/bobine/nouvelle" }, "Nouvelle bobine"))),
     h("div", { class: "searchbar" }, search),
     filtersFold([
-      facetMenus(owned, filters, { brands, materials }, () => { markFilters(); refresh(); }),
+      menus,
       h("div", { class: "facet-grid two" },
         field("État", stateSel),
-        field("Lieu", bind("location", select(places, filters.location)))),
+        field("Lieu", placeSel)),
       h("div", { class: "list-tools" },
         h("label", { class: "check" }, expandBox, "Tout déplier"),
         h("a", { class: "btn small", href: "#/etiquettes" }, "Étiquettes"))]),
-    count,
+    h("div", { class: "list-tools" }, count, clear.el),
     list);
   await refresh();
 }
