@@ -235,7 +235,7 @@ def _resolve_spool_body(conn, body: SpoolBody) -> dict:
     """Valeurs à enregistrer : références vérifiées, défauts appliqués."""
     filament = conn.execute("SELECT nominal_net_g FROM filaments WHERE id = ?", (body.filament_id,)).fetchone()
     if filament is None:
-        raise Invalid("Référence inconnue")
+        raise Invalid("Filament inconnu")
     purchase_date = body.purchase_date
     if body.order_id is not None:
         order = conn.execute("SELECT order_date FROM orders WHERE id = ?", (body.order_id,)).fetchone()

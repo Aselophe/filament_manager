@@ -38,7 +38,8 @@ test("pieSlices : 7 références au plus, le reste dans « Autres »", () => {
   const s = pieSlices(items);
   assert.equal(s.length, 8);
   assert.deepEqual(s.slice(0, 2).map((x) => [x.id, x.label, x.grams, x.slot]), [[1, "R1", 1000, 1], [2, "R2", 900, 2]]);
-  assert.deepEqual([s[7].id, s[7].label, s[7].grams, s[7].slot, s[7].count], [null, "Autres (3 références)", 600, 8, 3]);
+  assert.deepEqual([s[7].id, s[7].grams, s[7].slot, s[7].count], [null, 600, 8, 3]);
+  assert.match(s[7].label, /^Autres \(3 (références|filaments)\)$/); // le module normal garde l'ancien mot jusqu'à la version officielle
   assert.equal(s[0].pct, 1000 / 5500 * 100);
 });
 

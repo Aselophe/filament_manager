@@ -1,6 +1,7 @@
 // « En ce moment » (accueil) : impression en cours, bobine insuffisante, place qui ne correspond pas. Relu toutes les trente
 // secondes tant que l'accueil est affiché.
 import { api } from "./api.js";
+import { colorButtons, colorPair } from "./color-doubt.js";
 import { grams } from "./format.js";
 import { icon } from "./icons.js";
 import { cameraView } from "./print-camera.js";
@@ -18,7 +19,7 @@ export function doubtText(d) {
   if (d.kind === "puce") return d.recognised ? `${d.place} : l'AMS reconnaît « ${d.recognised} », ${noted}`
     : `${d.place} : l'AMS y voit une autre bobine Bambu Lab, ${noted}`;
   if (d.kind === "matiere") return `${d.place} : l'imprimante y voit du ${d.seen_type}, ${noted}`;
-  return `${d.place} : l'imprimante y voit une autre couleur, ${noted}`;
+  return `${d.place} : couleur à vérifier`;
 }
 
 /** Bouton d'un doute, et ce qui est dit après : une puce est associée à la bobine notée, le reste n'est plus signalé. */
@@ -116,7 +117,7 @@ function progressBar(percent) {
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
 }
 
-function printerBlock(l, refresh, camera, detailed) {
+function printerBlock(l, refresh, camera, detailed, redraw) {
   const doubt = (d) => {
     const answer = doubtAnswer(d);
     const ok = h("button", { type: "button", class: "btn small", onclick: () => whileBusy([ok], async () => {
@@ -124,8 +125,9 @@ function printerBlock(l, refresh, camera, detailed) {
       toast(answer.done, "ok");
       await refresh();
     }) }, answer.label);
+    if (d.kind === "couleur") return h("li", { class: "live-warning color-doubt" }, h("span", {}, doubtText(d)), colorPair(d),
+      h("span", { class: "doubt-answers" }, d.chip ? [colorButtons(d, redraw), ok] : [ok, colorButtons(d, redraw)]));
     return h("li", { class: "live-warning" },
-      d.kind === "couleur" && d.seen_color ? swatch(d.seen_color, "dot") : null,
       h("span", {}, doubtText(d),
         d.kind === "absente" ? [" ", h("a", { href: "#/parametres?ouvrir=mon-installation" }, "L'ajouter à mon installation")] : null), ok);
   };
@@ -151,13 +153,13 @@ function printerBlock(l, refresh, camera, detailed) {
 
 /** Carte, ou null si aucune imprimante n'imprime et que tout correspond. `link` : pendant une impression, elle ouvre la page
  *  Impressions, où qu'on la touche sauf sur un filament ou un bouton. */
-function liveCard(live, refresh, hint, cameraOf, link) {
+function liveCard(live, refresh, hint, cameraOf, link, redraw) {
   const shown = live.filter((l) => isPrinting(l) || l.doubts.length);
   if (!shown.length) return null;
   const printing = shown.some(isPrinting);
   return h("section", { class: "card live" },
     h("h2", {}, !printing ? "À vérifier" : link ? h("a", { class: "live-link", href: "#/impressions" }, "En ce moment") : "En ce moment"),
-    shown.map((l) => printerBlock(l, refresh, cameraOf(l), !link)),
+    shown.map((l) => printerBlock(l, refresh, cameraOf(l), !link, redraw)),
     hint && printing ? h("p", { class: "hint" }, hint) : null);
 }
 
@@ -230,7 +232,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
   };
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
   const draw = () => {
-    const card = liveCard(live, reload, hint, cameraOf, !withCamera);
+    const card = liveCard(live, reload, hint, cameraOf, !withCamera, refresh);
     const focused = holder.contains(document.activeElement) ? document.activeElement : null;
     holder.replaceChildren(...(card ? [card] : []));
     if (focused?.isConnected) focused.focus({ preventScroll: true }); // la caméra, gardée d'un dessin à l'autre

@@ -12,7 +12,7 @@ from PIL import Image
 from conftest import make_filament
 
 from app.db import SCHEMA_VERSION, connect
-from app.services import ha_printers, notify
+from app.services import ha_printers, notify, print_checks
 from app.services.prints import watch_prints
 from ha_sensors import OTHER, PRINTER, ams_humidity, klipper, media, prusalink, sensors
 
@@ -689,6 +689,49 @@ def test_place_that_does_not_match(client, follow, more, kind):
     assert doubts(client) == []  # une seule lecture : peut-être en train de changer
     follow(sensors("idle", parts=_parts(**more)))
     assert doubts(client) == ([(kind, "AMS 1 · 2")] if kind else [])
+
+
+@pytest.mark.parametrize("noted,seen,kind", [
+    ("#0000FF", "#5B9BDCFF", None),  # deux bleus choisis à la main : la couleur de l'imprimante est approximative
+    ("#000080", "#87CEEBFF", "couleur"),  # bleu nuit, bleu ciel
+    ("#FF6A13", "#6F5034FF", "couleur"), ("#FF6A13", "#D3B08CFF", "couleur"), ("#5E43B7", "#56B7E6FF", "couleur"),  # brun, beige, violet
+    ("#800000", "#FF0000FF", "couleur"), ("#D32F2F", "#FBC02DFF", "couleur"), ("#0000FF", "#8E24AAFF", "couleur"), ("#0000FF", "#C8C8C8FF", "couleur")])
+def test_two_shades_of_one_color_are_not_a_doubt(client, follow, noted, seen, kind):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module qui signale aussi deux nuances d'une couleur")
+    s = spool(client, "AMS1-2", filament={"color_hex": noted})
+    for _ in range(2):
+        follow(sensors("idle", parts=_parts(color=seen)))
+    assert doubts(client) == ([(kind, "AMS 1 · 2")] if kind else [])
+    if kind:
+        d = get(client, "/api/prints/live")[0]["doubts"][0]
+        assert (d["noted_color"], d["seen_color"], d["filament_id"], d["chip"]) == (noted, seen[:7], s["filament_id"], False)
+
+
+def test_a_better_matching_spool_keeps_the_doubt(client, follow):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module qui signale aussi deux nuances d'une couleur")
+    spool(client, "AMS1-2", filament={"color_hex": "#0000FF"})
+    spool(client, "STOCK", "Bleu clair", {"color_hex": "#5B9BDC"})  # c'est peut-être elle qui est dans la place
+    for _ in range(2):
+        follow(sensors("idle", parts=_parts(color="#5B9BDCFF")))
+    assert doubts(client) == [("couleur", "AMS 1 · 2")]
+
+
+def test_correcting_the_color_changes_only_the_color(client, follow):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module sans « Corriger » la couleur")
+    s = spool(client, "AMS1-2", filament={"color_hex": "#101010", "note": "gardée", "barcodes": ["123456789"]})
+    look = lambda: [follow(sensors("idle", parts=_parts(color="#FFFFFFFF"))) for _ in range(2)]
+    look()
+    url = f"/api/filaments/{s['filament_id']}"
+    before = get(client, url)
+    assert client.put(f"{url}/color", json={"color_hex": "blanc"}).status_code == 400
+    assert client.put("/api/filaments/9999/color", json={"color_hex": "#FFFFFF"}).status_code == 404
+    assert client.put(f"{url}/color", json={"color_hex": "#FFFFFF"}).status_code == 200
+    assert get(client, url) == {**before, "color_hex": "#FFFFFF"}
+    look()
+    assert doubts(client) == []
 
 
 def test_its_normal_stays_quiet_until_the_place_changes(client, follow):

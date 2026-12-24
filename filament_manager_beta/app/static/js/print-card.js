@@ -63,7 +63,7 @@ function printBlock(p, spools, several, refresh) {
     await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
     await refresh();
-  }) }, "Ignorer");
+  }) }, "Ne rien retirer");
   const more = h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine");
   const send = async () => {
     if (remove.disabled) return; // déjà en route
@@ -112,7 +112,7 @@ export async function printsCard({ pending, recent, several }, refresh, link = t
   const spools = pending.length ? await usableSpools() : [];
   const title = h("h2");
   const showTitle = (n) => {
-    title.textContent = !link || !n ? "Impressions terminées" : n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
+    title.textContent = !n ? "Impressions terminées" : n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
   };
   showTitle(pending.length);
   let left = pending.length;

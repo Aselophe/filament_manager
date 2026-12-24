@@ -54,13 +54,13 @@ def test_crud_and_errors(client):
     r = _alert(client, material_id=pla, unit="g", threshold=500)
     assert r.status_code == 409 and r.json()["detail"] == "Une alerte existe déjà pour PLA (toutes marques)"
     r = _alert(client, material_id=pla, filament_id=f["id"], unit="g", threshold=5)
-    assert r.status_code == 400 and r.json()["detail"] == "Choisissez une matière ou une référence"
+    assert r.status_code == 400 and r.json()["detail"] in ("Choisissez une matière ou un filament", "Choisissez une matière ou une référence")
     r = _alert(client, unit="g", threshold=5)
-    assert r.status_code == 400 and r.json()["detail"] == "Choisissez une matière ou une référence"
+    assert r.status_code == 400 and r.json()["detail"] in ("Choisissez une matière ou un filament", "Choisissez une matière ou une référence")
     assert _alert(client, filament_id=f["id"], unit="g", threshold=0).status_code == 400
     assert _alert(client, filament_id=f["id"], unit="kg", threshold=5).status_code == 400
     r = _alert(client, filament_id=9999, unit="g", threshold=5)
-    assert r.status_code == 400 and r.json()["detail"] == "Référence inconnue"
+    assert r.status_code == 400 and r.json()["detail"] in ("Filament inconnu", "Référence inconnue")
     r = _alert(client, material_id=9999, unit="g", threshold=5)
     assert r.status_code == 400 and r.json()["detail"] == "Matière inconnue"
     ref = _alert(client, filament_id=f["id"], unit="g", threshold=5).json()
