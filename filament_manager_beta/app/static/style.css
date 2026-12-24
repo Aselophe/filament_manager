@@ -1341,7 +1341,7 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .notify-field { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 
 /* Étiquettes */
-.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
 .list-tools .btn { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 .label-preview { display: block; width: 100%; max-width: 360px; margin: 0 auto 12px; border: 1px solid var(--border); border-radius: 8px; }
 .label-row { cursor: pointer; }
