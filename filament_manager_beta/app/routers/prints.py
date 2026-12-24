@@ -1,5 +1,4 @@
 """Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
-
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator

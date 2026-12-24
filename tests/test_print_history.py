@@ -365,7 +365,7 @@ def test_print_to_check_expects_the_new_weight(client, follow):
 def test_costs_follow_the_spool(client):
     a, b = spool(client, price_cents=2000), spool(client, color="Blanc", price_cents=1000)
     pid = note(client, (a, 100))
-    mark(client, pid, True)
+    mark(client, pid, "ratee")
     changed(client, pid, b)
     out = get(client, "/api/stats/prints")
     assert (out["ratee"]["cost_cents"], [s["spool_id"] for s in out["spools"]]) == (100, [b["id"]])
