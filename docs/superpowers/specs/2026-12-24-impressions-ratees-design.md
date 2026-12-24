@@ -19,6 +19,9 @@ quelles bobines.
 
 - **Comptabilité**, carte « Impressions réussies et ratées », pour la période choisie : nombre, grammes, %, coût ; détail par
   bobine replié, celles qui ont le plus de ratés d'abord.
+- **Graphique de la Comptabilité** (« et sur le graphique, il n'y a pas ») : une barre « Ratées » à côté de la consommation,
+  affichée au départ, en rouge foncé, distinct des autres séries en clair et en sombre. Mêmes chiffres que la carte, sauf
+  les bobines supprimées, absentes aussi de la consommation.
 - **Fiche de la bobine**, carte « Impressions » : les mêmes chiffres pour elle seule, et ses impressions repliées, à marquer.
   Absente tant que la bobine n'a servi à aucune impression.
 - **Page Impressions** : « Ratée » dans l'historique, un bouton pour changer, et le nombre de ratées par mois.

@@ -22,7 +22,7 @@ from ..db import DB
 from ..errors import Invalid
 from ..services.ledger import (Group, group_movements, group_stock_value, in_period, load_groups,
                                spool_costs)
-from ..services.print_results import for_period
+from ..services.print_results import failed_lines, for_period
 from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out
@@ -264,8 +264,8 @@ def _month_keys(first: str, last: str) -> list[str]:
 def _periods(conn, start: Optional[str], end: Optional[str],
              material_id: Optional[int] = None, brand_id: Optional[int] = None) -> dict:
     """Par mois de la période (par année au-delà de MAX_MONTHS mois) : achats (prix des bobines au mois
-    d'achat, frais au mois de commande), poids acheté, consommation (g et coût réel), ventes et dons /
-    pertes (montant et grammes sortis). Sans début : depuis la première donnée ; sans fin : jusqu'au mois
+    d'achat, frais au mois de commande), poids acheté, consommation (g et coût réel), impressions ratées,
+    ventes et dons / pertes (montant et grammes sortis). Sans début : depuis la première donnée ; sans fin : jusqu'au mois
     en cours (ou la dernière donnée).
 
     Filtré par matière ou marque : seules ses bobines ; les frais comptent alors par la quote-part de
@@ -274,6 +274,8 @@ def _periods(conn, start: Optional[str], end: Optional[str],
         "SELECT purchase_date FROM spools UNION ALL SELECT order_date FROM orders"
         " UNION ALL SELECT substr(at, 1, 10) FROM remaining_events"
         " UNION ALL SELECT substr(exit_at, 1, 10) FROM spools") if r[0]]
+    failed = [f for f in failed_lines(conn) if f[1] is not None and f[2]]  # bobine supprimée : hors de la consommation aussi
+    dates += [f[0][:10] for f in failed]
     today = date.today().isoformat()
     first = (start or min(dates, default=today))[:7]
     last = ((date.fromisoformat(end) - timedelta(days=1)).isoformat() if end else max(dates + [today]))[:7]
@@ -286,7 +288,7 @@ def _periods(conn, start: Optional[str], end: Optional[str],
             if (material_id is None or r["material_id"] == material_id)
             and (brand_id is None or r["brand_id"] == brand_id)}
     amount_cols = ("spools_cents",) + FEE_COLS
-    counters = amount_cols + ("bought_g", "consumed_g", "sales_cents", "sold_g", "given_lost_g")
+    counters = amount_cols + ("bought_g", "consumed_g", "sales_cents", "sold_g", "given_lost_g", "failed_g", "failed_cost_cents")
     rows: dict[str, dict] = {}
     for m in months:
         rows.setdefault(key(m), {"key": key(m), **{c: 0 for c in counters}, "share_cents": 0})
@@ -325,6 +327,11 @@ def _periods(conn, start: Optional[str], end: Optional[str],
             else:  # donnée ou jetée : au coût de sortie
                 rows[k]["given_lost_g"] += o.grams
                 exact[k]["given_lost"] += c
+    for at, sid, grams, cents in failed:
+        k = row_of(at)
+        if k and sid in kept:
+            rows[k]["failed_g"] += grams
+            rows[k]["failed_cost_cents"] += cents
     out = list(rows.values())
     for row in out:
         row["fees_cents"] = sum(row[c] for c in FEE_COLS) + row.pop("share_cents")
