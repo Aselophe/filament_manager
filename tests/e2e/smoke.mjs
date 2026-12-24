@@ -44,6 +44,7 @@ async function waitServer() {
 const BETA = ADDON.endsWith("_beta");
 const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const FAILED = existsSync(join(ROOT, ADDON, "app/services/print_results.py"));
+const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
@@ -1280,15 +1281,57 @@ try {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
     await open(`/bobine/${s.id}`);
     let sent = 0;
-    await page.route(`**/api/spools/${s.id}/remaining`, async (r) => {
+    const saved = QUICK ? "**/api/prints" : `**/api/spools/${s.id}/remaining`;
+    await page.route(saved, async (r) => {
       sent += 1;
       await new Promise((done) => setTimeout(done, 300));
       await r.continue();
     });
     await page.getByRole("button", { name: "Retirer 50 g" }).dblclick();
     await page.getByText("950 g / 1 000 g").waitFor();
-    await page.unroute(`**/api/spools/${s.id}/remaining`);
+    await page.unroute(saved);
     assert.equal(sent, 1);
+  });
+
+  if (QUICK) step("(ct) « −50 g » compté comme une impression : ratée ou annulée aussitôt, puis dans l'historique", async () => {
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
+    const mine = async () => (await api("GET", `api/prints/by-spool/${s.id}`)).prints;
+    await open(`/bobine/${s.id}`);
+    const box = page.locator(".quick-print");
+    assert.equal(await box.count(), 0);
+    await page.getByRole("button", { name: "Retirer 50 g" }).click();
+    await box.getByText("50 g retirés, notés dans vos impressions").waitFor();
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "moins-50-390.png") });
+    await box.getByRole("button", { name: "Marquer ratée" }).click();
+    await box.getByRole("button", { name: "Marquer réussie" }).waitFor();
+    assert.deepEqual((await mine()).map((p) => [p.grams, p.failed]), [[50, true]]);
+    // annulée : les grammes reviennent, rien ne reste
+    await box.getByRole("button", { name: "Annuler" }).click();
+    await page.getByText("1 000 g / 1 000 g").waitFor();
+    assert.equal(await box.count(), 0);
+    assert.deepEqual(await mine(), []);
+    // plus que le restant : seulement ce qui restait
+    await api("POST", `api/spools/${s.id}/remaining`, { mode: "net", value: 30 });
+    await open(`/bobine/${s.id}`);
+    await page.getByRole("button", { name: "Retirer 100 g" }).click();
+    await box.getByText("30 g retirés, notés dans vos impressions").waitFor();
+    // restant corrigé : ce n'est pas une impression, et l'encadré n'a plus lieu d'être
+    await page.getByRole("textbox", { name: "Nouveau restant" }).fill("50");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByText("500 g / 1 000 g").waitFor();
+    assert.equal(await box.count(), 0);
+    assert.equal((await mine()).length, 1);
+    // bobine finie juste après : plus rien à annuler
+    await page.getByRole("button", { name: "Retirer 250 g" }).click();
+    await box.waitFor();
+    await page.getByRole("button", { name: "Terminer", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Terminer", exact: true }).click();
+    await page.locator(".status-terminee").waitFor();
+    assert.equal(await box.count(), 0);
+    await open("/impressions");
+    const row = page.locator(".print-history").first();
+    assert.match(await row.innerText(), /Notée à la main.*250 g/s);
+    await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(ay) lien de retour en haut des fiches ; bobine vendue : bénéfice sur sa fiche", async () => {
