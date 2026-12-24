@@ -2218,6 +2218,9 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       assert.match((await line.locator("span").allInnerTexts()).join("|"), /^Fin (demain )?vers \d\d:\d\d\|Buse 218\s°C\|Plateau 60\s°C\|Caisson 38\s°C$/);
       assert.equal(await own.locator(".live-details").count(), 0); // l'accueil reste léger
       for (const width of [390, 320]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
+      const wide = await own.addStyleTag({ content: "* { letter-spacing: 0.08em; }" }); // police du système plus large
+      await fits();
+      await wide.evaluate((el) => el.remove());
       if (SHOTS) await own.screenshot({ path: join(SHOTS, "reglages-accueil-320.png") });
       await own.evaluate(() => { location.hash = "#/impressions"; });
       await own.locator(".live-details").waitFor();
