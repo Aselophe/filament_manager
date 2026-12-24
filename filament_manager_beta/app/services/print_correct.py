@@ -10,6 +10,7 @@ from ..errors import Conflict, Invalid, NotFound
 from ..locations import ORDERED
 from ..routers._common import require_row
 from ..routers.spools import _stock_if_finished, require_spool, spool_out_by_id
+from . import print_trace
 from .print_log import _expect, _left, _quick, _ran_out, _require
 
 NOTED, FINISHED = "notee", "finie"  # ce qui retient le restant d'une bobine depuis l'impression
@@ -123,6 +124,7 @@ def _take(conn, line: sqlite3.Row, spool_id: int, at: str, wanted: int, noted_to
     lost = _replay(conn, spool, events, -removed)
     after = level - removed
     event_id = _add_reading(conn, spool_id, at, after)
+    print_trace.spool_replaced(conn, line["id"], line["spool_id"], spool_id, again=False)
     _set_unsure(conn, event_id, after == 0 and not _ran_out(conn, line["id"], spool_id))
     conn.execute("UPDATE print_lines SET spool_id = ?, grams = ?, removed_g = ?, event_id = ?, after_g = ?, label = ?, color_hex = ? WHERE id = ?",
                  (spool_id, wanted, removed, event_id, after, out["label"], out["color_hex"], line["id"]))

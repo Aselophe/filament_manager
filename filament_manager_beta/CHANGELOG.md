@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.7.17-beta.1
+
+- Chaque impression garde ses réglages : températures de buse, de plateau et de caisson, diamètre de buse, vitesse la plus élevée,
+  couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
+  comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
+- Sans imprimante suivie, ce sont les réglages notés dans l'application pour ce filament. Les impressions déjà faites n'en ont pas.
+
 ## 0.7.16-beta.1
 
 - Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,

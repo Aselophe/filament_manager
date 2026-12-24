@@ -39,15 +39,24 @@ def temperatures(printer="X2D chambre", names=FRENCH, **values):
             for kind, pair in values.items() for i, value in enumerate(pair)]
 
 
-def progress_details(layer=(120, 240), speed="standard", end="2099-01-01T00:00:00+00:00", printer="X2D chambre"):
+def progress_details(layer=(120, 240), speed="standard", percent=None, end="2099-01-01T00:00:00+00:00", printer="X2D chambre"):
     """Couches, vitesse et heures de ha-bambulab ; à côté, d'autres capteurs avec la même icône."""
     of, nozzle = {"printer": printer}, {"icon": "mdi:printer-3d-nozzle"}
     clock = {"icon": "mdi:clock", "class": "timestamp"}
     return [row("nombre_total_de_couches", layer[1], **nozzle, **of), row("couche_actuelle", layer[0], **nozzle, **of),
             row("type_de_buse", "hardened_steel", **nozzle, **of),
             row("diametre_de_la_buse", 0.4, unit="mm", **nozzle, **of, **{"class": "distance"}),
-            row("profil_de_vitesse", speed, options=["silent", "standard", "sport", "ludicrous"], **of, **{"class": "enum"}),
+            row("profil_de_vitesse", speed, options=["silent", "standard", "sport", "ludicrous"], more={} if percent is None else {"modifier": percent}, **of,
+                **{"class": "enum"}),
             row("heure_de_debut", "2026-12-24T10:00:00+00:00", **clock, **of), row("heure_de_fin", end, **clock, **of)]
+
+
+def nozzles(active="left", printer="X2D chambre", **mm):
+    """Buse qui imprime, et diamètre de chaque buse : `buse_gauche=0.4`."""
+    name = {"buse": "la buse", "buse_gauche": "la buse gauche", "buse_droite": "la buse droite"}
+    return [row("buse_active", active, options=["left", "right"], printer=printer, icon="mdi:printer-3d-nozzle", **{"class": "enum"})] + [
+        row(f"diametre_{k}", v, unit="mm", title=f"{printer} Diamètre de {name[k]}", printer=printer, icon="mdi:printer-3d-nozzle", **{"class": "distance"})
+        for k, v in mm.items()]
 
 
 def ams_humidity(part, percent, **of):

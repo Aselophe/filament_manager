@@ -50,6 +50,7 @@ const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
+const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
 const OUT = "Vendues, données ou jetées";
 // dates des données : année en cours (« Cette année », groupes ouverts par défaut) et précédente
@@ -2454,6 +2455,50 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await page.unroute("**/api/prints/doubts/ok");
       await api("DELETE", `api/spools/${s.id}`);
     }
+  });
+
+  step("(cw) réglages gardés avec chaque impression : historique et fiche de la bobine", async () => {
+    if (!TRACE) return; // bêta
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    await api("POST", "api/prints", { name: "Essai à 235", lines: [{ spool_id: s.id, grams: 12 }] });
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const conditions = { nozzles: [{ side: "left", temp: 235, mm: 0.4 }, { side: "right", temp: 250, mm: 0.4 }], bed: 70, chamber: 38, chamber_set: false,
+      speed: "sport", speed_pct: 124, layers: 353, minutes: 160 };
+    const settings = { k: null, noted: { k_factor: 0.025, flow_ratio: 0.98, nozzle_temp_c: 240 } };
+    let known = true; // l'imprimante n'est pas là : ce qu'elle aurait donné
+    for (const path of ["history*", `by-spool/${s.id}`]) await own.route(`**/api/prints/${path}`, async (r) => {
+      const json = await (await r.fetch()).json();
+      for (const p of json.prints.filter((x) => x.name === "Essai à 235")) {
+        Object.assign(p, { conditions: known ? conditions : null, settings: known ? settings : null });
+        for (const l of p.lines || []) l.settings = known ? settings : null;
+      }
+      return r.fulfill({ json });
+    });
+    const text = async (el) => (await el.innerText()).replace(/\s+/g, " ");
+    const fits = async () => assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    try {
+      await own.goto(`${BASE}/#/impressions`);
+      const row = own.locator(".print-history", { hasText: "Essai à 235" });
+      await row.locator("summary").click();
+      assert.deepEqual((await row.locator(".stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["Buse gauche 235 °C 0.4 mm", "Buse droite 250 °C 0.4 mm",
+        "Plateau 70 °C", "Caisson 38 °C mesuré", "Vitesse max Sport 124 %", "Couches 353", "Durée 2 h 40"]);
+      assert.match(await text(row), /Réglages notés : K 0.025 · Débit 0.98/);
+      for (const width of [320, 390]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
+      if (SHOTS) await row.screenshot({ path: join(SHOTS, "reglages-historique-390.png") });
+      await own.goto(`${BASE}/#/bobine/${s.id}`);
+      const list = own.locator(".print-results");
+      await list.getByText(/Voir les impressions/).click();
+      assert.match(await text(list), /Buses 235 \/ 250 °C · Plateau 70 °C · Caisson 38 °C · K 0.025 · Sport/);
+      for (const width of [320, 390]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
+      if (SHOTS) await list.screenshot({ path: join(SHOTS, "reglages-fiche-390.png") });
+      known = false; // impression d'avant : rien, et pas de vide
+      await own.reload();
+      await own.goto(`${BASE}/#/impressions`);
+      await row.locator("summary").click();
+      assert.equal(await row.locator(".stat").count(), 0);
+      assert.doesNotMatch(await text(row), /Réglages notés/);
+    } finally { await own.close(); await api("DELETE", `api/spools/${s.id}`); }
   });
 
   step("(cu) image de la pièce dans l'historique et sur la fiche de la bobine", async () => {

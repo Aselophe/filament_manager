@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 # Section « version 3 » de schema.sql : tables et valeurs par défaut de la version 3, appliquées aussi par la
 # migration 2 -> 3. La configuration par défaut reproduit l'installation d'avant (2 AMS de 4 places,
@@ -49,10 +49,13 @@ V15_MARKER = "-- Impressions ratées (version 15)"
 # Section « version 14 » : bobines à 0 g à confirmer, appliquée aussi par la migration 13 -> 14.
 MIGRATION_V14 = _SCHEMA_TEXT.split(V14_MARKER, 1)[1].split(V15_MARKER, 1)[0]
 V16_MARKER = "-- Résultat des impressions (version 16)"
+V17_MARKER = "-- Réglages de chaque impression (version 17)"
 # Section « version 15 » : impressions ratées, appliquée aussi par la migration 14 -> 15.
 MIGRATION_V15 = _SCHEMA_TEXT.split(V15_MARKER, 1)[1].split(V16_MARKER, 1)[0]
-# Dernière section : résultat des impressions, appliquée aussi par la migration 15 -> 16.
-MIGRATION_V16 = _SCHEMA_TEXT.split(V16_MARKER, 1)[1]
+# Section « version 16 » : résultat des impressions, appliquée aussi par la migration 15 -> 16.
+MIGRATION_V16 = _SCHEMA_TEXT.split(V16_MARKER, 1)[1].split(V17_MARKER, 1)[0]
+# Dernière section : réglages de chaque impression, appliquée aussi par la migration 16 -> 17.
+MIGRATION_V17 = _SCHEMA_TEXT.split(V17_MARKER, 1)[1]
 # Fin de la section « version 12 » : imprimante de départ, créée aussi pour une sauvegarde qui n'en a pas (voir routers/backup).
 FIRST_PRINTER = [q for q in MIGRATION_V12.split("-- Imprimante de départ", 1)[1].split("\n", 1)[1].split(";") if q.strip()]
 
@@ -146,6 +149,10 @@ def connect(data_dir: Path) -> sqlite3.Connection:
     if version == 15:
         # 15 -> 16 : d'autres résultats que « ratée » ; celles marquées ratées le restent.
         conn.executescript("BEGIN;\n" + MIGRATION_V16 + "PRAGMA user_version = 16;\nCOMMIT;")
+        version = 16
+    if version == 16:
+        # 16 -> 17 : réglages de chaque impression (tables vides) ; aucune ligne modifiée.
+        conn.executescript("BEGIN;\n" + MIGRATION_V17 + "PRAGMA user_version = 17;\nCOMMIT;")
     return conn
 
 

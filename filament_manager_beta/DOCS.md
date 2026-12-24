@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.16-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.17-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -77,6 +77,12 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   de la buse, du plateau et du caisson ; la page **Impressions** ajoute les températures réglées, chaque buse, la couche et la
   vitesse. Home Assistant ne donne la valeur K que pour les A1, A2 et P1 : pour les autres (X2D, X1, H2, P2S), c'est celle que vous
   avez notée dans les réglages du filament pour la buse montée, écrite « K noté ».
+- **Réglages gardés avec chaque impression** : dépliez une impression de l'historique pour voir les températures, le diamètre de
+  buse, la vitesse la plus élevée, les couches, la durée, la valeur K et le débit. La fiche de la bobine les montre en une ligne
+  par impression, pour comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
+  - Température : celle réglée le plus longtemps. Vitesse : le mode et son pourcentage, Home Assistant ne donne pas de mm/s.
+  - « Réglages notés » : ceux de l'application pour ce filament et la buse montée, copiés à la fin de l'impression.
+  - Les impressions d'avant la 0.7.17 n'en ont pas.
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.

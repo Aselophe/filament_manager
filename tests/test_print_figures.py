@@ -16,7 +16,8 @@ def running(*more, status="running", **of):
 
 
 def figures(client):
-    return get(client, "/api/prints/live")[0]["figures"]
+    shown = get(client, "/api/prints/live")[0]["figures"]  # le reste sert à garder une trace : voir test_print_trace
+    return shown and {k: shown[k] for k in ("temps", "layer", "speed", "end")}
 
 
 def test_two_nozzles_bed_and_chamber(client, follow):

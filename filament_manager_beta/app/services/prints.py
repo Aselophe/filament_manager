@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..db import connect
-from . import ha_printers, notify, print_log, print_pictures
+from . import ha_printers, notify, print_log, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
@@ -165,7 +165,8 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         start = before.get("start_places") if before and job is jobs[0] else None
         ran_out = before.get("ran_out", {}) if before and job is jobs[0] else {}
         recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto,
-                                         tuple(ran_out.values())))
+                                         tuple(ran_out.values()), before.get("held") if before and job is jobs[0] else None,
+                                         state is not None and time.time() - state["at"] <= GAP_S))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
@@ -177,6 +178,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
         seen["warned"] = same.get("warned", [])
+        seen["held"] = print_trace.sample(same.get("held"), now)
         seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}

@@ -7,6 +7,7 @@ from typing import Literal, get_args
 
 from ..errors import Conflict
 from ..routers._common import require_row
+from . import print_trace
 from .ledger import in_period, spool_costs
 
 WHAT = "Impression"  # « … introuvable »
@@ -46,7 +47,7 @@ def line_cost(grams: int, spool_id: int | None, costs: dict[int, int]) -> int | 
 def _removed(conn, spool_id: int | None = None) -> list[sqlite3.Row]:
     """Lignes des impressions retirées du stock, la plus récente d'abord. removed_g peut valoir 0 : bobine déjà à 0 g."""
     return conn.execute(
-        "SELECT p.id, p.name, p.ended_at, p.completed, l.spool_id, l.removed_g, l.label, l.color_hex"
+        "SELECT p.id, p.name, p.ended_at, p.completed, l.id AS line_id, l.spool_id, l.removed_g, l.label, l.color_hex"
         " FROM prints p JOIN print_lines l ON l.print_id = p.id WHERE p.status = 'retiree' AND l.removed_g IS NOT NULL"
         " AND (? IS NULL OR l.spool_id = ?) ORDER BY p.ended_at DESC, p.id DESC, l.id", (spool_id, spool_id)).fetchall()
 
@@ -87,6 +88,8 @@ def for_spool(conn, spool_id: int) -> dict:
     prints: dict[int, dict] = {}
     for r in rows:
         p = prints.setdefault(r["id"], {"id": r["id"], "name": r["name"], "ended_at": r["ended_at"], "completed": bool(r["completed"]),
-                                        "result": marks.get(r["id"], "reussie"), "grams": 0})
+                                        "result": marks.get(r["id"], "reussie"), "grams": 0,
+                                        "conditions": print_trace.print_conditions(conn, r["id"]),
+                                        "settings": print_trace.line_settings(conn, r["line_id"])})
         p["grams"] += r["removed_g"]
     return {**_figures(rows, marks, known_costs(conn)), "prints": list(prints.values())}

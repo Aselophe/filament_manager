@@ -4,11 +4,12 @@ import { chf, dateTimeFr, grams } from "../format.js";
 import { facetMenus } from "../facet-menus.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
-import { livePart } from "../print-live.js";
+import { figureList, livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
 import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { openSpoolChange } from "../print-spool.js";
+import { notedText, usedItems } from "../print-trace.js";
 import { costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultSelect, weight } from "../print-results.js";
 import { attempt, field, h, select, swatch } from "../ui.js";
 
@@ -56,9 +57,11 @@ function historyRow(p, several, refresh, marked, open = false) {
           p.result !== "reussie" && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
+    figureList(usedItems(p.conditions)),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
-        : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
+        : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null,
+        notedText(l.settings, p.conditions) ? h("span", { class: "row-sub" }, notedText(l.settings, p.conditions)) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
     h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
       p.can_undo ? undoButton(p, refresh)

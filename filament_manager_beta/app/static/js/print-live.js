@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { grams } from "./format.js";
 import { icon } from "./icons.js";
 import { cameraView, picture } from "./print-picture.js";
+import { SPEEDS } from "./print-trace.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
 
 const EVERY_MS = 30_000;
@@ -54,8 +55,6 @@ export function figuresLine(f) {
   return [["Buse", t.nozzle], ["Plateau", t.bed], ["Caisson", t.chamber]].filter(([, v]) => v).map(([label, [now]]) => `${label} ${degrees(now)}`);
 }
 
-const SPEEDS = { silent: "Silencieux", standard: "Standard", sport: "Sport", ludicrous: "Ludicrous" };
-
 /** Page Impressions : [[nom, valeur, ce qui est réglé]], sans ce que Home Assistant ne donne pas. */
 export function figureItems(f) {
   const t = f?.temps || {};
@@ -68,12 +67,15 @@ export function figureItems(f) {
 /** Valeur K d'un filament : celle de l'imprimante, ou celle notée dans ses réglages pour la buse montée. */
 export const kText = (u) => (u.k ? `${u.k_noted ? "K noté" : "K"} ${u.k}` : null);
 
+/** [[nom, valeur, précision]] en petite grille ; null si c'est vide. */
+export const figureList = (items) => (items.length ? h("dl", { class: "stats live-details" }, items.map(([label, value, more]) => h("div", { class: "stat" },
+  h("dt", {}, label), h("dd", {}, value), more ? h("dd", { class: "stat-set" }, more) : null))) : null);
+
 function figures(l, detailed) {
   const end = endText(l.figures?.end), line = [end, ...(detailed ? [] : figuresLine(l.figures))].filter(Boolean);
   const items = detailed ? figureItems(l.figures) : [];
   return [line.length ? h("p", { class: "live-figures" }, line.map((text) => h("span", {}, text))) : null,
-    items.length ? h("dl", { class: "stats live-details" }, items.map(([label, value, set]) => h("div", { class: "stat" },
-      h("dt", {}, label), h("dd", {}, value), set ? h("dd", { class: "stat-set" }, set) : null))) : null];
+    figureList(items)];
 }
 
 function progressBar(percent) {
