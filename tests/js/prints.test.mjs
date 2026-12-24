@@ -105,3 +105,41 @@ test("graphique : les ratées ont leur barre, les couleurs des autres ne changen
   const row = { failed_cost_cents: 260, failed_g: 150 };
   assert.deepEqual([seriesValue(row, "fail", "chf"), seriesValue(row, "fail", "kg")], [2.6, 0.15]);
 });
+
+test("impression en cours : l'essentiel en une ligne, sans ce qui manque", () => {
+  const { figuresLine } = live;
+  const temps = { nozzle: [218, 220], left: [218, 220], right: [38, null], bed: [60, 60], chamber: [38, null] };
+  assert.deepEqual(figuresLine({ temps, layer: [120, 240], speed: "sport", end: null }), ["Buse 218 °C", "Plateau 60 °C", "Caisson 38 °C"]);
+  assert.deepEqual(figuresLine({ temps: {}, layer: null, speed: null, end: null }), []);
+  assert.deepEqual(figuresLine(null), []);
+});
+
+test("impression en cours : heure de fin, avec le jour si ce n'est pas aujourd'hui", () => {
+  const now = new Date(2026, 11, 24, 18, 0);
+  const at = (...d) => live.endText(new Date(2026, ...d).toISOString(), now);
+  assert.equal(at(11, 24, 18, 42), "Fin vers 18:42");
+  assert.equal(at(11, 25, 2, 5), "Fin demain vers 02:05");
+  assert.equal(at(11, 26, 9, 0), "Fin le 26.12 vers 09:00");
+  assert.equal(live.endText(null, now), null);
+});
+
+test("impression en cours : détail avec ce qui est réglé, les deux buses séparées", () => {
+  const temps = { nozzle: [218, 220], left: [218, 220], right: [38, null], bed: [60, 60] };
+  assert.deepEqual(live.figureItems({ temps, layer: [120, 240], speed: "ludicrous", end: null }), [
+    ["Buse gauche", "218 °C", "réglée : 220 °C"], ["Buse droite", "38 °C", null], ["Plateau", "60 °C", "réglé : 60 °C"],
+    ["Couche", "120 / 240", null], ["Vitesse", "Ludicrous", null]]);
+  assert.deepEqual(live.figureItems({ temps: { nozzle: [218, 220] }, layer: null, speed: null, end: null }), [["Buse", "218 °C", "réglée : 220 °C"]]);
+});
+
+test("impression en cours : valeur K de l'imprimante, ou celle de vos réglages", () => {
+  assert.equal(live.kText({ k: 0.02, k_noted: false }), "K 0.02");
+  assert.equal(live.kText({ k: 0.025, k_noted: true }), "K noté 0.025");
+  assert.equal(live.kText({ k: null, k_noted: false }), null);
+});
+
+test("anglais : réglages de l'impression en cours", () => {
+  for (const [fr, en] of [["Fin vers 18:42", "Ends around 18:42"], ["Fin demain vers 02:05", "Ends tomorrow around 02:05"],
+    ["Fin le 26.12 vers 09:00", "Ends on 26.12 around 09:00"], ["réglée : 220 °C", "set to 220 °C"], ["réglé : 60 °C", "set to 60 °C"],
+    ["Buse gauche", "Left nozzle"], ["Buse droite", "Right nozzle"], ["Couche", "Layer"], ["Silencieux", "Silent"],
+    ["K noté 0.025", "Saved K 0.025"]]) assert.equal(tr(fr), en);
+});

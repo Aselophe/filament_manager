@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.7.14-beta.1
+
+- « En ce moment » montre l'heure de fin prévue, les températures de la buse, du plateau et du caisson, et la valeur K de chaque
+  filament. La page Impressions ajoute les températures réglées, chaque buse, la couche et la vitesse.
+- Pour Bambu Lab, avec Home Assistant. Il ne donne la valeur K que pour les A1 et P1 : pour les autres, dont la X2D, c'est celle
+  notée dans les réglages du filament (« K noté »).
+
 ## 0.7.11-beta.1
 
 - Image de la pièce aussi dans l'historique de la page Impressions et sur la fiche de la bobine.

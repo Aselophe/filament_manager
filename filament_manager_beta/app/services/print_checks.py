@@ -6,6 +6,7 @@ import json
 import re
 
 from ..locations import printer_units
+from ..routers.lines import settings_list
 from ..routers.spools import spool_out_by_id
 from . import print_chips
 from .print_job import needed
@@ -148,9 +149,18 @@ def accept(conn, key: str) -> None:
                  (ACCEPTED_KEY, json.dumps(keys[-MAX_ACCEPTED:])))
 
 
-def uses(conn, printer_id: int, job: dict) -> list[dict]:
-    """Ce que l'impression en cours utilise : [{ place, spool_id, label, color_hex, translucent, remaining_g, grams }].
-    grams : prévus pour toute l'impression, ou None ; bobine None si aucune n'est notée à cette place."""
+def _noted_k(conn, filament_id: int | None) -> float | None:
+    """Facteur K noté dans l'application pour cette référence, avec la buse montée."""
+    nozzle = conn.execute("SELECT id FROM nozzles WHERE mounted = 1 ORDER BY id").fetchone()
+    if nozzle is None or filament_id is None:
+        return None
+    return next((s["k_factor"] for s in settings_list(conn, filament_id) if s["nozzle_id"] == nozzle["id"]), None)
+
+
+def uses(conn, printer_id: int, job: dict, loaded: dict | None = None) -> list[dict]:
+    """Ce que l'impression en cours utilise : [{ place, spool_id, label, color_hex, translucent, remaining_g, grams, k, k_noted }].
+    grams : prévus pour toute l'impression, ou None ; bobine None si aucune n'est notée à cette place.
+    k : valeur de l'imprimante si elle la donne (`loaded`, lecture de ses places), sinon celle notée dans l'application."""
     names = printer_places(conn, printer_id)
     in_place = {r["location"]: r["id"] for r in conn.execute("SELECT id, location FROM spools") if r["location"] in names}
     # place inconnue : sûr seulement s'il n'y a qu'une bobine
@@ -162,7 +172,9 @@ def uses(conn, printer_id: int, job: dict) -> list[dict]:
         if code is None:
             continue
         spool = spool_out_by_id(conn, in_place[code]) if code in in_place else {}
-        out.append({"place": names[code], "spool_id": spool.get("id"), "grams": grams and int(grams + 0.5),
+        given = ((loaded or {}).get(place) or {}).get("k")
+        k = given or _noted_k(conn, spool.get("filament_id"))
+        out.append({"k": k, "k_noted": bool(k and not given), "place": names[code], "spool_id": spool.get("id"), "grams": grams and int(grams + 0.5),
                     **{k: spool.get(k) for k in ("label", "color_hex", "translucent", "remaining_g")}})
     return out
 

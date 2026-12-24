@@ -6,17 +6,18 @@ longueur consommée ; PrusaLink et OctoPrint, l'état et l'avancement, sans fila
 ils sont reconnus à leurs états possibles, à leur unité et à quelques mots, et peuvent être choisis à la main.
 
 Une lecture : { id, name, status, job, progress, total, trays, length, active, start, loaded, humidity, picture,
-camera, sensors }
+camera, figures, sensors }
 - status : « printing », « paused », « done », « stopped », « idle », ou « other » (hors ligne, préparation… : on attend) ;
 - total, trays : grammes prévus pour toute l'impression, et par place ; length : millimètres déjà consommés ;
 - active : place en train de servir ; loaded : ce que l'imprimante sait des bobines en place ;
-- humidity : { première place de l'AMS : % } ; picture : [entité, date] de l'image du modèle ; camera : entité (ha-bambulab).
+- humidity : { première place de l'AMS : % } ; picture : [entité, date] de l'image du modèle ; camera : entité (ha-bambulab) ;
+- figures : températures, couches, vitesse et fin prévue (voir print_figures) ; None pour les autres marques.
 Une place est nommée comme par ha-bambulab, « AMS 2 Tray 3 », « AMS HT 1 », « External Spool » (voir print_places).
 """
 import math
 import re
 
-from . import notify
+from . import notify, print_figures
 
 ACTIVE = ("printing", "paused")
 ENDED = ("done", "stopped", "idle")
@@ -72,7 +73,7 @@ TEMPLATE = """
       {%- endfor -%}
     {%- endif -%}
     {%- for key in ['active', 'empty', 'unknown', 'type', 'color', 'slot', 'file', 'remain', 'remain_enabled',
-                    'remaining_weight_g', 'tag_uid', 'tray_uuid'] if key in a -%}
+                    'remaining_weight_g', 'tag_uid', 'tray_uuid', 'k_value'] if key in a -%}
       {%- if a[key] is string or a[key] is number -%}{%- set found.more = dict(found.more, **{key: a[key]}) -%}{%- endif -%}
     {%- endfor -%}
     {%- if a.get('cols') is iterable and a.get('cols') is not string -%}
@@ -217,6 +218,8 @@ def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
             continue
         reading["loaded"][place] = {k: more.get(k) for k in ("empty", "unknown", "type", "color", "colors")} \
                 | _left(more) | {"chip": _chip(more)}
+        if k := number(more.get("k_value")):
+            reading["loaded"][place]["k"] = round(k, 3)
         if more.get("active") is True:
             reading["active"] = place
 
@@ -261,9 +264,10 @@ def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | No
                "job": _text(pick("job").get("state")) or _text((state.get("more") or {}).get("file")),
                "progress": number(pick("progress").get("state")), "total": 0, "trays": {}, "length": None,
                "active": None, "start": _start(rows), "loaded": {}, "humidity": {}, "picture": None, "camera": None,
-               "sensors": sensors}
+               "figures": None, "sensors": sensors}
     if _is_bambu(rows):
         _bambu_details(reading, rows, parts)
+        reading["figures"] = print_figures.read(rows, reading["start"])
         if raw in OFF:  # ce qui y était la dernière fois n'est peut-être plus là
             reading.update(loaded={}, active=None, humidity={}, picture=None, camera=None)
     else:
