@@ -1,16 +1,22 @@
 // Page « Impressions » : noter une impression, celles à valider, total par mois et historique.
 import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
+import { facetMenus } from "../facet-menus.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
 import { livePart } from "../print-live.js";
 import { printName, printsCard, undoButton } from "../print-card.js";
 import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
+import { openSpoolChange } from "../print-spool.js";
 import { costText, failedCount, printCount, resultButton, weight } from "../print-results.js";
-import { attempt, h, swatch } from "../ui.js";
+import { attempt, field, h, select, swatch } from "../ui.js";
 
 const MONTHS_SHOWN = 3;
+
+// Filtres de l'historique, conservés le temps de la session (retour depuis une fiche).
+const filters = { material_id: "", color: "", filament_id: "", result: "" };
+const RESULTS = [["", "Tous"], ["reussie", "Réussies"], ["ratee", "Ratées"]];
 
 const monthName = (m) => {
   const t = new Date(`${m}-15T12:00:00`).toLocaleDateString(currentLang() === "en" ? "en" : "fr", { month: "long", year: "numeric" });
@@ -32,9 +38,14 @@ function monthsCard(months) {
     older.length ? h("details", { class: "fold" }, h("summary", {}, `Mois précédents (${older.length})`), h("ul", { class: "list" }, older)) : null);
 }
 
+const changeButton = (p, lines, refresh) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
+  if (await openSpoolChange(p, lines)) await refresh();
+}) }, "Changer la bobine");
+
 /** `marked` : après un changement de résultat ; `open` : dépliée. */
 function historyRow(p, several, refresh, marked, open = false) {
   const used = p.lines.filter((l) => l.removed_g);
+  const counted = p.lines.filter((l) => l.removed_g || (l.removed_g === 0 && l.grams)); // aussi celles déjà à 0 g selon l'appli
   const how = p.status === "ignoree" ? "Ignorée" : p.manual ? "Notée à la main" : p.auto ? "Retirée toute seule" : p.completed ? "Terminée" : "Arrêtée";
   const row = h("li", { class: "print-history" }, h("details", { open },
     h("summary", {},
@@ -49,7 +60,8 @@ function historyRow(p, several, refresh, marked, open = false) {
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.can_undo ? undoButton(p, refresh)
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
+      p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
   return row;
 }
@@ -64,8 +76,14 @@ export async function render(root, _params, query = {}) {
   };
   const noteOne = () => attempt(async () => { if (await openNoteDialog()) await refresh(); });
 
+  const historyUrl = (before) => {
+    const p = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
+    if (before) p.set("before", before);
+    return `api/prints/history?${p}`;
+  };
+
   async function fill(target) {
-    const [prints, history, live] = await Promise.all([api.get("api/prints"), api.get("api/prints/history"), api.get("api/prints/live")]);
+    const [prints, history, live] = await Promise.all([api.get("api/prints"), api.get(historyUrl()), api.get("api/prints/live")]);
     const card = await printsCard({ ...prints, recent: [] }, refresh, false);
     const list = h("ul", { class: "list" });
     let months = monthsCard(history.months);
@@ -83,13 +101,36 @@ export async function render(root, _params, query = {}) {
       months = card;
     };
     const append = (h_) => list.append(...h_.prints.map((p) => historyRow(p, h_.several, refresh, marked)));
-    append(history);
     let last = history;
-    const more = h("button", { type: "button", class: "btn", hidden: !history.more, onclick: () => attempt(async () => {
-      last = await api.get(`api/prints/history?before=${last.prints.at(-1).id}`);
+    const found = h("p", { class: "muted count", role: "status" });
+    const show = (first) => {
+      last = first;
+      list.replaceChildren();
+      append(first);
+      found.hidden = !first.found;
+      found.textContent = !first.found ? "" : first.found.count ? `${printCount(first.found.count)} · ${weight(first.found.grams)}` : "Aucune impression ne correspond.";
+      more.hidden = !first.more;
+    };
+    let asked = 0; // seule la réponse au dernier choix compte
+    const refilter = () => attempt(async () => {
+      const mine = ++asked;
+      more.hidden = true; // la suite de l'ancienne liste
+      const first = await api.get(historyUrl());
+      if (mine === asked) show(first);
+    });
+    const more = h("button", { type: "button", class: "btn", onclick: () => attempt(async () => {
+      const mine = asked, next = await api.get(historyUrl(last.prints.at(-1).id));
+      if (mine !== asked) return;
+      last = next;
       append(last);
       more.hidden = !last.more;
     }) }, "Voir plus");
+    show(history);
+    const result = select(RESULTS, filters.result, { onchange: () => { filters.result = result.value; refilter(); } });
+    const materials = [...new Map(history.references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
+    const chosen = historyUrl();
+    const menus = facetMenus(history.references, filters, { brands: [], materials }, refilter, ["material_id", "color", "filament_id"], [field("Résultat", result)]);
+    if (historyUrl() !== chosen) refilter(); // un choix gardé ne donne plus rien : oublié
     target.append(
       h("div", { class: "page-head" }, h("h1", {}, "Impressions"),
         h("button", { type: "button", class: "btn primary", onclick: noteOne }, "Noter une impression")),
@@ -97,7 +138,7 @@ export async function render(root, _params, query = {}) {
         hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
       ...(card ? [card] : []),
       ...(months ? [months] : []),
-      h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length ? list
+      h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || history.found ? [h("div", { class: "print-filters" }, menus), found, list]
         : emptyState("impressions", "Aucune impression pour l'instant. Notez-en une, ou laissez Home Assistant les suivre."),
       h("div", { class: "actions" }, more)),
       ...(prints.watching ? [] : [h("p", { class: "hint" }, "Votre imprimante est dans Home Assistant ? ",

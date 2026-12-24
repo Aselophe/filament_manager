@@ -50,3 +50,14 @@ test("couleur : majuscules et espaces de bord ne font pas deux couleurs", () => 
   // lien d'une alerte « NOIR » : la couleur est gardée
   assert.equal(pruneFacets(mixed, { ...none, color: "NOIR" }, null).color, "NOIR");
 });
+
+test("référence : un menu de plus, qui suit la matière et la couleur", () => {
+  const used = refs.map((r) => ({ ...r, filament_id: r.id, label: `Réf ${r.id}` }));
+  const keys = ["material_id", "color", "filament_id"];
+  const lists = { brands: [], materials };
+  const o = facetOptions(used, { material_id: "10", color: "", filament_id: "" }, lists, keys);
+  assert.deepEqual(Object.keys(o), keys);
+  assert.deepEqual(o.filament_id, [["100", "Réf 100"], ["102", "Réf 102"]]);
+  // la référence choisie n'est plus possible avec cette matière : oubliée
+  assert.equal(pruneFacets(used, { material_id: "11", color: "", filament_id: "100" }, "material_id").filament_id, "");
+});
