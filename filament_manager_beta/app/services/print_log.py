@@ -1,16 +1,17 @@
 """Impressions enregistrées : proposer les grammes de chaque bobine, les retirer, annuler, ignorer ; historique et coût."""
 import math
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from ..errors import Conflict, Invalid
 from ..routers._common import now_at, require_row, spool_state
 from ..routers.catalog import filament_label
 from ..routers.lines import get_filament_spec
 from ..routers.spools import add_event, last_event_at, require_spool, spool_out_by_id
+from .ledger import in_period
 from .print_checks import family
 from .print_places import place_code, place_name, printer_places
-from .print_results import WHAT, Result, known_costs, line_cost, mark, results
+from .print_results import _figures, WHAT, Result, known_costs, line_cost, mark, results
 
 MAX_PENDING = 20  # propositions gardées : au-delà, les plus anciennes passent à « ignorée »
 RECENT_H = 24
@@ -309,35 +310,38 @@ def _references(conn) -> list[dict]:
                 f" WHERE p.status <> 'attente' AND {USED_LINE}) ORDER BY f.id")]
 
 
-def _filtered(conn, marks: dict[int, str], references: list[dict], material_id: int | None, color: str, filament_id: int | None,
-              result: str | None) -> dict[int, int] | None:
-    """{ impression : grammes } de celles qui correspondent aux choix ; None sans aucun choix. Une même bobine doit
-    correspondre à la matière, à la couleur et à la référence ; seuls ses grammes comptent."""
+def period_start(period: str | None, today: date | None = None) -> str | None:
+    """Premier jour de la période en cours (la semaine commence le lundi) ; None : tout l'historique."""
+    today = today or date.today()
+    first = {"jour": today, "semaine": today - timedelta(days=today.weekday()), "mois": today.replace(day=1),
+             "annee": today.replace(month=1, day=1)}.get(period)
+    return first and first.isoformat()
+
+
+def _matching(conn, references: list[dict], start: str | None, material_id: int | None, color: str, filament_id: int | None) -> list[sqlite3.Row]:
+    """Lignes de l'historique qui correspondent aux choix, sauf le résultat : une même bobine doit correspondre à la matière,
+    à la couleur et à la référence ; seuls ses grammes comptent."""
     fold = lambda name: name.strip().casefold()
     by_spool = material_id is not None or filament_id is not None or bool(fold(color))
-    if not by_spool and result is None:
-        return None
     wanted = {r["filament_id"] for r in references if material_id in (None, r["material_id"]) and filament_id in (None, r["filament_id"])
               and fold(color) in ("", fold(r["color_name"]))}
-    out: dict[int, int] = {}
-    for r in conn.execute("SELECT p.id, p.status, l.removed_g, s.filament_id FROM prints p JOIN print_lines l ON l.print_id = p.id"
-                          f" LEFT JOIN spools s ON s.id = l.spool_id WHERE p.status <> 'attente' AND {USED_LINE}"):
-        if by_spool and r["filament_id"] not in wanted:
-            continue
-        if result is not None and (r["status"] != "retiree" or marks.get(r["id"], "reussie") != result):
-            continue
-        out[r["id"]] = out.get(r["id"], 0) + (r["removed_g"] or 0)
-    return out
+    return [r for r in conn.execute(
+        "SELECT p.id, p.status, p.ended_at, l.removed_g, l.spool_id, s.filament_id FROM prints p JOIN print_lines l ON l.print_id = p.id"
+        f" LEFT JOIN spools s ON s.id = l.spool_id WHERE p.status <> 'attente' AND {USED_LINE}")
+        if in_period(r["ended_at"], start, None) and (not by_spool or r["filament_id"] in wanted)]
 
 
 def history(conn, before: int | None, limit: int, material_id: int | None = None, color: str = "", filament_id: int | None = None,
-            result: str | None = None) -> dict:
+            result: str | None = None, period: str | None = None) -> dict:
     """Page de l'historique (sans celles à valider), filtrée ou non, et totaux par mois, jamais filtrés : impressions, dont
-    ratées, grammes retirés, coût du filament. `found` : nombre et grammes des impressions trouvées, None sans filtre."""
+    ratées, grammes retirés, coût du filament. `found` : nombre d'impressions trouvées, ignorées comprises. `figures` : chiffres
+    de chaque résultat pour les autres choix, quel que soit le résultat choisi : sa part reste celle de l'ensemble."""
     costs, marks, references = known_costs(conn), results(conn), _references(conn)
-    found = _filtered(conn, marks, references, material_id, color, filament_id, result)
+    lines = _matching(conn, references, period_start(period), material_id, color, filament_id)
+    removed = [l for l in lines if l["status"] == "retiree"]
+    found = {l["id"] for l in (lines if result is None else removed) if result in (None, marks.get(l["id"], "reussie"))}
     rows = [r for r in conn.execute("SELECT * FROM prints WHERE status <> 'attente' AND (? IS NULL OR id < ?) ORDER BY id DESC",
-                                    (before, before)) if found is None or r["id"] in found][:limit + 1]
+                                    (before, before)) if r["id"] in found][:limit + 1]
     months: dict[str, dict] = {}
     for r in conn.execute("SELECT p.id, p.ended_at, l.removed_g, l.spool_id FROM prints p JOIN print_lines l ON l.print_id = p.id"
                           " WHERE p.status = 'retiree' AND l.removed_g IS NOT NULL ORDER BY p.ended_at DESC"):
@@ -349,5 +353,5 @@ def history(conn, before: int | None, limit: int, material_id: int | None = None
         elif r["removed_g"]:
             m["unknown_cost"] = True
     return {"prints": [print_out(conn, p, costs, marks) for p in rows[:limit]], "more": len(rows) > limit, "several": _several(conn),
-            "references": references, "found": None if found is None else {"count": len(found), "grams": sum(found.values())},
+            "references": references, "found": len(found), "figures": _figures(removed, marks, costs),
             "months": [{"month": k, **{**m, "prints": None}, "count": len(m["prints"]), "failed": sum(marks.get(i) == "ratee" for i in m["prints"])} for k, m in months.items()]}
