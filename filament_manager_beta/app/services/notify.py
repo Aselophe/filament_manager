@@ -49,10 +49,13 @@ def available() -> bool:
     return bool(os.environ.get("SUPERVISOR_TOKEN"))
 
 
+def api_url() -> str:
+    return os.environ.get("HA_API_URL", "http://supervisor/core/api")
+
+
 def _open(method: str, path: str, body: dict | None = None, timeout: float = TIMEOUT_S):
-    base = os.environ.get("HA_API_URL", "http://supervisor/core/api")
     request = urllib.request.Request(
-        f"{base}/{path}", method=method, data=None if body is None else json.dumps(body).encode("utf-8"),
+        f"{api_url()}/{path}", method=method, data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={"Authorization": f"Bearer {os.environ.get('SUPERVISOR_TOKEN', '')}",
                  "Content-Type": "application/json"})
     return _opener.open(request, timeout=timeout)
@@ -65,11 +68,16 @@ def call(method: str, path: str, body: dict | None = None):
 
 def download(path: str, timeout: float = TIMEOUT_S) -> bytes:
     """Fichier donné par Home Assistant (image, caméra)."""
+    return fetch(path, timeout)[0]
+
+
+def fetch(path: str, timeout: float = TIMEOUT_S) -> tuple[bytes, str]:
+    """Le même, avec son type."""
     with _open("GET", path, timeout=timeout) as r:
-        data = r.read(MAX_DOWNLOAD + 1)
+        data, kind = r.read(MAX_DOWNLOAD + 1), r.headers.get("Content-Type") or "application/octet-stream"
     if len(data) > MAX_DOWNLOAD:
         raise ValueError("fichier trop volumineux")
-    return data
+    return data, kind
 
 
 def list_targets() -> list[dict]:

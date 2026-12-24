@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.29-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.30-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -73,7 +73,7 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 - **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
   chaque AMS ; à la validation, chaque impression montre sa pièce et la garde
   dans l'historique et sur la fiche de la bobine, aussi longtemps que vous le choisissez (voir **Historique et images**). La page **Impressions** montre aussi la caméra
-  pendant l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
+  pendant l'impression, avec une image toutes les dix secondes. Touchez-la pour la voir en direct, touchez-la encore pour arrêter. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
 - **Réglages de l'impression en cours** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'heure de début, la fin prévue, le temps restant et les températures

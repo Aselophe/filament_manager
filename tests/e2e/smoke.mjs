@@ -48,6 +48,7 @@ const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
 const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
 const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
+const CAMERA_LIVE = existsSync(join(ROOT, ADDON, "app/services/camera_live.py"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const TRACE = existsSync(join(ROOT, ADDON, "app/services/print_trace.py"));
@@ -2515,6 +2516,62 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       shots = 0;
       await tick(61_000);
       assert.equal(shots, 0);
+    } finally { await own.close(); }
+  });
+
+  step("(dh) caméra : le direct en la touchant, arrêté en la touchant de nouveau ou en quittant la page", async () => {
+    if (!CAMERA_LIVE) return; // bêta
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(8000);
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
+      humidity: {}, picture: null, camera: "api/prints/live/1/camera" };
+    let shots = 0, videos = 0, asked = 0, stream = true;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
+    await own.route("**/api/prints/live/1/camera?*", (r) => { shots++; return r.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#888"/></svg>' }); });
+    await own.route("**/api/prints/live/1/camera/stream", (r) => { asked++; return stream ? r.fulfill({ json: { url: "api/prints/live/1/camera/stream/playlist.m3u8" } }) : r.fulfill({ status: 404, json: { detail: "non" } }); });
+    await own.route("**/api/prints/live/1/camera/stream/*", (r) => { videos++; return r.fulfill({ path: join(ROOT, "tests/e2e/live-video", new URL(r.request().url()).pathname.split("/").pop()) }); });
+    const view = own.getByRole("button", { name: /Voir en direct|En direct|Images rapprochées|Connexion/ });
+    const time = () => own.locator(".camera-view video").evaluate((v) => v.currentTime);
+    try {
+      await own.goto(`${BASE}/#/impressions`);
+      await own.getByRole("button", { name: "Voir en direct" }).waitFor();
+      assert.deepEqual([asked, videos], [0, 0]); // rien tant qu'on ne le demande pas
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-repos-390.png") });
+      await view.click();
+      await own.getByRole("button", { name: "En direct", exact: true }).waitFor();
+      const from = await time();
+      await own.waitForTimeout(700);
+      assert.ok(await time() > from && videos > 1);
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-direct-390.png") });
+      await view.click();
+      await own.getByRole("button", { name: "Voir en direct" }).waitFor();
+      await own.waitForTimeout(300);
+      const after = videos;
+      await own.waitForTimeout(2500);
+      assert.equal(videos, after); // plus rien n'est demandé
+      // page quittée pendant le direct
+      await view.click();
+      await own.getByRole("button", { name: "En direct", exact: true }).waitFor();
+      await own.evaluate(() => { location.hash = "#/bobines"; });
+      await own.locator("h1", { hasText: "Bobines" }).waitFor();
+      await own.waitForTimeout(1300);
+      const left = videos;
+      await own.waitForTimeout(2500);
+      assert.equal(videos, left);
+      // caméra sans flux : des images rapprochées, annoncées comme telles
+      stream = false;
+      await own.evaluate(() => { location.hash = "#/impressions"; });
+      await own.getByRole("button", { name: "Voir en direct" }).click();
+      await own.getByText(/Le direct ne marche pas avec cette caméra/).waitFor();
+      const before = shots;
+      await own.waitForTimeout(2600);
+      assert.ok(shots >= before + 2);
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await view.click();
+      await own.getByRole("button", { name: "Voir en direct" }).waitFor();
+      assert.equal(await own.getByText(/Le direct ne marche pas/).isVisible(), false);
     } finally { await own.close(); }
   });
 

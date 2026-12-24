@@ -1096,8 +1096,14 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .print-history:first-child { border-top: 1px solid var(--border); }
 .print-picture + .print-dots { position: absolute; right: -4px; bottom: -4px; }
 .live-camera { margin-top: 10px; }
-.live-camera img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 12px; }
-.live-camera img[hidden] { display: none; }
+.camera-view { display: block; position: relative; width: 100%; max-width: 560px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #000; cursor: pointer; }
+.camera-view img, .camera-view video { display: block; width: 100%; height: auto; }
+.camera-view video.opening { position: absolute; inset: 0; opacity: 0; }
+.camera-view[hidden], .camera-view [hidden] { display: none; }
+.camera-badge { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  background: rgb(0 0 0 / 0.7); color: #fff; font-size: 0.85rem; font-weight: 600; }
+.camera-badge.is-still::before { content: ""; border-left: 9px solid; border-block: 5px solid transparent; }
+.camera-badge.is-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4d; }
 .slot-humidity { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .slot-humidity .icon { width: 15px; height: 15px; }
 .live-holder:empty { display: none; }
