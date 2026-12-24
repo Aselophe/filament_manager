@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.7.12-beta.1
+
+- Page Impressions : l'historique se filtre par matière, couleur, référence, et réussies ou ratées.
+- « Changer la bobine » sur une impression de l'historique, si une autre avait servi que celle notée : les grammes reviennent sur
+  l'ancienne et sont retirés de la nouvelle, même si elles ont servi depuis. Les deux restants s'affichent avant de valider.
+- Un restant noté à la main depuis l'impression ne bouge pas, sauf si vous le demandez.
+
 ## 0.7.11-beta.1
 
 - Image de la pièce aussi dans l'historique de la page Impressions et sur la fiche de la bobine.
