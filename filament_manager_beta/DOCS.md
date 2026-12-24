@@ -91,14 +91,16 @@ reviennent sur l'ancienne et sont retirés de la nouvelle, même si elles ont se
 avant de valider. Un restant noté à la main depuis ne bouge pas, sauf si vous cochez **Corriger aussi le restant noté
 depuis** : utile après un poids estimé, ou un « −50 g » d'avant la 0.7.12, pas après une pesée. Tous les grammes vont à la nouvelle bobine, sans partage.
 
-**Réussies et ratées.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez **Réussie** ou
-**Ratée** en validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la
-bobine : le stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût
-des réussies et des ratées, avec le détail par bobine, et le graphique montre les ratées mois par mois ; la fiche d'une
-bobine montre les siennes. Les retraits rapides
-(−50 g…) comptent comme des impressions réussies : juste après, la fiche de la bobine permet de les marquer ratées ou de les
-annuler. Corriger le restant et ignorer une impression ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
-l'application note ses impressions « Arrêtée », donc ratées : notez-les plutôt à la main.
+**Résultat d'une impression.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez
+**Réussie**, **Avec défauts** (mal imprimée, mais utilisable), **Ratée** (à jeter) ou **Test** (essai, calibrage) en
+validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la bobine : le
+stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût de
+chaque résultat, avec le détail par bobine, et le graphique montre les réussies et les ratées mois par mois ; la fiche
+d'une bobine montre les mêmes chiffres pour elle seule. Les pièces avec défauts et les tests ont leur propre ligne : ils
+ne comptent ni comme réussis, ni comme ratés. Les retraits rapides (−50 g…) comptent
+comme des impressions réussies : juste après, la fiche de la bobine permet de changer leur résultat ou de les annuler.
+Corriger le restant et ignorer une impression ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement, l'application note ses impressions « Arrêtée », donc
+ratées : notez-les plutôt à la main.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

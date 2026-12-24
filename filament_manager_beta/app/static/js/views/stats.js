@@ -8,7 +8,7 @@ import { field, h, select, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
 import { currentLang, tr } from "../i18n.js";
-import { failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
+import { allPrints, failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -18,7 +18,7 @@ const EXIT_KIND = { vendue: "Vente", donnee: "Don", jetee: "Perte" };
 
 // Choix conservés le temps de la session (retour depuis une fiche).
 const state = { preset: "year", ...presetRange("year"), by: "brand",
-  chart: { series: ["buy", "use", "fail"], unit: "chf", material_id: "", brand_id: "", key: null } };
+  chart: { series: ["buy", "use", "good", "fail"], unit: "chf", material_id: "", brand_id: "", key: null } };
 let dateInputs = null; // champs Du / Au de la page affichée
 
 /** Choix rapide : dates recalculées sur la date du jour (page ouverte au passage d'un mois ou d'une année). */
@@ -148,8 +148,8 @@ function drawChart(box, d, onPick) {
   const scale = niceScale(Math.max(0, ...values.flat()));
   const y = (v) => pad.top + plotH - (v / scale.max) * plotH;
   const groupW = plotW / n;
-  const gap = 2;
-  const barW = Math.max(2, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
+  const gap = groupW < 16 ? 0.5 : 2; // deux ans sur téléphone : les barres restent dans leur mois
+  const barW = Math.max(1.5, Math.min(18, (groupW * 0.8 - gap * (shown.length - 1)) / Math.max(1, shown.length)));
   const step = labelStep(n, plotW);
   // mois sur plusieurs années : année courte gardée (« Déc. 25 », « Janv. 26 »)
   const multiYear = d.unit === "month" && d.rows[0].key.slice(0, 4) !== d.rows[n - 1].key.slice(0, 4);
@@ -200,6 +200,7 @@ function chartDetail(d) {
       x.label, " : ", h("span", { class: "num strong" }, valueText(seriesValue(r, x.key, c.unit), c.unit)),
       x.key === "buy" ? buyParts : "",
       x.key === "use" && c.unit === "chf" ? ` · ${kg(r.consumed_g)}` : "",
+      x.key === "good" && c.unit === "chf" ? ` · ${weight(r.success_g)}` : "",
       x.key === "fail" && c.unit === "chf" ? ` · ${weight(r.failed_g)}` : ""))));
 }
 
@@ -274,7 +275,8 @@ function fillChart(card, d, lists, reload, redraw) {
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
       h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
-        + "Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.")].filter(Boolean));
+        + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts "
+        + "et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
   if (!d.rows.length) return null;
   // dessin une fois la carte dans la page (largeur connue), puis à chaque changement de largeur
   let lastW = 0;
@@ -389,27 +391,27 @@ function topCard(top) {
       + "Touchez une référence pour sa fiche."));
 }
 
-// ---------- Impressions réussies et ratées ----------
+// ---------- Résultat des impressions ----------
 
 function printSpoolRow(s) {
-  const total = s.done.grams + s.failed.grams, count = printCount(s.done.count + s.failed.count);
+  const all = allPrints(s), total = all.grams, count = printCount(all.count);
   return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
     h("span", { class: "row-main" },
       s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, `${s.label} (supprimée)`),
-      h("span", { class: "row-sub" }, s.failed.count ? `${failedCount(s.failed.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)}`)),
-    h("span", { class: "print-figures num" }, h("strong", {}, weight(s.failed.grams)), h("span", { class: "muted" }, shareText(s.failed.grams, total))));
+      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : `${count}, aucune ratée`, ` · ${weight(total)}`)),
+    h("span", { class: "print-figures num" }, h("strong", {}, weight(s.ratee.grams)), h("span", { class: "muted" }, shareText(s.ratee.grams, total))));
 }
 
 function printsCard(p) {
-  const any = p.done.count + p.failed.count > 0;
+  const any = allPrints(p).count > 0;
   return h("section", { class: "card print-results" },
-    h("h2", {}, "Impressions réussies et ratées"),
+    h("h2", {}, "Résultat des impressions"),
     any ? resultRows(p) : h("p", { class: "muted" }, "Aucune impression dans la période."),
     any ? h("details", { class: "fold" }, h("summary", {}, `Détail par bobine (${p.spools.length})`),
       h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
       h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
     h("p", { class: "hint" }, "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
-      + "les autres se marquent dans Impressions ou sur la fiche de la bobine."),
+      + "choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine."),
     h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions"));
 }
 

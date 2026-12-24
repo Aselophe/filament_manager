@@ -9,14 +9,14 @@ import { printName, printsCard, undoButton } from "../print-card.js";
 import { picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { openSpoolChange } from "../print-spool.js";
-import { costText, failedCount, printCount, resultButton, weight } from "../print-results.js";
+import { costText, failedCount, printCount, RESULT_ROWS, resultLabel, resultSelect, weight } from "../print-results.js";
 import { attempt, field, h, select, swatch } from "../ui.js";
 
 const MONTHS_SHOWN = 3;
 
 // Filtres de l'historique, conservés le temps de la session (retour depuis une fiche).
 const filters = { material_id: "", color: "", filament_id: "", result: "" };
-const RESULTS = [["", "Tous"], ["reussie", "Réussies"], ["ratee", "Ratées"]];
+const RESULT_FILTER = [["", "Tous"], ...RESULT_ROWS.map(([value, label]) => [value, label])];
 
 const monthName = (m) => {
   const t = new Date(`${m}-15T12:00:00`).toLocaleDateString(currentLang() === "en" ? "en" : "fr", { month: "long", year: "numeric" });
@@ -53,14 +53,14 @@ function historyRow(p, several, refresh, marked, open = false) {
         h("span", { class: "print-dots" }, (used.length ? used : p.lines).slice(0, 4).map((l) => (l.color_hex ? swatch(l.color_hex, "dot", l.translucent) : null)))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, printName(p)),
         h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", how,
-          p.failed && p.status === "retiree" ? [" · ", h("span", { class: "print-failed" }, "Ratée")] : null)),
+          p.result !== "reussie" && p.status === "retiree" ? [" · ", h("span", { class: `print-${p.result}` }, resultLabel(p.result))] : null)),
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
       h("span", { class: "row-main" }, l.spool_id ? h("a", { class: "row-title", href: `#/bobine/${l.spool_id}` }, l.label)
         : h("span", { class: "row-title" }, l.label || "Bobine non notée"), l.place ? h("span", { class: "row-sub" }, l.place) : null),
       l.removed_g || l.grams ? h("span", { class: "num" }, grams(l.removed_g || l.grams)) : null))),
-    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultButton(p, () => marked(p, row)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
+    h("div", { class: "actions wrap" }, p.status === "retiree" ? resultSelect(p, (result) => marked(p, row, result)) : null, p.status === "retiree" && counted.length ? changeButton(p, counted, refresh) : null,
       p.can_undo ? undoButton(p, refresh)
       : p.status === "retiree" ? h("p", { class: "hint" }, "Ne peut plus être annulée : une bobine a changé depuis.") : null)));
   return row;
@@ -88,14 +88,15 @@ export async function render(root, _params, query = {}) {
     const list = h("ul", { class: "list" });
     let months = monthsCard(history.months);
     // seuls la ligne et son mois changent : la page garde sa longueur, et ce qui est tapé dans une impression à valider
-    const marked = (p, row) => {
-      p.failed = !p.failed;
+    const marked = (p, row, result) => {
+      const change = (result === "ratee") - (p.result === "ratee");
+      p.result = result;
       const next = historyRow(p, history.several, refresh, marked, true);
       row.replaceWith(next);
-      next.querySelector(".actions button").focus();
+      next.querySelector(".result-select").focus();
       const month = history.months.find((m) => p.ended_at.startsWith(m.month));
-      if (!month) return;
-      month.failed += p.failed ? 1 : -1;
+      if (!month || !change) return;
+      month.failed += change;
       const card = monthsCard(history.months);
       months.replaceWith(card);
       months = card;
@@ -126,7 +127,7 @@ export async function render(root, _params, query = {}) {
       more.hidden = !last.more;
     }) }, "Voir plus");
     show(history);
-    const result = select(RESULTS, filters.result, { onchange: () => { filters.result = result.value; refilter(); } });
+    const result = select(RESULT_FILTER, filters.result, { onchange: () => { filters.result = result.value; refilter(); } });
     const materials = [...new Map(history.references.map((r) => [r.material_id, { id: r.material_id, name: r.material }])).values()];
     const chosen = historyUrl();
     const menus = facetMenus(history.references, filters, { brands: [], materials }, refilter, ["material_id", "color", "filament_id"], [field("Résultat", result)]);

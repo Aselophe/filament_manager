@@ -69,7 +69,7 @@ def test_filters_combine_on_one_spool(client):
     black, white, petg = spool(client), spool(client, color="Blanc"), spool(client, filament=PETG)
     note(client, (black, 10), name="noir")
     note(client, (white, 20), (petg, 5), name="deux")
-    note(client, (petg, 7), name="petg", failed=True)
+    note(client, (petg, 7), name="petg", result="ratee")
     pla, hf = black["material_id"], petg["material_id"]
     assert names(client) == ["petg", "deux", "noir"]
     assert names(client, f"material_id={pla}") == ["deux", "noir"]
@@ -79,6 +79,9 @@ def test_filters_combine_on_one_spool(client):
     assert names(client, "result=ratee") == ["petg"]
     assert names(client, f"result=reussie&material_id={hf}") == ["deux"]
     assert names(client, "color=Rose") == []
+    note(client, (black, 3), name="essai", result="test")
+    assert names(client, "result=test") == ["essai"] and names(client, "result=defauts") == []
+    assert names(client, "result=reussie") == ["deux", "noir"]
     assert get(client, f"/api/prints/history?material_id={hf}")["found"] == {"count": 2, "grams": 12}
     assert get(client, "/api/prints/history?result=ratee")["found"] == {"count": 1, "grams": 7}
     assert history(client)["found"] is None
@@ -126,11 +129,11 @@ def test_filtered_pages(client, two):
 
 def test_grams_move_to_the_other_spool(client, two):
     a, b = two
-    pid = note(client, (a, 30), failed=True)
+    pid = note(client, (a, 30), result="ratee")
     assert changed(client, pid, b) == {a["id"]: (970, 1000, None), b["id"]: (1000, 970, None)}
     assert (remaining(client, a), remaining(client, b)) == (1000, 970)
     p, = history(client)["prints"]
-    assert (p["removed_g"], p["failed"], p["can_undo"]) == (30, True, True)
+    assert (p["removed_g"], p["result"], p["can_undo"]) == (30, "ratee", True)
     assert (p["lines"][0]["spool_id"], p["lines"][0]["label"]) == (b["id"], b["label"])
     assert get(client, f"/api/spools/{a['id']}/events") == []
     event, = get(client, f"/api/spools/{b['id']}/events")
@@ -362,10 +365,10 @@ def test_print_to_check_expects_the_new_weight(client, follow):
 def test_costs_follow_the_spool(client):
     a, b = spool(client, price_cents=2000), spool(client, color="Blanc", price_cents=1000)
     pid = note(client, (a, 100))
-    mark(client, pid, True)
+    mark(client, pid, "ratee")
     changed(client, pid, b)
     out = get(client, "/api/stats/prints")
-    assert (out["failed"]["cost_cents"], [s["spool_id"] for s in out["spools"]]) == (100, [b["id"]])
+    assert (out["ratee"]["cost_cents"], [s["spool_id"] for s in out["spools"]]) == (100, [b["id"]])
 
 
 def test_quick_minus_moves_and_still_warns_the_print_to_check(client, follow):
