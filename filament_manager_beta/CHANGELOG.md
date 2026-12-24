@@ -9,6 +9,14 @@
 - « Changer de bobine » et « Ranger » : « Elle est finie » est aussi proposé pour une bobine à 0 g.
 - Les bobines déjà terminées ne changent pas.
 
+## 0.7.6-beta.1
+
+- Accueil : l'image du modèle à côté de l'impression en cours, et l'humidité à côté du titre de chaque AMS.
+- Impressions à valider : chacune montre l'image de sa pièce, même si une autre impression a commencé depuis.
+- Page Impressions : la caméra de l'imprimante pendant l'impression, une image toutes les dix secondes.
+- Les images qui ne servent plus sont supprimées toutes seules : restent celles à valider et celles des 10 dernières impressions.
+- Pour les imprimantes Bambu Lab suivies avec ha-bambulab. Ce que Home Assistant n'a pas n'est pas affiché.
+
 ## 0.7.5-beta.1
 
 - Bobines Bambu Lab reconnues par leur puce : mettez-en une dans l'AMS, elle est notée toute seule à la bonne place. Celle qui y

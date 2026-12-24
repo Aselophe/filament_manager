@@ -170,6 +170,7 @@ def test_ran_out_but_the_count_says_there_is_some_left(client, run):
     [FULL, FULL],  # vide seulement après la fin : retirée
     [FULL, FULL, OUT],  # une seule lecture
     [FULL, FULL, OUT, FULL],  # raté de l'AMS
+    [FULL, FULL, OUT, OUT, FULL],  # de nouveau là : démêlée, puis remise
     [FULL, ("pause", tray()), ("pause", tray(empty=True, active=False)), OUT],  # retirée pendant une pause
     [("running", tray(active=False)), ("running", tray(active=False)), OUT, OUT],  # ne servait pas à ce moment
 ])
@@ -199,6 +200,53 @@ def test_the_next_print_starts_without_it(client, run):
     client.put(f"/api/spools/{s['id']}/location", json={"location": "AMS1-2"})
     p = run(FULL, FULL, end=tray(active=False))
     assert p["lines"][0]["ran_out"] is False
+
+
+def test_a_gap_between_looks_proves_nothing(client, follow, monkeypatch):  # noqa: F811
+    """Module arrêté deux heures : la bobine a pu être retirée entre-temps."""
+    from app.services import prints as watcher
+    s = black(client, 30)
+    clock = [1_000_000.0]
+    monkeypatch.setattr(watcher.time, "time", lambda: clock[0])
+    for wait, (status, part) in ((30, FULL), (30, FULL), (7200, OUT), (30, OUT)):
+        clock[0] += wait
+        follow(sensors(status, 10, 40, {A2: 40}, parts=[part]))
+    follow(sensors("finish", 100, 40, {A2: 40}, parts=[tray(empty=True, active=False)]))
+    line = prints(client)[0]["lines"][0]
+    assert (line["spool_id"], line["ran_out"]) == (s["id"], False)
+
+
+def test_typing_zero_on_a_finished_spool_keeps_it_finished(client):
+    s = spool(client, "AMS1-2")
+    finish(client, s)
+    note(client, s, 0)
+    assert state(client, s) == FINISHED
+
+
+def test_a_backdated_confirmation_counts(client):
+    s = spool(client, "AMS1-2")
+    note(client, s, 0)
+    assert client.post(f"/api/spools/{s['id']}/finish", json={"at": "2026-01-01"}).status_code == 200
+    assert state(client, s) == FINISHED
+
+
+def test_undo_never_drops_a_correction(client, run):
+    s = black(client, 0)
+    p = run(FULL, FULL, OUT, OUT)
+    apply(client, p["id"], (s, 40))
+    event = get(client, f"/api/spools/{s['id']}/events")[-1]
+    client.put(f"/api/events/{event['id']}", json={"at": event["at"], "remaining_g": 200})
+    assert client.post(f"/api/prints/{p['id']}/undo").status_code == 409
+    assert state(client, s)[1] == 200
+
+
+def test_the_spool_chosen_instead_did_not_run_out(client, run):
+    s = black(client, 30)
+    p = run(FULL, FULL, OUT, OUT)
+    client.delete(f"/api/spools/{s['id']}")
+    other = spool(client, "AMS1-3", "Blanc", initial_net_g=20)
+    apply(client, p["id"], (other, 40))
+    assert state(client, other) == ("entamee", 0, "AMS1-3")
 
 
 # ---------- Base et sauvegardes ----------

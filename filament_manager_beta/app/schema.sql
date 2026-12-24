@@ -282,6 +282,9 @@ CREATE INDEX spool_chips_spool ON spool_chips(spool_id);
 
 -- Bobines à 0 g à confirmer (version 14)
 -- unsure_empty : relevés à 0 g calculés ou tapés, que personne n'a confirmés ; un relevé à 0 g qui n'y est pas = bobine
--- terminée. ran_out_lines : lignes d'impression dont l'AMS a vu la bobine se vider. Tables à part : voir version 13.
+-- terminée. ran_out_lines : lignes d'impression et leur bobine que l'AMS a vue se vider. Tables à part : voir version 13.
 CREATE TABLE unsure_empty (event_id INTEGER PRIMARY KEY REFERENCES remaining_events(id) ON DELETE CASCADE);
-CREATE TABLE ran_out_lines (line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE);
+CREATE TABLE ran_out_lines (
+  line_id INTEGER PRIMARY KEY REFERENCES print_lines(id) ON DELETE CASCADE,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE);
+CREATE INDEX ran_out_lines_spool ON ran_out_lines(spool_id);

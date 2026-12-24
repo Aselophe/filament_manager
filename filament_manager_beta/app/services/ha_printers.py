@@ -5,10 +5,12 @@ grammes prévus par place ; Elegoo, l'état et les grammes ou la longueur ; Klip
 longueur consommée ; PrusaLink et OctoPrint, l'état et l'avancement, sans filament. Les noms des capteurs sont traduits :
 ils sont reconnus à leurs états possibles, à leur unité et à quelques mots, et peuvent être choisis à la main.
 
-Une lecture : { id, name, status, job, progress, total, trays, length, active, start, loaded, sensors }
+Une lecture : { id, name, status, job, progress, total, trays, length, active, start, loaded, humidity, picture,
+camera, sensors }
 - status : « printing », « paused », « done », « stopped », « idle », ou « other » (hors ligne, préparation… : on attend) ;
 - total, trays : grammes prévus pour toute l'impression, et par place ; length : millimètres déjà consommés ;
-- active : place en train de servir ; loaded : ce que l'imprimante sait des bobines en place.
+- active : place en train de servir ; loaded : ce que l'imprimante sait des bobines en place ;
+- humidity : { première place de l'AMS : % } ; picture : [entité, date] de l'image du modèle ; camera : entité (ha-bambulab).
 Une place est nommée comme par ha-bambulab, « AMS 2 Tray 3 », « AMS HT 1 », « External Spool » (voir print_places).
 """
 import math
@@ -31,6 +33,10 @@ STATUS = {word: status for status, words in _STATES.items() for word in words.sp
 UNKNOWN = ("", "unknown", "unavailable", "none")
 OFF = (*UNKNOWN, "offline")
 MM = {"mm": 1, "cm": 10, "m": 1000, "km": 1_000_000, "in": 25.4, "ft": 304.8, "yd": 914.4}
+MEDIA = ("image.", "camera.")
+# image du modèle de ha-bambulab, d'après son nom dans ses traductions ; à côté d'elle, celle des pièces choisies et des photos
+COVER = (r"cover|couverture|mod[eèé]le|modello|modelu|portada|capa\b|titelbild|titulny|titulný|ob[aá]lky|forsidebillede|kapak"
+         r"|крышки|커버|封面|غلاف|ปก")
 GRAMS = {"mg": 0.001, "g": 1, "kg": 1000, "oz": 28.349523, "lb": 453.59237}
 PAPER = {"idle", "printing", "stopped"}  # états d'une imprimante à papier (intégration IPP)
 
@@ -47,7 +53,8 @@ TEMPLATE = """
     {%- endif -%}
   {%- endfor -%}
 {%- endif -%}
-{%- for id in integration_entities('bambu_lab') if id.startswith('sensor.') -%}
+{%- set bambu = integration_entities('bambu_lab') | list -%}
+{%- for id in bambu if id.startswith('sensor.') -%}
   {%- set d = device_id(id) -%}
   {%- if d and d not in ns.kids and d not in ns.roots and device_attr(d, 'via_device_id') in ns.roots -%}
     {%- set ns.kids = ns.kids + [d] -%}
@@ -55,7 +62,8 @@ TEMPLATE = """
 {%- endfor -%}
 {%- for d in ns.roots + ns.kids -%}
   {%- set child = d in ns.kids -%}
-  {%- for id in device_entities(d) if id.startswith('sensor.') and states[id] is not none -%}
+  {%- for id in device_entities(d) if (id.startswith('sensor.') or (not child and id in bambu and id.split('.')[0] in ['image', 'camera']))
+      and states[id] is not none -%}
     {%- set a = states[id].attributes -%}
     {%- set found = namespace(numbers=[], more={}) -%}
     {%- if a.get('unit_of_measurement') == 'g' -%}
@@ -70,7 +78,7 @@ TEMPLATE = """
     {%- if a.get('cols') is iterable and a.get('cols') is not string -%}
       {%- set found.more = dict(found.more, colors=a.cols | length) -%}
     {%- endif -%}
-    {%- if not child or 'active' in a -%}
+    {%- if not child or 'active' in a or a.get('device_class') == 'humidity' -%}
       {%- set ns.rows = ns.rows + [{
         'entity': id, 'device': device_attr(d, 'via_device_id') if child else d, 'state': states[id].state,
         'part': device_attr(d, 'name') if child else none,
@@ -192,6 +200,17 @@ def _bambu_details(reading: dict, rows: list[dict], parts: list[dict]) -> None:
         reading["trays"] = {k: number(v) for k, v in weight.get("numbers") or [] if number(v)}
     dual = any((r.get("part") or "").endswith("_ExternalSpool2") for r in parts)
     for r in parts:
+        if r.get("class") == "humidity":
+            place, percent = _part_place(r.get("part"), 1, dual), number(r["state"])
+            if place and percent and percent <= 100:  # 0 : pas mesurée ; AMS à deux zones : la plus humide
+                reading["humidity"][place] = max(round(percent), reading["humidity"].get(place, 0))
+            continue
+        if r["entity"].startswith(MEDIA):
+            if _text(r["state"]) and r["entity"].startswith("camera."):
+                reading["camera"] = r["entity"]
+            elif _text(r["state"]) and re.search(COVER, f"{r['entity']} {r.get('title') or ''}", re.IGNORECASE):
+                reading["picture"] = [r["entity"], r["state"]]
+            continue
         more = r.get("more") or {}
         place = _part_place(r.get("part"), more.get("slot"), dual)
         if place is None:
@@ -241,11 +260,12 @@ def _reading(device: str, rows: list[dict], parts: list[dict], chosen: dict | No
     reading = {"id": device, "name": state.get("printer") or device, "status": STATUS.get(raw, "other"),
                "job": _text(pick("job").get("state")) or _text((state.get("more") or {}).get("file")),
                "progress": number(pick("progress").get("state")), "total": 0, "trays": {}, "length": None,
-               "active": None, "start": _start(rows), "loaded": {}, "sensors": sensors}
+               "active": None, "start": _start(rows), "loaded": {}, "humidity": {}, "picture": None, "camera": None,
+               "sensors": sensors}
     if _is_bambu(rows):
         _bambu_details(reading, rows, parts)
         if raw in OFF:  # ce qui y était la dernière fois n'est peut-être plus là
-            reading["loaded"], reading["active"] = {}, None
+            reading.update(loaded={}, active=None, humidity={}, picture=None, camera=None)
     else:
         _other_details(reading, rows, by_entity.get(sensors["filament"]))
     return reading
@@ -260,9 +280,10 @@ def _ask(devices: list[str]) -> list[dict]:
 
 
 def _split(rows: list[dict]) -> dict[str, tuple[list[dict], list[dict]]]:
+    """{ appareil : (ses capteurs, ceux de ses AMS et supports externes, avec ses images) }"""
     out: dict[str, tuple[list[dict], list[dict]]] = {}
     for r in rows:
-        out.setdefault(r["device"], ([], []))[1 if r.get("part") else 0].append(r)
+        out.setdefault(r["device"], ([], []))[1 if r.get("part") or r["entity"].startswith(MEDIA) else 0].append(r)
     return out
 
 

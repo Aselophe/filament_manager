@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.5-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.7-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -66,6 +66,12 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
   y est notée toute seule, et celle qui y était notée repasse en « Stock ». Une bobine terminée ou sortie du stock ne revient
   jamais toute seule. Si l'AMS en reconnaît une autre que celle notée, l'accueil le dit : **C'est bien elle** associe la puce à
   la bobine notée. Les autres marques n'ont pas cette puce.
+- **Image, humidité et caméra** (Bambu Lab, avec ha-bambulab) : l'accueil montre l'image du modèle en cours et l'humidité de
+  chaque AMS ; à la validation, chaque impression montre sa pièce (images supprimées toutes seules ensuite, sauf
+  celles des 10 dernières impressions). La page **Impressions** montre aussi la caméra pendant
+  l'impression. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
+  d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
+  (« LAN Mode Liveview »).
 - Une impression suivie n'est pas à noter : elle apparaît dans Impressions à la fin.
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.

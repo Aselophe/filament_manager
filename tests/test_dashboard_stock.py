@@ -7,6 +7,8 @@ def _spool(client, f, price, remaining=None):
                                            "price_cents": price}).json()["id"]
     if remaining is not None:
         client.post(f"/api/spools/{sid}/remaining", json={"mode": "net", "value": remaining})
+    if remaining == 0:
+        client.post(f"/api/spools/{sid}/finish")
     return sid
 
 

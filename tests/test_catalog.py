@@ -41,7 +41,7 @@ def test_filament_summary_counts(client):
     s = _spool(client, f["id"])
     client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 400})
     s = _spool(client, f["id"])
-    client.post(f"/api/spools/{s}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{s}/finish")
     for kind in ("vendue", "donnee", "jetee"):
         s = _spool(client, f["id"])
         r = client.post(f"/api/spools/{s}/exit", json={"type": kind, "sale_price_cents": 500 if kind == "vendue" else None})

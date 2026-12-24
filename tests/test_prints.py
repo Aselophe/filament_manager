@@ -7,13 +7,14 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from PIL import Image
 
 from conftest import make_filament
 
 from app.db import SCHEMA_VERSION, connect
-from app.services import notify
+from app.services import ha_printers, notify
 from app.services.prints import watch_prints
-from ha_sensors import OTHER, PRINTER, klipper, prusalink, sensors
+from ha_sensors import OTHER, PRINTER, ams_humidity, klipper, media, prusalink, sensors
 
 A2, A4 = "AMS 1 Tray 2", "AMS 1 Tray 4"
 TWO = {A2: 41.6, A4: 8.2}
@@ -21,7 +22,8 @@ TWO = {A2: 41.6, A4: 8.2}
 
 @pytest.fixture
 def ha(monkeypatch):
-    """Faux Home Assistant : `ha.rows` = capteurs, `ha.status` = code de réponse, `ha.sent` = messages envoyés."""
+    """Faux Home Assistant : `ha.rows` = capteurs, `ha.status` = code de réponse, `ha.sent` = messages envoyés,
+    `ha.files` = images, par adresse."""
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -34,11 +36,19 @@ def ha(monkeypatch):
             self.end_headers()
             self.wfile.write(data)
 
+        def do_GET(self):
+            self.server.asked.append((self.path, None, self.headers["Authorization"]))
+            data = self.server.files.get(self.path)
+            self.send_response(404 if data is None else 200)
+            self.send_header("Content-Length", str(len(data or b"")))
+            self.end_headers()
+            self.wfile.write(data or b"")
+
         def log_message(self, *a):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
-    server.rows, server.status, server.asked, server.sent = [], 200, [], []
+    server.rows, server.status, server.asked, server.sent, server.files = [], 200, [], [], {}
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     monkeypatch.setenv("HA_API_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("SUPERVISOR_TOKEN", "jeton")
@@ -736,7 +746,8 @@ def test_history_comes_by_pages(client):
 def test_migration_from_the_normal_module(client):
     s = spool(client, "AMS1-2")
     raw = sqlite3.connect(client.data_dir / "filaments.db")
-    raw.executescript("DROP TABLE IF EXISTS spool_chips; DROP TABLE print_lines; DROP TABLE prints; DROP TABLE printer_places; DROP TABLE printers;"
+    raw.executescript("DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
+                      "DROP TABLE IF EXISTS spool_chips; DROP TABLE print_lines; DROP TABLE prints; DROP TABLE printer_places; DROP TABLE printers;"
                       "UPDATE settings SET value = '2' WHERE key = 'external_slots'; PRAGMA user_version = 11;")
     raw.close()
     conn = connect(client.data_dir)
@@ -882,3 +893,216 @@ def test_live_with_a_length_only_names_the_only_spool(client, follow):
     spool(client, "EXT")
     follow(klipper("printing", 40, "piece.gcode", 4))
     assert uses(client) == [("Voron", "Noir", None)]
+
+
+# ---------- Image du modèle, caméra, humidité ----------
+
+with_media = pytest.mark.skipif(not hasattr(ha_printers, "MEDIA"), reason="image et humidité absentes de ce module")
+COVER, CAMERA = "/image_proxy/image.p1s_image_du_modele", "/camera_proxy/camera.p1s_camera"
+
+
+def drawing(size=(512, 512), color=(200, 30, 30, 255), mode="RGBA"):
+    out = io.BytesIO()
+    Image.new(mode, size, color[:len(mode)]).save(out, "PNG")
+    return out.getvalue()
+
+
+def opened(r):
+    assert r.status_code == 200, r.text
+    return Image.open(io.BytesIO(r.content))
+
+
+@with_media
+def test_live_gives_the_humidity_of_declared_ams(client, follow):
+    follow(sensors("idle") + [ams_humidity("X2D_1_AMS_1", 18), ams_humidity("X2D_1_AMS_4", 40)])
+    assert get(client, "/api/prints/live")[0]["humidity"] == {"AMS1-1": 18}  # l'AMS 4 n'est pas déclaré
+
+
+def color_of(client, url):
+    return opened(client.get("/" + url)).convert("RGB").getpixel((5, 5))
+
+
+def cover(ha, color, at="10"):
+    """Home Assistant montre cette image, arrivée à cette heure."""
+    ha.files[COVER] = drawing(color=(*color, 255))
+    return media(cover=f"2026-12-24T{at}:00:00+00:00")
+
+
+RED, BLUE = (200, 30, 30), (30, 30, 200)
+
+
+@with_media
+def test_picture_of_the_print_is_small_and_keeps_its_transparency(client, ha, follow):
+    ha.files[COVER] = drawing(color=(0, 0, 0, 0))
+    follow(sensors("running", 5) + media())
+    r = client.get("/" + get(client, "/api/prints/live")[0]["picture"])
+    img = opened(r)
+    assert max(img.size) <= 256 and img.convert("RGBA").getpixel((5, 5))[3] == 0
+    assert "max-age" in r.headers["cache-control"] and ("Bearer jeton" in {a[2] for a in ha.asked if a[0] == COVER})
+
+
+@with_media
+def test_picture_is_asked_once_and_again_when_it_changes(client, ha, follow):
+    follow(sensors("running", 5) + cover(ha, RED))
+    first = get(client, "/api/prints/live")[0]["picture"]
+    follow(sensors("running", 6) + media())
+    assert [a[0] for a in ha.asked].count(COVER) == 1 and get(client, "/api/prints/live")[0]["picture"] == first
+    follow(sensors("running", 7) + cover(ha, BLUE, "11"))
+    second = get(client, "/api/prints/live")[0]["picture"]
+    assert second != first and color_of(client, second) == BLUE
+
+
+@with_media
+def test_each_print_to_check_shows_its_own_piece(client, ha, follow):
+    follow(sensors("running", 60, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("finish", 100, 40, name="Casque") + media())
+    follow(sensors("running", 5, 40, name="Vase") + cover(ha, BLUE, "12"))
+    p, = prints(client)
+    assert color_of(client, p["picture"]) == RED
+    assert color_of(client, get(client, "/api/prints/live")[0]["picture"]) == BLUE
+    follow(sensors("finish", 100, 40, name="Vase") + media(cover="2026-12-24T12:00:00+00:00"))
+    assert [(x["name"], color_of(client, x["picture"])) for x in prints(client)] == [("Vase", BLUE), ("Casque", RED)]
+
+
+@with_media
+def test_next_print_does_not_take_the_picture_of_the_one_before(client, ha, follow):
+    """Impression suivante lancée sans que la fin soit vue, et Home Assistant montre encore l'ancienne image."""
+    follow(sensors("running", 80, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("running", 2, 90, name="Vase") + media())
+    assert get(client, "/api/prints/live")[0]["picture"] is None
+    assert color_of(client, prints(client)[0]["picture"]) == RED
+    follow(sensors("finish", 100, 90, name="Vase") + media())
+    assert [x["picture"] is None for x in prints(client)] == [True, False]
+
+
+@with_media
+def test_new_name_not_yet_sure_does_not_change_the_picture(client, ha, follow):
+    follow(sensors("running", 80, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("running", "unknown", 90, name="Vase") + cover(ha, BLUE, "12"))
+    follow(sensors("running", 2, 90, name="Vase") + media(cover="2026-12-24T12:00:00+00:00"))
+    assert color_of(client, prints(client)[0]["picture"]) == RED
+    assert color_of(client, get(client, "/api/prints/live")[0]["picture"]) == BLUE
+
+
+@with_media
+def test_print_without_picture_or_from_another_backup(client, ha, follow):
+    finished(follow)
+    p, = prints(client)
+    assert p["picture"] is None and client.get(f"/api/prints/{p['id']}/picture").status_code == 404
+    assert client.get("/api/prints/999/picture").status_code == 404
+    follow(sensors("running", 60, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("finish", 100, 40, name="Casque") + media())
+    p = prints(client)[0]
+    conn = connect(client.data_dir)  # sauvegarde restaurée : le même numéro désigne une autre impression
+    conn.execute("UPDATE prints SET ended_at = '2026-01-01T10:00:00' WHERE id = ?", (p["id"],))
+    conn.commit()
+    conn.close()
+    assert prints(client)[0]["picture"] is None
+
+
+def pieces(client):
+    return sorted(int(f.name.split("-")[0]) for f in (client.data_dir / "prints").glob("[0-9]*.png"))
+
+
+@with_media
+def test_pictures_no_longer_useful_are_removed(client, ha, follow, monkeypatch):
+    """Gardées : celles à valider, et celles des dernières impressions, qu'on peut encore remettre à valider."""
+    from app.services import print_pictures
+    monkeypatch.setattr(print_pictures, "KEPT", 2)
+    ids = []
+    for i in range(5):
+        follow(sensors("running", 60, 40, name=f"Pièce {i}") + cover(ha, RED, str(10 + i)))
+        follow(sensors("finish", 100, 40, name=f"Pièce {i}") + media())
+        ids.append(prints(client)[0]["id"])
+        if i:  # la première reste à valider
+            assert client.post(f"/api/prints/{ids[-1]}/ignore").status_code == 200
+    assert pieces(client) == [ids[0], ids[3], ids[4]]
+    client.post(f"/api/prints/{ids[3]}/undo")
+    assert all(x["picture"] for x in prints(client))
+
+
+@with_media
+def test_print_cancelled_at_once_leaves_no_picture_to_the_next(client, ha, follow):
+    follow(sensors("running", 0, 40, name="Casque") + cover(ha, RED))
+    follow(sensors("failed", 0, 40, name="Casque") + media())
+    follow(sensors("running", 5, 40, name="Vase") + media(cover="unavailable"))
+    assert get(client, "/api/prints/live")[0]["picture"] is None
+    follow(sensors("finish", 100, 40, name="Vase") + media(cover="unavailable"))
+    assert [x["picture"] for x in prints(client)] == [None]
+
+
+@with_media
+def test_trouble_with_pictures_never_records_a_print_twice(client, ha, follow, monkeypatch):
+    from app.services import print_pictures
+    follow(sensors("running", 60, 40) + cover(ha, RED))
+    (client.data_dir / "prints" / "1 copie.png").write_bytes(b"")  # fichier posé à la main : laissé là
+    monkeypatch.setattr(print_pictures, "print_file", lambda *a: 1 / 0)
+    for _ in range(2):
+        watch_prints(client.data_dir)
+        follow(sensors("finish", 100, 40) + media())
+    monkeypatch.undo()
+    conn = connect(client.data_dir)
+    assert conn.execute("SELECT COUNT(*) FROM prints").fetchone()[0] == 1
+    conn.close()
+    assert (client.data_dir / "prints" / "1 copie.png").exists()
+
+
+@with_media
+def test_camera_is_never_kept_by_the_browser(client, ha, follow):
+    follow(sensors("running", 5) + media())
+    ha.files[CAMERA] = drawing((1920, 1080), (90, 90, 90), "RGB")
+    r = client.get("/" + get(client, "/api/prints/live")[0]["camera"])
+    assert opened(r).size == (1280, 720) and r.headers["cache-control"] == "no-store"
+
+
+@with_media
+def test_camera_placeholder_of_the_integration_is_not_a_picture(client, ha, follow):
+    """Caméra injoignable : ha-bambulab rend un carré noir avec un point d'exclamation rouge."""
+    follow(sensors("running", 5) + media())
+    img = Image.new("RGB", (320, 240))
+    img.paste((255, 0, 0), (155, 90, 165, 150))
+    out = io.BytesIO()
+    img.save(out, "JPEG")
+    ha.files[CAMERA] = out.getvalue()
+    assert client.get("/" + get(client, "/api/prints/live")[0]["camera"]).status_code == 404
+
+
+@with_media
+@pytest.mark.parametrize("answer", [None, b"pas une image"])
+def test_picture_that_does_not_come(client, ha, follow, answer):
+    if answer:
+        ha.files.update({COVER: answer, CAMERA: answer})
+    follow(sensors("running", 5) + media())
+    l, = get(client, "/api/prints/live")
+    assert l["picture"] is None and client.get("/" + l["camera"]).status_code == 404
+    follow(sensors("running", 6) + cover(ha, RED))  # demandée de nouveau
+    assert color_of(client, get(client, "/api/prints/live")[0]["picture"]) == RED
+
+
+@with_media
+def test_no_picture_without_a_print(client, ha, follow):
+    ha.files.update({COVER: drawing(), CAMERA: drawing()})
+    follow(sensors("idle") + media())
+    l, = get(client, "/api/prints/live")
+    assert (l["picture"], l["camera"]) == (None, None)
+    printer = first_printer(client)
+    assert [client.get(f"/api/prints/live/{printer}/{k}").status_code for k in ("picture", "camera")] == [404, 404]
+    follow(sensors("running", 5))  # imprimante sans image ni caméra
+    l, = get(client, "/api/prints/live")
+    assert (l["picture"], l["camera"], l["humidity"]) == (None, None, {})
+
+
+@with_media
+def test_state_kept_by_an_older_version(client, ha, follow):
+    follow(sensors("running", 5))
+    path = client.data_dir / "print_watch.json"
+    states = json.loads(path.read_text())
+    for s in states.values():
+        for k in ("humidity", "picture", "camera"):
+            del s["now"][k]
+        s.pop("cover", None)
+    path.write_text(json.dumps(states))
+    l, = get(client, "/api/prints/live")
+    assert (l["picture"], l["camera"], l["humidity"]) == (None, None, {})
+    follow(sensors("running", 6) + cover(ha, RED))  # et le suivi reprend avec cet état
+    assert color_of(client, get(client, "/api/prints/live")[0]["picture"]) == RED

@@ -220,6 +220,7 @@ def add_event(conn, spool: sqlite3.Row, at: Optional[str], grams: int, finished:
     """Relevé de restant. À 0 g, la bobine n'est terminée que si `finished` : la personne l'a dit, ou l'AMS l'a vue se vider ;
     sinon elle reste à sa place, à vérifier."""
     _refuse_if_exited(spool)
+    finished = finished or _state(conn, spool).status == "terminee"  # retaper 0 g ne la remet pas en doute
     if spool["location"] == ORDERED:
         raise Conflict("Bobine commandée : rangez-la d'abord")
     event_id = conn.execute("INSERT INTO remaining_events(spool_id, at, remaining_g) VALUES (?, ?, ?)",
@@ -420,7 +421,7 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
 @router.post("/spools/{spool_id}/finish")
 def finish_spool(conn: DB, spool_id: int, body: Optional[AtBody] = None):
     # jamais avant le dernier relevé : daté plus tard, il cacherait cette confirmation
-    at = body.at if body and body.at else max(now_at(), last_event_at(conn, spool_id) or "")
+    at = max((body.at if body else None) or now_at(), last_event_at(conn, spool_id) or "")
     return add_event(conn, require_spool(conn, spool_id), at, 0, finished=True)
 
 

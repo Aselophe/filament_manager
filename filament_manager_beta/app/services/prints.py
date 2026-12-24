@@ -8,11 +8,11 @@ import json
 import logging
 import re
 import time
-from http.client import HTTPException
 from pathlib import Path
+from urllib.parse import quote
 
 from ..db import connect
-from . import ha_printers, notify, print_log
+from . import ha_printers, notify, print_log, print_pictures
 from .print_checks import doubtful_places, doubts, shortages, uses
 from .print_job import follow, leftover
 from .print_places import place_code
@@ -21,8 +21,9 @@ from .print_trays import chips, matches, settle, trays, undeclared
 log = logging.getLogger(__name__)
 
 STATE_FILE = "print_watch.json"
+GAP_S = 120  # lectures plus espacées : on ne sait pas ce qui s'est passé entre les deux
 STALE_S = 300  # lecture plus vieille : l'accueil ne montre plus l'impression en cours
-UNREACHABLE = (OSError, ValueError, HTTPException)
+UNREACHABLE = notify.UNREACHABLE
 
 TEXTS = {
     "fr": {"short_title": "Bobine insuffisante", "short": "{job} ({printer}) : il faut {grams} g de {spool}, il en reste {left} g.",
@@ -100,14 +101,17 @@ class _Messages:
                    f"filotheque_fin_{printer['id']}")
 
 
-def _emptying(conn, printer_id: int, before: dict, last: dict, now: dict) -> tuple[dict[str, int], list[int]]:
-    """({ place : bobine } qui vient de se vider, bobines vidées pour de bon), pendant une même impression. Se vider : la place
-    qui sert passe d'occupée à vide pendant que l'imprimante imprime, et le reste à la lecture suivante. Une place vide à un
-    autre moment ne dit rien : la bobine a pu être retirée."""
+def _emptying(conn, printer_id: int, before: dict, state: dict, now: dict) -> tuple[dict[str, int], dict[str, int]]:
+    """Pendant une même impression : ({ place : bobine } qui vient de se vider, les mêmes vidées pour de bon). Se vider : la
+    place qui sert passe d'occupée à vide pendant que l'imprimante imprime, et le reste. Une place vide à un autre moment, ou
+    trouvée vide après une coupure du suivi, ne dit rien : la bobine a pu être retirée."""
     empty = lambda reading, place: (reading["loaded"].get(place) or {}).get("empty")
-    done = before.get("ran_out", []) + [s for place, s in before.get("emptying", {}).items() if empty(now, place) is True]
+    # de nouveau occupée : peut-être la même bobine, remise en place
+    done = {p: s for p, s in before.get("ran_out", {}).items() if empty(now, p) is not False} \
+        | {p: s for p, s in before.get("emptying", {}).items() if empty(now, p) is True}
+    last = state["now"]
     place = last["active"]
-    if last["status"] != "printing" or not place or place.startswith("External") \
+    if last["status"] != "printing" or time.time() - state["at"] > GAP_S or not place or place.startswith("External") \
             or empty(last, place) is not False or empty(now, place) is not True:
         return {}, done
     code = place_code(conn, printer_id, place)
@@ -117,14 +121,40 @@ def _emptying(conn, printer_id: int, before: dict, last: dict, now: dict) -> tup
     return {place: spool_id} if sure else {}, done
 
 
-def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int]]:
-    """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées)."""
+def _cover(state: dict | None, now: dict, over: bool) -> dict:
+    """Image de l'impression suivie : { stamp, kept, old }, trois dates données par Home Assistant. `stamp` : la dernière vue,
+    `kept` : celle du fichier gardé, `old` : celle d'une impression finie, que Home Assistant montre parfois encore quand la
+    suivante démarre. `over` : l'impression suivie vient de finir."""
+    cover = dict((state or {}).get("cover") or {"stamp": None, "kept": None, "old": None})
+    if over:
+        cover = {"stamp": None, "kept": None, "old": cover["stamp"] or cover["old"]}
+    if now["status"] in ha_printers.ENDED and now["picture"]:
+        cover["old"] = now["picture"][1]
+    return cover
+
+
+def _keep_picture(data_dir: Path, printer_id: int, state: dict) -> None:
+    """Copie l'image de l'impression en cours si elle est nouvelle ; si elle ne vient pas, on réessaie au tour suivant."""
+    now, seen, cover = state["now"], state["seen"], state["cover"]
+    if seen is None or now["status"] not in ha_printers.ACTIVE or not now["picture"] or seen["job"] != now["job"]:
+        return
+    entity, stamp = now["picture"]
+    if stamp in (cover["old"], cover["kept"]):
+        return
+    cover["stamp"] = stamp
+    if print_pictures.keep_current(data_dir, printer_id, entity):
+        cover["kept"] = stamp
+
+
+def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dict, list[int], int | None]:
+    """Une lecture d'une imprimante : (état à garder, impressions qui viennent d'être enregistrées, celle à qui est l'image gardée)."""
     before = state["seen"] if state else None
     ended = state.get("ended") if state else None
     if before is None and leftover(ended, now):
         kept = settle(conn, printer["id"], now, state.get("chips", {}))
         conn.commit()
-        return {**state, "at": time.time(), "now": now, "chips": kept}, []
+        return {**state, "at": time.time(), "now": now, "chips": kept,
+                "cover": _cover(state, now, False)}, [], None
     seen, jobs = follow(before, now)
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
@@ -133,21 +163,25 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
-        ran_out = before.get("ran_out", []) if before and job is jobs[0] else []
-        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto, tuple(ran_out)))
+        ran_out = before.get("ran_out", {}) if before and job is jobs[0] else {}
+        recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto,
+                                         tuple(ran_out.values())))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
+    over = bool(before and (jobs or seen is None))  # finie, ou arrêtée avant d'avoir rien imprimé
+    # l'image gardée est celle de l'impression qu'on suivait, la première
+    owner = recorded[0] if over and recorded and _cover(state, now, False)["kept"] else None
     if seen is not None:
         same = before if before and not jobs else {}
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
         seen["warned"] = same.get("warned", [])
-        seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state["now"], now) if same else ({}, [])
+        seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
     return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
-            "shown": shown, "chips": kept}, [i for i in recorded if i is not None]
+            "shown": shown, "chips": kept, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None], owner
 
 
 def _warn(conn, printer, state: dict, messages: _Messages) -> None:
@@ -187,13 +221,19 @@ def watch_prints(data_dir: Path) -> int:
             if state and state["device"] != watch["device"]:
                 state = None  # autre appareil choisi : l'impression de l'ancien est oubliée
             if watch["device"] in readings:
-                state, recorded = _look(conn, printer, state, readings[watch["device"]], auto)
+                state, recorded, owner = _look(conn, printer, state, readings[watch["device"]], auto)
                 kept[str(printer_id)] = state
                 # avant les messages, qui peuvent être lents : arrêté là, le module n'enregistrerait pas deux fois l'impression
                 _save(path, {**{k: v for k, v in states.items() if int(k) in printers}, **kept})
                 for print_id in recorded:
                     messages.ended(conn, printer, print_id)
                 _warn(conn, printer, state, messages)
+                try:
+                    if owner is not None:
+                        print_pictures.give(conn, Path(data_dir), printer_id, owner)
+                    _keep_picture(Path(data_dir), printer_id, state)
+                except Exception:  # une image en moins ne doit rien empêcher d'autre
+                    log.exception("Suivi des impressions : image non gardée")
                 count += len(recorded)
             elif state:
                 kept[str(printer_id)] = state
@@ -221,17 +261,47 @@ def matching_spools(conn, data_dir: Path, location: str) -> list[int]:
     return []
 
 
+def _printing(state: dict) -> bool:
+    return state["seen"] is not None and state["now"]["status"] in ha_printers.ACTIVE
+
+
+def live_picture(conn, data_dir: Path, printer_id: int) -> Path | None:
+    """Fichier de l'image du modèle en cours d'impression."""
+    for p, state in _fresh(conn, data_dir):
+        if p["id"] == printer_id and _printing(state) and (state.get("cover") or {}).get("kept"):
+            path = print_pictures.current_file(data_dir, printer_id)
+            return path if path.is_file() else None
+    return None
+
+
+def live_camera(conn, data_dir: Path, printer_id: int) -> bytes | None:
+    """Image de la caméra, seulement pendant une impression suivie."""
+    for p, state in _fresh(conn, data_dir):
+        if p["id"] == printer_id and _printing(state) and state["now"].get("camera"):
+            return print_pictures.camera_still(state["now"]["camera"])
+    return None
+
+
+def _humidity(conn, printer_id: int, now: dict) -> dict[str, int]:
+    """{ premier emplacement de l'AMS : humidité en % }, pour les AMS déclarés."""
+    found = {place_code(conn, printer_id, place): percent for place, percent in now.get("humidity", {}).items()}
+    return {code: percent for code, percent in found.items() if code}
+
+
 def live(conn, data_dir: Path) -> list[dict]:
     """Ce qui se passe maintenant sur chaque imprimante suivie, d'après la dernière lecture."""
     out = []
     for p, state in _fresh(conn, data_dir):
         now, seen = state["now"], state["seen"]
-        active = seen is not None and now["status"] in ha_printers.ACTIVE
+        active, kept = _printing(state), (state.get("cover") or {}).get("kept")
         shown = set(state.get("shown", []))
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
                     "progress": seen["progress"] if active else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
                     "trays": trays(conn, p["id"], now), "spools": print_log.loaded_spools(conn, p["id"]),
+                    "humidity": _humidity(conn, p["id"], now),
+                    "picture": f"api/prints/live/{p['id']}/picture?v={quote(kept, safe='')}" if active and kept else None,
+                    "camera": f"api/prints/live/{p['id']}/camera" if active and now.get("camera") else None,
                     "uses": uses(conn, p["id"], seen) if active else [],
                     "short": shortages(conn, p["id"], seen) if active else [],
                     "doubts": [d for d in doubts(conn, p["id"], now) if d["key"] in shown] + undeclared(conn, p["id"], now)})

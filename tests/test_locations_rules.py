@@ -141,7 +141,7 @@ def test_list_filter_status_exit_types(client):
     f = make_filament(client)
     sid = lambda: _spool(client, "STOCK", f).json()["id"]
     neuve, finie, vendue, donnee, jetee = sid(), sid(), sid(), sid(), sid()
-    client.post(f"/api/spools/{finie}/remaining", json={"mode": "net", "value": 0})
+    client.post(f"/api/spools/{finie}/finish")
     client.post(f"/api/spools/{vendue}/exit", json={"type": "vendue", "sale_price_cents": 500})
     client.post(f"/api/spools/{donnee}/exit", json={"type": "donnee"})
     client.post(f"/api/spools/{jetee}/exit", json={"type": "jetee"})

@@ -116,7 +116,7 @@ def record(conn, printer: sqlite3.Row, job: dict, start: dict[str, list[int]] | 
     for l in lines:
         line_id = add_line(conn, print_id, l["spool_id"], l["grams"], l["place"])
         if l["spool_id"] in ran_out:
-            conn.execute("INSERT INTO ran_out_lines(line_id) VALUES (?)", (line_id,))
+            conn.execute("INSERT INTO ran_out_lines(line_id, spool_id) VALUES (?, ?)", (line_id, l["spool_id"]))
     if auto and reason is None:
         remove(conn, print_id, [(l["spool_id"], l["grams"]) for l in lines], auto=True)
     conn.execute("UPDATE prints SET status = 'ignoree' WHERE status = 'attente' AND id NOT IN"
@@ -158,7 +158,7 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
         after = out["remaining_g"] - removed
         ids = free.get(spool_id) or free.get(None) or []
         line_id = ids.pop(0) if ids else add_line(conn, print_id, spool_id, None, added=True)
-        finished = after == 0 and out["status"] != "terminee" and _ran_out(conn, line_id)
+        finished = after == 0 and out["status"] != "terminee" and _ran_out(conn, line_id, spool_id)
         if removed or finished:
             # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
             add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), after, finished)
@@ -169,8 +169,9 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
     conn.execute("UPDATE prints SET status = 'retiree', auto = ? WHERE id = ?", (int(auto), print_id))
 
 
-def _ran_out(conn, line_id: int) -> bool:
-    return conn.execute("SELECT 1 FROM ran_out_lines WHERE line_id = ?", (line_id,)).fetchone() is not None
+def _ran_out(conn, line_id: int, spool_id: int | None) -> bool:
+    """L'AMS a vu cette bobine se vider ; faux si une autre a été choisie à sa place."""
+    return conn.execute("SELECT 1 FROM ran_out_lines WHERE line_id = ? AND spool_id = ?", (line_id, spool_id)).fetchone() is not None
 
 
 def _expect(conn, spool_id: int, change: int) -> None:
@@ -181,7 +182,7 @@ def _expect(conn, spool_id: int, change: int) -> None:
 def _blocked(conn, print_id: int) -> str | None:
     """Ce qui empêche de remettre les grammes, ou None."""
     ours = {r[0] for r in conn.execute("SELECT event_id FROM print_lines WHERE print_id = ?", (print_id,))}
-    for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND removed_g > 0", (print_id,)).fetchall():
+    for l in conn.execute("SELECT * FROM print_lines WHERE print_id = ? AND (removed_g > 0 OR event_id IS NOT NULL)", (print_id,)).fetchall():
         if l["spool_id"] is None:
             return f"« {l['label']} » a été supprimée"
         if require_spool(conn, l["spool_id"])["exit_at"]:
@@ -238,7 +239,7 @@ def _costs(conn) -> dict[int, int]:
 def _line_out(conn, line: sqlite3.Row, pending: bool, costs: dict[int, int]) -> dict:
     """La ligne et sa bobine. À valider : bobine à choisir si la place était vide ou si elle n'est plus en stock."""
     out = {k: line[k] for k in ("place", "grams", "removed_g", "spool_id", "label", "color_hex")} | {
-        "changed": False, "translucent": False, "ran_out": _ran_out(conn, line["id"])}
+        "changed": False, "translucent": False, "ran_out": _ran_out(conn, line["id"], line["spool_id"])}
     spool = spool_out_by_id(conn, line["spool_id"]) if line["spool_id"] is not None else None
     if pending and (spool is None or spool["exit_at"]):
         return {**out, "spool_id": None}

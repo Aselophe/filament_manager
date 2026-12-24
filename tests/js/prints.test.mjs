@@ -65,6 +65,11 @@ test("ce que donne une imprimante, et ses doutes, en français et en anglais", (
   for (const kind of ["vide", "matiere", "couleur"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
 });
 
+test("caméra et humidité : textes anglais", () => {
+  assert.equal(tr("Humidité de l'AMS : 18 %"), "AMS humidity: 18 %");
+  assert.equal(tr("La caméra ne répond pas pour l'instant."), "The camera is not responding right now.");
+});
+
 test("puce Bambu Lab : bobine reconnue, ou autre que celle notée, en français et en anglais", () => {
   const t = { empty: false, type: "PLA", percent: 62, grams: null };
   assert.equal(trayText({ ...t, known: true }), "PLA · 62 % · reconnue");

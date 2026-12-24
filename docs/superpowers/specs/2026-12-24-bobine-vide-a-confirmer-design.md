@@ -15,7 +15,7 @@ Une bobine arrivée à 0 g par un calcul ou une saisie (impression validée, −
 - ou l'AMS l'a vue se vider **pendant** l'impression, et le calcul arrive aussi à 0 g quand l'impression est validée.
 
 L'AMS l'a vue se vider : la place qui alimentait la buse passe d'occupée à vide pendant que l'imprimante imprime, deux
-lectures de suite. Une place vide à un autre moment ne prouve rien : la bobine a pu être retirée. Le « 0 % » d'une puce non
+lectures de suite, et y reste. Après une coupure du suivi de plus de deux minutes, on ne conclut rien. Une place vide à un autre moment ne prouve rien : la bobine a pu être retirée. Le « 0 % » d'une puce non
 plus : il peut rester une dizaine de grammes. Si l'AMS l'a vue se vider mais que le calcul donne encore des grammes, la
 ligne à valider le signale et la personne décide.
 

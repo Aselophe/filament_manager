@@ -75,7 +75,8 @@ export async function render(root, _params, query = {}) {
     target.append(
       h("div", { class: "page-head" }, h("h1", {}, "Impressions"),
         h("button", { type: "button", class: "btn primary", onclick: noteOne }, "Noter une impression")),
-      livePart(root, live, prints, refresh, "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter.").el,
+      livePart(root, live, prints, refresh, { withCamera: true,
+        hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
       ...(card ? [card] : []),
       ...(history.months.length ? [monthsCard(history.months)] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length ? list

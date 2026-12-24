@@ -5,7 +5,7 @@ import pytest
 from app.db import connect
 from app.services import ha_printers
 from app.services.print_places import place_code, place_name
-from ha_sensors import (creality, elegoo, klipper, octoprint, paper, prusalink, row, sensors)
+from ha_sensors import (ams_humidity, creality, elegoo, klipper, media, octoprint, paper, prusalink, row, sensors)
 
 D = "a" * 32
 
@@ -126,3 +126,44 @@ def test_what_is_left_according_to_the_ams(seen, more, percent, grams):
     tray = {"slot": 2, "active": True, "empty": False, "type": "PLA", "color": "#FF0000FF", "colors": 1}
     t = seen(sensors("idle", parts=[("P1S_01P_AMS_1", {**tray, **more})]))["loaded"]["AMS 1 Tray 2"]
     assert (t["percent"], t["grams"]) == (percent, grams)
+
+
+# ---------- Humidité des AMS, image du modèle, caméra ----------
+
+with_media = pytest.mark.skipif(not hasattr(ha_printers, "MEDIA"), reason="image et humidité absentes de ce module")
+
+
+@with_media
+def test_humidity_of_each_ams(seen):
+    tray = {"slot": 2, "active": False, "empty": False, "type": "PLA"}
+    rows = sensors("idle", parts=[("X2D_1_AMS_1", tray), ("X2D_1_AMS_128", {**tray, "slot": 1})])
+    r = seen(rows + [ams_humidity("X2D_1_AMS_1", 18), ams_humidity("X2D_1_AMS_2", "unavailable"), ams_humidity("X2D_1_AMS_3", 0),
+                     ams_humidity("X2D_1_AMS_128", 31)])
+    assert r["humidity"] == {"AMS 1 Tray 1": 18, "AMS HT 1": 31}  # 0 : l'AMS ne la mesure pas
+    assert r["loaded"]["AMS HT 1"]["type"] == "PLA"  # le capteur d'humidité n'efface pas la bobine
+
+
+@with_media
+def test_ams_with_two_zones_gives_the_most_humid(seen):
+    r = seen(sensors("idle") + [ams_humidity("X2D_1_AMS_1", 18), ams_humidity("X2D_1_AMS_1", 27), ams_humidity("X2D_1_AMS_1", 20)])
+    assert r["humidity"] == {"AMS 1 Tray 1": 27}
+
+
+@with_media
+def test_picture_of_the_model_and_camera(seen):
+    r = seen(sensors("running") + media())
+    assert r["picture"] == ["image.p1s_image_du_modele", "2026-12-24T10:00:00+00:00"] and r["camera"] == "camera.p1s_camera"
+    assert (r["job"], r["progress"]) == ("Support casque", 0)
+    r = seen(sensors("running") + media(cover="unavailable", camera="unavailable"))
+    assert (r["picture"], r["camera"]) == (None, None)
+    r = seen(sensors("offline") + media() + [ams_humidity("X2D_1_AMS_1", 18)])
+    assert (r["picture"], r["camera"], r["humidity"]) == (None, None, {})
+
+
+@with_media
+@pytest.mark.parametrize("name", ["Cover image", "Image de couverture", "Titelbild", "Immagine Modello", "Imagen de portada", "Imagem de capa",
+                                  "Podgląd modelu", "Изображение крышки", "封面图片"])
+def test_picture_is_found_in_other_languages(seen, name):
+    rows = media()
+    rows[0]["title"], rows[1]["title"], rows[1]["entity"] = "X2D Pick image", f"X2D {name}", "image.x2d_1"
+    assert seen(sensors("running") + rows)["picture"][0] == "image.x2d_1"
