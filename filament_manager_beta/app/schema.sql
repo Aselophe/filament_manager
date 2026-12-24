@@ -271,3 +271,11 @@ INSERT INTO printer_places(code, printer_id) SELECT 'AMS' || number, (SELECT MIN
 INSERT INTO printer_places(code, printer_id) SELECT codes.code, (SELECT MIN(id) FROM printers)
   FROM (SELECT 'EXT' AS code, 1 AS n UNION SELECT 'EXT2', 2) AS codes
   WHERE codes.n <= COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'external_slots'), 1);
+
+-- Puces des bobines Bambu Lab (version 13)
+-- Puce lue par l'AMS (tray_uuid) et sa bobine, retenue à la première utilisation. Table à part : le module normal, qui ne la
+-- connaît pas, ouvre quand même une sauvegarde de la bêta.
+CREATE TABLE spool_chips (
+  chip TEXT PRIMARY KEY,
+  spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE);
+CREATE INDEX spool_chips_spool ON spool_chips(spool_id);
