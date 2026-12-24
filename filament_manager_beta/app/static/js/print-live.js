@@ -3,7 +3,8 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { icon } from "./icons.js";
-import { cameraView, picture } from "./print-picture.js";
+import { cameraView } from "./print-camera.js";
+import { picture } from "./print-picture.js";
 import { duration, SPEEDS } from "./print-trace.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
 

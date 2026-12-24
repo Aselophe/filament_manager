@@ -1289,6 +1289,10 @@ export const EN = {
   "Fin vers {0}": "Ends around {0}", "Fin demain vers {0}": "Ends tomorrow around {0}", "Fin le {0} vers {1}": "Ends on {0} around {1}",
   "réglée : {0}": "set to {0}", "réglé : {0}": "set to {0}", "Buse gauche": "Left nozzle", "Buse droite": "Right nozzle",
   "Couche": "Layer", "Vitesse": "Speed", "Silencieux": "Silent", "K noté {0}": "Saved K {0}",
+  "Voir en direct": "Watch live", "Connexion au direct…": "Connecting to the live view…", "En direct": "Live", "Images rapprochées": "Frequent pictures",
+  "Quelques secondes de retard. Touchez l'image pour arrêter.": "A few seconds behind. Tap the picture to stop.",
+  "Le direct ne marche pas avec cette caméra : une image par seconde environ. Touchez l'image pour arrêter.":
+    "The live view does not work with this camera: about one picture per second. Tap the picture to stop.",
   "Caméra": "Camera", "Caméra : chargement…": "Camera: loading…",
   "La caméra ne répond pas pour l'instant.": "The camera is not responding right now.",
   "Bobine insuffisante : il faut {0} de « {1} », il en reste {2}.": "Not enough filament: {0} of \"{1}\" needed, {2} left.",

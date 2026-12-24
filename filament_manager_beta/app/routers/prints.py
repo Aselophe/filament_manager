@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
-from ..services import print_checks, print_correct, print_log, print_pictures, print_results, print_retention, prints
+from ..services import camera_live, print_checks, print_correct, print_log, print_pictures, print_results, print_retention, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -88,10 +88,30 @@ def live_picture(printer_id: int, request: Request, conn: DB):
 
 @router.get("/live/{printer_id}/camera")
 def live_camera(printer_id: int, request: Request, conn: DB):
-    still = prints.live_camera(conn, request.app.state.data_dir, printer_id)
-    if still is None:
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    still = entity and print_pictures.camera_still(entity)
+    if not still:
         raise NotFound(NO_PICTURE)
     return Response(still, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/live/{printer_id}/camera/stream")
+def start_stream(printer_id: int, request: Request, conn: DB):
+    """Direct de la caméra ; 404 si elle ne donne que des images."""
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    if not entity or not camera_live.start(entity):
+        raise NotFound(NO_PICTURE)
+    return {"url": f"api/prints/live/{printer_id}/camera/stream/master_playlist.m3u8"}
+
+
+@router.get("/live/{printer_id}/camera/stream/{path:path}")
+def stream_file(printer_id: int, path: str, request: Request, conn: DB):
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    query = "&".join(f"{k}={v}" for k, v in request.query_params.items() if k in ("_HLS_msn", "_HLS_part") and v.isdecimal())
+    found = camera_live.file(entity, path, query) if entity else None
+    if found is None:
+        raise NotFound(NO_PICTURE)
+    return Response(found[0], media_type=found[1], headers={"Cache-Control": "no-store"})
 
 
 @router.get("/storage")

@@ -276,11 +276,11 @@ def live_picture(conn, data_dir: Path, printer_id: int) -> Path | None:
     return None
 
 
-def live_camera(conn, data_dir: Path, printer_id: int) -> bytes | None:
-    """Image de la caméra, seulement pendant une impression suivie."""
+def camera_entity(conn, data_dir: Path, printer_id: int) -> str | None:
+    """Caméra de l'imprimante, seulement pendant une impression suivie."""
     for p, state in _fresh(conn, data_dir):
         if p["id"] == printer_id and _printing(state) and state["now"].get("camera"):
-            return print_pictures.camera_still(state["now"]["camera"])
+            return state["now"]["camera"]
     return None
 
 
