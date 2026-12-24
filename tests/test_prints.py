@@ -746,7 +746,7 @@ def test_history_comes_by_pages(client):
 def test_migration_from_the_normal_module(client):
     s = spool(client, "AMS1-2")
     raw = sqlite3.connect(client.data_dir / "filaments.db")
-    raw.executescript("DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
+    raw.executescript("DROP TABLE IF EXISTS failed_prints; DROP TABLE IF EXISTS unsure_empty; DROP TABLE IF EXISTS ran_out_lines; "
                       "DROP TABLE IF EXISTS spool_chips; DROP TABLE print_lines; DROP TABLE prints; DROP TABLE printer_places; DROP TABLE printers;"
                       "UPDATE settings SET value = '2' WHERE key = 'external_slots'; PRAGMA user_version = 11;")
     raw.close()

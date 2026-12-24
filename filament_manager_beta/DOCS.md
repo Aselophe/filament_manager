@@ -1,4 +1,4 @@
-> **Version d'essai (0.7.8-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.7.9-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -76,13 +76,20 @@ puis **Retirer**, ou **Ignorer**. Ce que chaque imprimante donne :
 - **Retirer tout seul** : au choix, dans le même réglage. L'application ne le fait que si tout est sûr ; sinon elle vous
   demande et dit pourquoi. L'accueil montre ce retrait pendant un jour, et vous pouvez l'annuler.
 - **Messages** : au choix, un message quand une bobine ne suffira pas, ou aussi à la fin de l'impression.
-- Une impression arrêtée est estimée selon son avancement : vérifiez les grammes.
+- Une impression arrêtée est estimée selon son avancement : vérifiez les grammes. Elle compte toujours comme ratée.
 - Quand un AMS passe tout seul à une deuxième bobine identique, tout est compté sur la première : corrigez, ou annulez le retrait.
 - Imprimante sans AMS qui ne dit pas quelle bobine sert (plusieurs bobines posées dessus) : choisissez-la à la fin.
 - Le module doit tourner pendant l'impression. Sans suivi, tout le reste marche normalement.
 
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Annuler le retrait** remet les
 grammes sur les bobines, tant que leur restant n'a pas été modifié depuis.
+
+**Réussies et ratées.** Une impression arrêtée est toujours ratée. Pour une impression terminée, choisissez **Réussie** ou
+**Ratée** en validant ou en notant ses grammes, ou changez-le plus tard dans la page Impressions ou sur la fiche de la
+bobine : le stock ne bouge pas. La **Comptabilité** montre pour la période choisie le nombre, les grammes, la part et le coût
+des réussies et des ratées, avec le détail par bobine ; la fiche d'une bobine montre les siennes. Les retraits rapides
+(−50 g…) et les impressions ignorées ne comptent pas. Si votre imprimante ne dit ni « terminée » ni son avancement,
+l'application note ses impressions « Arrêtée », donc ratées : notez-les plutôt à la main.
 
 **Quand vous commandez.** Créez la **commande** (frais de port, douane, taxes, suivi des colis), puis ajoutez-y ses
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**

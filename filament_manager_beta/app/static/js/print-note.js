@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { isPrinting } from "./print-live.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
+import { resultChoice } from "./print-results.js";
 import { readPrintFile } from "./slicer-file.js";
 import { errorLine, field, formModal, h, select, toast } from "./ui.js";
 
@@ -26,6 +27,7 @@ export async function openNoteDialog() {
   const editor = linesEditor(spools, (g) => { total.textContent = g ? `Total : ${g} g` : ""; });
   const nameIn = h("input", { type: "text", autocomplete: "off", maxlength: 200 });
   const printerSel = printers.length > 1 ? select(printers.map((p) => [p.id, p.name]), printers[0].id) : null;
+  const result = resultChoice();
   const err = errorLine();
   const plateHolder = h("div", {});
 
@@ -66,7 +68,9 @@ export async function openNoteDialog() {
     printerSel ? field("Imprimante", printerSel) : null,
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Bobines utilisées"), editor.el,
       h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine"), total),
-  ], () => api.post("api/prints", { name: nameIn.value, printer_id: printerSel ? Number(printerSel.value) : null, lines: editor.read() }),
+    result.el,
+  ], () => api.post("api/prints", { name: nameIn.value, printer_id: printerSel ? Number(printerSel.value) : null, lines: editor.read(),
+    failed: result.failed() }),
   "Retirer du stock");
   if (done) toast("Impression notée", "ok");
   return Boolean(done);

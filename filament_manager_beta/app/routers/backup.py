@@ -23,7 +23,7 @@ from ..services.prints import STATE_FILE
 OPTIONAL_TABLES = ("stock_alerts", "line_specs", "filament_specs", "line_print_settings",
                    "warnings", "line_warnings", "filament_warnings", "order_parcels", "customers",
                    "printers", "printer_places", "prints", "print_lines", "spool_chips",
-                   "unsure_empty", "ran_out_lines")
+                   "unsure_empty", "ran_out_lines", "failed_prints")
 
 router = APIRouter(prefix="/backup", tags=["sauvegarde"])
 

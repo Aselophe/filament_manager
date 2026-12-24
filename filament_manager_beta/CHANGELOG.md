@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.7.9-beta.1
+
+- Impressions réussies et ratées : la Comptabilité montre leur nombre, leurs grammes, leur part et leur coût pour la période
+  choisie, avec le détail par bobine. La fiche de chaque bobine montre les siennes.
+- Marquez une impression « Réussie » ou « Ratée » en validant ou en notant ses grammes, ou plus tard dans la page Impressions
+  ou sur la fiche de la bobine. Le stock ne bouge pas.
+- Une impression arrêtée est toujours comptée ratée, y compris celles déjà dans l'historique.
+
 ## 0.7.8-beta.1
 
 - Accueil : touchez la carte « En ce moment » pour ouvrir la page Impressions. Toucher un filament ouvre toujours sa fiche.

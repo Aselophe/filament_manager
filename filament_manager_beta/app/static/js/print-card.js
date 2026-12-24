@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
 import { picture } from "./print-picture.js";
+import { resultChoice } from "./print-results.js";
 import { errorLine, h, toast, whileBusy } from "./ui.js";
 
 const SHOWN = 3; // au-delà, repliées
@@ -48,6 +49,7 @@ function printBlock(p, spools, several, refresh) {
   const remove = h("button", { type: "submit", class: "btn primary" });
   const editor = linesEditor(spools, (total) => { remove.textContent = `Retirer ${total} g`; });
   for (const l of p.lines) editor.add(l);
+  const result = p.completed ? resultChoice(p.failed) : null; // arrêtée : toujours ratée
   const ignore = h("button", { type: "button", class: "btn", onclick: () => whileBusy([remove, ignore], async () => {
     await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
@@ -61,17 +63,17 @@ function printBlock(p, spools, several, refresh) {
     let lines;
     try { lines = editor.read(); } catch (ex) { err.show(ex.message); return; }
     await whileBusy([remove, ignore], async () => {
-      await api.post(`api/prints/${p.id}/apply`, { lines });
+      await api.post(`api/prints/${p.id}/apply`, { lines, failed: result ? result.failed() : null });
       toast(`−${lines.reduce((t, l) => t + l.grams, 0)} g`, "ok");
       await refresh();
     });
   } },
   h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)),
-  h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée",
+  h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée : ratée",
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
     p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]))),
   notes(p).map((n) => h("p", { class: "hint" }, n)),
-  editor.el, more, err,
+  editor.el, more, result?.el ?? null, err,
   h("div", { class: "actions" }, ignore, remove));
 }
 

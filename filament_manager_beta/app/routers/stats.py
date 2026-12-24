@@ -22,6 +22,7 @@ from ..db import DB
 from ..errors import Invalid
 from ..services.ledger import (Group, group_movements, group_stock_value, in_period, load_groups,
                                spool_costs)
+from ..services.print_results import for_period
 from ..spool_state import consumed_between
 from ._common import normalize_date
 from .catalog import NOZZLE_SELECT, _nozzle_out
@@ -511,6 +512,16 @@ def exits(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
                         "grams": o.grams, "exit_cost_cents": exit_cost, "sale_price_cents": sale,
                         "result_cents": sale - exit_cost if o.kind == "vendue" and _sale_known(r) else None})
     out.sort(key=lambda x: (x["at"], x["spool_id"]))
+    return out
+
+
+@router.get("/stats/prints")
+def print_results(conn: DB, start: Optional[str] = None, end: Optional[str] = None):
+    """Impressions réussies et ratées de la période, au total et par bobine."""
+    out, rows = for_period(conn, *_period(start, end)), _spool_rows(conn)
+    for s in out["spools"]:  # la bobine telle qu'elle est maintenant, si elle existe encore
+        if r := rows.get(s["spool_id"]):
+            s.update(label=_label(r), color_hex=r["color_hex"], translucent=bool(r["translucent"]))
     return out
 
 

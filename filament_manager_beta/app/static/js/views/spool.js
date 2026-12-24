@@ -11,6 +11,7 @@ import { isPrinterLocation, locationLabel, locationOptions } from "../locations.
 import { lotSummary } from "../lot.js";
 import { emptyCheck } from "../empty-check.js";
 import { minusControls } from "../minus.js";
+import { resultButton, resultRows, weight } from "../print-results.js";
 import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -252,12 +253,13 @@ async function renderNew(root, query) {
 // ---------- Fiche ----------
 
 async function renderSpool(root, id) {
+  const open = { prints: false }; // liste dépliée : le reste quand la fiche est redessinée
   async function draw() {
-    const [spool, events, photos, refs, nozzles] = await Promise.all([
+    const [spool, events, photos, refs, nozzles, prints] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
-      loadRefs(), api.get("api/nozzles")]);
+      loadRefs(), api.get("api/nozzles"), api.get(`api/prints/by-spool/${id}`)]);
     const settings = await api.get(`api/filaments/${spool.filament_id}/settings`);
-    const ctx = { spool, events, photos, refs, nozzles, settings, reload };
+    const ctx = { spool, events, prints, open, photos, refs, nozzles, settings, reload };
     root.replaceChildren(...[
       backLink("#/bobines", "Bobines"),
       header(spool),
@@ -266,6 +268,7 @@ async function renderSpool(root, id) {
       spool.exit_at ? exitCard(ctx) : null,
       settingsCard(ctx),
       infoCard(ctx),
+      printsCard(ctx),
       historyCard(ctx),
       photosCard(ctx),
       editCard(ctx),
@@ -595,6 +598,21 @@ function infoCard({ spool: s, refs }) {
   return h("section", { class: "card" },
     h("h2", {}, "Informations"),
     h("dl", { class: "info" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
+}
+
+/** Impressions faites avec cette bobine : réussies, ratées, et chacune à marquer ; null s'il n'y en a pas. */
+function printsCard({ prints, open, reload }) {
+  if (!prints.prints.length) return null;
+  return h("section", { class: "card print-results" },
+    h("h2", {}, "Impressions"),
+    resultRows(prints),
+    h("details", { class: "fold", open: open.prints, ontoggle: (e) => { open.prints = e.currentTarget.open; } },
+      h("summary", {}, `Voir les impressions (${prints.prints.length})`),
+      h("ul", { class: "list" }, prints.prints.map((p) => h("li", { class: "row item-row" },
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
+          h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams), " · ",
+            p.failed ? h("span", { class: "print-failed" }, p.completed ? "Ratée" : "Arrêtée : ratée") : "Réussie")),
+        resultButton(p, reload))))));
 }
 
 function historyCard({ spool: s, events, reload }) {

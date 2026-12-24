@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
-from ..services import print_checks, print_log, print_pictures, prints
+from ..services import print_checks, print_log, print_pictures, print_results, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -16,8 +16,13 @@ class LineBody(BaseModel):
     grams: int = Field(ge=0, le=100_000)
 
 
+class ResultBody(BaseModel):
+    failed: bool
+
+
 class ApplyBody(BaseModel):
     lines: list[LineBody] = Field(max_length=100)
+    failed: bool | None = None  # absent : ne change pas ce qui est noté
 
     def pairs(self) -> list[tuple[int, int]]:
         return [(l.spool_id, l.grams) for l in self.lines]
@@ -90,6 +95,13 @@ def print_history(conn: DB, before: int | None = None, limit: int = Query(defaul
     return print_log.history(conn, before, limit)
 
 
+@router.get("/by-spool/{spool_id}")
+def spool_prints(spool_id: int, conn: DB):
+    """Impressions d'une bobine : réussies, ratées, et leur liste."""
+    require_row(conn, "spools", spool_id, "Bobine")
+    return print_results.for_spool(conn, spool_id)
+
+
 @router.get("/weight")
 def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_nan=False)):
     """Grammes d'une longueur de ce filament (fichier d'impression qui ne donne que la longueur)."""
@@ -100,7 +112,7 @@ def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_na
 @router.post("")
 def note_print(body: NoteBody, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
-    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs())}
+    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs(), bool(body.failed))}
 
 
 @router.post("/doubts/ok")
@@ -117,6 +129,16 @@ def apply_print(print_id: int, body: ApplyBody, conn: DB):
     """Retire les grammes validés (tout ou rien)."""
     conn.execute("BEGIN IMMEDIATE")
     print_log.remove(conn, print_id, body.pairs())
+    if body.failed is not None:
+        print_results.mark(conn, print_id, body.failed)
+    return {"ok": True}
+
+
+@router.post("/{print_id}/result")
+def set_result(print_id: int, body: ResultBody, conn: DB):
+    """Réussie ou ratée ; le stock ne change pas."""
+    conn.execute("BEGIN IMMEDIATE")
+    print_results.mark(conn, print_id, body.failed)
     return {"ok": True}
 
 
