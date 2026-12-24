@@ -1,9 +1,7 @@
 """Impressions : à valider, en cours, historique (voir services/prints et services/print_log)."""
-from typing import Literal
-
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import NotFound
@@ -19,12 +17,13 @@ class LineBody(BaseModel):
 
 
 class ResultBody(BaseModel):
-    failed: bool
+    result: print_results.Result
 
 
 class ApplyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # page restée ouverte pendant une mise à jour : une erreur, pas un choix perdu
     lines: list[LineBody] = Field(max_length=100)
-    failed: bool | None = None  # absent : ne change pas ce qui est noté
+    result: print_results.Result | None = None  # absent : ne change pas ce qui est noté
 
     def pairs(self) -> list[tuple[int, int]]:
         return [(l.spool_id, l.grams) for l in self.lines]
@@ -104,7 +103,7 @@ def matching_spools(request: Request, conn: DB, location: str = Query(max_length
 @router.get("/history")
 def print_history(request: Request, conn: DB, before: int | None = None, limit: int = Query(default=30, ge=1, le=100),
                   material_id: int | None = None, color: str = "", filament_id: int | None = None,
-                  result: Literal["reussie", "ratee"] | None = None):
+                  result: print_results.Result | None = None):
     out = print_log.history(conn, before, limit, material_id, color, filament_id, result)
     _add_pictures(request, out["prints"])
     return out
@@ -112,7 +111,7 @@ def print_history(request: Request, conn: DB, before: int | None = None, limit: 
 
 @router.get("/by-spool/{spool_id}")
 def spool_prints(spool_id: int, request: Request, conn: DB):
-    """Impressions d'une bobine : réussies, ratées, et leur liste."""
+    """Impressions d'une bobine : chiffres de chaque résultat, et leur liste."""
     require_row(conn, "spools", spool_id, "Bobine")
     out = print_results.for_spool(conn, spool_id)
     _add_pictures(request, out["prints"])
@@ -129,7 +128,7 @@ def weight(conn: DB, spool_id: int, mm: float = Query(ge=0, le=1e8, allow_inf_na
 @router.post("")
 def note_print(body: NoteBody, conn: DB):
     conn.execute("BEGIN IMMEDIATE")
-    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs(), bool(body.failed))}
+    return {"id": print_log.note(conn, body.name, body.printer_id, body.pairs(), body.result or "reussie")}
 
 
 @router.post("/doubts/ok")
@@ -146,16 +145,16 @@ def apply_print(print_id: int, body: ApplyBody, conn: DB):
     """Retire les grammes validés (tout ou rien)."""
     conn.execute("BEGIN IMMEDIATE")
     print_log.remove(conn, print_id, body.pairs())
-    if body.failed is not None:
-        print_results.mark(conn, print_id, body.failed)
+    if body.result is not None:
+        print_results.mark(conn, print_id, body.result)
     return {"ok": True}
 
 
 @router.post("/{print_id}/result")
 def set_result(print_id: int, body: ResultBody, conn: DB):
-    """Réussie ou ratée ; le stock ne change pas."""
+    """Note le résultat ; le stock ne change pas."""
     conn.execute("BEGIN IMMEDIATE")
-    print_results.mark(conn, print_id, body.failed)
+    print_results.mark(conn, print_id, body.result)
     return {"ok": True}
 
 

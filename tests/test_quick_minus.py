@@ -6,7 +6,7 @@ from conftest import ADDON_DIR
 if "def forget(" not in (ADDON_DIR / "app" / "services" / "print_log.py").read_text(encoding="utf-8") and not ADDON_DIR.name.endswith("_beta"):
     pytest.skip("module sans annulation d'une impression notée", allow_module_level=True)
 
-from test_failed_prints import NONE, note, of_spool  # noqa: E402
+from test_failed_prints import EMPTY, note, of_spool  # noqa: E402
 from test_prints import finished, follow, get, ha, history, prints, spool  # noqa: E402,F401 (fixtures)
 
 
@@ -17,7 +17,7 @@ def left(client, s):
 def test_cancelling_gives_the_grams_back_and_leaves_no_trace(client):
     s = spool(client)
     before = left(client, s)
-    print_id = note(client, (s, 50), failed=True)
+    print_id = note(client, (s, 50), result="ratee")
     assert left(client, s) == before - 50
     r = client.delete(f"/api/prints/{print_id}")
     assert r.status_code == 200, r.text
@@ -25,7 +25,7 @@ def test_cancelling_gives_the_grams_back_and_leaves_no_trace(client):
     assert get(client, f"/api/spools/{s['id']}/events") == []
     assert get(client, "/api/prints/history")["prints"] == []
     assert get(client, "/api/prints")["pending"] == []
-    assert of_spool(client, s)["done"] == of_spool(client, s)["failed"] == NONE
+    assert of_spool(client, s) == {**EMPTY, "prints": []}
 
 
 def test_cannot_cancel_once_the_remaining_has_changed(client):

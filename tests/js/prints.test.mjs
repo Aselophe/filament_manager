@@ -53,10 +53,10 @@ test("remarques : la raison de demander, sans répéter l'estimation", () => {
 
 test("impression à valider sur une ligne : seulement si rien n'est à vérifier", () => {
   const line = { spool_id: 1, grams: 42, remaining_g: 820, changed: false, ran_out: false };
-  const p = (more, l) => ({ reason: null, completed: true, failed: false, total_g: 42, lines: [{ ...line, ...l }], ...more });
+  const p = (more, l) => ({ reason: null, completed: true, result: "reussie", total_g: 42, lines: [{ ...line, ...l }], ...more });
   assert.equal(isPlain(p()), true);
   assert.equal(isPlain(p({ lines: [line, { ...line, spool_id: 2, grams: 0 }] })), true);
-  for (const more of [{ reason: "changee" }, { completed: false }, { failed: true }, { total_g: 60 }, { lines: [] }]) assert.equal(isPlain(p(more)), false);
+  for (const more of [{ reason: "changee" }, { completed: false }, { result: "defauts" }, { total_g: 60 }, { lines: [] }]) assert.equal(isPlain(p(more)), false);
   for (const l of [{ spool_id: null }, { grams: null }, { grams: 0 }, { changed: true }, { ran_out: true }, { remaining_g: 42 }, { remaining_g: 30 }]) {
     assert.equal(isPlain(p({}, l)), false, JSON.stringify(l));
   }
@@ -108,11 +108,13 @@ test("réussies et ratées : textes anglais", () => {
   assert.equal(tr("1 ratée sur 5 impressions"), "1 failed out of 5 prints");
   assert.equal(tr("2 ratées sur 5 impressions"), "2 failed out of 5 prints");
   assert.equal(tr("1 impression, aucune ratée"), "1 print, none failed");
+  assert.equal(tr("Résultat noté : Avec défauts"), "Result saved: Flawed");
   assert.equal(tr("5 impressions · 1 ratée"), "5 prints · 1 failed");
 });
 
 test("graphique : les ratées ont leur barre, les couleurs des autres ne changent pas", () => {
-  assert.deepEqual(SERIES.map((s) => [s.key, s.slot]), [["buy", 1], ["use", 2], ["fail", "fail"], ["sale", 3], ["out", 4]]);
-  const row = { failed_cost_cents: 260, failed_g: 150 };
+  assert.deepEqual(SERIES.map((s) => [s.key, s.slot]), [["buy", 1], ["use", 2], ["good", "good"], ["fail", "fail"], ["sale", 3], ["out", 4]]);
+  const row = { failed_cost_cents: 260, failed_g: 150, success_cost_cents: 100, success_g: 50 };
+  assert.deepEqual([seriesValue(row, "good", "chf"), seriesValue(row, "good", "kg")], [1, 0.05]);
   assert.deepEqual([seriesValue(row, "fail", "chf"), seriesValue(row, "fail", "kg")], [2.6, 0.15]);
 });

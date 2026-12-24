@@ -947,10 +947,10 @@ export const EN = {
   "{0}/kg": "{0}/kg",
   "{0} bobine{1} · {2}/kg": "{0} spool{1} · {2}/kg",
   "Graphique {0} ({1})": "Chart {0} ({1})",
-  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.":
-    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Failed: filament of failed prints, in the month of the print. Gifts and losses: at exit cost.",
-  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Ratées : filament des impressions ratées, au mois de l'impression. Dons et pertes : au coût de sortie.":
-    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Failed: filament of failed prints, in the month of the print. Gifts and losses: at exit cost.",
+  "Par mois. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By month. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
+  "Par année. Achats : prix et frais (en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.":
+    "By year. Purchases: price and fees (in kg: weight of spools bought). Usage: filament used for printing. Successful and Failed: filament of these prints, in the month of the print; flawed prints and tests are only in Usage. Gifts and losses: at exit cost.",
   "Bobines achetées dans la période : coût réel (prix et frais) divisé par leur poids. Du moins cher au plus cher.":
     "Spools bought in the period: real cost (price and fees) divided by their weight. From cheapest to most expensive.",
   "Part de chaque référence dans le filament consommé de la période. Touchez une référence pour sa fiche.":
@@ -1354,16 +1354,17 @@ export const EN = {
   "Aucun gramme n'a été retiré de cette bobine": "No grams were removed from this spool",
   "Résultat": "Result", "Réussie": "Successful", "Ratée": "Failed", "Réussies": "Successful", "Ratées": "Failed",
   "1 ratée": "1 failed", "{0} ratées": "{0} failed", "1 ratée sur {0}": "1 failed out of {0}", "{0} ratées sur {1}": "{0} failed out of {1}",
-  "{0}, aucune ratée": "{0}, none failed", "Marquer ratée": "Mark as failed", "Marquer réussie": "Mark as successful",
+  "{0}, aucune ratée": "{0}, none failed", "Avec défauts": "Flawed", "Test": "Test", "Tests": "Tests", "Résultat noté : {0}": "Result saved: {0}",
+  "Avec défauts : utilisable quand même. Ratée : à jeter. Test : essai ou calibrage.":
+    "Flawed: still usable. Failed: to be thrown away. Test: trial or calibration.",
   "{0} retirés, notés dans vos impressions": "{0} removed, noted in your prints", "{0} remis": "{0} put back",
   "Seule une impression notée à la main peut être effacée": "Only a print noted by hand can be deleted",
-  "Impression marquée ratée": "Print marked as failed", "Impression marquée réussie": "Print marked as successful",
   "Impression arrêtée : ratée": "Print stopped: failed", "Arrêtée : ratée": "Stopped: failed",
   "Une impression arrêtée est toujours ratée": "A stopped print is always a failed one",
-  "Impressions réussies et ratées": "Successful and failed prints", "Aucune impression dans la période.": "No print in this period.",
+  "Résultat des impressions": "Print results", "Aucune impression dans la période.": "No print in this period.",
   "Détail par bobine ({0})": "Details per spool ({0})", "Voir les impressions ({0})": "Show prints ({0})",
   "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.":
     "On the right: what failed, and its share of what the spool printed.",
-  "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; les autres se marquent dans Impressions ou sur la fiche de la bobine.":
-    "Share of the grams removed for prints. A stopped print is always a failed one; mark the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
+  "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine.":
+    "Share of the grams removed for prints. A stopped print is always a failed one; choose the result of the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
 };

@@ -10,7 +10,7 @@ from ..routers.lines import get_filament_spec
 from ..routers.spools import add_event, last_event_at, require_spool, spool_out_by_id
 from .print_checks import family
 from .print_places import place_code, place_name, printer_places
-from .print_results import WHAT, failed_ids, known_costs, line_cost, mark
+from .print_results import WHAT, Result, known_costs, line_cost, mark, results
 
 MAX_PENDING = 20  # propositions gardées : au-delà, les plus anciennes passent à « ignorée »
 RECENT_H = 24
@@ -234,7 +234,7 @@ def ignore(conn, print_id: int) -> None:
     conn.execute("UPDATE prints SET status = 'ignoree' WHERE id = ?", (print_id,))
 
 
-def note(conn, name: str | None, printer_id: int | None, lines: list[tuple[int, int]], failed: bool = False) -> int:
+def note(conn, name: str | None, printer_id: int | None, lines: list[tuple[int, int]], result: Result = "reussie") -> int:
     """Impression notée à la main ou lue dans son fichier : retirée tout de suite."""
     printer = require_row(conn, "printers", printer_id, "Imprimante")["name"] if printer_id else None
     print_id = conn.execute("INSERT INTO prints(name, printer_id, printer, ended_at, completed, total_g, manual) VALUES (?, ?, ?, ?, 1, ?, 1)",
@@ -244,7 +244,7 @@ def note(conn, name: str | None, printer_id: int | None, lines: list[tuple[int, 
         require_spool(conn, spool_id)
         add_line(conn, print_id, spool_id, grams)
     remove(conn, print_id, lines)
-    mark(conn, print_id, failed)
+    mark(conn, print_id, result)
     return print_id
 
 
@@ -265,12 +265,12 @@ def _line_out(conn, line: sqlite3.Row, pending: bool, costs: dict[int, int]) -> 
     return out
 
 
-def print_out(conn, p: sqlite3.Row, costs: dict[int, int], failed: set[int]) -> dict:
+def print_out(conn, p: sqlite3.Row, costs: dict[int, int], marks: dict[int, str]) -> dict:
     pending = p["status"] == "attente"
     lines = [_line_out(conn, l, pending, costs) for l in
              conn.execute("SELECT * FROM print_lines WHERE print_id = ? ORDER BY id", (p["id"],)).fetchall()]
     used = [l for l in lines if l["removed_g"]]
-    return {**dict(p), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "failed": p["id"] in failed, "lines": lines,
+    return {**dict(p), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
             "removed_g": sum(l["removed_g"] for l in used),
             "cost_cents": sum(l["cost_cents"] for l in used) if used and all("cost_cents" in l for l in used) else None,
             "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _blocked(conn, p["id"]) is None}
@@ -282,8 +282,8 @@ def home(conn) -> dict:
     since = (datetime.now() - timedelta(hours=RECENT_H)).strftime("%Y-%m-%dT%H:%M:%S")
     rows = conn.execute("SELECT * FROM prints WHERE status = 'attente' OR (status = 'retiree' AND auto = 1 AND ended_at > ?)"
                         " ORDER BY id DESC", (since,)).fetchall()
-    failed = failed_ids(conn)
-    out = [print_out(conn, p, costs, failed) for p in rows]
+    marks = results(conn)
+    out = [print_out(conn, p, costs, marks) for p in rows]
     return {"pending": [p for p in out if p["status"] == "attente"], "recent": [p for p in out if p["status"] == "retiree"],
             "several": _several(conn),
             "watching": conn.execute("SELECT COUNT(*) FROM printers WHERE ha IS NOT NULL").fetchone()[0] > 0}
@@ -309,7 +309,7 @@ def _references(conn) -> list[dict]:
                 f" WHERE p.status <> 'attente' AND {USED_LINE}) ORDER BY f.id")]
 
 
-def _filtered(conn, failed: set[int], references: list[dict], material_id: int | None, color: str, filament_id: int | None,
+def _filtered(conn, marks: dict[int, str], references: list[dict], material_id: int | None, color: str, filament_id: int | None,
               result: str | None) -> dict[int, int] | None:
     """{ impression : grammes } de celles qui correspondent aux choix ; None sans aucun choix. Une même bobine doit
     correspondre à la matière, à la couleur et à la référence ; seuls ses grammes comptent."""
@@ -324,7 +324,7 @@ def _filtered(conn, failed: set[int], references: list[dict], material_id: int |
                           f" LEFT JOIN spools s ON s.id = l.spool_id WHERE p.status <> 'attente' AND {USED_LINE}"):
         if by_spool and r["filament_id"] not in wanted:
             continue
-        if result is not None and (r["status"] != "retiree" or (r["id"] in failed) != (result == "ratee")):
+        if result is not None and (r["status"] != "retiree" or marks.get(r["id"], "reussie") != result):
             continue
         out[r["id"]] = out.get(r["id"], 0) + (r["removed_g"] or 0)
     return out
@@ -334,8 +334,8 @@ def history(conn, before: int | None, limit: int, material_id: int | None = None
             result: str | None = None) -> dict:
     """Page de l'historique (sans celles à valider), filtrée ou non, et totaux par mois, jamais filtrés : impressions, dont
     ratées, grammes retirés, coût du filament. `found` : nombre et grammes des impressions trouvées, None sans filtre."""
-    costs, failed, references = known_costs(conn), failed_ids(conn), _references(conn)
-    found = _filtered(conn, failed, references, material_id, color, filament_id, result)
+    costs, marks, references = known_costs(conn), results(conn), _references(conn)
+    found = _filtered(conn, marks, references, material_id, color, filament_id, result)
     rows = [r for r in conn.execute("SELECT * FROM prints WHERE status <> 'attente' AND (? IS NULL OR id < ?) ORDER BY id DESC",
                                     (before, before)) if found is None or r["id"] in found][:limit + 1]
     months: dict[str, dict] = {}
@@ -348,6 +348,6 @@ def history(conn, before: int | None, limit: int, material_id: int | None = None
             m["cost_cents"] += line_cost(r["removed_g"], r["spool_id"], costs)
         elif r["removed_g"]:
             m["unknown_cost"] = True
-    return {"prints": [print_out(conn, p, costs, failed) for p in rows[:limit]], "more": len(rows) > limit, "several": _several(conn),
+    return {"prints": [print_out(conn, p, costs, marks) for p in rows[:limit]], "more": len(rows) > limit, "several": _several(conn),
             "references": references, "found": None if found is None else {"count": len(found), "grams": sum(found.values())},
-            "months": [{"month": k, **{**m, "prints": None}, "count": len(m["prints"]), "failed": len(m["prints"] & failed)} for k, m in months.items()]}
+            "months": [{"month": k, **{**m, "prints": None}, "count": len(m["prints"]), "failed": sum(marks.get(i) == "ratee" for i in m["prints"])} for k, m in months.items()]}

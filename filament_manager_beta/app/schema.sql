@@ -293,3 +293,11 @@ CREATE INDEX ran_out_lines_spool ON ran_out_lines(spool_id);
 -- Impressions terminées que la personne a marquées ratées ; une impression arrêtée l'est toujours, sans y être (voir
 -- services/print_results). Table à part : voir version 13.
 CREATE TABLE failed_prints (print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE);
+
+-- Résultat des impressions (version 16)
+-- Impressions terminées dont le résultat n'est pas « réussie » : remplace failed_prints, dont les lignes sont reprises.
+CREATE TABLE print_results (
+  print_id INTEGER PRIMARY KEY REFERENCES prints(id) ON DELETE CASCADE,
+  result TEXT NOT NULL CHECK (result IN ('defauts', 'ratee', 'test')));
+INSERT INTO print_results SELECT print_id, 'ratee' FROM failed_prints;
+DROP TABLE failed_prints;

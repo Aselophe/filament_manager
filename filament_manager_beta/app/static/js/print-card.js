@@ -46,7 +46,7 @@ export function notes(p) {
 /** Rien à vérifier : réussie, chaque bobine connue, son poids aussi, et il en restera. */
 export function isPlain(p) {
   const used = p.lines.filter((l) => l.grams !== 0);
-  return p.completed && !p.failed && !notes(p).length && used.length > 0
+  return p.completed && p.result === "reussie" && !notes(p).length && used.length > 0
     && used.every((l) => l.spool_id && l.grams && l.grams < l.remaining_g && !l.changed && !l.ran_out);
 }
 
@@ -57,7 +57,7 @@ function printBlock(p, spools, several, refresh) {
   const remove = h("button", { type: "submit", class: "btn primary" });
   const editor = linesEditor(spools, (total) => { remove.textContent = `Retirer ${total} g`; });
   for (const l of p.lines) editor.add(l);
-  const result = p.completed ? resultChoice(p.failed) : null; // arrêtée : toujours ratée
+  const result = p.completed ? resultChoice(p.result) : null; // arrêtée : toujours ratée
   const ignore = h("button", { type: "button", class: "btn", onclick: () => whileBusy([remove, ignore], async () => {
     await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
@@ -71,7 +71,7 @@ function printBlock(p, spools, several, refresh) {
     let lines;
     try { lines = editor.read(); } catch (ex) { err.show(ex.message); return; }
     await whileBusy([remove, ignore], async () => {
-      await api.post(`api/prints/${p.id}/apply`, { lines, failed: result ? result.failed() : null });
+      await api.post(`api/prints/${p.id}/apply`, { lines, result: result ? result.result() : null });
       toast(`−${lines.reduce((t, l) => t + l.grams, 0)} g`, "ok");
       await refresh();
     });

@@ -13,7 +13,7 @@ import { emptyCheck } from "../empty-check.js";
 import { minusControls } from "../minus.js";
 import { picture } from "../print-picture.js";
 import { quickPrint } from "../quick-print.js";
-import { resultButton, resultRows, weight } from "../print-results.js";
+import { resultRows, resultSelect, weight } from "../print-results.js";
 import { toCheck } from "../spool-state.js";
 import { parseAmountToCents, parseDecimal, parseGrams } from "../parse.js";
 import {
@@ -648,7 +648,7 @@ function infoCard({ spool: s, refs }) {
     h("dl", { class: "info" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
 }
 
-/** Impressions faites avec cette bobine : réussies, ratées, et chacune à marquer ; null s'il n'y en a pas. */
+/** Impressions faites avec cette bobine : chiffres par résultat, et celui de chacune à changer ; null s'il n'y en a pas. */
 function printsCard({ prints, open, reload }) {
   if (!prints.prints.length) return null;
   return h("section", { class: "card print-results" },
@@ -658,9 +658,9 @@ function printsCard({ prints, open, reload }) {
       h("summary", {}, `Voir les impressions (${prints.prints.length})`),
       h("ul", { class: "list" }, prints.prints.map((p) => h("li", { class: "row item-row" }, picture(p.picture),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"),
-          h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams), " · ",
-            p.failed ? h("span", { class: "print-failed" }, p.completed ? "Ratée" : "Arrêtée : ratée") : "Réussie")),
-        resultButton(p, reload))))));
+          h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
+            p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),
+        resultSelect(p, () => reload()))))));
 }
 
 function historyCard({ spool: s, events, reload }) {
