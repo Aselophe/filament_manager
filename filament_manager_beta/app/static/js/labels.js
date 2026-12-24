@@ -15,7 +15,7 @@ const imageUrl = (id) => `api/spools/${id}/label.png`;
 export function openLabel(id) {
   return modal(`Étiquette de la bobine n° ${id}`, (close) => h("div", {},
     h("img", { class: "label-preview", src: imageUrl(id), alt: `Étiquette de la bobine n° ${id}` }),
-    h("p", { class: "hint" }, "Collez-la sur la bobine. Ensuite, « Scanner » (Accueil, Bobines ou Références) ouvre directement sa fiche. "
+    h("p", { class: "hint" }, "Collez-la sur la bobine. Ensuite, « Scanner » (Accueil, Bobines ou Filaments) ouvre directement sa fiche. "
       + "Image de 50 × 30 mm, pour une imprimante d'étiquettes ou une imprimante ordinaire."),
     h("div", { class: "actions wrap" },
       h("a", { class: "btn", href: `#/etiquettes?ids=${id}`, onclick: () => close() }, "Planche de plusieurs"),

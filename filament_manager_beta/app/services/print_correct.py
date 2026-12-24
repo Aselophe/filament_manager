@@ -107,7 +107,10 @@ def _give_back(conn, line: sqlite3.Row, ended_at: str, noted_too: bool) -> str |
         conn.execute("DELETE FROM remaining_events WHERE id = ?", (event["id"],))
     else:  # corrigé à la main depuis : c'est un restant noté
         events, since = _later(conn, spool["id"], event["at"], event["id"] - 1, ended_at, noted_too)
-    _replay(conn, spool, events, line["removed_g"])
+    if event is not None and _ran_out(conn, line["id"], spool["id"]) and event["remaining_g"] == 0:
+        _replay(conn, spool, events, _level(conn, spool, event["at"], event["id"]))  # vidée pour de bon : tout ce qu'elle avait
+    else:
+        _replay(conn, spool, events, line["removed_g"])
     return since
 
 
@@ -173,10 +176,14 @@ def _regram(conn, line: sqlite3.Row, ended_at: str, wanted: int) -> str | None:
     spool, removed = _in_stock(conn, line["spool_id"]), line["removed_g"] or 0
     event = conn.execute("SELECT * FROM remaining_events WHERE id = ?", (line["event_id"],)).fetchone()
     if event is not None and event["remaining_g"] != line["after_g"]:  # corrigé à la main : c'est un restant noté
-        conn.execute("UPDATE print_lines SET removed_g = ? WHERE id = ?", (wanted, line["id"]))
+        conn.execute("UPDATE print_lines SET grams = ?, removed_g = ? WHERE id = ?", (wanted, wanted, line["id"]))
         return NOTED
+    if event is not None and event["remaining_g"] == 0 and _ran_out(conn, line["id"], spool["id"]):  # vue se vider : elle reste finie
+        conn.execute("UPDATE print_lines SET grams = ?, removed_g = ? WHERE id = ?",
+                     (wanted, min(wanted, _level(conn, spool, event["at"], event["id"])), line["id"]))
+        return FINISHED
     at, event_id = (event["at"], event["id"]) if event is not None else (ended_at, math.inf)
-    level = event["remaining_g"] + removed if event is not None else _level(conn, spool, ended_at, line["id"])
+    level = event["remaining_g"] + removed if event is not None else _level(conn, spool, ended_at)
     taken = min(wanted, level)
     after = level - taken
     # la ligne ne doit pas être refaite avec les suivantes
@@ -184,24 +191,23 @@ def _regram(conn, line: sqlite3.Row, ended_at: str, wanted: int) -> str | None:
     events, since = _later(conn, spool["id"], at, event_id, ended_at, False)
     if event is not None:
         conn.execute("DELETE FROM remaining_events WHERE id = ?", (event["id"],))
-        if taken:  # même numéro : il garde son rang parmi les relevés de la même seconde
-            conn.execute("INSERT INTO remaining_events(id, spool_id, at, remaining_g) VALUES (?, ?, ?, ?)", (event["id"], spool["id"], at, after))
-    elif taken:
+        # même numéro : il garde son rang parmi les relevés de la même seconde
+        conn.execute("INSERT INTO remaining_events(id, spool_id, at, remaining_g) VALUES (?, ?, ?, ?)", (event["id"], spool["id"], at, after))
+    else:
         event_id = _add_reading(conn, spool["id"], at, after)
     _replay(conn, spool, events, removed - taken)
-    if taken:
-        _set_unsure(conn, event_id, after == 0 and not _ran_out(conn, line["id"], spool["id"]))
+    _set_unsure(conn, event_id, after == 0)
     conn.execute("UPDATE print_lines SET spool_id = ?, event_id = ?, removed_g = ?, after_g = ? WHERE id = ?",
-                 (spool["id"], event_id if taken else None, taken, after if taken else None, line["id"]))
-    if after == 0 or not taken:  # il en manquait peut-être (voir _wanted)
-        conn.execute("UPDATE print_lines SET grams = ?, after_g = ? WHERE id = ?", (wanted, after, line["id"]))
+                 (spool["id"], event_id, taken, after, line["id"]))
+    if after == 0:  # il en manquait peut-être (voir _wanted)
+        conn.execute("UPDATE print_lines SET grams = ? WHERE id = ?", (wanted, line["id"]))
     return since
 
 
-def _level(conn, spool: sqlite3.Row, at: str, line_id: int) -> int:
-    """Restant de la bobine juste après cette date."""
-    row = conn.execute("SELECT remaining_g FROM remaining_events WHERE spool_id = ? AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
-                       (spool["id"], at)).fetchone()
+def _level(conn, spool: sqlite3.Row, at: str, before_id: float = math.inf) -> int:
+    """Restant de la bobine juste après cette date, ou juste avant le relevé `before_id` de cette date."""
+    row = conn.execute("SELECT remaining_g FROM remaining_events WHERE spool_id = ? AND (at < ? OR at = ? AND id < ?)"
+                       " ORDER BY at DESC, id DESC LIMIT 1", (spool["id"], at, at, before_id)).fetchone()
     return row["remaining_g"] if row else spool["initial_net_g"]
 
 
@@ -249,7 +255,9 @@ def undo(conn, print_id: int) -> list[str]:
             kept += _kept(conn, spool_id, _give_back(conn, line, p["ended_at"], False))
             conn.execute("UPDATE print_lines SET spool_id = ? WHERE id = ?", (spool_id, i))
             if not _quick(p):
-                _expect(conn, spool_id, line["removed_g"] if _left(conn, spool_id) == before else _left(conn, spool_id) - before)
+                change = _left(conn, spool_id) - before
+                _expect(conn, spool_id, change)
+                conn.execute("UPDATE print_lines SET left_g = left_g + ? WHERE id = ?", (line["removed_g"] - change, i))
         conn.execute("DELETE FROM print_lines WHERE print_id = ? AND added = 1", (print_id,))
         conn.execute("UPDATE print_lines SET grams = COALESCE(grams, removed_g), removed_g = NULL WHERE print_id = ?", (print_id,))
     conn.execute("UPDATE prints SET status = 'attente', auto = 0 WHERE id = ?", (print_id,))

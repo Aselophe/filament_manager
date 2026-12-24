@@ -88,8 +88,8 @@ def _noted_since(conn, start: list[int]) -> bool:
 
 
 def _already(conn, printer_id: int, job: dict) -> bool:
-    """Une impression commencée à la même heure est déjà enregistrée : peut-être la même, dont la fin est revue."""
-    return job["start"] is not None and conn.execute("SELECT 1 FROM prints WHERE printer_id = ? AND started_at = ?",
+    """Peut-être déjà enregistrée, en entier ou en partie."""
+    return job["resumed"] or job["start"] is not None and conn.execute("SELECT 1 FROM prints WHERE printer_id = ? AND started_at = ?",
                                                      (printer_id, job["start"])).fetchone() is not None
 
 
@@ -187,8 +187,9 @@ def remove(conn, print_id: int, lines: list[tuple[int, int]], auto: bool = False
         if proposed != spool_id:
             print_trace.spool_replaced(conn, line_id, proposed, spool_id, again=True)
         finished = after == 0 and out["status"] != "terminee" and _ran_out(conn, line_id, spool_id)
-        if removed or finished:
-            # jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
+        if grams or finished:
+            # même si rien n'a pu être retiré : le relevé garde le rang de l'impression, pour les corrections (voir print_correct).
+            # Jamais avant le dernier relevé : daté plus tard, il cacherait ce retrait
             add_event(conn, spool, max(now_at(), last_event_at(conn, spool_id) or ""), after, finished)
             event_id = conn.execute("SELECT MAX(id) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
             if not quick:

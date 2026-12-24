@@ -8,5 +8,5 @@ test("anglais : le statut d'une référence est traduit avec son symbole", () =>
   assert.equal(option(8, "bloquee"), "Polymaker PLA Noir — ⛔ Blocked · ★ 8");
   assert.equal(option(null, "plus_livrable"), "Polymaker PLA Noir — ⊘ Discontinued");
   assert.equal(option(null, "incompatible"), "Polymaker PLA Noir — ⚠ Not compatible");
-  assert.equal(tr("⛔ Bloquée"), "⛔ Blocked"); // pastille seule
+  assert.equal(tr("⛔ Bloqué"), "⛔ Blocked"); // pastille seule
 });

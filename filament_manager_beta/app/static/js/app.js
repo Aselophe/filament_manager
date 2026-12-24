@@ -44,7 +44,7 @@ const NAV = [
   ["accueil", "Accueil", "#/", true],
   ["bobines", "Bobines", "#/bobines", true],
   ["impressions", "Impressions", "#/impressions", true],
-  ["references", "Références", "#/references", true],
+  ["references", "Filaments", "#/references", true],
   ["commandes", "Commandes", "#/commandes", false],
   ["clients", "Clients", "#/clients", false],
   ["buses", "Buses", "#/buses", false],

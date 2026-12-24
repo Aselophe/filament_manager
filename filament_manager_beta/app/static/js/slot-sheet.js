@@ -117,8 +117,8 @@ export async function openLoadSheet(slot, current = null, seen = null) {
     const row = (s) => h("li", {},
       h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
         if (avoid(s.usage_status) && !(await confirmBox(
-          `${s.label} est marquée « ${s.usage_status === "bloquee" ? "Bloquée" : "Pas compatible"} » dans votre avis. La mettre quand même dans ${slot.label} ?`,
-          "La mettre quand même"))) return;
+          `${s.label} est marqué « ${s.usage_status === "bloquee" ? "Bloqué" : "Pas compatible"} » dans votre avis. Le mettre quand même dans ${slot.label} ?`,
+          "Le mettre quand même"))) return;
         const place = current ? await chooseStorage(current) : null;
         if (current && !place) return; // fenêtre « Où ranger » fermée : rien ne change
         await attempt(async () => {
@@ -170,10 +170,10 @@ function infoSheet(title, s, content) {
     h("div", { class: "sheet-spool" }, ring(s, "md"), h("span", { class: "row-title" }, s.label)),
     content(close),
     h("div", { class: "actions" },
-      h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir la référence"))));
+      h("a", { class: "btn", href: `#/reference/${s.filament_id}`, onclick: () => close(true) }, "Voir le filament"))));
 }
 
-/** Réglages de la référence pour la buse montée. */
+/** Réglages de ce filament pour la buse montée. */
 function openSettings(s, nozzle) {
   return infoSheet("Réglages d'impression", s, (close) => (nozzle
     ? [h("p", { class: "muted" }, `Buse montée : ${nozzle.label}`),

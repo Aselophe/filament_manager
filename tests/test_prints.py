@@ -12,9 +12,9 @@ from PIL import Image
 from conftest import make_filament
 
 from app.db import SCHEMA_VERSION, connect
-from app.services import ha_printers, notify
+from app.services import ha_printers, notify, print_checks
 from app.services.prints import watch_prints
-from ha_sensors import OTHER, PRINTER, ams_humidity, klipper, media, prusalink, sensors
+from ha_sensors import OTHER, PRINTER, ams_humidity, creality, elegoo, klipper, media, prusalink, sensors
 
 ALONE = SCHEMA_VERSION >= 18  # retire tout seul, sauf en cas de doute sur la bobine ou le poids ; corrige et annule après coup
 alone = pytest.mark.skipif(not ALONE, reason="demande encore avant de retirer une impression arrêtée")
@@ -660,6 +660,91 @@ def test_a_print_already_counted_is_not_removed_twice(client, follow):
     assert remaining(client, s) == 960 and [p["reason"] for p in prints(client)] == ["double"]
 
 
+def _creality(status, percent):
+    return creality(status, percent, percent * 100, "box_1_slot_2")
+
+
+def _elegoo(status, percent):
+    return elegoo(status, percent, [100])
+
+
+@alone
+@pytest.mark.parametrize("code,rows,stopped,done", [("AMS1-2", _creality, "error", "completed"), ("AMS1-1", _elegoo, "stopped", "complete")])
+def test_a_print_resumed_after_an_error_is_not_removed_twice(client, follow, code, rows, stopped, done):
+    s = spool(client, code)
+    settings(client, print_mode="auto")
+    for status, percent in (("printing", 10), ("printing", 60), (stopped, 60), ("printing", 65), (done, 100)):
+        follow(rows(status, percent))
+    first, = recent(client)
+    assert remaining(client, s) == 1000 - first["removed_g"] and [p["reason"] for p in prints(client)] == ["double"]
+    # la même pièce relancée depuis le début est une autre impression
+    for status, percent in (("printing", 1), ("printing", 60), (done, 100)):
+        follow(rows(status, percent))
+    assert len(recent(client)) == 2 and len(prints(client)) == 1
+
+
+@alone
+def test_an_end_seen_again_a_second_later_is_not_removed_twice(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    finished(follow, trays={A2: 40}, total=40, start="2026-12-22T10:00:00+00:00")
+    for status, percent in (("running", 99), ("finish", 100)):
+        follow(sensors(status, percent, 40, {A2: 40}, start="2026-12-22T10:00:01+00:00"))
+    assert remaining(client, s) == 960 and [p["reason"] for p in prints(client)] == ["double"]
+
+
+@alone
+def test_a_first_layer_failure_then_a_new_try_are_two_prints(client, follow):
+    s = spool(client, "AMS1-2")
+    settings(client, print_mode="auto")
+    for status, percent, start in (("running", 5, "10:00"), ("failed", 5, "10:00"), ("running", 1, "10:04"), ("finish", 100, "10:04")):
+        follow(sensors(status, percent, 40, {A2: 40}, start=f"2026-12-22T{start}:00+00:00"))
+    assert remaining(client, s) == 958 and prints(client) == []
+
+
+@alone
+def test_correcting_leaves_its_share_to_a_print_that_found_the_spool_empty(client, follow):
+    s = spool(client, "AMS1-2", initial_net_g=50)
+    finished(follow, trays={A2: 40}, total=40, name="A")
+    finished(follow, trays={A2: 50}, total=50, name="B")
+    b, a = prints(client)
+    apply(client, b["id"], (s, 50))
+    apply(client, a["id"], (s, 40))
+    assert regram(client, b["id"], 20).status_code == 200
+    assert remaining(client, s) == 0
+    assert {p["name"]: p["removed_g"] for p in history(client)["prints"]} == {"A": 30, "B": 20}
+
+
+@alone
+def test_correcting_one_of_two_lines_of_the_same_spool(client, follow):
+    s = spool(client, "AMS1-2", initial_net_g=50)
+    finished(follow, trays={A2: 50}, total=50)
+    pid = prints(client)[0]["id"]
+    apply(client, pid, (s, 50), (s, 20))
+    assert regram(client, pid, 30, 20).status_code == 200
+    assert remaining(client, s) == 0 and history(client)["prints"][0]["removed_g"] == 50
+
+
+@alone
+def test_correcting_a_spool_seen_running_out_keeps_it_finished(client, follow):
+    s = spool(client, "AMS1-2", initial_net_g=30)
+    settings(client, print_mode="auto")
+    tray = lambda empty: [("P1S_1_AMS_1", {"slot": 2, "active": True, "empty": empty})]
+    follow(sensors("running", 50, 100, {A2: 100}, parts=tray(False)))
+    follow(sensors("pause", 50, 100, {A2: 100}, parts=tray(True)))
+    follow(sensors("pause", 50, 100, {A2: 100}, parts=tray(True)))
+    follow(sensors("finish", 100, 100, {A2: 100}, parts=tray(True)))
+    p = (recent(client) + prints(client))[0]
+    if p["status"] == "attente":
+        apply(client, p["id"], (s, 100))
+    state = lambda: (get(client, f"/api/spools/{s['id']}")["status"], remaining(client, s))
+    assert state() == ("terminee", 0)
+    assert regram(client, p["id"], 25).json()["kept"] == [s["label"]]
+    assert state() == ("terminee", 0) and history(client)["prints"][0]["removed_g"] == 25
+    assert client.post(f"/api/prints/{p['id']}/undo").status_code == 200
+    assert remaining(client, s) == 30
+
+
 @alone
 def test_removes_by_itself_unless_told_otherwise(client, ha):
     s = spool(client, "AMS1-2")
@@ -951,6 +1036,49 @@ def test_place_that_does_not_match(client, follow, more, kind):
     assert doubts(client) == []  # une seule lecture : peut-être en train de changer
     follow(sensors("idle", parts=_parts(**more)))
     assert doubts(client) == ([(kind, "AMS 1 · 2")] if kind else [])
+
+
+@pytest.mark.parametrize("noted,seen,kind", [
+    ("#0000FF", "#5B9BDCFF", None),  # deux bleus choisis à la main : la couleur de l'imprimante est approximative
+    ("#000080", "#87CEEBFF", "couleur"),  # bleu nuit, bleu ciel
+    ("#FF6A13", "#6F5034FF", "couleur"), ("#FF6A13", "#D3B08CFF", "couleur"), ("#5E43B7", "#56B7E6FF", "couleur"),  # brun, beige, violet
+    ("#800000", "#FF0000FF", "couleur"), ("#D32F2F", "#FBC02DFF", "couleur"), ("#0000FF", "#8E24AAFF", "couleur"), ("#0000FF", "#C8C8C8FF", "couleur")])
+def test_two_shades_of_one_color_are_not_a_doubt(client, follow, noted, seen, kind):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module qui signale aussi deux nuances d'une couleur")
+    s = spool(client, "AMS1-2", filament={"color_hex": noted})
+    for _ in range(2):
+        follow(sensors("idle", parts=_parts(color=seen)))
+    assert doubts(client) == ([(kind, "AMS 1 · 2")] if kind else [])
+    if kind:
+        d = get(client, "/api/prints/live")[0]["doubts"][0]
+        assert (d["noted_color"], d["seen_color"], d["filament_id"], d["chip"]) == (noted, seen[:7], s["filament_id"], False)
+
+
+def test_a_better_matching_spool_keeps_the_doubt(client, follow):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module qui signale aussi deux nuances d'une couleur")
+    spool(client, "AMS1-2", filament={"color_hex": "#0000FF"})
+    spool(client, "STOCK", "Bleu clair", {"color_hex": "#5B9BDC"})  # c'est peut-être elle qui est dans la place
+    for _ in range(2):
+        follow(sensors("idle", parts=_parts(color="#5B9BDCFF")))
+    assert doubts(client) == [("couleur", "AMS 1 · 2")]
+
+
+def test_correcting_the_color_changes_only_the_color(client, follow):
+    if not hasattr(print_checks, "same_shade"):
+        pytest.skip("module sans « Corriger » la couleur")
+    s = spool(client, "AMS1-2", filament={"color_hex": "#101010", "note": "gardée", "barcodes": ["123456789"]})
+    look = lambda: [follow(sensors("idle", parts=_parts(color="#FFFFFFFF"))) for _ in range(2)]
+    look()
+    url = f"/api/filaments/{s['filament_id']}"
+    before = get(client, url)
+    assert client.put(f"{url}/color", json={"color_hex": "blanc"}).status_code == 400
+    assert client.put("/api/filaments/9999/color", json={"color_hex": "#FFFFFF"}).status_code == 404
+    assert client.put(f"{url}/color", json={"color_hex": "#FFFFFF"}).status_code == 200
+    assert get(client, url) == {**before, "color_hex": "#FFFFFF"}
+    look()
+    assert doubts(client) == []
 
 
 def test_its_normal_stays_quiet_until_the_place_changes(client, follow):

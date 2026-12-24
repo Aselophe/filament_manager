@@ -27,11 +27,12 @@ Pour installer une copie modifiée, copiez le dossier `filament_manager_beta` en
 
 **Premiers pas.** L'accueil d'une application vide propose les deux étapes : votre installation (imprimantes, AMS si
 vous en avez, lieux de rangement), puis une première **bobine**. Avec **Nouveau filament**, sa marque, sa matière et sa couleur se
-tapent dans le même formulaire : la **référence** (le produit) est créée en même temps, ou reprise si vous l'avez déjà.
+tapent dans le même formulaire : le **filament** est créé en même temps, ou repris si vous l'avez déjà. Un filament, c'est une marque, une matière et
+une couleur ; vous pouvez en avoir plusieurs bobines.
 
 **Quand vous imprimez.** Sur l'accueil, touchez **⇄** sur une bobine en place : retirer 50, 100 ou
 250 g, ou le poids exact donné par votre logiciel d'impression, changer de bobine, la ranger ou la marquer terminée, lire ses réglages d'impression et la fiche fabricant. Sur la
-fiche d'une bobine, le restant se note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
+fiche d'une bobine, **Corriger le restant** le note en %, en grammes, ou en poids lu sur la balance (la bobine vide est déduite).
 
 **À 0 g selon l'application.** Le poids noté peut être faux, donc la bobine n'est pas « Terminée » d'office : elle garde sa
 place et affiche « À vérifier ». Répondez « Elle est finie », ou notez ce qu'il en reste environ. Avec le suivi des impressions,
@@ -62,7 +63,8 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
 - **Bobines Bambu Lab reconnues** : notez une bobine à sa place une première fois ; sa marque doit contenir « Bambu ».
   L'application retient sa puce en une minute environ, et la place affiche « reconnue ». Si l'accueil signale une autre couleur
-  ou matière alors que c'est la bonne, touchez **C'est normal**. Ensuite, mettez-la dans n'importe quelle place de l'AMS : elle
+  ou matière alors que c'est la bonne, touchez **C'est normal**. Pour une couleur mal notée, **Corriger la
+  couleur** montre les deux couleurs et leurs codes avant de changer celle du filament. Ensuite, mettez-la dans n'importe quelle place de l'AMS : elle
   y est notée toute seule, et celle qui y était notée repasse en « Stock ». Une bobine terminée ou sortie du stock ne revient
   jamais toute seule. Si l'AMS en reconnaît une autre que celle notée, l'accueil le dit : **C'est bien elle** associe la puce à
   la bobine notée. Les autres marques n'ont pas cette puce.
@@ -95,7 +97,7 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   à dire comment est la pièce ; répondre ne retire rien de plus. Sans réponse, le message part au bout d'un jour et l'impression
   compte comme réussie. **Corriger**, ou l'historique plus tard, change la bobine ou les grammes, ou annule le retrait.
 - **Quand il y a un doute** (poids inconnu, place sans bobine notée, bobine changée pendant l'impression, fin non vue…), rien n'est
-  retiré : l'accueil le dit, explique pourquoi et vous demande : corrigez, puis **Retirer**, ou **Ignorer**.
+  retiré : l'accueil le dit, explique pourquoi et vous demande : corrigez, puis **Retirer**, ou **Ne rien retirer**.
 - Pour que l'application demande toujours, choisissez **Me demander avant de retirer** dans **Paramètres > Suivi des impressions**.
 - S'il fallait plus de grammes que le restant noté, la bobine passe à 0 g et reste « À vérifier » : dites si elle est finie, ou
   notez ce qu'il en reste.
@@ -109,9 +111,9 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
 **La page Impressions** garde l'historique, le filament utilisé et son coût par mois. **Corriger les grammes** ajuste
 le stock, et **Annuler le retrait** remet les grammes sur les bobines, même si elles ont servi depuis. Un restant que vous avez noté
 depuis ne bouge pas ; une bobine sortie du stock ne change plus. Les boutons **Période** (jour, semaine depuis
-lundi, mois ou année en cours), **Matière**, **Couleur**, **Référence** et **Résultat** filtrent l'historique : touchez-en un pour
+lundi, mois ou année en cours), **Matière**, **Couleur**, **Filament** et **Résultat** filtrent l'historique : touchez-en un pour
 voir ses choix, et sa croix pour l'enlever. **Effacer les filtres** les enlève tous, comme sur Bobines et
-Références ; ce bouton apparaît dès qu'un filtre est choisi. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
+Filaments ; ce bouton apparaît dès qu'un filtre est choisi. Dans un cadre, au-dessus des **Impressions faites** : le nombre d'impressions, les grammes, la part et le prix de chaque résultat, pour ce qui est
 filtré. Avec un seul résultat choisi, sa part reste celle de toutes les impressions des autres filtres.
 
 **Une autre bobine a servi que celle notée ?** Ouvrez l'impression dans l'historique, puis **Changer la bobine** : les grammes
@@ -134,11 +136,11 @@ ratées : notez-les plutôt à la main.
 bobines. Elles restent « Commandée », hors du stock, jusqu'à leur arrivée : **Tout recevoir**, ou **Reçue → ranger…**
 sur une seule. Les frais sont répartis sur les bobines selon leur prix : c'est leur **coût réel**.
 
-**Quand une bobine part.** Sur sa fiche, **Sortir du stock** : vendue (avec un client si vous voulez), donnée ou
+**Quand une bobine part.** Sur sa fiche, **Vendre, donner ou jeter** : vendue (avec un client si vous voulez), donnée ou
 jetée. Le **bénéfice** est le prix de vente moins le coût réel du filament restant ; il reste vide (—) si la bobine n'a
 pas de prix d'achat.
 
-**Ne plus tomber à court.** **Paramètres > Alertes de stock** (ou « Créer une alerte » sur une référence) : l'accueil
+**Ne plus tomber à court.** **Paramètres > Alertes de stock** (ou « Créer une alerte » sur un filament) : l'accueil
 affiche « À racheter » dès que le stock passe sous le seuil choisi. Pour recevoir aussi un message, choisissez votre
 téléphone dans **Me prévenir par un message**, au même endroit, puis touchez **Envoyer un essai** : le téléphone est dans
 la liste s'il utilise l'application Home Assistant. Vous recevez un seul message par alerte ; il en repart un si le stock
@@ -149,7 +151,7 @@ dans la page Bobines pour une planche A4 à imprimer en taille réelle et à dé
 l'étiquette ouvre la fiche de la bobine. Le code se lit avec le bouton Scanner de l'application, pas avec l'appareil photo
 du téléphone.
 
-**Réglages d'impression.** Dans **Plus** → **Réglages d'impression**, remplissez une seule fois la fiche d'une **gamme** (marque,
+**Réglages d'impression.** Dans **Plus** → **Réglages d'impression**, remplissez une seule fois la fiche d'un filament (marque,
 modèle s'il y en a un, et matière) : toutes ses couleurs la reprennent. Une couleur peut avoir ses propres valeurs.
 
 **Retrouver.** La recherche accepte plusieurs mots dans n'importe quel ordre, avec ou sans accents

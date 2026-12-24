@@ -14,7 +14,7 @@ from urllib.parse import quote
 from ..db import connect
 from . import ha_printers, notify, print_log, print_pictures, print_trace
 from .print_checks import doubtful_places, doubts, shortages, uses
-from .print_job import follow, leftover
+from .print_job import continues, follow, leftover
 from .print_places import place_code
 from .print_trays import chips, matches, settle, trays, undeclared
 
@@ -169,7 +169,12 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
     current = [d["key"] for d in doubts(conn, printer["id"], now)]
     shown = [k for k in current if state and k in state["doubts"]]  # vus deux fois de suite
     doubtful = {*(before or {}).get("doubtful", []), *shown}
-    recorded = []
+    recorded, last = [], state.get("last") if state else None
+    if before and jobs:
+        jobs[0]["resumed"] = "first" in before and continues(last, before)
+        last = {k: before[k] if before[k] else now[k] for k in ("job", "start", "progress", "length")}
+        if len(jobs) > 1:  # une autre a déjà fini
+            last = {k: now[k] for k in last}
     for job in jobs:
         # la première est celle qu'on suivait : ce qu'on sait du début est à elle
         start = before.get("start_places") if before and job is jobs[0] else None
@@ -187,12 +192,14 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         same = before if before and not jobs else {}
         seen["start_places"] = same["start_places"] if same else print_log.start_places(conn, printer["id"])
         seen["doubtful"] = sorted(doubtful if same else shown)
+        first = same.get("first", {})
+        seen["first"] = {k: now[k] if first.get(k) is None else first[k] for k in ("progress", "length")}
         seen["warned"] = same.get("warned", [])
         seen["held"] = print_trace.sample(same.get("held"), now)
         seen["emptying"], seen["ran_out"] = _emptying(conn, printer["id"], same, state, now) if same else ({}, {})
     if now["status"] in ha_printers.ENDED:
         ended = {"job": now["job"], "progress": now["progress"]}
-    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "doubts": current,
+    return {"device": now["id"], "at": time.time(), "now": now, "seen": seen, "ended": ended, "last": last, "doubts": current,
             "shown": shown, "chips": kept, "cover": _cover(state, now, over)}, [i for i in recorded if i is not None], owner
 
 

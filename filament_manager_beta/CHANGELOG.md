@@ -10,6 +10,25 @@
 - Les impressions déjà en attente ne changent pas. Si vous aviez choisi « Me proposer les grammes », ce choix est gardé : pour
   changer, Paramètres > Suivi des impressions.
 
+## 0.7.31-beta.1
+
+Contrôle de toute l'application avec l'œil d'un débutant. Vos données ne changent pas.
+
+- **« Références » s'appelle maintenant « Filaments »**, et le mot « gamme » disparaît : les réglages communs sont ceux de « toutes les
+  couleurs ».
+- **Bobines et Filaments : les filtres sont les mêmes petits boutons que dans l'historique des impressions.**
+- Fiche d'une bobine : « Corriger le restant » est replié, les lignes vides ne sont plus affichées, « Modifier » est à côté des
+  informations. « Terminer » devient « Bobine finie », « Sortir du stock » devient « Vendre, donner ou jeter ».
+- Impressions : « Ignorer » devient « Ne rien retirer ».
+- Couleur différente dans l'imprimante : le message montre les deux couleurs et propose « Corriger la couleur », « C'est une autre
+  bobine » ou « C'est normal ». Corriger montre d'abord les deux couleurs avec leurs codes et ne change que la couleur de ce
+  filament. Sans puce Bambu Lab, deux bleus proches ne sont plus signalés, sauf si une autre de vos bobines y ressemble plus.
+- Nouvelle commande : l'essentiel d'abord ; colis, douane, lien et note sont repliés. Les frais à zéro ne sont plus affichés.
+- Comptabilité : les longues explications sont repliées sous « D'où viennent ces chiffres ? ».
+- Pages encore vides : une phrase dit quoi faire, sans recherche ni filtres inutiles.
+- Accueil : le raccourci « Impression » a de nouveau le même aspect que les autres. « Pas de réglage pour la buse montée » n'est plus
+  répété sur chaque place : la fiche du filament le dit.
+
 ## 0.7.30-beta.1
 
 - Page Impressions : touchez l'image de la caméra pour la voir en direct, avec quelques secondes de retard. Le direct s'arrête quand vous

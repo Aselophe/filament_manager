@@ -79,7 +79,9 @@ test("ce que donne une imprimante, et ses doutes, en français et en anglais", (
   assert.match(givesText({ bambu: false }, { state: "sensor.a" }), /Ne donne pas le filament/);
   assert.match(givesText({ bambu: false }, { state: null }), /introuvable/);
   const d = { place: "AMS 1 · 2", label: "Polymaker PLA Noir", seen_type: "PETG" };
-  for (const kind of ["vide", "matiere", "couleur"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
+  assert.equal(doubtText({ ...d, kind: "couleur" }), "AMS 1 · 2 : couleur à vérifier");
+  assert.equal(tr("AMS 1 · 2 : couleur à vérifier"), "AMS 1 · 2: check the colour");
+  for (const kind of ["vide", "matiere"]) assert.match(tr(doubtText({ ...d, kind })), /^AMS 1 · 2: the printer sees .*record/);
 });
 
 test("caméra et humidité : textes anglais", () => {

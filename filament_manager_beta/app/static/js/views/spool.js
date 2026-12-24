@@ -82,13 +82,13 @@ function referencePicker(sel, filaments) {
     results.hidden = !hits.length;
   }
   const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)",
-    "aria-label": "Rechercher une référence", autocomplete: "off", oninput: filter });
+    "aria-label": "Rechercher un filament", autocomplete: "off", oninput: filter });
   sel.addEventListener("change", drawPreview);
   drawPreview();
   results.hidden = true;
   if (!sel.id) sel.id = "choix-reference";
   return h("div", { class: "field ref-picker" },
-    h("label", { class: "field-label", for: sel.id }, "Référence"),
+    h("label", { class: "field-label", for: sel.id }, "Filament"),
     filaments.length > 6 ? search : null,
     results,
     h("div", { class: "ref-select-row" }, preview, sel),
@@ -102,7 +102,7 @@ const NEW_NET_G = 1000; // filament d'une bobine neuve d'un nouveau filament, sa
  * alors ses valeurs dans new_filament, et filament_id vaut null. */
 function spoolForm(spool, refs, prefill = {}, fresh = null) {
   const { filaments, orders, brands } = refs;
-  const filamentSel = select([["", "Choisir une référence…"],
+  const filamentSel = select([["", "Choisir un filament…"],
     ...filaments.map((f) => [f.id, f.label + reviewSuffix(f.rating, f.usage_status)])],
     spool ? spool.filament_id : prefill.filament_id);
   const orderSel = select([["", "Sans commande"], ...orders.map((o) => [o.id, orderLabel(o)])],
@@ -156,7 +156,7 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   function updateHints() {
     const f = isNew ? null : filaments.find((x) => String(x.id) === filamentSel.value);
     initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? String(NEW_NET_G) : "";
-    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids de la bobine neuve selon la référence (${grams(f.nominal_net_g)})` : "");
+    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids habituel de ce filament (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
       setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
@@ -206,7 +206,7 @@ function spoolForm(spool, refs, prefill = {}, fresh = null) {
   }
 
   function read() {
-    if (!isNew && !filamentSel.value) throw new Error("Choisissez une référence");
+    if (!isNew && !filamentSel.value) throw new Error("Choisissez un filament");
     const newFilament = isNew ? fresh.read() : null;
     try {
       return values(newFilament);
@@ -305,7 +305,7 @@ async function renderNew(root, query) {
 // ---------- Fiche ----------
 
 async function renderSpool(root, id) {
-  const open = { prints: false, noted: null }; // liste dépliée (gardée quand la fiche est redessinée), impression juste notée
+  const open = { prints: false, fix: false, noted: null }; // parties dépliées (gardées quand la fiche est redessinée), impression juste notée
   async function draw() {
     const [spool, events, photos, refs, nozzles, prints, estimate] = await Promise.all([
       api.get(`api/spools/${id}`), api.get(`api/spools/${id}/events`), api.get(`api/spools/${id}/photos`),
@@ -412,9 +412,11 @@ function remainingCard({ spool: s, prints, estimate, open, reload }) {
   },
   toCheck(s) ? null : minusControls(s, reload),
   noted ? quickPrint(noted, () => reload(noted.id)) : null, // sous les boutons : ils ne bougent pas entre deux touchers
-  h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
-  h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
-  hint);
+  h("details", { class: "fold fix-remaining", open: toCheck(s) || open.fix, ontoggle: (e) => { open.fix = e.currentTarget.open; } },
+    h("summary", {}, "Corriger le restant"),
+    h("div", { class: "tabs", role: "tablist", "aria-label": "Mode de saisie" }, tabs),
+    h("div", { class: "input-row" }, h("span", { class: "input-unit" }, input, unit), save),
+    hint));
 
   return h("section", { class: "card" },
     h("h2", {}, "Restant"),
@@ -447,17 +449,17 @@ function actionsCard(ctx) {
   if (!exited && s.status !== "terminee" && s.status !== "commandee") {
     buttons.push(h("button", { type: "button", class: "btn", onclick: async () => {
       const left = s.remaining_g > 0 ? ` Il reste encore ${grams(s.remaining_g)} (${s.percent} %) selon l'appli.` : "";
-      if (!(await confirmBox(`Marquer la bobine comme terminée ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
-        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Terminer"))) return;
+      if (!(await confirmBox(`Cette bobine est finie ?${left} Le restant passe à 0 g${isPrinterLocation(s.location)
+        ? ` et ${locationLabel(s.location)} se libère` : ""}.`, "Oui, elle est finie"))) return;
       await attempt(async () => {
         await api.post(`api/spools/${s.id}/finish`, {});
         toast("Bobine terminée", "ok");
         await reload();
       });
-    } }, "Terminer"));
+    } }, "Bobine finie"));
   }
   if (!exited) {
-    buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Sortir du stock"));
+    buttons.push(h("button", { type: "button", class: "btn", onclick: () => openExitDialog(ctx) }, "Vendre, donner ou jeter"));
   }
   const rare = [];
   rare.push(h("button", { type: "button", class: "btn small ghost", onclick: () => attempt(async () => {
@@ -512,7 +514,7 @@ function exitCard(ctx) {
 
 async function openExitDialog({ spool: s, reload }) {
   const correcting = Boolean(s.exit_at);
-  const saved = await modal(correcting ? "Corriger la sortie" : "Sortir du stock", (close) => {
+  const saved = await modal(correcting ? "Corriger la sortie" : "Vendre, donner ou jeter", (close) => {
     let type = s.exit_type || "vendue";
     let costCents = null;
     let priceTouched = correcting && s.sale_price_cents !== null;
@@ -523,12 +525,12 @@ async function openExitDialog({ spool: s, reload }) {
       value: correcting ? s.exit_at.slice(0, 16) : nowLocalInput() });
     const priceIn = numberInput(priceTouched ? amountInput(s.sale_price_cents) : "", "0.00");
     priceIn.addEventListener("input", () => { priceTouched = true; update(); });
-    const priceField = field(`Prix de vente obtenu (${currencySymbol()})`, priceIn, "Pré-rempli avec le coût de sortie ; modifiable.");
+    const priceField = field(`Prix de vente (${currencySymbol()})`, priceIn, "Proposé : la valeur du filament restant.");
     const picker = customerPicker(correcting ? s.sale_customer : null);
-    const costLine = h("p", { class: "muted" }, "Calcul du coût de sortie…");
+    const costLine = h("p", { class: "muted" }, "Calcul de la valeur restante…");
     const resultLine = h("p", { class: "strong" });
     const err = errorLine();
-    const save = h("button", { type: "submit", class: "btn primary" }, correcting ? "Enregistrer" : "Sortir du stock");
+    const save = h("button", { type: "submit", class: "btn primary" }, "Enregistrer");
 
     function update() {
       priceField.hidden = type !== "vendue";
@@ -552,7 +554,7 @@ async function openExitDialog({ spool: s, reload }) {
         const r = await api.get(`api/spools/${s.id}/exit-preview${qs}`);
         if (t !== previewToken) return;
         costCents = r.exit_cost_cents;
-        setText(costLine, `Coût de sortie (restant de cette bobine, à son coût réel) : ${chf(costCents)}`);
+        setText(costLine, `Valeur du filament restant : ${chf(costCents)}`);
         if (!priceTouched) priceIn.value = amountInput(costCents);
         err.show("");
       } catch (e) {
@@ -594,8 +596,8 @@ async function openExitDialog({ spool: s, reload }) {
         }
       },
     },
-    h("fieldset", { class: "radios" }, h("legend", {}, "Motif"), types),
-    field("Date de sortie", dateIn),
+    h("fieldset", { class: "radios" }, h("legend", {}, "Que devient-elle ?"), types),
+    field("Date", dateIn),
     priceField,
     picker.el,
     costLine,
@@ -627,34 +629,39 @@ function settingsCard({ spool: s, nozzles, settings }) {
   return h("section", { class: "card" },
     h("h2", {}, "Réglages d'impression"),
     body,
-    h("a", { class: "btn small", href: `#/reference/${s.filament_id}` }, "Réglages de la référence"));
+    h("a", { class: "btn small", href: `#/reference/${s.filament_id}` }, "Réglages de ce filament"));
 }
 
 function infoCard({ spool: s, refs }) {
   const order = refs.orders.find((o) => o.id === s.order_id);
-  const tare = s.effective_tare_g === null ? "inconnu"
-    : `${grams(s.effective_tare_g)}${s.tare_g === null ? " (défaut de la marque)" : ""}`;
-  const support = SUPPORT_LABELS[s.support] || "Non renseigné";
+  const known = (label, value, shown) => (value === null || value === undefined || value === "" ? null : [label, shown ?? value]);
+  // seulement ce qui est renseigné : le reste s'ajoute avec « Modifier »
   const rows = [
     ["Matière", s.material],
     ["Marque", s.brand],
-    ["Fournisseur", s.supplier || "—"],
-    ["Commande", order ? h("a", { href: `#/commande/${order.id}` }, orderLabel(order)) : "Sans commande"],
-    ["Date d'achat", dateFr(s.purchase_date)],
-    ["Prix d'achat", chf(s.price_cents)],
-    ["Part des frais", chf(s.fee_share_cents)],
-    ["Coût réel", chf(s.real_cost_cents)],
-    ["Coût au kg", chf(s.cost_per_kg_cents)],
+    known("Fournisseur", s.supplier),
+    order ? ["Commande", h("a", { href: `#/commande/${order.id}` }, orderLabel(order))] : null,
+    known("Date d'achat", s.purchase_date, dateFr(s.purchase_date)),
+    known("Prix d'achat", s.price_cents, chf(s.price_cents)),
+    s.fee_share_cents ? ["Part des frais", chf(s.fee_share_cents)] : null,
+    s.fee_share_cents ? ["Coût réel", chf(s.real_cost_cents)] : null,
+    known("Coût au kg", s.cost_per_kg_cents, chf(s.cost_per_kg_cents)),
     ["Filament au départ", grams(s.initial_net_g)],
-    ["Type de bobine", support],
-    ["Bobine vide", tare],
-    ["Entamée le", dateTimeFr(s.opened_at)],
-    ["Terminée le", dateTimeFr(s.finished_at)],
-    ...(s.chip ? [["Puce Bambu Lab", "Reconnue par l'AMS"]] : []),
-    ["Note", s.note || "—"],
-  ];
+    known("Type de bobine", SUPPORT_LABELS[s.support]),
+    known("Bobine vide", s.effective_tare_g, `${grams(s.effective_tare_g)}${s.tare_g === null ? " (défaut de la marque)" : ""}`),
+    known("Entamée le", s.opened_at, dateTimeFr(s.opened_at)),
+    known("Terminée le", s.finished_at, dateTimeFr(s.finished_at)),
+    s.chip ? ["Puce Bambu Lab", "Reconnue par l'AMS"] : null,
+    known("Note", s.note),
+  ].filter(Boolean);
   return h("section", { class: "card" },
-    h("h2", {}, "Informations"),
+    h("div", { class: "card-head" }, h("h2", {}, "Informations"),
+      h("button", { type: "button", class: "btn small", "aria-label": "Modifier la fiche", onclick: () => {
+        const edit = document.querySelector("details.edit-card");
+        edit.open = true;
+        edit.scrollIntoView({ block: "start" });
+        edit.querySelector("summary").focus({ preventScroll: true });
+      } }, "Modifier")),
     h("dl", { class: "info" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
 }
 

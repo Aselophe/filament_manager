@@ -11,7 +11,7 @@ export function quickPrint(p, refresh) {
     toast(`${grams(p.grams)} remis`, "ok");
     await refresh();
   }) }, "Annuler");
-  return h("div", { class: "quick-print", role: "status" },
+  return h("div", { class: "quick-note", role: "status" },
     h("p", { class: "strong" }, `${grams(p.grams)} retirés, notés dans vos impressions`),
     h("div", { class: "actions wrap" }, resultSelect(p, refresh), cancel));
 }

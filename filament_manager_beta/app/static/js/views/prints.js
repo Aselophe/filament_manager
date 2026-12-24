@@ -36,7 +36,7 @@ function historyFilters(references) {
     { key: "period", label: "Période", options: () => PERIODS.map(([value, text]) => ({ value, text })) },
     { key: "material_id", label: "Matière", options: facet("material_id") },
     { key: "color", label: "Couleur", round: true, options: facet("color", colorDot("color", (r, v) => foldColor(r.color_name) === foldColor(v))) },
-    { key: "filament_id", label: "Référence", options: facet("filament_id", colorDot("filament_id", (r, v) => String(r.filament_id) === v)) },
+    { key: "filament_id", label: "Filament", options: facet("filament_id", colorDot("filament_id", (r, v) => String(r.filament_id) === v)) },
     { key: "result", label: "Résultat", options: () => RESULT_ROWS.map(([value, text, kind]) => ({ value, text, dot: h("span", { class: `result-dot ${kind}`, "aria-hidden": "true" }) })) },
   ];
 }
@@ -184,7 +184,7 @@ export async function render(root, _params, query = {}) {
       h("div", { class: "page-head" }, h("h1", {}, "Impressions"),
         h("button", { type: "button", class: "btn primary", onclick: noteOne }, "Noter une impression")),
       livePart(root, live, prints, refresh, { withCamera: true,
-        hint: "Déjà suivie : elle apparaîtra ici à la fin, pas besoin de la noter." }).el,
+        hint: "Rien à noter : cette impression s'ajoutera ici toute seule quand elle sera finie." }).el,
       ...(card ? [card] : []),
       ...(months ? [months] : []),
       h("section", { class: "card" }, h("h2", {}, "Historique"), history.prints.length || history.references.length || Object.values(filters).some(Boolean)

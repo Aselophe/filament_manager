@@ -4,6 +4,7 @@
 import { barPct, currentRange, pctChange, periodLabel, presetRange, salesByMonth } from "../accounting.js";
 import { api } from "../api.js";
 import { chf, dateFr, EXIT_LABELS, grams, kg } from "../format.js";
+import { explain } from "../explain.js";
 import { foldCard } from "../fold-card.js";
 import { field, h, select, svg, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
@@ -110,7 +111,7 @@ function summaryCard(s) {
     h("dl", { class: "stats" },
       stat("Valeur du stock aujourd'hui", chf(s.stock_value_cents)),
       stat("En commande", chf(s.ordered_cents))),
-    h("p", { class: "hint" }, "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
+    explain("D'où viennent ces chiffres ?", "Dépensés : prix des bobines achetées et frais des commandes passées dans la période (commandées comprises). "
       + "Utilisés : coût réel du filament consommé pour imprimer ; les bobines vendues, données ou jetées "
       + "n'y sont pas (voir Ventes, dons et pertes)."));
 }
@@ -272,7 +273,7 @@ function fillChart(card, d, lists, reload, redraw) {
       h("div", { class: "grid-2" }, filter("Matière", lists.materials, "material_id"), filter("Marque", lists.brands, "brand_id"))),
     ...[chosen.length ? h("p", { class: "chart-filter-note muted" }, `Seulement : ${chosen.join(" · ")}`) : null,
       ...(d.rows.length ? [box, detail, chartTable(d)] : [h("p", { class: "muted" }, "Aucune donnée dans la période.")]),
-      h("p", { class: "hint" }, `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
+      explain("Que montre ce graphique ?", `${d.unit === "year" ? "Par année" : "Par mois"}. Achats : prix et frais `
         + "(en kg : poids des bobines achetées). Consommation : filament utilisé pour imprimer. "
         + "Réussies et Ratées : filament de ces impressions, au mois de l'impression ; celles avec défauts "
         + "et les tests sont seulement dans Consommation. Dons et pertes : au coût de sortie.")].filter(Boolean));
@@ -378,7 +379,7 @@ function pieSvg(slices) {
 function topCard(top) {
   const slices = pieSlices(top.filaments);
   return h("section", { class: "card" },
-    h("h2", {}, "Les plus utilisées"),
+    h("h2", {}, "Les plus utilisés"),
     slices.length
       ? h("div", { class: "pie-wrap" }, pieSvg(slices),
         h("ol", { class: "pie-legend" }, slices.map((x) => h("li", {},
@@ -387,8 +388,8 @@ function topCard(top) {
             x.id ? h("a", { href: `#/reference/${x.id}` }, x.label) : x.label,
             h("span", { class: "row-sub num" }, `${grams(x.grams)} · ${pctText(x.pct)}`))))))
       : h("p", { class: "muted" }, "Aucune consommation dans la période."),
-    h("p", { class: "hint" }, "Part de chaque référence dans le filament consommé de la période. "
-      + "Touchez une référence pour sa fiche."));
+    h("p", { class: "hint" }, "Part de chaque filament dans ce que vous avez utilisé sur la période. "
+      + "Touchez un filament pour sa fiche."));
 }
 
 // ---------- Résultat des impressions ----------
@@ -410,7 +411,7 @@ function printsCard(p) {
     any ? h("details", { class: "fold" }, h("summary", {}, `Détail par bobine (${p.spools.length})`),
       h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
       h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
-    h("p", { class: "hint" }, "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
+    explain("D'où viennent ces chiffres ?", "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
       + "choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine."),
     h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions"));
 }

@@ -44,11 +44,11 @@ export function undoButton(p, refresh) {
 
 /** Boutons d'une impression retirée. Une bobine sortie du stock : ses grammes ne changent plus. */
 export function fixButtons(p, refresh) {
-  const lines = countedLines(p);
-  const open = (dialog, text) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
+  const lines = countedLines(p), removed = p.lines.filter((l) => l.removed_g !== null); // corrigée à 0 g : peut revenir
+  const open = (dialog, text, lines) => h("button", { type: "button", class: "btn small", onclick: () => attempt(async () => {
     if (await dialog(p, lines)) await refresh();
   }) }, text);
-  return [lines.length ? open(openSpoolChange, "Changer la bobine") : null,
-    lines.length && p.can_undo ? open(openGrams, "Corriger les grammes") : null,
+  return [lines.length ? open(openSpoolChange, "Changer la bobine", lines) : null,
+    removed.length && p.can_undo ? open(openGrams, "Corriger les grammes", removed) : null,
     p.can_undo ? undoButton(p, refresh) : null].filter(Boolean);
 }

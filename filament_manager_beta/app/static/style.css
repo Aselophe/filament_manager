@@ -517,12 +517,6 @@ h3 { font-size: 0.95rem; margin: 4px 0 8px; }
   .stack-table td:empty { display: none; }
 }
 
-/* Menus Marque / Matière / Couleur sous la barre de recherche (Références, Bobines) */
-.facet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 8px; }
-.facet-grid .field { margin-bottom: 4px; }
-.facet-grid select { min-width: 0; width: 100%; }
-.facet-grid.two { grid-template-columns: 1fr 1fr; }
-
 /* Bloc repliable (détail des sorties de stock) */
 .fold > summary {
   display: flex; align-items: center; min-height: var(--tap);
@@ -791,18 +785,7 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .card.hero .value-node > summary, .card.hero .value-leaf { border-bottom-color: rgba(255, 255, 255, 0.25); }
 .card.hero .stats .stat { background: rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 8px 10px; }
 
-/* Liste des bobines : filtres repliables, pastilles des couleurs sur chaque marque */
-.filters { margin-bottom: 8px; }
-.filters > summary {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; cursor: pointer;
-  border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; list-style: none;
-}
-.filters > summary::-webkit-details-marker { display: none; }
-.filters > summary .icon { width: 18px; height: 18px; }
-.filters[open] > summary { background: var(--primary-soft); color: var(--primary); box-shadow: none; }
-.filter-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--primary);
-  color: var(--primary-text); font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center; }
-.filters-body { padding-top: 10px; }
+/* Liste des bobines : pastilles des couleurs sur chaque marque */
 .group > summary { list-style: none; min-height: 52px; }
 .group > summary::-webkit-details-marker { display: none; }
 .group-brand > summary::after { content: ""; width: 8px; height: 8px; flex: none; margin: 0 4px 0 2px;
@@ -1008,9 +991,9 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .minus-exact { display: flex; align-items: center; gap: 6px; }
 .minus-exact input { width: 84px; min-height: 40px; }
 .empty-check { display: grid; gap: 10px; justify-items: start; padding: 12px; margin: 0 0 12px; border-radius: 12px; background: var(--primary-soft); }
-.quick-print { padding: 12px; margin: 0 0 12px; border-radius: 12px; background: var(--primary-soft); }
-.quick-print p { margin: 0; }
-.quick-print .actions { justify-content: flex-start; margin-top: 8px; }
+.quick-note { padding: 12px; margin: 0 0 12px; border-radius: 12px; background: var(--primary-soft); }
+.quick-note p { margin: 0; }
+.quick-note .actions { justify-content: flex-start; margin-top: 8px; }
 .empty-check p { margin: 0; }
 .ams-estimate { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; max-width: 560px; }
 .ams-estimate p { margin: 0; }
@@ -1420,3 +1403,22 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .storage-figure strong { font-size: 1.35rem; }
 .storage-figure .muted { font-size: 0.85rem; }
 .storage .actions + h3, .storage .hint + h3 { margin-top: 20px; }
+
+/* Bobines et Filaments : nombre trouvé à gauche, affichage à droite */
+.list-tools .count { margin: 0; flex: 1 1 auto; }
+.list-tools .check { margin: 0; }
+/* Explications repliées, discrètes */
+.explain { margin-top: 10px; }
+.explain > summary { font-size: 0.88rem; font-weight: 500; color: var(--muted); }
+/* Fiche d'une bobine : correction du restant, repliée sous « Imprimé » */
+.fix-remaining { margin-top: 10px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card-head h2 { margin: 0; }
+/* « Couleur à vérifier » : les deux couleurs, puis les réponses à la ligne */
+.color-doubt { flex-wrap: wrap; }
+.live-warning.color-doubt > span:first-child { flex: 1 1 170px; font-weight: 600; }
+.live-warning.color-doubt > .color-pair { flex: none; display: flex; gap: 12px; }
+.live-warning.color-doubt > .doubt-answers { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.color-side { display: inline-flex; align-items: center; gap: 6px; }
+.color-codes { display: flex; flex-direction: column; gap: 10px; }
+.color-codes .num { margin-left: auto; }

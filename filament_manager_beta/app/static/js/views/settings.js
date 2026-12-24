@@ -100,7 +100,7 @@ const ABOUT = {
   "alertes-de-stock": "Être prévenu quand il est temps de racheter un filament.",
   "suivi-des-impressions": "Compter le filament utilisé quand une impression finit, et prévenir s'il n'en reste pas assez. Facultatif, pour toute imprimante 3D connue de Home Assistant.",
   "historique-et-images": "Combien de temps garder vos impressions et les images des pièces, et la place qu'elles prennent.",
-  "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez une référence.",
+  "matieres": "Les types de filament (PLA, PETG, ASA…) à choisir quand vous créez un filament.",
   "marques": "Les fabricants de vos filaments, avec le poids de leur bobine vide pour calculer le restant à la balance.",
   "fournisseurs": "Les boutiques où vous achetez, à choisir dans une commande, avec leur site et leur contact.",
   "types-de-buse": "Les sortes de buses (laiton, acier trempé…) à choisir quand vous ajoutez une buse.",
@@ -218,7 +218,7 @@ async function alertsCard(app) {
   await refresh();
   return h("section", { class: "card" },
     h("h2", {}, "Alertes de stock"),
-    h("p", { class: "hint" }, "Par matière ou par référence, en grammes ou en bobines neuves. L'alerte s'affiche sur l'accueil."),
+    h("p", { class: "hint" }, "Par matière ou par filament, en grammes ou en bobines neuves. L'alerte s'affiche sur l'accueil."),
     list,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", onclick: async () => {

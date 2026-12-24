@@ -2,6 +2,7 @@
 
 Un doute (place vide, autre matière, couleur très différente) n'est montré qu'après deux lectures de suite :
 on peut être en train de changer la bobine. « C'est normal » le fait taire tant que rien ne change à cette place."""
+import colorsys
 import json
 import re
 
@@ -16,6 +17,7 @@ ACCEPTED_KEY = "print_doubts_ok"  # paramètre interne : doutes déclarés norma
 MAX_ACCEPTED = 50
 # les couleurs saisies dans le logiciel d'impression sont approximatives : seul un écart franc compte
 COLOR_GAP = 50
+LIGHT_GAP = 40  # deux bleus : écart de clarté accepté (0 à 100)
 _FAMILY = re.compile(r"(PCTG|PETG|PET|PLA|ABS|ASA|TPU|TPE|PAHT|PA\d*|NYLON|PC|PVA|BVOH|HIPS|PPS|PPA|PP|PE|EVA|PHA)(?![A-Z])")
 _SAME = {"PCTG": "PET", "PETG": "PET", "TPE": "TPU", "PAHT": "PA", "NYLON": "PA"}
 
@@ -43,11 +45,35 @@ def color_gap(a: str, b: str) -> float:
     return sum((x - y) ** 2 for x, y in zip(_lab(a), _lab(b))) ** 0.5
 
 
+def _is_blue(hex_color: str) -> bool:
+    hue, saturation, value = colorsys.rgb_to_hsv(*(int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return 200 <= hue * 360 <= 245 and saturation >= 0.3 and value >= 0.3
+
+
+def same_shade(a: str, b: str) -> bool:
+    """Deux bleus proches, que `color_gap` dit très différents (le bleu pur d'un écran est à part) ; pas un bleu nuit et un bleu ciel."""
+    return _is_blue(a) and _is_blue(b) and abs(_lab(a)[0] - _lab(b)[0]) <= LIGHT_GAP
+
+
+def _only_a_shade(conn, seen: dict, spool: dict) -> bool:
+    """Sans puce, la couleur lue est approximative : deux bleus proches ne disent rien, sauf si une autre bobine y ressemble plus."""
+    color = seen["color"][:7]
+    if seen.get("chip") or not same_shade(color, spool["color_hex"]):
+        return False
+    gap = color_gap(color, spool["color_hex"])
+    closer = [r["id"] for r in conn.execute("SELECT s.id, f.color_hex, m.name AS material FROM spools s JOIN filaments f ON f.id = s.filament_id"
+                                            " JOIN materials m ON m.id = f.material_id WHERE s.id <> ? AND s.exit_at IS NULL", (spool["id"],))
+              if family(r["material"]) == family(spool["material"]) and color_gap(color, r["color_hex"]) < gap]
+    return not any(spool_out_by_id(conn, i)["status"] in ("neuve", "entamee") for i in closer)
+
+
 def _kind(conn, place: str, seen: dict, spool: dict | None) -> str | None:
     """Ce qui ne va pas à cette place. Une puce qui en sait plus que la matière et la couleur passe d'abord."""
     if spool and seen.get("empty") is not True and print_chips.owner(conn, seen.get("chip")) not in (None, spool["id"]):
         return "puce"
     kind = _look_kind(place, seen, spool)
+    if kind == "couleur" and _only_a_shade(conn, seen, spool):
+        return None
     if kind is None and spool and seen.get("chip") and print_chips.owner(conn, seen["chip"]) is None \
             and print_chips.has_chip(conn, spool["id"]):
         return "puce"  # une autre bobine Bambu Lab, jamais vue
@@ -105,6 +131,7 @@ def doubts(conn, printer_id: int, reading: dict) -> list[dict]:
             known = print_chips.owner(conn, seen.get("chip")) if kind == "puce" else None
             out.append({"key": key, "kind": kind, "code": code, "place": names[code], "seen_type": seen.get("type"),
                         "seen_color": str(seen.get("color") or "")[:7] or None,
+                        "noted_color": spool and spool["color_hex"], "filament_id": spool and spool["filament_id"], "chip": bool(seen.get("chip")),
                         "spool_id": spool and spool["id"], "label": spool and spool["label"],
                         "recognised": known and spool_out_by_id(conn, known)["label"]})
     return out

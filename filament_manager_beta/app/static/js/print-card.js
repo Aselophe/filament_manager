@@ -17,7 +17,7 @@ const REASONS = {
   non_suivie: "Son début n'a pas été vu : vérifiez les bobines avant de retirer.",
   changee: "Une bobine a été changée pendant l'impression : vérifiez laquelle a servi.",
   ecart: "L'imprimante a vu une autre bobine que celle notée, ou une place vide : vérifiez avant de retirer.",
-  double: "Pas retiré tout seul : une impression commencée à la même heure est déjà comptée.",
+  double: "Pas retiré tout seul : c'est peut-être la suite d'une impression déjà comptée. Ne retirez que ce qui manque.",
   // impressions d'avant la 0.7.32
   arretee: "Pas retiré tout seul : impression arrêtée, le poids est estimé selon l'avancement.",
   poids: "Pas retiré tout seul : le poids de chaque bobine n'est pas connu.",
@@ -66,7 +66,7 @@ function printBlock(p, spools, several, refresh) {
     await api.post(`api/prints/${p.id}/ignore`);
     toast("Impression ignorée : rien n'est retiré", "ok");
     await refresh();
-  }) }, "Ignorer");
+  }) }, "Ne rien retirer");
   const more = h("button", { type: "button", class: "btn small", onclick: () => editor.add({ place: null, grams: null }) }, "Ajouter une bobine");
   const send = async () => {
     if (remove.disabled) return; // déjà en route
@@ -98,7 +98,7 @@ export async function printsCard({ pending, recent, several }, refresh, link = t
   const title = h("h2"), waiting = h("p", { class: "hint" }, "Rien n'est encore retiré du stock.");
   const showTitle = (n) => {
     waiting.hidden = !n;
-    if (!link || !n) title.textContent = link && recent.length === 1 ? "Impression terminée" : "Impressions terminées";
+    if (!n) title.textContent = link && recent.length === 1 ? "Impression terminée" : "Impressions terminées";
     else title.textContent = n === 1 ? "1 impression à valider" : `${n} impressions à valider`;
   };
   showTitle(pending.length);

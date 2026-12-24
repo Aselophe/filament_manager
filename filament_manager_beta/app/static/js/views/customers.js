@@ -31,6 +31,7 @@ async function renderList(root) {
     const q = search.value.trim();
     const rows = await api.get(`api/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`);
     if (t !== token) return;
+    bar.hidden = count.hidden = !rows.length && !q; // rien à chercher
     count.textContent = rows.length === 1 ? "1 client" : `${rows.length} clients`;
     list.replaceChildren(...(rows.length ? rows.map((c) => h("li", {}, h("a", { class: "row", href: `#/client/${c.id}` },
       h("span", { class: "customer-avatar", "aria-hidden": "true" }, initials(c)),
@@ -43,14 +44,15 @@ async function renderList(root) {
   }
   const search = h("input", { type: "search", placeholder: "Rechercher (nom, e-mail, téléphone, adresse)",
     "aria-label": "Rechercher un client", oninput: () => { refresh().catch(() => {}); } });
+  const bar = h("div", { class: "searchbar" }, search);
   root.append(
     h("div", { class: "page-head" }, h("h1", {}, "Clients"),
       h("button", { type: "button", class: "btn primary", onclick: async () => {
         const c = await openCustomerDialog();
         if (c) { toast("Client ajouté", "ok"); go(`#/client/${c.id}`); }
       } }, "Nouveau client")),
-    h("p", { class: "hint" }, "Les clients à qui vous vendez des bobines (Sortir du stock → Vendue). Facultatif : une vente peut rester sans client."),
-    h("div", { class: "searchbar" }, search),
+    h("p", { class: "hint" }, "Les personnes à qui vous vendez des bobines. Facultatif : une vente peut rester sans client."),
+    bar,
     count, list);
   await refresh();
 }

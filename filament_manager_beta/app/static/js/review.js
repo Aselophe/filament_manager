@@ -6,8 +6,8 @@ import { attempt, h, toast } from "./ui.js";
 // [clé, libellé, symbole, aide]
 export const USAGE = [
   ["ok", "OK", "✓", "Rien à signaler."],
-  ["plus_livrable", "Plus livrable", "⊘", "On ne la trouve plus : à remplacer par une autre au prochain achat."],
-  ["bloquee", "Bloquée", "⛔", "Je n'en veux plus : signalée partout où on la choisit."],
+  ["plus_livrable", "Plus livrable", "⊘", "On ne le trouve plus : à remplacer par un autre au prochain achat."],
+  ["bloquee", "Bloqué", "⛔", "Je n'en veux plus : signalé partout où on le choisit."],
   ["incompatible", "Pas compatible", "⚠", "Ne convient pas à l'imprimante ou à la buse."],
 ];
 const USAGE_BY_KEY = Object.fromEntries(USAGE.map((u) => [u[0], u]));
@@ -24,7 +24,7 @@ export function reviewBadges(rating, status) {
     u ? h("span", { class: `usage-pill ${u[0]}`, title: u[3] }, `${u[2]} ${u[1]}`) : null);
 }
 
-/** Texte court pour une option de menu déroulant : « — ⛔ Bloquée », « — ★ 8 ». */
+/** Texte court pour une option de menu déroulant : « — ⛔ Bloqué », « — ★ 8 ». */
 export function reviewSuffix(rating, status) {
   const u = status && status !== "ok" ? USAGE_BY_KEY[status] : null;
   const parts = [u ? `${u[2]} ${u[1]}` : null, rating ? `★ ${rating}` : null].filter(Boolean);
@@ -58,7 +58,7 @@ export function reviewCard(f, reload) {
   return h("section", { class: "card review-card" },
     h("h2", {}, "Mon avis"),
     h("p", { class: "field-label" }, "Statut"), statusRow, statusHint,
-    h("p", { class: "field-label" }, "Note ", ratingText), scale,
+    h("p", { class: "field-label" }, "Ma note ", ratingText), scale,
     h("label", { class: "field-label", for: "avis-texte" }, "Commentaire ou recommandation"),
     Object.assign(text, { id: "avis-texte" }),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => attempt(async () => {

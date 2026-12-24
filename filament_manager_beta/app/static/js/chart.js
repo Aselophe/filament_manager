@@ -51,7 +51,7 @@ export function pieSlices(items, max = PIE_MAX) {
   const rest = kept.slice(head.length);
   const slices = head.map((x, i) => ({ id: x.filament_id, label: x.label, grams: x.consumed_g, slot: i + 1 }));
   if (rest.length) {
-    slices.push({ id: null, label: `Autres (${rest.length} références)`, count: rest.length,
+    slices.push({ id: null, label: `Autres (${rest.length} filaments)`, count: rest.length,
       grams: rest.reduce((n, x) => n + x.consumed_g, 0), slot: slices.length + 1 });
   }
   return slices.map((x) => ({ ...x, pct: (x.grams / total) * 100 }));

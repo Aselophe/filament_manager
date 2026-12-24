@@ -108,6 +108,15 @@ def test_chip_is_learned_once_the_difference_is_said_normal(client, see):
     assert known(client, s)
 
 
+def test_chip_gives_the_exact_color_even_for_two_shades(client, see):
+    """Avec une puce, la couleur lue est celle du fabricant : l'écart entre deux bleus reste dit, et la puce n'est pas associée seule."""
+    s = black(client, "AMS1-1", color_hex="#0000FF")
+    see(tray(1, A, color="#5B9BDCFF"), times=2)
+    assert doubts(client) == [("couleur", "AMS 1 · 1", None)] and not known(client, s)
+    if "chip" in live(client)["doubts"][0]:
+        assert live(client)["doubts"][0]["chip"] is True
+
+
 # ---------- Reconnaître ----------
 
 def test_known_spool_is_put_where_the_ams_sees_it(client, see, learned):
