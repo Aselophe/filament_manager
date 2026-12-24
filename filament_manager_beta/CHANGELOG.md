@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.26-beta.1
+
+- « Effacer les filtres » est maintenant toujours visible sur Bobines, Références et dans l'historique des impressions. Il est grisé
+  quand il n'y a rien à effacer.
+
 ## 0.7.25-beta.1
 
 - Page Impressions : les filtres de l'historique tiennent en petits boutons. Touchez-en un pour voir ses choix juste en dessous, avec
