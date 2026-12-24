@@ -6,6 +6,9 @@
   couches, durée, valeur K et débit. À voir dans l'historique des impressions, et en une ligne sur la fiche de la bobine, pour
   comparer vos essais. Ils ne changent plus quand vous modifiez les réglages du filament.
 - Sans imprimante suivie, ce sont les réglages notés dans l'application pour ce filament. Les impressions déjà faites n'en ont pas.
+- Heure de début et durée dans l'historique, aussi pour les impressions déjà suivies avant.
+- « En ce moment » montre l'heure de début, le temps restant et les grammes déjà imprimés (« ≈ 35 / 90 g »), estimés d'après
+  l'avancement. La page Impressions ajoute le temps d'impression.
 
 ## 0.7.16-beta.1
 

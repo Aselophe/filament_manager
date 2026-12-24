@@ -39,7 +39,9 @@ def sample(held: dict | None, now: dict) -> dict:
             counts = held.setdefault(name, {})
             counts[str(value)] = counts.get(str(value), 0) + 1  # texte : gardé dans un fichier JSON
 
-    if f := now.get("figures"):
+    f = now.get("figures")
+    # chauffe, mise à niveau du plateau : l'impression n'a pas commencé
+    if f and (f["layer"] is None or f["layer"][0]):
         temps, side = f["temps"], f.get("side")
         # deux buses : celle qui n'imprime pas attend souvent plus froide
         nozzle = side if side in temps else "nozzle"
@@ -133,6 +135,24 @@ def _read(row) -> dict | None:
     except ValueError:
         return None
     return data if isinstance(data, dict) else None
+
+
+def times(p, used: dict | None) -> dict:
+    """{ start: début, à l'heure d'ici, minutes: durée } d'une impression suivie ; `used` : voir print_conditions. Avant la
+    version 17, la durée va du début à la fin notée."""
+    try:
+        began = datetime.fromisoformat(p["started_at"])
+        start = (began.astimezone() if began.tzinfo else began).replace(tzinfo=None, microsecond=0)
+        minutes = round((datetime.fromisoformat(p["ended_at"]) - start).total_seconds() / 60)
+    except (TypeError, ValueError):  # notée à la main, ou début inconnu
+        return {"start": None, "minutes": None}
+    if minutes < 0:  # Home Assistant n'avait que l'heure de fin
+        return {"start": None, "minutes": None}
+    if used:
+        minutes = used.get("minutes")
+    elif p["reason"] == "fin_non_vue" or not 0 < minutes < MAX_MINUTES:
+        minutes = None
+    return {"start": start.isoformat(), "minutes": minutes}
 
 
 def print_conditions(conn, print_id: int) -> dict | None:

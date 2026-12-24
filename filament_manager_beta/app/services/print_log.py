@@ -282,8 +282,9 @@ def print_out(conn, p: sqlite3.Row, costs: dict[int, int], marks: dict[int, str]
     lines = [_line_out(conn, l, pending, costs) for l in
              conn.execute("SELECT * FROM print_lines WHERE print_id = ? ORDER BY id", (p["id"],)).fetchall()]
     used = [l for l in lines if l["removed_g"]]
-    return {**dict(p), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
-            "conditions": print_trace.print_conditions(conn, p["id"]),
+    used_settings = print_trace.print_conditions(conn, p["id"])
+    return {**dict(p), **print_trace.times(p, used_settings), **{k: bool(p[k]) for k in ("completed", "auto", "manual")}, "result": marks.get(p["id"], "reussie"), "lines": lines,
+            "conditions": used_settings,
             "removed_g": sum(l["removed_g"] for l in used),
             "cost_cents": sum(l["cost_cents"] for l in used) if used and all("cost_cents" in l for l in used) else None,
             "can_undo": p["status"] == "ignoree" or p["status"] == "retiree" and _blocked(conn, p["id"]) is None}

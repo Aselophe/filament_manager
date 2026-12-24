@@ -2374,7 +2374,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       humidity: {}, picture: null, camera: null,
       uses: [{ place: "Bambu Lab X2D du garage · Externe 2", spool_id: s.id, label: s.label, color_hex: "#112233", translucent: false, grams: 412, k: 0.025, k_noted: true }],
       figures: { temps: { nozzle: [218, 220], left: [218, 220], right: [41, null], bed: [60, 60], chamber: [38, null] }, layer: [120, 353], speed: "standard",
-        end: new Date(Date.now() + 60_000).toISOString() } };
+        end: new Date(Date.now() + 161 * 60_000).toISOString() }, start: new Date(Date.now() - 83 * 60_000).toISOString(), total_g: 412 };
     await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
     const fits = async () => { // rien ne dépasse, ni ne passe sous les grammes
       assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -2387,8 +2387,10 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     try {
       await own.goto(`${BASE}/#/`);
       const line = own.locator(".live-figures");
-      await line.waitFor();
-      assert.match((await line.locator("span").allInnerTexts()).join("|"), /^Fin (demain )?vers \d\d:\d\d\|Buse 218\s°C\|Plateau 60\s°C\|Caisson 38\s°C$/);
+      await line.first().waitFor();
+      assert.match((await line.locator("span").allInnerTexts()).join("|"),
+        /^Début (hier )?\d\d:\d\d\|Fin (demain )?vers \d\d:\d\d\|Reste ≈ 2 h 4[01]\|Buse 218\s°C\|Plateau 60\s°C\|Caisson 38\s°C$/);
+      assert.match(await own.locator(".live-uses .num").innerText(), /^≈ 140 \/ 412\sg$/);
       assert.equal(await own.locator(".live-details").count(), 0); // l'accueil reste léger
       for (const width of [390, 320]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
       const wide = await own.addStyleTag({ content: "* { letter-spacing: 0.08em; }" }); // police du système plus large
@@ -2397,10 +2399,10 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       if (SHOTS) await own.screenshot({ path: join(SHOTS, "reglages-accueil-320.png") });
       await own.evaluate(() => { location.hash = "#/impressions"; });
       await own.locator(".live-details").waitFor();
-      assert.deepEqual((await own.locator(".live-details .stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["Buse gauche 218 °C réglée : 220 °C",
+      assert.deepEqual((await own.locator(".live-details .stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["Temps d'impression 1 h 23", "Buse gauche 218 °C réglée : 220 °C",
         "Buse droite 41 °C", "Plateau 60 °C réglé : 60 °C", "Caisson 38 °C", "Couche 120 / 353", "Vitesse Standard"]);
       await fits();
-      Object.assign(live, { figures: null, uses: [] }); // autre marque : rien, et pas de vide
+      Object.assign(live, { figures: null, uses: [], start: null, total_g: null }); // autre marque : rien, et pas de vide
       await own.reload();
       await own.locator(".live-head").waitFor();
       assert.equal(await own.locator(".live-details, .live-figures").count(), 0);
@@ -2464,13 +2466,13 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
     own.setDefaultTimeout(5000);
     const conditions = { nozzles: [{ side: "left", temp: 235, mm: 0.4 }, { side: "right", temp: 250, mm: 0.4 }], bed: 70, chamber: 38, chamber_set: false,
-      speed: "sport", speed_pct: 124, layers: 353, minutes: 160 };
+      speed: "sport", speed_pct: 124, layers: 353 };
     const settings = { k: null, noted: { k_factor: 0.025, flow_ratio: 0.98, nozzle_temp_c: 240 } };
     let known = true; // l'imprimante n'est pas là : ce qu'elle aurait donné
     for (const path of ["history*", `by-spool/${s.id}`]) await own.route(`**/api/prints/${path}`, async (r) => {
       const json = await (await r.fetch()).json();
       for (const p of json.prints.filter((x) => x.name === "Essai à 235")) {
-        Object.assign(p, { conditions: known ? conditions : null, settings: known ? settings : null });
+        Object.assign(p, { start: known ? `${YEAR}-01-02T14:10:00` : null, minutes: known ? 160 : null, conditions: known ? conditions : null, settings: known ? settings : null });
         for (const l of p.lines || []) l.settings = known ? settings : null;
       }
       return r.fulfill({ json });
@@ -2481,15 +2483,16 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
       await own.goto(`${BASE}/#/impressions`);
       const row = own.locator(".print-history", { hasText: "Essai à 235" });
       await row.locator("summary").click();
-      assert.deepEqual((await row.locator(".stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["Buse gauche 235 °C 0.4 mm", "Buse droite 250 °C 0.4 mm",
-        "Plateau 70 °C", "Caisson 38 °C mesuré", "Vitesse max Sport 124 %", "Couches 353", "Durée 2 h 40"]);
+      assert.deepEqual((await row.locator(".stat").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), [`Début 02.01.${YEAR} 14:10`, "Durée 2 h 40", "Buse gauche 235 °C 0.4 mm", "Buse droite 250 °C 0.4 mm",
+        "Plateau 70 °C", "Caisson 38 °C mesuré", "Vitesse max Sport 124 %", "Couches 353"]);
       assert.match(await text(row), /Réglages notés : K 0.025 · Débit 0.98/);
       for (const width of [320, 390]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
       if (SHOTS) await row.screenshot({ path: join(SHOTS, "reglages-historique-390.png") });
       await own.goto(`${BASE}/#/bobine/${s.id}`);
       const list = own.locator(".print-results");
       await list.getByText(/Voir les impressions/).click();
-      assert.match(await text(list), /Buses 235 \/ 250 °C · Plateau 70 °C · Caisson 38 °C · K 0.025 · Sport/);
+      assert.deepEqual((await list.locator(".live-figures span").allInnerTexts()).map((t) => t.replace(/\s/g, " ")),
+        ["Buses 235 / 250 °C", "Plateau 70 °C", "Caisson 38 °C", "K 0.025", "Sport", "2 h 40"]);
       for (const width of [320, 390]) { await own.setViewportSize({ width, height: 844 }); await fits(); }
       if (SHOTS) await list.screenshot({ path: join(SHOTS, "reglages-fiche-390.png") });
       known = false; // impression d'avant : rien, et pas de vide

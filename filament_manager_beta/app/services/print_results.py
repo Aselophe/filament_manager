@@ -47,7 +47,7 @@ def line_cost(grams: int, spool_id: int | None, costs: dict[int, int]) -> int | 
 def _removed(conn, spool_id: int | None = None) -> list[sqlite3.Row]:
     """Lignes des impressions retirées du stock, la plus récente d'abord. removed_g peut valoir 0 : bobine déjà à 0 g."""
     return conn.execute(
-        "SELECT p.id, p.name, p.ended_at, p.completed, l.id AS line_id, l.spool_id, l.removed_g, l.label, l.color_hex"
+        "SELECT p.id, p.name, p.started_at, p.ended_at, p.completed, p.reason, l.id AS line_id, l.spool_id, l.removed_g, l.label, l.color_hex"
         " FROM prints p JOIN print_lines l ON l.print_id = p.id WHERE p.status = 'retiree' AND l.removed_g IS NOT NULL"
         " AND (? IS NULL OR l.spool_id = ?) ORDER BY p.ended_at DESC, p.id DESC, l.id", (spool_id, spool_id)).fetchall()
 
@@ -87,9 +87,10 @@ def for_spool(conn, spool_id: int) -> dict:
     rows, marks = _removed(conn, spool_id), results(conn)
     prints: dict[int, dict] = {}
     for r in rows:
-        p = prints.setdefault(r["id"], {"id": r["id"], "name": r["name"], "ended_at": r["ended_at"], "completed": bool(r["completed"]),
-                                        "result": marks.get(r["id"], "reussie"), "grams": 0,
-                                        "conditions": print_trace.print_conditions(conn, r["id"]),
-                                        "settings": print_trace.line_settings(conn, r["line_id"])})
-        p["grams"] += r["removed_g"]
+        if r["id"] not in prints:
+            used = print_trace.print_conditions(conn, r["id"])
+            prints[r["id"]] = {"id": r["id"], "name": r["name"], "ended_at": r["ended_at"], "completed": bool(r["completed"]),
+                               **print_trace.times(r, used), "conditions": used, "settings": print_trace.line_settings(conn, r["line_id"]),
+                               "result": marks.get(r["id"], "reussie"), "grams": 0}
+        prints[r["id"]]["grams"] += r["removed_g"]
     return {**_figures(rows, marks, known_costs(conn)), "prints": list(prints.values())}

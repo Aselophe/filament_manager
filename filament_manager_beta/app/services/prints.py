@@ -166,7 +166,7 @@ def _look(conn, printer, state: dict | None, now: dict, auto: bool) -> tuple[dic
         ran_out = before.get("ran_out", {}) if before and job is jobs[0] else {}
         recorded.append(print_log.record(conn, printer, job, start, doubtful_places(conn, doubtful), auto,
                                          tuple(ran_out.values()), before.get("held") if before and job is jobs[0] else None,
-                                         state is not None and time.time() - state["at"] <= GAP_S))
+                                         state is not None and state["now"]["status"] in ha_printers.ACTIVE and time.time() - state["at"] <= GAP_S))
     # après : une impression finie garde les bobines qu'elle a utilisées
     kept = settle(conn, printer["id"], now, (state or {}).get("chips", {}))
     conn.commit()
@@ -298,7 +298,8 @@ def live(conn, data_dir: Path) -> list[dict]:
         active, kept = _printing(state), (state.get("cover") or {}).get("kept")
         shown = set(state.get("shown", []))
         out.append({"printer_id": p["id"], "printer": p["name"], "status": now["status"], "name": seen["job"] if active else None,
-                    "progress": seen["progress"] if active else None,
+                    "progress": seen["progress"] if active else None, "start": seen["start"] if active else None,
+                    "total_g": round(seen["total"] or sum(seen["trays"].values())) or None if active else None,
                     "active": place_code(conn, p["id"], now["active"]) if active and now["active"] else None,
                     "trays": trays(conn, p["id"], now), "spools": print_log.loaded_spools(conn, p["id"]),
                     "humidity": _humidity(conn, p["id"], now),

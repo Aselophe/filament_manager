@@ -1,4 +1,5 @@
 // Réglages gardés avec une impression passée : ce que l'imprimante a utilisé, et ceux qui étaient notés pour chaque bobine.
+import { dateTimeFr } from "./format.js";
 import { settingsParts } from "./specs.js";
 
 export const SPEEDS = { silent: "Silencieux", standard: "Standard", sport: "Sport", ludicrous: "Ludicrous" };
@@ -8,21 +9,22 @@ const PRINTER_GIVES = ["nozzle_temp_c", "bed_temp_c", "chamber_temp_c"];
 const degrees = (t) => (t ? `${t} °C` : null);
 const NOZZLES = { left: "Buse gauche", right: "Buse droite" };
 
-function duration(minutes) {
+/** « 2 h 05 », « 35 min ». */
+export function duration(minutes) {
   const hours = Math.floor(minutes / 60), rest = minutes % 60;
   return hours ? `${hours} h ${String(rest).padStart(2, "0")}` : `${rest} min`;
 }
 
 /** Historique, impression dépliée : [[nom, valeur, précision]], sans ce qui n'est pas connu. */
-export function usedItems(c) {
-  if (!c) return [];
-  return [...c.nozzles.map((n) => {
+export function usedItems(conditions, start = null, minutes = null) {
+  const c = conditions || {};
+  return [["Début", start && dateTimeFr(start), null], ["Durée", minutes && duration(minutes), null], ...(c.nozzles || []).map((n) => {
     const mm = n.mm ? `${n.mm} mm` : null;
     return [NOZZLES[n.side] || "Buse", degrees(n.temp) || mm, n.temp ? mm : null];
   }),
   ["Plateau", degrees(c.bed), null], ["Caisson", degrees(c.chamber), c.chamber_set ? null : "mesuré"],
   ["Vitesse max", SPEEDS[c.speed], c.speed_pct ? `${c.speed_pct} %` : null],
-  ["Couches", c.layers && String(c.layers), null], ["Durée", c.minutes && duration(c.minutes), null]].filter(([, value]) => value);
+  ["Couches", c.layers && String(c.layers), null]].filter(([, value]) => value);
 }
 
 /** Réglages notés en morceaux, sans `except` ; [] s'il n'y en a pas. */
@@ -41,10 +43,11 @@ export function notedText(settings, conditions) {
 }
 
 /** Fiche de la bobine : une ligne par impression, pour comparer ; null s'il n'y a rien. */
-export function shortText({ conditions: c, settings }) {
-  if (!c) return notedText(settings, null);
-  const temps = c.nozzles.map((n) => n.temp).filter(Boolean), k = settings?.k || settings?.noted?.k_factor;
+export function shortText({ conditions: c, settings, minutes }) {
+  const time = minutes ? duration(minutes) : null;
+  if (!c) return [notedText(settings, null), time].filter(Boolean).join(" · ") || null;
+  const temps = (c.nozzles || []).map((n) => n.temp).filter(Boolean), k = settings?.k || settings?.noted?.k_factor;
   return [temps.length ? `${temps.length > 1 ? "Buses" : "Buse"} ${degrees(temps.join(" / "))}` : null, c.bed ? `Plateau ${degrees(c.bed)}` : null,
     c.chamber ? `Caisson ${degrees(c.chamber)}` : null, k ? `K ${k}` : null,
-    c.speed && c.speed !== "standard" ? SPEEDS[c.speed] : null].filter(Boolean).join(" · ") || null;
+    c.speed && c.speed !== "standard" ? SPEEDS[c.speed] : null, time].filter(Boolean).join(" · ") || null;
 }

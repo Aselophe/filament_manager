@@ -57,6 +57,17 @@ def test_set_temperatures_are_kept_not_those_of_the_end(client, follow):
                  "speed": "standard", "speed_pct": None, "layers": 240}
 
 
+def test_heating_before_the_first_layer_does_not_count(client, follow):
+    """Mise à niveau du plateau : la buse est réglée plus froide, parfois plus longtemps que ne dure une petite pièce."""
+    s = spool(client, "AMS1-2")
+    for _ in range(3):
+        follow(at(progress=0, left=(140, 140), layer=(0, 240)))
+    follow(at(layer=(1, 240)))
+    follow(at(**COOLING))
+    finish(client, (s, 45))
+    assert last(client)["conditions"]["nozzles"][0]["temp"] == 220
+
+
 def test_two_nozzles_each_with_the_temperature_it_prints_at(client, follow):
     """L'autre buse attend, plus froide : cela ne compte pas."""
     s = spool(client, "AMS1-2")
@@ -93,12 +104,41 @@ def test_duration(client, follow, monkeypatch):
     follow(at(**COOLING, start=start))
     finish(client, (s, 45))
     assert last(client)["conditions"]["minutes"] in (160, 161)
+    assert last(client)["minutes"] in (160, 161)
+    # finie pendant que l'imprimante était hors ligne
+    follow(at(start=start))
+    follow(at("offline", start=start))
+    follow(at(**COOLING, start=start))
+    finish(client, (s, 45))
+    assert (last(client)["conditions"]["minutes"], last(client)["minutes"]) == (None, None)
     # fin vue trop tard : on ne sait pas quand elle a eu lieu
     follow(at(start=start))
     monkeypatch.setattr(watcher, "GAP_S", -1)
     follow(at(**COOLING, start=start))
     finish(client, (s, 45))
     assert last(client)["conditions"]["minutes"] is None
+
+
+def test_start_and_duration_of_older_prints(client):
+    """Suivies avant la 0.7.17 : le début et la fin étaient déjà notés."""
+    from datetime import datetime
+    s = spool(client)
+    i = note(client, (s, 10))
+    assert (last(client)["start"], last(client)["minutes"]) == (None, None)  # notée à la main
+    began = datetime(2026, 12, 20, 14, 10).astimezone()
+    conn = connect(client.data_dir)
+    def shown(start, end, reason=None):
+        conn.execute("UPDATE prints SET started_at = ?, ended_at = ?, reason = ? WHERE id = ?", (start, end, reason, i))
+        conn.commit()
+        p, = get(client, f"/api/prints/by-spool/{s['id']}")["prints"]
+        assert (p["start"], p["minutes"]) == (last(client)["start"], last(client)["minutes"])
+        return p["start"], p["minutes"]
+    from datetime import timezone
+    assert shown(began.astimezone(timezone.utc).isoformat(), "2026-12-20T16:50:00") == ("2026-12-20T14:10:00", 160)
+    assert shown(began.isoformat(), "2026-12-20T16:50:00", "fin_non_vue") == ("2026-12-20T14:10:00", None)
+    assert shown(began.isoformat(), "2026-12-20T14:00:00") == (None, None)  # c'était l'heure de fin
+    assert shown("abc", "2026-12-20T14:00:00") == (None, None)
+    conn.close()
 
 
 def test_two_prints_in_a_row_do_not_mix(client, follow):

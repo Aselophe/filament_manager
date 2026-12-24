@@ -62,6 +62,15 @@ def test_nothing_at_rest_and_nothing_from_another_brand(client, follow):
     assert figures(client) is None
 
 
+def test_start_and_total_weight(client, follow):
+    follow(running(progress_details()))
+    l, = get(client, "/api/prints/live")
+    assert (l["start"], l["total_g"]) == ("2026-12-24T10:00:00+00:00", 45)
+    follow(running(status="idle"))
+    l, = get(client, "/api/prints/live")
+    assert (l["start"], l["total_g"]) == (None, None)
+
+
 LANGUAGES = {  # [buse, cible, buse gauche, buse droite, lit, cible, chambre, cible], comme dans les traductions de ha-bambulab
     "en": ["Nozzle temperature", "Nozzle target temperature", "Left nozzle temperature", "Right nozzle temperature", "Bed temperature",
            "Bed target temperature", "Chamber temperature", "Chamber target temperature"],

@@ -1276,6 +1276,8 @@ export const EN = {
   "Impression déjà traitée": "Print already handled", "Impression introuvable": "Print not found", "Toutes les impressions": "All prints",
   "En ce moment": "Right now", "À vérifier": "To check", "en pause": "paused", "Avancement": "Progress",
   "Humidité de l'AMS": "AMS humidity", "Humidité de l'AMS : {0} %": "AMS humidity: {0} %",
+  "Début": "Start", "Début {0}": "Started {0}", "Début hier {0}": "Started yesterday {0}", "Début le {0}": "Started on {0}",
+  "Reste ≈ {0}": "≈ {0} left", "Temps d'impression": "Print time", "≈ {0} imprimés": "≈ {0} printed",
   "Couches": "Layers", "Durée": "Duration", "mesuré": "measured", "Réglages notés : {0}": "Saved settings: {0}",
   "{0} (imprimante)": "{0} (printer)", "Buses {0}": "Nozzles {0}",
   "Fin vers {0}": "Ends around {0}", "Fin demain vers {0}": "Ends tomorrow around {0}", "Fin le {0} vers {1}": "Ends on {0} around {1}",
