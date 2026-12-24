@@ -502,6 +502,7 @@ export const EN = {
   "Choisissez d'abord la buse montée, dans Buses": "Choose the mounted nozzle first, in Nozzles",
   "Rempli avec l'impression du {0}. Vérifiez, puis enregistrez : ces valeurs remplaceront les réglages de ce filament.":
     "Filled in from the print of {0}. Check, then save: these values will replace this filament's settings.",
+  "Vérifiez aussi que c'était la même buse.": "Also check that it was the same nozzle.",
   "Attention : elle utilisait une buse de {0} mm.": "Careful: it used a {0} mm nozzle.",
   "Copier vers {0}": "Copy to {0}",
   "Copier les réglages de la buse": "Copy the nozzle settings",

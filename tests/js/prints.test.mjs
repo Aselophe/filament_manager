@@ -203,6 +203,15 @@ test("réglages gardés à reprendre pour le filament : ce que l'imprimante a ut
   assert.deepEqual(reusable(null, null), {});
 });
 
+test("réglages à reprendre : une seule bobine a servi, une place sans bobine notée compte aussi", () => {
+  const { onlyLine } = trace;
+  const line = { spool_id: 3, removed_g: 40, grams: 40 };
+  assert.equal(onlyLine([line, { spool_id: 4, removed_g: null, grams: 0 }]), line);
+  assert.equal(onlyLine([line, { spool_id: null, removed_g: null, grams: 30 }]), null);
+  assert.equal(onlyLine([{ ...line, spool_id: null }]), null);
+  assert.equal(onlyLine([]), null);
+});
+
 test("réglages repris : les valeurs de la gamme restent à la gamme, la note et le reste sont gardés", () => {
   const st = { own_values: { nozzle_temp_c: 230, speed_mm_s: 150, note: "sec" }, gamme: { bed_temp_c: 60, flow_ratio: 0.98 } };
   assert.deepEqual(trace.reused({ nozzle_temp_c: 220, bed_temp_c: 60 }, st), { nozzle_temp_c: 220, speed_mm_s: 150, note: "sec", bed_temp_c: null });

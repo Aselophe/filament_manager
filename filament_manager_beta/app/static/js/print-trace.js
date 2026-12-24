@@ -52,6 +52,12 @@ export function shortText({ conditions: c, settings, minutes }) {
     c.speed && c.speed !== "standard" ? SPEEDS[c.speed] : null, time].filter(Boolean).join(" · ") || null;
 }
 
+/** La bobine d'une impression qui n'en a utilisé qu'une ; null si une autre a servi, même non notée, ou si elle est supprimée. */
+export function onlyLine(lines) {
+  const used = lines.filter((l) => l.removed_g || l.grams);
+  return used.length === 1 && used[0].spool_id ? used[0] : null;
+}
+
 /** Valeurs à reprendre pour le filament : celles de l'imprimante d'abord, puis celles qui étaient notées. Sans la buse quand
  *  deux ont servi (laquelle ?), ni un caisson seulement mesuré. */
 export function reusable(conditions, settings) {
