@@ -25,6 +25,8 @@ import { remindWarnings } from "../warnings.js";
 import { currencySymbol } from "../format.js";
 import { customerPicker } from "../customers.js";
 import { matcher } from "../text-search.js";
+import { knownFilament } from "../known-filament.js";
+import { loadLists, newFilamentFields } from "./filaments.js";
 
 export async function render(root, [id], query) {
   if (id === "nouvelle") await renderNew(root, query);
@@ -89,9 +91,12 @@ function referencePicker(sel, filaments) {
     note);
 }
 
+const NEW_NET_G = 1000; // filament d'une bobine neuve d'un nouveau filament, sauf autre poids tapé
+
 /** Champs de la bobine ; read() renvoie le corps de POST/PUT api/spools plus quantity et price_mode
- * (création en lot) — spoolBody() retire ces deux champs. */
-function spoolForm(spool, refs, prefill = {}) {
+ * (création en lot) — spoolBody() retire ces deux champs. `fresh` (création) : champs d'un nouveau filament ; read() met
+ * alors ses valeurs dans new_filament, et filament_id vaut null. */
+function spoolForm(spool, refs, prefill = {}, fresh = null) {
   const { filaments, orders, brands } = refs;
   const filamentSel = select([["", "Choisir une référence…"],
     ...filaments.map((f) => [f.id, f.label + reviewSuffix(f.rating, f.usage_status)])],
@@ -145,9 +150,9 @@ function spoolForm(spool, refs, prefill = {}) {
   const tareHint = h("span", { class: "hint" });
 
   function updateHints() {
-    const f = filaments.find((x) => String(x.id) === filamentSel.value);
-    initialIn.placeholder = f ? String(f.nominal_net_g) : "";
-    setText(initialHint, f ? `Vide = poids nominal de la référence (${grams(f.nominal_net_g)})` : "");
+    const f = isNew ? null : filaments.find((x) => String(x.id) === filamentSel.value);
+    initialIn.placeholder = f ? String(f.nominal_net_g) : isNew ? String(NEW_NET_G) : "";
+    setText(initialHint, isNew ? `Filament dans la bobine neuve. Vide = ${grams(NEW_NET_G)}` : f ? `Vide = poids de la bobine neuve selon la référence (${grams(f.nominal_net_g)})` : "");
     const brand = f && brands.find((b) => b.id === f.brand_id);
     if (supportSel.value === "marque" && brand && brand.default_tare_g !== null) {
       setText(tareHint, `Laissé vide : le poids par défaut de la marque (${grams(brand.default_tare_g)})`);
@@ -159,41 +164,76 @@ function spoolForm(spool, refs, prefill = {}) {
   }
   filamentSel.addEventListener("change", updateHints);
   supportSel.addEventListener("change", updateHints);
-  updateHints();
   // Changement de commande : la date d'achat est vidée pour que le serveur prenne la date de la
   // nouvelle commande ; sans commande, une date est requise (date enregistrée, sinon aujourd'hui).
   orderSel.addEventListener("change", () => {
     dateIn.value = orderSel.value ? "" : (spool ? spool.purchase_date : todayInput());
   });
 
-  const el = h("div", { class: "form-grid" },
-    h("div", { class: "span-2" }, referencePicker(filamentSel, filaments)),
-    field("Commande", orderSel),
-    field("Date d'achat", dateIn, "Vide = date de la commande"),
-    spool ? null : field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"),
-    field(`Prix d'achat (${currencySymbol()})`, priceIn),
-    spool ? null : modeRadios,
-    spool ? null : lotLine,
-    field("Poids net initial (g)", initialIn, initialHint),
-    field("Type de bobine", supportSel),
-    field("Poids de la bobine vide (g)", tareIn, tareHint),
-    spool ? null : locationField,
-    h("div", { class: "span-2" }, field("Note", noteIn)));
+  const reference = h("div", { class: "span-2" }, referencePicker(filamentSel, filaments));
+  const order = [field("Commande", orderSel), field("Date d'achat", dateIn, "Vide = date de la commande")];
+  const price = field(`Prix d'achat (${currencySymbol()})`, priceIn);
+  const weights = [field("Filament au départ (g)", initialIn, initialHint), field("Type de bobine", supportSel),
+    field("Poids de la bobine vide (g)", tareIn, tareHint)];
+  const note = h("div", { class: "span-2" }, field("Note", noteIn));
+  let isNew = false; // « Nouveau filament » choisi
+  let el, more;
+  if (spool) {
+    el = h("div", { class: "form-grid" }, reference, order, price, weights, note);
+    updateHints();
+  } else {
+    // l'essentiel d'abord ; le reste sous « Plus de détails », ouvert quand la bobine s'ajoute à une commande
+    const what = h("div", { class: "span-2 form-grid" }), extra = h("div", { class: "form-grid" });
+    const tabs = [["Filament connu", false], ["Nouveau filament", true]].map(([label, value]) =>
+      h("button", { type: "button", role: "tab", class: "tab", onclick: () => choose(value) }, label));
+    const choose = (value) => {
+      isNew = value;
+      tabs.forEach((t, i) => t.setAttribute("aria-selected", String(Boolean(i) === value)));
+      what.replaceChildren(...(value ? fresh.main : [reference]));
+      extra.replaceChildren(...(value ? fresh.more : []));
+      updateHints();
+    };
+    more = h("details", { class: "fold span-2 more-details", open: Boolean(prefill.order_id) }, h("summary", {}, "Plus de détails"),
+      h("p", { class: "hint" }, "Commande, date, poids, type de bobine, note…"), extra, h("div", { class: "form-grid" }, order, weights, note));
+    choose(!filaments.length);
+    el = h("div", { class: "form-grid" },
+      filaments.length ? h("div", { class: "tabs span-2", role: "tablist", "aria-label": "Filament" }, tabs) : null,
+      what, price, field("Quantité", quantityIn, "Bobines identiques à créer (1 à 50)"), modeRadios, lotLine, locationField, more);
+  }
 
   function read() {
-    if (!filamentSel.value) throw new Error("Choisissez une référence");
+    if (!isNew && !filamentSel.value) throw new Error("Choisissez une référence");
+    const newFilament = isNew ? fresh.read() : null;
+    try {
+      return values(newFilament);
+    } catch (e) {
+      if (more) more.open = true; // le champ à corriger est peut-être replié
+      throw e;
+    }
+  }
+
+  function values(newFilament) {
     const n = spool ? 1 : quantity();
     if (n === null) throw new Error("Quantité : nombre entier de 1 à 50");
+    const initial = readNumber(initialIn, parseGrams, "Filament au départ");
+    // dit ici : refusé par le serveur, ce serait après la création du nouveau filament
+    if (initial !== null && initial <= 0) throw new Error("Filament au départ : plus que 0 g attendu");
+    const price = readNumber(priceIn, parseAmountToCents, "Prix d'achat");
+    if (price < 0) throw new Error("Prix d'achat : 0 ou plus attendu");
+    const tare = readNumber(tareIn, parseGrams, "Poids de la bobine vide");
+    if (tare < 0) throw new Error("Poids de la bobine vide : 0 g ou plus attendu");
+    if (!dateIn.value && !orderSel.value) throw new Error("Indiquez la date d'achat");
     return {
       quantity: n,
       price_mode: priceMode,
-      filament_id: Number(filamentSel.value),
+      filament_id: isNew ? null : Number(filamentSel.value),
+      new_filament: newFilament,
       order_id: orderSel.value ? Number(orderSel.value) : null,
       purchase_date: dateIn.value || null,
-      price_cents: readNumber(priceIn, parseAmountToCents, "Prix d'achat"),
-      initial_net_g: readNumber(initialIn, parseGrams, "Poids net initial"),
+      price_cents: price,
+      initial_net_g: initial ?? (isNew ? NEW_NET_G : null),
       support: supportSel.value || null,
-      tare_g: readNumber(tareIn, parseGrams, "Poids de la bobine vide"),
+      tare_g: tare,
       location: spool ? spool.location : locationSel.value,
       note: noteIn.value.trim() || null,
     };
@@ -201,8 +241,8 @@ function spoolForm(spool, refs, prefill = {}) {
   return { el, read };
 }
 
-/** Corps de POST/PUT api/spools (sans les champs de lot). */
-function spoolBody({ quantity, price_mode: _mode, ...body }) {
+/** Corps de POST/PUT api/spools (sans les champs de lot ni ceux d'un nouveau filament). */
+function spoolBody({ quantity, price_mode: _mode, new_filament: _new, ...body }) {
   return body;
 }
 
@@ -215,15 +255,20 @@ async function loadRefs() {
 // ---------- Création ----------
 
 async function renderNew(root, query) {
-  const refs = await loadRefs();
+  const [refs, lists] = await Promise.all([loadRefs(), loadLists()]);
   root.append(h("div", { class: "page-head" }, h("h1", {}, "Nouvelle bobine")));
-  if (!refs.filaments.length) {
-    root.append(h("section", { class: "card" },
-      h("p", {}, "Aucune référence de filament. Créez d'abord une référence (marque, modèle, matière, couleur)."),
-      h("a", { class: "btn primary", href: "#/reference/nouvelle" }, "Créer une référence")));
-    return;
-  }
-  const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id });
+  const form = spoolForm(null, refs, { filament_id: query.filament_id, order_id: query.order_id }, newFilamentFields(lists));
+  /** Référence du nouveau filament : celle qui existe déjà, sinon créée ; un nouvel essai retrouve celle du premier. */
+  let madeId = null;
+  const filamentFor = async (values) => {
+    if (!values.new_filament) return values.filament_id;
+    const known = knownFilament(refs.filaments, values.new_filament);
+    if (known) return known.id;
+    const created = await api.post("api/filaments", { ...values.new_filament, nominal_net_g: values.initial_net_g });
+    refs.filaments.push(created);
+    madeId = created.id;
+    return created.id;
+  };
   const save = h("button", { type: "submit", class: "btn primary" }, "Créer la bobine");
   root.append(h("form", {
     class: "card",
@@ -233,6 +278,7 @@ async function renderNew(root, query) {
         save.disabled = true;
         try {
           const values = form.read();
+          values.filament_id = await filamentFor(values);
           if (values.quantity > 1) {
             await api.post("api/spools/batch",
               { quantity: values.quantity, price_mode: values.price_mode, spool: spoolBody(values) });
@@ -241,7 +287,7 @@ async function renderNew(root, query) {
             return;
           }
           const created = await api.post("api/spools", spoolBody(values));
-          toast("Bobine créée", "ok");
+          toast(values.new_filament && values.filament_id !== madeId ? "Bobine créée : vous aviez déjà ce filament" : "Bobine créée", "ok");
           movedMessage(created.moved_to_stock);
           go(`#/bobine/${created.id}`);
         } finally {
@@ -309,7 +355,7 @@ function header(s) {
 function remainingCard({ spool: s, prints, open, reload }) {
   const noted = prints.prints.find((p) => p.id === open.noted);
   const exited = Boolean(s.exit_at);
-  const modes = [["percent", "%"], ["net", "g net"], ["gross", "Poids brut"]];
+  const modes = [["percent", "%"], ["net", "Grammes"], ["gross", "Balance"]];
   let mode = "percent";
   const input = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "big-input",
     "aria-label": "Nouveau restant", disabled: exited });
@@ -327,7 +373,7 @@ function remainingCard({ spool: s, prints, open, reload }) {
     if (mode === "percent") {
       unit.textContent = "%";
       input.placeholder = String(s.percent);
-      setText(hint, `Pourcentage du poids initial (${grams(s.initial_net_g)}).`);
+      setText(hint, `Pourcentage du filament au départ (${grams(s.initial_net_g)}).`);
     } else if (mode === "net") {
       unit.textContent = "g";
       input.placeholder = String(s.remaining_g);
@@ -590,10 +636,10 @@ function infoCard({ spool: s, refs }) {
     ["Commande", order ? h("a", { href: `#/commande/${order.id}` }, orderLabel(order)) : "Sans commande"],
     ["Date d'achat", dateFr(s.purchase_date)],
     ["Prix d'achat", chf(s.price_cents)],
-    ["Quote-part des frais", chf(s.fee_share_cents)],
+    ["Part des frais", chf(s.fee_share_cents)],
     ["Coût réel", chf(s.real_cost_cents)],
     ["Coût au kg", chf(s.cost_per_kg_cents)],
-    ["Poids net initial", grams(s.initial_net_g)],
+    ["Filament au départ", grams(s.initial_net_g)],
     ["Type de bobine", support],
     ["Bobine vide", tare],
     ["Entamée le", dateTimeFr(s.opened_at)],
@@ -623,7 +669,7 @@ function printsCard({ prints, open, reload }) {
 
 function historyCard({ spool: s, events, reload }) {
   const items = [h("li", { class: "event" },
-    h("span", { class: "event-main" }, h("span", {}, "Poids initial"),
+    h("span", { class: "event-main" }, h("span", {}, "Filament au départ"),
       h("span", { class: "num strong" }, grams(s.initial_net_g))))];
   for (const e of events) {
     const used = e.before_g - e.remaining_g;
@@ -666,7 +712,7 @@ async function editEvent(s, e, reload) {
       },
     },
     field("Date", atIn),
-    field("Restant (g net)", gIn, `0 à ${grams(s.initial_net_g)}`),
+    field("Restant (g)", gIn, `0 à ${grams(s.initial_net_g)}`),
     err,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn danger", onclick: async () => {

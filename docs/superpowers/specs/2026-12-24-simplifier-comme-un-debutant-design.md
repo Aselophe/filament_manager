@@ -9,7 +9,7 @@ de les traiter tous, dans l'ordre, d'après des maquettes. Son détail : des mot
    dans Impressions et dans la Comptabilité. Sur la fiche, un encadré permet aussitôt de changer le résultat ou d'annuler.
    Annuler efface l'impression (`DELETE api/prints/{id}`, notées à la main seulement). Corriger le restant (%, g, balance)
    n'est pas une impression. Les anciens « −50 g » restent des relevés : rien ne les distingue d'une correction.
-2. **Une bobine en un formulaire.** « Filament déjà connu » ou « Nouveau filament » (marque, matière, couleur) ; la référence
+2. **Une bobine en un formulaire.** « Filament connu » ou « Nouveau filament » (marque, matière, couleur) ; la référence
    est créée avec la bobine, ou reprise si elle existe déjà. Le reste est sous « Plus de détails ».
 3. **Accueil.** Une impression à valider tient sur une ligne, avec « Modifier » ; « À racheter » passe après les places.
    Une impression incertaine, à compléter ou qui viderait une bobine reste dépliée.

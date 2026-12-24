@@ -45,6 +45,9 @@ const BETA = ADDON.endsWith("_beta");
 const CHIPS = existsSync(join(ROOT, ADDON, "app/services/print_chips.py"));
 const FAILED = existsSync(join(ROOT, ADDON, "app/services/print_results.py"));
 const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
+const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
+const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
+const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
 const FIGURES = existsSync(join(ROOT, ADDON, "app/services/print_figures.py"));
 const CORRECT = existsSync(join(ROOT, ADDON, "app/services/print_correct.py"));
@@ -98,6 +101,14 @@ try {
     if (hash.startsWith("/parametres")) {
       await page.$$eval(".fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
     }
+    // Comptabilité courte : tout ouvert pour les étapes qui y travaillent (voir (dc) pour la page telle quelle)
+    if (SHORT_STATS && hash === "/compta") {
+      await page.waitForSelector(".chart-card");
+      await page.$$eval("#main .fold-head[aria-expanded='false']", (buttons) => buttons.forEach((b) => b.click()));
+      await page.$$eval(".period .fold, .chart-filters", (all) => all.forEach((d) => { d.open = true; }));
+    }
+    // nouvelle bobine : « Plus de détails » ouvert pour les étapes qui y travaillent (voir (cx) pour la page telle quelle)
+    if (hash.startsWith("/bobine/nouvelle")) await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
     // aucun « null » / « undefined » écrit dans la page (valeur absente ajoutée telle quelle)
     const stray = await page.evaluate(() => {
       const walker = document.createTreeWalker(document.querySelector("#main"), NodeFilter.SHOW_TEXT);
@@ -419,7 +430,7 @@ try {
 
   step("(w) comptabilité : détail des sorties replié, ouvert d'un clic", async () => {
     await open("/compta");
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Sorties de stock" }) });
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /Sorties de stock|Ventes, dons et pertes/ }) });
     await card.getByText("Ventes", { exact: true }).waitFor(); // totaux toujours visibles
     const table = card.locator("table");
     assert.equal(await table.isVisible(), false);
@@ -848,7 +859,7 @@ try {
     await card("Graphique").getByRole("group", { name: "Unité" }).getByRole("button", { name: "CHF" }).click();
     await card("Prix moyen au kg").getByText(/CHF\/kg/).first().waitFor();
     // les plus consommées : fromage des références, légende à droite (couleur, nom, grammes, part)
-    const top = card("Les plus consommées");
+    const top = card(/Les plus (consommées|utilisées)/);
     await top.locator("svg.pie .slice").first().waitFor();
     const legend = top.locator(".pie-legend li");
     assert.equal(await legend.count(), await top.locator("svg.pie .slice").count());
@@ -856,19 +867,20 @@ try {
     assert.match(await legend.first().locator("a").getAttribute("href"), /^#\/reference\/\d+$/);
     assert.equal(await top.getByRole("heading", { name: "Bobines" }).count(), 0); // classement des bobines retiré
     if (SHOTS) await top.screenshot({ path: join(SHOTS, "fromage-390.png") });
-    const rep = card("Répartition");
-    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), 1); // un seul choix pour les deux cartes
+    const rep = card(/^(Répartition|Dépenses) par/);
+    // un seul choix pour les deux cartes, montré dans chacune (elles s'ouvrent séparément)
+    assert.equal(await page.getByRole("group", { name: "Regrouper par" }).count(), SHORT_STATS ? 2 : 1);
     const asked = [];
     const onReq = (r) => { if (r.url().includes("/api/stats/")) asked.push(new URL(r.url()).pathname); };
     page.on("request", onReq);
-    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière" }).click();
-    await page.getByRole("group", { name: "Regrouper par" }).getByRole("button", { name: "Matière", pressed: true }).waitFor();
-    await card("Répartition").getByText("PLA").first().waitFor();
-    assert.match(await card("Répartition").locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
+    await page.getByRole("group", { name: "Regrouper par" }).last().getByRole("button", { name: "Matière" }).click();
+    await page.getByRole("group", { name: "Regrouper par" }).last().getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    await card(/^(Répartition|Dépenses) par/).getByText("PLA").first().waitFor();
+    assert.match(await card(/^(Répartition|Dépenses) par/).locator(".row-sub").first().innerText(), /CHF utilisés · .* kg/);
     page.off("request", onReq);
     assert.deepEqual(asked, ["/api/stats/breakdown"]); // seule la répartition est rechargée
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-390.png"), fullPage: true });
-    await card("Répartition").locator(".bar-name a").first().click();
+    await card(/^(Répartition|Dépenses) par/).locator(".bar-name a").first().click();
     await page.waitForFunction(() => location.hash.startsWith("#/bobines?material_id="));
     await page.locator("a.spool-row, .empty-list").first().waitFor();
     assert.notEqual(await page.getByLabel("Matière", { exact: true }).inputValue(), "");
@@ -880,7 +892,7 @@ try {
     await open("/compta");
     await page.getByRole("button", { name: "Tout" }).click();
     await card("Résumé").getByText("Période précédente").waitFor({ state: "detached" });
-    const href = await card("Exports").getByRole("link", { name: "Commandes" }).getAttribute("href");
+    const href = await card(/^(Exports|Fichiers pour un tableur)$/).getByRole("link", { name: "Commandes" }).getAttribute("href");
     assert.equal((await fetch(`${BASE}/${href}`)).status, 200);
     await page.getByRole("button", { name: "Cette année" }).click();
   });
@@ -918,7 +930,7 @@ try {
     const white = await api("POST", "api/filaments", { brand_id: poly.id, model: "PolyLite", material_id: petg.material_id,
       color_name: "Blanc", color_hex: "#FFFFFF" });
     await open("/reglages");
-    await page.locator("h1", { hasText: "Gammes" }).waitFor();
+    await page.locator("h1", { hasText: PLAIN ? "Réglages d'impression" : "Gammes" }).waitFor();
     await page.locator("a.line-row", { hasText: "PolyLite" }).click();
     await page.locator("h1", { hasText: "Polymaker PolyLite" }).waitFor();
     const spec = page.locator("section.card", { has: page.locator("h2", { hasText: "Fiche fabricant" }) });
@@ -1279,6 +1291,70 @@ try {
     await page.locator(".ref-result", { hasText: "Vert forêt" }).waitFor();
   });
 
+  if (ONE_FORM) step("(da) bobine d'un nouveau filament : un seul formulaire, référence créée ou reprise", async () => {
+    const count = async () => (await api("GET", "api/filaments")).length;
+    const before = await count();
+    const fill = async (color) => {
+      await open("/bobine/nouvelle");
+      await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
+      await page.getByRole("tab", { name: "Nouveau filament" }).click();
+      assert.equal(await page.getByLabel("Référence", { exact: true }).count(), 0);
+      await page.getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
+      await page.getByLabel("Matière", { exact: true }).selectOption({ label: "PETG" });
+      await page.getByRole("group", { name: "Palette" }).getByRole("button", { name: "Violet", exact: true }).click();
+      if (color) await page.getByLabel("Nom de la couleur").fill(color);
+      await page.getByLabel("Prix d'achat (CHF)").fill("18");
+    };
+    const create = async () => {
+      await page.getByRole("button", { name: "Créer la bobine" }).click();
+      await page.waitForFunction(() => /^#\/bobine\/\d+$/.test(location.hash));
+      return api("GET", `api/spools/${page.url().split("/").pop()}`);
+    };
+    await fill();
+    assert.equal(await page.getByLabel("Commande", { exact: true }).isVisible(), false); // replié
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "nouvelle-bobine-390.png"), fullPage: true });
+    const first = await create();
+    assert.match(first.label, /Polymaker PETG Violet/);
+    assert.equal(first.price_cents, 1800);
+    assert.equal(await count(), before + 1);
+    // la même, tapée autrement : référence reprise
+    await fill("violet");
+    await api("PUT", `api/filaments/${first.filament_id}`, { ...(await api("GET", `api/filaments/${first.filament_id}`)), nominal_net_g: 250 });
+    const second = await create();
+    await page.getByText("Bobine créée : vous aviez déjà ce filament").waitFor();
+    assert.equal(second.filament_id, first.filament_id);
+    assert.equal(second.initial_net_g, 1000); // le poids annoncé par le formulaire, pas celui de la référence reprise
+    assert.equal(await count(), before + 1);
+    // la bobine est refusée après la création de la référence : un nouvel essai n'en crée pas une seconde
+    await fill("Prune");
+    await page.route("**/api/spools", (r) => r.fulfill({ status: 500, json: { detail: "Essai raté" } }), { times: 1 });
+    await page.getByRole("button", { name: "Créer la bobine" }).click();
+    await page.getByText("Essai raté").waitFor();
+    const third = await create();
+    assert.equal(await count(), before + 2);
+    // un champ replié est faux : il se montre
+    await fill();
+    await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = true; }));
+    await page.getByLabel("Filament au départ (g)").fill("abc");
+    await page.$$eval(".more-details", (all) => all.forEach((d) => { d.open = false; }));
+    await page.getByRole("button", { name: "Créer la bobine" }).click();
+    await page.getByText("Filament au départ : nombre invalide").waitFor();
+    assert.equal(await page.getByLabel("Filament au départ (g)").isVisible(), true);
+    // ce que le serveur refuserait est dit avant de créer la référence
+    await page.getByLabel("Nom de la couleur").fill("Jamais créée");
+    for (const [label, value, error] of [["Filament au départ (g)", "0", "Filament au départ : plus que 0 g attendu"], ["Prix d'achat (CHF)", "-5", "Prix d'achat : 0 ou plus attendu"],
+      ["Poids de la bobine vide (g)", "-3", "Poids de la bobine vide : 0 g ou plus attendu"], ["Date d'achat", "", "Indiquez la date d'achat"]]) {
+      await page.getByLabel(label).fill(value);
+      await page.getByLabel(label).press("Enter"); // le message d'erreur précédent peut couvrir le bouton
+      await page.getByText(error).waitFor();
+      if (label !== "Date d'achat") await page.getByLabel(label).fill("");
+    }
+    assert.equal(await count(), before + 2);
+    for (const s of [first, second, third]) await api("DELETE", `api/spools/${s.id}`);
+    for (const id of [first.filament_id, third.filament_id]) await api("DELETE", `api/filaments/${id}`);
+  });
+
   step("(ax) « −50 g » : un double toucher ne part qu'une fois", async () => {
     const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-12-01`, initial_net_g: 1000 });
     await open(`/bobine/${s.id}`);
@@ -1392,7 +1468,7 @@ try {
     try {
       await open("/");
       const card = page.locator("section.card", { has: page.getByRole("heading", { name: "Pour commencer" }) });
-      assert.equal(await card.getByRole("link").count(), 3);
+      assert.equal(await card.getByRole("link").count(), ONE_FORM ? 2 : 3);
     } finally {
       await page.unroute("**/api/dashboard");
     }
@@ -1712,7 +1788,7 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     propose("Neuve", 0, 12, [["AMS 1 · 1", a.id, 12, 990]]);
     propose("Support casque", 1, 58, [["AMS 1 · 2", a.id, 42, 1000], ["AMS 1 · 4", b.id, 8, 5], ["AMS 9 Tray 1", null, 8, null]]);
     await open("/");
-    const card = page.locator("section.card", { has: page.locator("h2", { hasText: "Impressions terminées" }) });
+    const card = page.locator("section.card", { has: page.locator("h2", { hasText: /Impressions terminées|à valider/ }) });
     const blocks = card.locator(".print-block");
     assert.equal(await blocks.count(), 2);
     const block = blocks.first();
@@ -1752,6 +1828,102 @@ c.commit()`, join(dataDir, "data", "filaments.db"), JSON.stringify([name, comple
     await page.locator(".print-block").getByRole("button", { name: "Ignorer" }).click();
     await page.waitForFunction(() => !document.querySelector(".print-block"));
     for (const s of [a, b, c]) await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (PLAIN) step("(cy) accueil : impression sûre à valider sur une ligne, « Modifier » l'ouvre ; places avant « À racheter »", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const again = async (name) => {
+      const { id } = await api("POST", "api/prints", { name, printer_id: null, lines: [{ spool_id: s.id, grams: 42 }] });
+      await api("POST", `api/prints/${id}/undo`);
+    };
+    const left = async () => (await api("GET", `api/spools/${s.id}`)).remaining_g;
+    await again("Porte-clés");
+    const alert = await api("POST", "api/stock-alerts", { filament_id: petg.id, unit: "neuves", threshold: 50 });
+    await open("/");
+    const card = page.locator("section.card.prints");
+    assert.equal(await card.locator("h2").innerText(), "1 impression à valider");
+    assert.equal(await card.locator(".print-block").isVisible(), false);
+    const order = await page.$$eval(".slot-group, .restock", (all) => all.map((e) => e.classList.contains("restock")));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b)); // « À racheter » en dernier
+    assert.ok(order.at(-1));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "accueil-court-390.png"), fullPage: true });
+    await card.getByRole("button", { name: "Retirer 42 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 958);
+    // corriger d'abord
+    await again("Patère");
+    await open("/");
+    await card.getByRole("button", { name: "Modifier" }).click();
+    await card.locator(".print-grams input").fill("50");
+    await card.getByRole("button", { name: "Retirer 50 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 908);
+    // une autre validée d'un toucher pendant qu'on en corrige une : ce qui est tapé reste
+    await again("Bague");
+    await again("Clip");
+    await open("/");
+    const mine = card.locator(".print-block", { hasText: "Bague" });
+    await card.locator(".print-plain", { hasText: "Bague" }).getByRole("button", { name: "Modifier" }).click();
+    await mine.locator(".print-grams input").fill("7");
+    await card.locator(".print-plain", { hasText: "Clip" }).getByRole("button", { name: "Retirer 42 g" }).click();
+    await card.locator("h2", { hasText: "1 impression à valider" }).waitFor();
+    assert.equal(await card.getByText("Clip").count(), 0);
+    await mine.getByRole("button", { name: "Retirer 7 g" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await left(), 859);
+    await api("DELETE", `api/stock-alerts/${alert.id}`);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (PLAIN) step("(cz) barre du bas : les impressions à un toucher ; les cinq cases tiennent ; mots simples", async () => {
+    await open("/");
+    const shown = () => page.$$eval(".nav-item", (all) => all.filter((e) => e.offsetWidth).map((e) => ({ text: e.innerText.trim(), cut: e.scrollWidth > e.clientWidth })));
+    assert.deepEqual((await shown()).map((x) => x.text), ["Accueil", "Bobines", "Impressions", "Références", "Plus"]);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.deepEqual((await shown()).filter((x) => x.cut), [], `${width} px`);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `barre-${width}.png`) });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".nav-items").getByText("Impressions").click();
+    await page.locator("h1", { hasText: "Impressions" }).waitFor();
+    const s = await api("POST", "api/spools", { filament_id: galaxy.id, purchase_date: `${YEAR}-02-01`, tare_g: 250 });
+    await open(`/bobine/${s.id}`);
+    await page.getByRole("tab", { name: "Balance" }).click();
+    await page.getByRole("tab", { name: "Grammes" }).waitFor();
+    const text = await page.locator("#main").evaluate((e) => e.textContent);
+    for (const word of ["g net", "Poids brut", "Quote-part", "Poids net"]) assert.ok(!text.includes(word), word);
+    await api("DELETE", `api/spools/${s.id}`);
+  });
+
+  if (SHORT_STATS) step("(dc) Comptabilité courte : résumé, impressions, graphique ; le reste replié, gardé ouvert au retour", async () => {
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/#/compta`);
+    await page.locator("svg.chart").waitFor();
+    const heads = page.locator("#main .fold-head");
+    const titles = await heads.allInnerTexts();
+    for (const t of ["Prix moyen au kg", "Dépenses par marque", "Les plus utilisées", "Ventes, dons et pertes", "Fichiers pour un tableur"]) assert.ok(titles.includes(t), t);
+    assert.equal(await page.locator("#main .fold-head[aria-expanded='true']").count(), 0);
+    assert.equal(await page.getByLabel("Du", { exact: true }).isVisible(), false);
+    assert.equal(await page.getByLabel("Marque", { exact: true }).isVisible(), false);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "compta-courte-390.png"), fullPage: true });
+    // autre regroupement : la carte ouverte le reste, l'autre reste fermée ; un aller-retour aussi
+    const split = page.locator("section.card", { has: page.locator("h2", { hasText: /^Dépenses par/ }) });
+    await heads.filter({ hasText: "Dépenses par marque" }).click();
+    await split.getByRole("button", { name: "Matière" }).click();
+    await heads.filter({ hasText: "Dépenses par matière" }).waitFor();
+    assert.deepEqual(await page.locator("#main .fold-head[aria-expanded='true']").allInnerTexts(), ["Dépenses par matière"]);
+    await page.evaluate(() => { location.hash = "#/"; });
+    await page.locator("h1", { hasText: "Accueil" }).waitFor();
+    await page.evaluate(() => { location.hash = "#/compta"; });
+    await split.getByRole("button", { name: "Matière", pressed: true }).waitFor();
+    // filtre du graphique et dates : ouverts d'un toucher, et tant qu'ils servent
+    await page.getByText("Filtrer (matière, marque)").click();
+    await page.locator(".chart-card").getByLabel("Marque", { exact: true }).selectOption({ label: "Polymaker" });
+    await page.locator(".chart-filter-note").waitFor();
+    assert.equal(await page.locator(".chart-card").getByLabel("Marque", { exact: true }).isVisible(), true);
+    await page.getByText("Choisir les dates").click();
+    await page.getByLabel("Du", { exact: true }).waitFor();
   });
 
   step("(cb) réglage « Suivi des impressions » : imprimante de toute marque, coupé au départ", async () => {

@@ -43,12 +43,12 @@ const ROUTES = [
 const NAV = [
   ["accueil", "Accueil", "#/", true],
   ["bobines", "Bobines", "#/bobines", true],
+  ["impressions", "Impressions", "#/impressions", true],
   ["references", "Références", "#/references", true],
-  ["impressions", "Impressions", "#/impressions", false],
   ["commandes", "Commandes", "#/commandes", false],
   ["clients", "Clients", "#/clients", false],
   ["buses", "Buses", "#/buses", false],
-  ["reglages", "Gammes", "#/reglages", false],
+  ["reglages", "Réglages d'impression", "#/reglages", false],
   ["compta", "Comptabilité", "#/compta", false],
   ["parametres", "Paramètres", "#/parametres", false],
 ];

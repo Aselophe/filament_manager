@@ -5,6 +5,7 @@ import { alertRule, currentText } from "../alerts.js";
 import { appearanceCard } from "../theme.js";
 import { icon } from "../icons.js";
 import { api } from "../api.js";
+import { foldCard } from "../fold-card.js";
 import { dateFr, dateTimeFr, grams } from "../format.js";
 import { loadLocations } from "../locations.js";
 import { parseGrams } from "../parse.js";
@@ -110,34 +111,28 @@ const ABOUT = {
  */
 function foldSections(root, openKey) {
   const opened = openSet();
-  if (openKey) opened.add(openKey);
+  if (openKey) {
+    opened.add(openKey);
+    saveOpen(opened);
+  }
   const cards = [...root.querySelectorAll(":scope > section.card")].filter((c) => c.querySelector("h2"));
   cards.forEach((card) => {
     const h2 = card.querySelector("h2");
-    const title = h2.textContent;
-    const key = slug(title);
+    const key = slug(h2.textContent);
     card.dataset.key = key;
-    card.classList.add("fold-card", "anchored");
+    card.classList.add("anchored");
     card.id ||= `section-${key}`;
-    const button = h("button", { type: "button", class: "fold-head", "aria-expanded": "false" }, title);
-    h2.replaceChildren(button);
-    // le titre reste le premier enfant de la carte (le reste est masqué quand elle est repliée)
-    card.prepend(h2);
+    const button = foldCard(card, opened.has(key), (open) => {
+      const now = openSet();
+      if (open) now.add(key); else now.delete(key);
+      saveOpen(now);
+    });
     if (ABOUT[key]) {
       // la phrase s'ouvre au toucher comme le titre ; au clavier, le bouton du titre suffit
       const about = h("p", { class: "fold-about", id: `a-quoi-sert-${key}`, onclick: () => button.click() }, ABOUT[key]);
       button.setAttribute("aria-describedby", about.id);
       h2.after(about);
     }
-    const setOpen = (open) => {
-      card.classList.toggle("open", open);
-      button.setAttribute("aria-expanded", String(open));
-      const now = openSet();
-      if (open) now.add(key); else now.delete(key);
-      saveOpen(now);
-    };
-    button.addEventListener("click", () => setOpen(!card.classList.contains("open")));
-    if (opened.has(key)) setOpen(true);
   });
 }
 

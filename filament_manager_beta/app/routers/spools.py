@@ -352,7 +352,7 @@ def update_spool(spool_id: int, body: SpoolBody, conn: DB):
     v = _resolve_spool_body(conn, body)
     top = conn.execute("SELECT MAX(remaining_g) FROM remaining_events WHERE spool_id = ?", (spool_id,)).fetchone()[0]
     if top is not None and v["initial_net_g"] < top:
-        raise Invalid(f"Poids initial inférieur à un relevé de restant ({top} g)")
+        raise Invalid(f"Filament au départ inférieur à un relevé de restant ({top} g)")
     conn.execute(f"UPDATE spools SET {', '.join(c + ' = ?' for c in SPOOL_COLS)} WHERE id = ?",
                  [v[c] for c in SPOOL_COLS] + [spool_id])
     moved = place_spool(conn, spool_id, body.location)
@@ -412,9 +412,9 @@ def record_remaining(spool_id: int, body: RemainingBody, conn: DB):
             raise Invalid("Poids de la bobine vide inconnu")
         net = value - tare
         if net < 0:
-            raise Invalid(f"Poids brut inférieur au poids de la bobine vide ({tare} g)")
+            raise Invalid(f"Poids sur la balance inférieur à celui de la bobine vide ({tare} g)")
         if net > initial:
-            raise Invalid(f"Restant supérieur au poids initial ({initial} g)")
+            raise Invalid(f"Restant supérieur au filament au départ ({initial} g)")
     return add_event(conn, spool, body.at, round_cents(net))  # arrondi au gramme, demi vers le haut
 
 

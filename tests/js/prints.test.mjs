@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exactGrams } from "../../filament_manager_beta/app/static/js/minus.js";
-import { notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
+import { isPlain, notes, unassigned } from "../../filament_manager_beta/app/static/js/print-card.js";
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
 import { costText, shareText } from "../../filament_manager_beta/app/static/js/print-results.js";
@@ -49,6 +49,18 @@ test("remarques : la raison de demander, sans répéter l'estimation", () => {
   assert.match(notes(p({ completed: false }))[0], /estimé selon l'avancement : corrigez/);
   assert.equal(notes(p({ completed: false, reason: "arretee" })).length, 1);
   assert.deepEqual(notes(p({ total_g: null, reason: "poids", lines: [{ grams: null }] })).length, 2);
+});
+
+test("impression à valider sur une ligne : seulement si rien n'est à vérifier", () => {
+  const line = { spool_id: 1, grams: 42, remaining_g: 820, changed: false, ran_out: false };
+  const p = (more, l) => ({ reason: null, completed: true, result: "reussie", total_g: 42, lines: [{ ...line, ...l }], ...more });
+  assert.equal(isPlain(p()), true);
+  assert.equal(isPlain(p({ lines: [line, { ...line, spool_id: 2, grams: 0 }] })), true);
+  for (const more of [{ reason: "changee" }, { completed: false }, { result: "defauts" }, { total_g: 60 }, { lines: [] }]) assert.equal(isPlain(p(more)), false);
+  assert.equal(isPlain(p({ total_g: 840, lines: [{ ...line, grams: 420 }, { ...line, grams: 420 }] })), false); // deux lignes, une seule bobine : vide
+  for (const l of [{ spool_id: null }, { grams: null }, { grams: 0 }, { changed: true }, { ran_out: true }, { remaining_g: 42 }, { remaining_g: 30 }]) {
+    assert.equal(isPlain(p({}, l)), false, JSON.stringify(l));
+  }
 });
 
 test("bobine proposée pour un filament du fichier : en place, même matière, couleur la plus proche", () => {

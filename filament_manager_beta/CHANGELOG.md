@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.7.16-beta.1
+
+- Nouvelle bobine : un seul formulaire, même pour un filament que vous n'avez jamais eu. Choisissez « Nouveau filament », sa marque,
+  sa matière et sa couleur ; la référence est créée avec la bobine, ou reprise si elle existe déjà.
+- Commande, date, poids et note sont rangés sous « Plus de détails ».
+- Accueil plus court : une impression où tout est sûr se valide sur une ligne, « Modifier » permet de la corriger d'abord. « À
+  racheter » passe sous vos bobines en place.
+- Sur téléphone, « Impressions » est dans la barre du bas.
+- Mots plus simples : « Grammes » et « Balance » pour noter un restant, « Filament au départ », « Part des frais » ; « Gammes » s'appelle
+  « Réglages d'impression ».
+- Comptabilité plus courte : résumé, impressions et graphique d'abord ; le reste s'ouvre en touchant son titre, comme le choix des dates
+  et les filtres du graphique. Rien n'a été retiré.
+
 ## 0.7.15-beta.1
 
 - « En ce moment » montre l'heure de fin prévue, les températures de la buse, du plateau et du caisson, et la valeur K de chaque
