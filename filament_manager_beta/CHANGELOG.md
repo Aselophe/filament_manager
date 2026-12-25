@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.8.3-beta.1
+
+- « Mettre une bobine » : nouveau filtre tout en haut, « Toutes », « Entamées » ou « Neuves ».
+- Marque choisie : ses modèles apparaissent juste en dessous, à filtrer aussi.
+- Les filtres se réduisent entre eux : ce que vous n'avez pas disparaît. Avec PETG choisi, le noir n'est plus proposé si vous n'avez pas
+  de PETG noir, et inversement.
+
 ## 0.8.2-beta.1
 
 - Comptabilité, « Détail par bobine » : deux colonnes, « Réussi » et « Raté », avec les grammes et leur part. Un tiret veut dire qu'il n'y
