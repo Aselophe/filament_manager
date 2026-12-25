@@ -1343,6 +1343,7 @@ export const EN = {
   "{0} : l'AMS y voit une autre bobine Bambu Lab, « {1} » y est notée.": "{0}: the AMS sees another Bambu Lab spool, \"{1}\" is recorded there.",
   "C'est bien elle": "It is this one", "Noté : l'AMS la reconnaîtra": "Noted: the AMS will recognise it", "reconnue": "recognised",
   "Puce Bambu Lab": "Bambu Lab chip", "Reconnue par l'AMS": "Recognised by the AMS",
+  "Ranger la bobine": "Store the spool", "{0} n'est plus dans {1}": "{0} is no longer in {1}",
   "C'est normal": "That's fine", "Noté : plus d'avertissement pour cette place": "Noted: no more warning for this place",
   "Noter une impression": "Log a print", "Fichier d'impression (facultatif)": "Print file (optional)",
   "Remplit les grammes. Fichier .gcode, .gcode.3mf ou .bgcode de votre logiciel d'impression ; il est lu ici, jamais envoyé.":

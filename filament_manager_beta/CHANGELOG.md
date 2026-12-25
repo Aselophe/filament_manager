@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.8.3-beta.1
+
+- Accueil : quand l'imprimante voit vide une place où une bobine est notée, « Ranger la bobine » la range tout de suite, à côté de
+  « C'est normal ». L'application demande où, et la place se libère.
+
 ## 0.8.2-beta.1
 
 - Comptabilité, « Détail par bobine » : deux colonnes, « Réussi » et « Raté », avec les grammes et leur part. Un tiret veut dire qu'il n'y

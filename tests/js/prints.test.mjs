@@ -103,6 +103,11 @@ test("puce Bambu Lab : bobine reconnue, ou autre que celle notée, en français 
   for (const x of [d, { kind: "vide" }]) for (const text of Object.values(live.doubtAnswer(x))) assert.notEqual(tr(text), text);
 });
 
+test("place vue vide : « Ranger la bobine », textes anglais", () => {
+  assert.equal(tr("Ranger la bobine"), "Store the spool");
+  assert.equal(tr("Bambu PLA Noir n'est plus dans AMS 1 · 2"), "Bambu PLA Noir is no longer in AMS 1 · 2");
+});
+
 test("réussies et ratées : part des grammes, coût inconnu dit", () => {
   assert.deepEqual([shareText(0, 0), shareText(0, 50), shareText(1, 500), shareText(20, 120), shareText(50, 50)], ["", "0 %", "< 1 %", "17 %", "100 %"]);
   assert.equal(costText({ grams: 0, cost_cents: 0, unknown_cost: false }), "");
