@@ -13,6 +13,7 @@ from . import camera_live
 log = logging.getLogger(__name__)
 
 ANSWER_S = 15  # Home Assistant doit d'abord préparer la caméra
+CONFIG_S = 5
 SILENT_S = 30  # la page donne signe de vie toutes les cinq secondes
 MOST = 10
 
@@ -35,8 +36,9 @@ class _Session:
                         pass
         except camera_live.FAILED as e:
             log.info("Direct de la caméra arrêté (%s)", type(e).__name__)
-        self.over.set()
-        self.ready.set()
+        finally:
+            self.over.set()
+            self.ready.set()
 
     def _hear(self, message: dict):
         if message.get("success") is False:
@@ -59,7 +61,7 @@ _lock = threading.Lock()
 def configuration(entity: str) -> dict | None:
     """Réglages pour le navigateur (RTCPeerConnection) ; None si la caméra ne donne pas de WebRTC."""
     try:
-        found = camera_live.ask("camera/webrtc/get_client_config", entity)["result"]["configuration"]
+        found = camera_live.ask("camera/webrtc/get_client_config", entity, CONFIG_S)["result"]["configuration"]
     except camera_live.FAILED:
         return None
     return found if isinstance(found, dict) else None
@@ -71,8 +73,8 @@ def start(entity: str, offer: str) -> dict | None:
     with _lock:
         for old in [n for n, s in _sessions.items() if s.over.is_set()]:
             del _sessions[old]
-        while len(_sessions) >= MOST:
-            _sessions.pop(next(iter(_sessions))).over.set()
+        if len(_sessions) >= MOST:
+            return None  # la page prend le flux relayé
         _sessions[name] = session
     threading.Thread(target=session.run, daemon=True).start()
     session.ready.wait(ANSWER_S)

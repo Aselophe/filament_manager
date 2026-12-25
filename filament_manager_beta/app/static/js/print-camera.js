@@ -5,7 +5,8 @@ import { h } from "./ui.js";
 const STILL_EVERY_MS = 10_000;
 const FAST_EVERY_MS = 1_000;
 const RETRY_MS = 30_000;
-const WEBRTC_MAX_MS = 15_000; // au-delà, on essaie l'autre façon
+const WEBRTC_MAX_MS = 20_000; // plus que l'attente du module ; au-delà, on essaie l'autre façon
+const FIRST_FRAME_MS = 10_000; // une fois la réponse reçue
 const HLS_MAX_MS = 40_000; // l'imprimante met parfois du temps à ouvrir sa caméra
 const STOPPED_MS = 3_000; // sans nouvelle image : arrêtée, et dite telle
 const GIVE_UP_MS = 12_000; // puis nouvelle connexion
@@ -21,8 +22,14 @@ const HINTS = { still: "Photo reprise toutes les 10 secondes. Touchez-la pour vo
   stopped: "La vidéo n'avance plus. Nouvelle connexion dans quelques secondes…",
   fast: "Le direct ne marche pas avec cette caméra : une image par seconde environ. Touchez l'image pour arrêter." };
 
-/** Nombre d'images montrées : seul signe sûr que la vidéo avance (l'horloge d'un direct peut tourner sans image). */
-const frames = (video) => video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+/** Compte les images montrées : l'horloge de la vidéo peut tourner sans image, surtout en WebRTC. */
+function frameCounter(video) {
+  if (!video.requestVideoFrameCallback) return () => video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+  let count = 0;
+  const next = () => { count++; video.requestVideoFrameCallback(next); };
+  video.requestVideoFrameCallback(next);
+  return () => count;
+}
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Caméra : une image toutes les dix secondes tant qu'elle est affichée ; touchée, elle passe en direct, ou à défaut à une image
@@ -30,11 +37,16 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
  *  { el, start } : `start` après l'avoir mise dans la page. */
 export function cameraView(url) {
   let running = false, mode = "still", turn = 0, timer = null, close = null, fail = null;
-  let far = false; // WebRTC n'a pas marché ici : inutile de le faire attendre de nouveau
+  let far = false, near = false; // WebRTC n'a pas marché ici : inutile de le faire attendre de nouveau ; ou il a bien marché
+  let frames = () => 0, moved = 0; // images montrées par l'essai en cours, et quand la dernière est arrivée
   const label = h("span", {}, BADGES.still), time = h("span", { class: "num", "aria-hidden": "true", hidden: true });
   const img = h("img", { alt: "" });
-  const video = h("video", { muted: true, playsinline: true, hidden: true });
-  video.muted = true; // l'attribut seul ne suffit pas pour démarrer sans toucher « lecture »
+  const newVideo = () => {
+    const v = h("video", { muted: true, playsinline: true, hidden: true });
+    v.muted = true; // l'attribut seul ne suffit pas pour démarrer sans toucher « lecture »
+    return v;
+  };
+  let video = newVideo();
   const badge = h("span", { class: "camera-badge is-still" }, label, time);
   const button = h("button", { type: "button", class: "camera-view", hidden: true, onclick: () => (mode === "still" ? live() : stop()) }, img, video, badge);
   const text = h("p", { class: "hint", role: "status" }, "Caméra : chargement…");
@@ -86,14 +98,14 @@ export function cameraView(url) {
   }
   function live() {
     const mine = ++turn;
-    let count = 0, moved = 0, seconds = 0;
+    let count = 0, seconds = 0;
     const watch = setInterval(() => {
       if (mine !== turn) { clearInterval(watch); return; }
       if (!el.isConnected || document.hidden) { stop(); return; }
-      if (mode !== "live" && mode !== "stopped") { count = moved = 0; return; }
+      if (mode !== "live" && mode !== "stopped") return;
       if (video.paused) video.play().catch(() => {}); // la page a été redessinée
-      const now = Date.now(), seen = frames(video);
-      if (seen !== count || !moved) {
+      const now = Date.now(), seen = frames();
+      if (seen !== count) {
         count = seen;
         moved = now;
         if (mode === "stopped") show("live");
@@ -108,13 +120,17 @@ export function cameraView(url) {
    *  `tries` : essais qui restent après une coupure. */
   async function connect(mine, tries = 0, webrtc = !far && hasWebrtc()) {
     let over = false, since = null;
+    const own = newVideo(); // une par essai : un essai abandonné qui se termine tard ne touche pas au suivant
+    video.replaceWith(own);
+    video = own;
     show("starting");
     const failed = fail = () => {
       if (over || mine !== turn) return;
       over = true;
       closeVideo();
-      const steady = since && Date.now() - since > STEADY_MS;
-      if (webrtc && !steady) { far = true; connect(mine, tries, false); return; }
+      const steady = since && moved - since > STEADY_MS; // figée depuis : ne compte pas
+      if (webrtc && steady) near = true;
+      if (webrtc && !steady && !(near && tries)) { far = true; connect(mine, tries, false); return; }
       const left = steady ? RETRIES : tries; // il marchait : Home Assistant redémarre peut-être
       if (left) {
         show("starting");
@@ -126,12 +142,20 @@ export function cameraView(url) {
       again(0);
     };
     setTimeout(() => { if (!since) failed(); }, webrtc ? WEBRTC_MAX_MS : HLS_MAX_MS);
-    video.oncanplay = () => { if (mine === turn && video.paused) video.play().catch(() => {}); }; // cachée jusque-là : ne démarre pas seule
-    video.onplaying = () => { if (!over && mine === turn && !since) { since = Date.now(); show("live"); } };
+    own.oncanplay = () => { if (!over && mine === turn && own.paused) own.play().catch(() => {}); }; // cachée jusque-là : ne démarre pas seule
+    own.onplaying = () => {
+      if (over || mine !== turn || since) return;
+      since = moved = Date.now();
+      frames = frameCounter(own);
+      show("live");
+    };
     try {
-      const done = await (webrtc ? playWebrtc : playHls)(video, url, failed);
+      const done = await (webrtc ? playWebrtc : playHls)(own, url, failed);
       if (over || mine !== turn) done();
-      else close = done;
+      else {
+        close = done;
+        if (webrtc) setTimeout(() => { if (!since) failed(); }, FIRST_FRAME_MS);
+      }
     } catch { failed(); }
   }
   return { el, start() { if (!running) { running = true; again(0); } } };

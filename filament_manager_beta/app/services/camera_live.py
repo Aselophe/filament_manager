@@ -31,9 +31,9 @@ def asking(command: str, entity: str, **more):
     """Pose une question sur une caméra par le WebSocket de Home Assistant ; `ws` donne ensuite ses réponses."""
     base = notify.api_url().removesuffix("/api").replace("http", "ws", 1)
     with connect(f"{base}/websocket", proxy=None, open_timeout=notify.TIMEOUT_S, close_timeout=1) as ws:
-        read(ws)  # auth_required
+        read(ws, notify.TIMEOUT_S)  # auth_required
         ws.send(json.dumps({"type": "auth", "access_token": os.environ.get("SUPERVISOR_TOKEN", "")}))
-        if read(ws).get("type") != "auth_ok":
+        if read(ws, notify.TIMEOUT_S).get("type") != "auth_ok":
             raise ValueError("accès refusé par Home Assistant")
         ws.send(json.dumps({"id": 1, "type": command, "entity_id": entity, **more}))
         yield ws
@@ -43,9 +43,9 @@ def read(ws, timeout: float = START_TIMEOUT_S) -> dict:
     return json.loads(ws.recv(timeout=timeout))
 
 
-def ask(command: str, entity: str) -> dict:
+def ask(command: str, entity: str, timeout: float = START_TIMEOUT_S) -> dict:
     with asking(command, entity) as ws:
-        return read(ws)
+        return read(ws, timeout)
 
 
 def start(entity: str) -> bool:

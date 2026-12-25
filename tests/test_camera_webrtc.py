@@ -109,6 +109,15 @@ def test_a_page_that_vanished_does_not_keep_the_camera_open(client, camera, core
     assert client.get(session).status_code == 404
 
 
+def test_not_too_many_at_once(client, camera, core, monkeypatch):
+    """La page de trop prend le flux relayé ; celles qui regardent déjà ne sont pas coupées."""
+    from app.services import camera_webrtc
+    monkeypatch.setattr(camera_webrtc, "MOST", 1)
+    session = f"{camera}/{client.post(camera, json={'offer': 'offre'}).json()['session']}"
+    assert client.post(camera, json={"offer": "offre"}).status_code == 404
+    assert client.get(session).status_code == 200
+
+
 @pytest.mark.parametrize("offer, events", [
     ({"success": False, "error": {"code": "webrtc_offer_failed", "message": "non"}}, []),
     ({"success": True, "result": None}, [{"type": "session", "session_id": "s1"}, {"type": "error", "code": "webrtc_offer_failed", "message": "non"}])])

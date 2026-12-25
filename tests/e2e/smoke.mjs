@@ -2755,7 +2755,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     own.setDefaultTimeout(12_000);
     const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
       humidity: {}, picture: null, camera: "api/prints/live/1/camera" };
-    let hls = 0, offers = 0, closed = 0, answers = true;
+    let hls = 0, offers = 0, closed = 0, answers = true, late = null;
     await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
     await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
     await own.route("**/api/prints/live/1/camera?*", (r) => r.fulfill({ contentType: "image/svg+xml",
@@ -2764,6 +2764,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     await own.route("**/api/prints/live/1/camera/webrtc", async (r) => {
       if (r.request().method() === "GET") return r.fulfill({ json: { configuration: {} } });
       offers++;
+      if (late) { await late; late = null; return r.fulfill({ status: 404, json: { detail: "non" } }); }
       if (!answers) return r.fulfill({ status: 404, json: { detail: "non" } });
       // l'autre bout : une image qui bouge, donnée par la page elle-même
       const answer = await own.evaluate(async (sdp) => {
@@ -2801,11 +2802,34 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
       await own.getByRole("button", { name: "Voir en direct" }).waitFor();
       for (let i = 0; closed === 0 && i < 50; i++) await own.waitForTimeout(50);
       assert.equal(closed, 1);
-      // Home Assistant ne donne pas de réponse : le flux, puis des images
+      // un premier essai, arrêté, qui n'est refusé qu'ensuite : le suivant n'en souffre pas
+      let refuse;
+      late = new Promise((r) => { refuse = r; });
+      await badge.click();
+      await shows(/^Connexion/);
+      for (let i = 0; offers < 2 && i < 60; i++) await own.waitForTimeout(50);
+      const waiting = late;
+      late = null;
+      await badge.click();
+      await badge.click();
+      await shows(/^En direct/);
+      refuse(); await waiting;
+      await own.waitForTimeout(1500);
+      const drawn = () => own.locator(".camera-view video").evaluate((v) => v.getVideoPlaybackQuality().totalVideoFrames);
+      const from = await drawn();
+      await own.waitForTimeout(500);
+      assert.ok(await drawn() > from);
+      assert.deepEqual([offers, hls], [3, 0]);
+      // une vidéo qui se fige après une seconde n'est pas redemandée sans fin : le flux, puis des images
+      await own.evaluate(() => window.send(false));
+      await badge.filter({ hasText: /^Images rapprochées/ }).waitFor({ timeout: 25_000 });
+      assert.deepEqual([offers, hls], [3, 1]);
+      await badge.click();
+      // Home Assistant ne donne pas de réponse
       answers = false;
       await badge.click();
       await shows(/^Images rapprochées/);
-      assert.deepEqual([offers, hls], [2, 1]);
+      assert.deepEqual([offers, hls], [4, 2]);
     } finally { await own.close(); }
   });
 

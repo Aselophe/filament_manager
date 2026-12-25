@@ -90,6 +90,7 @@ LISTE = """#EXTM3U
 """
 
 
+@pytest.mark.skipif(importlib.util.find_spec("app.services.camera_webrtc") is None, reason="bêta")
 def test_whole_pieces_only(client, camera, monkeypatch):
     """Le dernier morceau d'un segment peut ne durer qu'une image : le lecteur le redemande sans fin et la vidéo se fige après une seconde."""
     monkeypatch.setitem(FILES, f"/api/hls/{TOKEN}/playlist.m3u8", (LISTE.encode(), "application/vnd.apple.mpegurl"))
