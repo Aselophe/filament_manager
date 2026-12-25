@@ -1120,6 +1120,8 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
   background: rgb(0 0 0 / 0.7); color: #fff; font-size: 0.85rem; font-weight: 600; }
 .camera-badge.is-still::before { content: ""; border-left: 9px solid; border-block: 5px solid transparent; }
 .camera-badge.is-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4d; }
+.camera-badge.is-stopped { background: #a33c00; }
+.live-camera .hint { margin-top: 6px; }
 .slot-humidity { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .slot-humidity .icon { width: 15px; height: 15px; }
 .live-holder:empty { display: none; }

@@ -1306,8 +1306,10 @@ export const EN = {
   "réglée : {0}": "set to {0}", "réglé : {0}": "set to {0}", "Buse gauche": "Left nozzle", "Buse droite": "Right nozzle",
   "Couche": "Layer", "Vitesse": "Speed", "Silencieux": "Silent", "K noté {0}": "Saved K {0}",
   "La caméra s'ouvre : cela prend quelques secondes.": "The camera is opening: this takes a few seconds.",
-  "Voir en direct": "Watch live", "Connexion au direct…": "Connecting to the live view…", "En direct": "Live", "Images rapprochées": "Frequent pictures",
-  "Quelques secondes de retard. Touchez l'image pour arrêter.": "A few seconds behind. Tap the picture to stop.",
+  "Voir en direct": "Watch live", "Connexion au direct…": "Connecting to the live view…", "En direct": "Live", "Images rapprochées": "Frequent pictures", "Image arrêtée": "Picture stopped",
+  "Photo reprise toutes les 10 secondes. Touchez-la pour voir la vidéo.": "Photo taken again every 10 seconds. Tap it to watch the video.",
+  "Tant que le temps avance, c'est la vidéo en direct. Touchez l'image pour arrêter.": "As long as the time moves on, this is the live video. Tap the picture to stop.",
+  "La vidéo n'avance plus. Nouvelle connexion dans quelques secondes…": "The video has stopped moving. Connecting again in a few seconds…",
   "Le direct ne marche pas avec cette caméra : une image par seconde environ. Touchez l'image pour arrêter.":
     "The live view does not work with this camera: about one picture per second. Tap the picture to stop.",
   "Caméra": "Camera", "Caméra : chargement…": "Camera: loading…",
