@@ -48,8 +48,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - Pour chaque bobine en place : couleur entourée d'un **anneau du restant**, poids restant, réserve de bobines
   neuves, températures buse / plateau / caisson, facteur K, ratio de débit, débit max (affichage réglable : tout,
   températures seulement, ou rien).
-- **En ce moment** : l'impression en cours, avec son avancement, l'heure de fin et les grammes déjà imprimés (imprimante
-  suivie dans Home Assistant).
+- **En ce moment** : l'impression en cours, avec son avancement et, pour une Bambu Lab, l'heure de fin et les grammes déjà
+  imprimés (imprimante suivie dans Home Assistant).
 - **Place vide** : un toucher pour y mettre une bobine. Les filtres État, Marque (puis ses modèles), Matière et Couleur
   ne proposent que ce que vous avez ; les bobines entamées viennent d'abord.
 - **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g, ou le poids exact), changer de
@@ -71,7 +71,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
   températures, humidité des AMS, caméra (en direct quand l'imprimante le permet) et photo de la pièce finie.
 - **Corriger après coup** : changer les grammes ou la bobine d'une impression, ou annuler le retrait, même si la bobine a
   servi depuis.
-- **Réglages gardés** avec chaque impression suivie (températures, vitesse, valeur K…), à reprendre dans ceux du filament.
+- **Réglages gardés** avec chaque impression, à reprendre dans ceux du filament : relevés sur l'imprimante avec une Bambu Lab
+  (températures, vitesse…), sinon ceux que vous avez notés.
 - **Bobines Bambu Lab reconnues** par leur puce : une fois associées, elles sont notées toutes seules à la bonne place de l'AMS.
   Si l'imprimante voit une place vide alors qu'une bobine y est notée, l'accueil propose de la ranger.
 
@@ -171,7 +172,7 @@ continuez à l'étape 3 ci-dessous.
 2. **Paramètres** : marques (avec le poids du support vide), matières, fournisseurs, types de buse, et si vous le
    souhaitez vos avertissements.
 3. **Buses** : ajoutez vos buses et indiquez celle qui est montée.
-4. **Bobines → Ajouter une bobine**, puis **Nouveau filament** : le filament et sa bobine sont créés ensemble. Pour
+4. **Bobines → Nouvelle bobine**, puis **Nouveau filament** : le filament et sa bobine sont créés ensemble. Pour
    plusieurs bobines achetées d'un coup, passez par une commande.
 5. Sur l'accueil, touchez une place vide de l'AMS pour y mettre une bobine.
 

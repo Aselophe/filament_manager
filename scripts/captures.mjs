@@ -50,7 +50,9 @@ async function start(browser, w, port) {
   mkdirSync(join(dir, "share"));
   const server = spawn(PY, ["-m", "uvicorn", "app.main:app", "--port", String(port), "--log-level", "warning"],
     { cwd: join(ROOT, "filament_manager"), env: { ...process.env, DATA_DIR: data, SHARE_DIR: join(dir, "share") }, stdio: "inherit" });
-  const stop = () => { server.kill(); rmSync(dir, { recursive: true, force: true }); };
+  let broken = null;
+  const ended = new Promise((done) => { server.once("exit", done); server.once("error", (e) => { broken = e; done(); }); });
+  const stop = async () => { server.kill(); await ended; rmSync(dir, { recursive: true, force: true }); };
   const api = async (method, path, body) => {
     const r = await fetch(`${base}/api/${path}`, { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
     const out = await r.json();
@@ -60,13 +62,14 @@ async function start(browser, w, port) {
   try {
     for (let i = 0; ; i++) {
       try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* pas encore prêt */ }
+      if (broken) throw broken;
       if (i > 100) throw new Error("serveur injoignable");
       await new Promise((r) => setTimeout(r, 100));
     }
     const ids = await fill(api, w);
     await dress(browser, data, ids);
     return { base, ids, stop };
-  } catch (e) { stop(); throw e; }
+  } catch (e) { await stop(); throw e; }
 }
 
 async function fill(api, w) {
@@ -245,7 +248,7 @@ async function capture(browser, lang, port) {
       await shot("avis", `/reference/${f.black.id}`, { ready: ".spool-head h1" }, (page) => scrollTo(page, 'section:has(> h2:text-is("Mon avis"))'));
       await shot("sombre", "/", { mode: "dark", ready: ".live-block" });
     }
-  } finally { app.stop(); }
+  } finally { await app.stop(); }
   await compose(browser, `apercu${end}`, { width: 1408, height: 915 }, [[`accueil${end}`, 80, 60], [`fenetre-rapide${end}`, 515, 30], [`fiche-bobine${end}`, 950, 60]], "", 2);
 }
 

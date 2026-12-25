@@ -34,7 +34,7 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 ## Features
 
 - **Home**: spools on your printers, with or without an AMS (AMS, AMS 2 Pro, AMS lite, AMS HT…); a ring shows what is left; temperatures,
-  K factor and flow for the mounted nozzle; the current print with its progress and end time; tap an empty slot to load a spool (filters by state, brand, model, material and
+  K factor and flow for the mounted nozzle; the current print with its progress (and end time on a Bambu Lab); tap an empty slot to load a spool (filters by state, brand, model, material and
   colour that only offer what you have; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g
   or the exact weight), change, store or
   finish a spool, and read its print settings and manufacturer data.
