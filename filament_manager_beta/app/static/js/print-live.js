@@ -139,7 +139,10 @@ function printerBlock(l, refresh, camera, detailed, redraw) {
       h("span", { class: "doubt-answers" }, d.chip ? [colorButtons(d, redraw), ok] : [ok, colorButtons(d, redraw)]));
     if (d.kind === "vide") {
       const store = h("button", { type: "button", class: "btn small",
-        onclick: () => whileBusy([store, ok], async () => { if (await storeNoted(d)) await redraw(); }) }, "Ranger la bobine");
+        onclick: async () => {
+          await whileBusy([store, ok], async () => { if (await storeNoted(d)) await redraw(); });
+          if (store.isConnected) store.focus({ preventScroll: true }); // fenêtre fermée sans répondre : on reste au même endroit
+        } }, "Ranger la bobine");
       return h("li", { class: "live-warning empty-doubt" }, h("span", {}, doubtText(d)), h("span", { class: "doubt-answers" }, store, ok));
     }
     return h("li", { class: "live-warning" },

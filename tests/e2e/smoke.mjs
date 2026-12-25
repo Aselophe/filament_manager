@@ -3292,6 +3292,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
       const ask = page.getByRole("dialog", { name: `Où ranger ${s.label} ?` });
       await ask.getByRole("button", { name: "Fermer" }).click();
       assert.equal(await where(), free.location);
+      await page.waitForFunction(() => document.activeElement?.textContent === "Ranger la bobine", null, { timeout: 3000 }); // au clavier, on reste au même endroit
       // déplacée entre-temps sur un autre appareil : elle reste où elle est
       await api("PUT", `api/spools/${s.id}/location`, { location: other.location });
       await store.click();
