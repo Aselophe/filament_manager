@@ -9,7 +9,7 @@
   Stock, restant, places d'AMS, réglages d'impression, commandes et coûts — sur le téléphone comme sur le PC.
 </p>
 
-<p align="center"><strong>Français</strong> · <a href="README.en.md">English</a></p>
+<p align="center"><strong>Français</strong> · <a href="README.en.md">English</a> · <a href="https://aselophe.github.io/filotheque/">Page de présentation</a></p>
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
@@ -218,6 +218,7 @@ filament_manager/            module normal (Dockerfile, config.yaml, DOCS.md, CH
     static/                  interface : index.html, style.css, js/ (une vue par page)
 filament_manager_beta/       même chose, version bêta
 scripts/make-beta.sh         génère la bêta à partir d'une version du module normal
+site/                        page de présentation (français et anglais), publiée sur GitHub Pages
 tests/                       tests Python (API), JavaScript (calculs) et parcours dans le navigateur
 ```
 

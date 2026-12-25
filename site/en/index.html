@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filothèque: filament spool manager for Home Assistant</title>
+<meta name="description" content="Free Home Assistant app (add-on) for 3D printing filament: spool inventory, remaining weight, Bambu Lab AMS slots, print settings, orders and costs.">
+<link rel="canonical" href="https://aselophe.github.io/filotheque/en/">
+<link rel="alternate" hreflang="fr" href="https://aselophe.github.io/filotheque/">
+<link rel="alternate" hreflang="en" href="https://aselophe.github.io/filotheque/en/">
+<link rel="alternate" hreflang="x-default" href="https://aselophe.github.io/filotheque/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Filothèque">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://aselophe.github.io/filotheque/en/">
+<meta property="og:title" content="Filothèque, the filament spool manager for Home Assistant">
+<meta property="og:description" content="What is left, where your spools are, which settings work and what they cost.">
+<meta property="og:image" content="https://aselophe.github.io/filotheque/images/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="../images/logo.png">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Filothèque",
+  "alternateName": "Gestion filaments",
+  "url": "https://aselophe.github.io/filotheque/en/",
+  "description": "3D printing filament spool manager for Home Assistant: inventory, remaining weight, AMS slots, print settings, orders and costs.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Home Assistant OS, Home Assistant Supervised",
+  "inLanguage": ["fr", "en"],
+  "license": "https://opensource.org/license/mit",
+  "image": "https://aselophe.github.io/filotheque/images/partage.jpg",
+  "sameAs": "https://github.com/Aselophe/filotheque",
+  "author": { "@type": "Person", "name": "Aselophe", "url": "https://github.com/Aselophe" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <nav class="top" aria-label="Site">
+      <a class="name" href="./"><img src="../images/logo.png" width="36" height="36" alt="">Filothèque</a>
+      <a href="../" lang="fr" hreflang="fr">Français</a>
+      <a href="https://github.com/Aselophe/filotheque">GitHub</a>
+    </nav>
+    <div class="pitch">
+      <h1>Your filament spools in Home Assistant</h1>
+      <p>Filothèque knows what is left on each spool, where it is stored, which settings to print it with and what it cost. Free, on your phone and on your PC.</p>
+      <div class="actions">
+        <a class="button" href="#install">Install Filothèque</a>
+        <a href="https://github.com/Aselophe/filotheque">View the code on GitHub</a>
+      </div>
+    </div>
+    <ul class="shelf" aria-label="Example: four spools and what is left on them">
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:74.8%;--c:#f4f3ee;--groove:#cfcdc4"></div><div class="hub"></div></div><strong>640 g</strong><span>PLA Basic White</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:46.1%;--c:#c43c2c;--groove:#8f2519"></div><div class="hub"></div></div><strong>140 g</strong><span>PLA Matte Brick Red</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:69.1%;--c:#2f7a3d;--groove:#1d5328"></div><div class="hub"></div></div><strong>520 g</strong><span>PolyTerra PLA Forest Green</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:85.2%;--c:#2b2c36;--groove:#0f1016"></div><div class="hub"></div></div><strong>880 g</strong><span>Prusament PLA Galaxy Black</span></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+  <section class="wrap">
+    <h2>Your whole filament inventory on one screen</h2>
+    <p class="lead">The home page shows the spools loaded on your printers, with or without an AMS: remaining weight, new spools in reserve, nozzle and bed temperatures, K factor and flow. When a material or a colour runs low, it appears in the list of filament to buy again.</p>
+    <figure class="wide">
+      <img class="screen" src="../images/pc-accueil.webp" width="1600" height="1007" alt="Filothèque home page on a PC: two Bambu Lab AMS units with the remaining weight and settings of each spool, and a low stock alert">
+      <figcaption>Screenshots use sample data and show the French interface. The app is also available in English.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap answers">
+    <div class="answer">
+      <div>
+        <h2>How much is left on the spool?</h2>
+        <p>Record what remains in percent, in grams or by weighing the spool: the empty spool weight is subtracted. After a print, remove the grams with one tap, or let Filothèque read them from your slicer file.</p>
+        <p>If your printer is in Home Assistant, the app warns you when the spool won't be enough.</p>
+      </div>
+      <img class="screen phone low" loading="lazy" src="../images/fenetre-rapide.webp" width="560" height="1212" alt="Quick window of an AMS slot: remove 50, 100 or 250 g, change, store or finish the spool">
+    </div>
+    <div class="answer">
+      <div>
+        <h2>Where is it, and how many do I have?</h2>
+        <p>Spools are grouped by brand, then by colour, with search and filters for material, state and place.</p>
+        <ul>
+          <li>QR code labels, one at a time or as an A4 sheet</li>
+          <li>Barcodes read with your phone camera or a USB scanner</li>
+          <li>Your own storage places: shelf, cellar, dry box</li>
+        </ul>
+      </div>
+      <img class="screen phone" loading="lazy" src="../images/bobines.webp" width="560" height="1212" alt="Filament spool list by brand and colour, with filters and remaining weight">
+    </div>
+    <div class="answer">
+      <div>
+        <h2>What did it really cost me?</h2>
+        <p>Shipping fees are spread over the spools of an order. You see the real cost of each spool and each print, and your spending by period, brand, material or supplier.</p>
+        <p>Spools you sold, gave away or threw out are counted separately, and everything exports to CSV.</p>
+      </div>
+      <img class="screen phone" loading="lazy" src="../images/compta.webp" width="560" height="1212" alt="Filament accounting: amount spent, amount used and stock value">
+    </div>
+  </section>
+
+  <section class="sheet">
+    <div class="wrap">
+      <h2>Works with any filament 3D printer</h2>
+      <p class="lead">The inventory needs no connected printer. If yours is already in Home Assistant, Filothèque can also follow your prints.</p>
+      <div class="table" role="region" aria-label="Print tracking by printer" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Printer</th><th scope="col">Integration</th><th scope="col">When a print ends</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Bambu Lab, with or without AMS</th><td>ha-bambulab</td><td>The grams used from each spool are removed</td></tr>
+            <tr><th scope="row">Klipper (Voron, Creality K1, Sovol…)</th><td>Moonraker</td><td>The length used is converted to grams</td></tr>
+            <tr><th scope="row">Creality K1, K2</th><td>Creality</td><td>The length used is converted to grams</td></tr>
+            <tr><th scope="row">Elegoo</th><td>Elegoo</td><td>Grams or length, depending on the model</td></tr>
+            <tr><th scope="row">Prusa, OctoPrint</th><td>PrusaLink, OctoPrint</td><td>You type the grams or provide the file</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Bambu Lab spools are recognised by their chip: once linked, they are recorded in the right AMS slot on their own.</p>
+    </div>
+  </section>
+
+  <section class="wrap" id="install">
+    <h2>Install Filothèque in Home Assistant</h2>
+    <p class="lead">You need Home Assistant OS or Supervised, on an amd64 or aarch64 device.</p>
+    <a class="badge" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque">Add the repository to Home Assistant</a>
+    <ol class="steps">
+      <li>Tap the button above and confirm with <strong>Add</strong>. By hand: <strong>Settings, Apps, Install app</strong>, then menu ⋮ and <strong>Repositories</strong>, and paste <code>https://github.com/Aselophe/filotheque</code>.</li>
+      <li>In the app store, open <strong>Gestion filaments</strong> (the name of Filothèque in the store), then <strong>Install</strong> and <strong>Start</strong>.</li>
+      <li>Turn on <strong>Show in sidebar</strong>.</li>
+    </ol>
+    <p class="note">Before Home Assistant 2026.2, apps were called add-ons.</p>
+  </section>
+
+  <section class="sheet">
+    <div class="wrap">
+      <h2>Frequently asked questions</h2>
+      <div class="faq">
+        <div><h3>Do I need a Bambu Lab printer or an AMS?</h3><p>No. Add any printer, one or several, and your multi-spool units only if you have some.</p></div>
+        <div><h3>Can I install it with HACS?</h3><p>No. HACS, now the Marketplace, does not install apps. Use the Home Assistant app store.</p></div>
+        <div><h3>Where does my data go?</h3><p>It stays in your Home Assistant. No account, and no data sent anywhere. A backup is made every day and you can download it.</p></div>
+        <div><h3>Is it really free?</h3><p>Yes. The code is open, under the MIT licence. The interface comes in French and English, with the currency of your choice.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/Aselophe/filotheque">Source code</a></li>
+      <li><a href="https://github.com/Aselophe/filotheque/blob/main/README.en.md">Documentation</a></li>
+      <li><a href="https://github.com/Aselophe/filotheque/issues/new/choose">Report a bug or suggest an idea</a></li>
+    </ul>
+    <p>Independent project, not affiliated with Home Assistant, Bambu Lab or the other brands mentioned.</p>
+  </div>
+</footer>
+</body>
+</html>

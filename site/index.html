@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filothèque : gestion des bobines de filament, Home Assistant</title>
+<meta name="description" content="Application gratuite pour Home Assistant : stock de filament 3D, poids restant, places d'AMS Bambu Lab, réglages d'impression, commandes et coûts.">
+<link rel="canonical" href="https://aselophe.github.io/filotheque/">
+<link rel="alternate" hreflang="fr" href="https://aselophe.github.io/filotheque/">
+<link rel="alternate" hreflang="en" href="https://aselophe.github.io/filotheque/en/">
+<link rel="alternate" hreflang="x-default" href="https://aselophe.github.io/filotheque/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Filothèque">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://aselophe.github.io/filotheque/">
+<meta property="og:title" content="Filothèque, le gestionnaire de bobines de filament pour Home Assistant">
+<meta property="og:description" content="Ce qui reste, où sont vos bobines, quels réglages marchent et combien elles ont coûté.">
+<meta property="og:image" content="https://aselophe.github.io/filotheque/images/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="images/logo.png">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Filothèque",
+  "alternateName": "Gestion filaments",
+  "url": "https://aselophe.github.io/filotheque/",
+  "description": "Gestionnaire de bobines de filament d'impression 3D pour Home Assistant : stock, poids restant, places d'AMS, réglages d'impression, commandes et coûts.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Home Assistant OS, Home Assistant Supervised",
+  "inLanguage": ["fr", "en"],
+  "license": "https://opensource.org/license/mit",
+  "image": "https://aselophe.github.io/filotheque/images/partage.jpg",
+  "sameAs": "https://github.com/Aselophe/filotheque",
+  "author": { "@type": "Person", "name": "Aselophe", "url": "https://github.com/Aselophe" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <nav class="top" aria-label="Site">
+      <a class="name" href="./"><img src="images/logo.png" width="36" height="36" alt="">Filothèque</a>
+      <a href="en/" lang="en" hreflang="en">English</a>
+      <a href="https://github.com/Aselophe/filotheque">GitHub</a>
+    </nav>
+    <div class="pitch">
+      <h1>Vos bobines de filament dans Home Assistant</h1>
+      <p>Filothèque sait ce qui reste sur chaque bobine, où elle est rangée, avec quels réglages l'imprimer et combien elle a coûté. Gratuit, sur téléphone et sur PC.</p>
+      <div class="actions">
+        <a class="button" href="#installer">Installer Filothèque</a>
+        <a href="https://github.com/Aselophe/filotheque">Voir le code sur GitHub</a>
+      </div>
+    </div>
+    <ul class="shelf" aria-label="Exemple : quatre bobines et leur restant">
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:74.8%;--c:#f4f3ee;--groove:#cfcdc4"></div><div class="hub"></div></div><strong>640 g</strong><span>PLA Basic Blanc</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:46.1%;--c:#c43c2c;--groove:#8f2519"></div><div class="hub"></div></div><strong>140 g</strong><span>PLA Matte Rouge brique</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:69.1%;--c:#2f7a3d;--groove:#1d5328"></div><div class="hub"></div></div><strong>520 g</strong><span>PolyTerra PLA Vert forêt</span></li>
+      <li><div class="spool" aria-hidden="true"><div class="wound" style="--size:85.2%;--c:#2b2c36;--groove:#0f1016"></div><div class="hub"></div></div><strong>880 g</strong><span>Prusament PLA Galaxy Black</span></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+  <section class="wrap">
+    <h2>Tout votre stock de filament sur un seul écran</h2>
+    <p class="lead">L'accueil montre les bobines posées sur vos imprimantes, avec ou sans AMS : poids restant, bobines neuves en réserve, températures de buse et de plateau, facteur K et débit. Quand une matière ou une couleur manque, elle apparaît dans « À racheter ».</p>
+    <figure class="wide">
+      <img class="screen" src="images/pc-accueil.webp" width="1600" height="1007" alt="Accueil de Filothèque sur PC : deux AMS Bambu Lab, le poids restant et les réglages de chaque bobine, et l'alerte À racheter">
+      <figcaption>Capture faite avec des données d'exemple.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap answers">
+    <div class="answer">
+      <div>
+        <h2>Combien <span class="keep">reste-t-il</span> sur la bobine&nbsp;?</h2>
+        <p>Notez le restant en pourcentage, en grammes ou en pesant la bobine : le poids du support vide est déduit. Après une impression, retirez les grammes d'un toucher, ou laissez Filothèque les lire dans le fichier de votre logiciel d'impression.</p>
+        <p>Si votre imprimante est dans Home Assistant, l'application prévient quand la bobine ne suffira pas.</p>
+      </div>
+      <img class="screen phone low" loading="lazy" src="images/fenetre-rapide.webp" width="560" height="1212" alt="Fenêtre rapide d'une place d'AMS : retirer 50, 100 ou 250 g, changer de bobine, la ranger ou la terminer">
+    </div>
+    <div class="answer">
+      <div>
+        <h2>Où est-elle, et combien en ai-je&nbsp;?</h2>
+        <p>Les bobines sont regroupées par marque puis par couleur, avec une recherche et des filtres par matière, état et lieu.</p>
+        <ul>
+          <li>Étiquettes avec code QR, à l'unité ou en planche A4</li>
+          <li>Codes-barres lus par la caméra du téléphone ou une douchette USB</li>
+          <li>Emplacements de votre choix : étagère, cave, boîte sèche</li>
+        </ul>
+      </div>
+      <img class="screen phone" loading="lazy" src="images/bobines.webp" width="560" height="1212" alt="Liste des bobines de filament par marque et couleur, avec filtres et poids restant">
+    </div>
+    <div class="answer">
+      <div>
+        <h2>Combien m'a-t-elle vraiment coûté&nbsp;?</h2>
+        <p>Les frais de port d'une commande sont répartis sur ses bobines. Vous voyez le coût réel de chaque bobine, de chaque impression, et vos dépenses par période, marque, matière ou fournisseur.</p>
+        <p>Les bobines vendues, données ou jetées sont comptées à part, et tout s'exporte en CSV.</p>
+      </div>
+      <img class="screen phone" loading="lazy" src="images/compta.webp" width="560" height="1212" alt="Comptabilité du filament : montant dépensé, montant utilisé et valeur du stock">
+    </div>
+  </section>
+
+  <section class="sheet">
+    <div class="wrap">
+      <h2>Compatible avec toutes les imprimantes 3D à filament</h2>
+      <p class="lead">Le stock fonctionne sans connecter d'imprimante. Si la vôtre est déjà dans Home Assistant, Filothèque peut aussi suivre les impressions.</p>
+      <div class="table" role="region" aria-label="Suivi par imprimante" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Imprimante</th><th scope="col">Intégration</th><th scope="col">À la fin de l'impression</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Bambu Lab, avec ou sans AMS</th><td>ha-bambulab</td><td>Les grammes de chaque bobine sont retirés</td></tr>
+            <tr><th scope="row">Klipper (Voron, Creality K1, Sovol…)</th><td>Moonraker</td><td>La longueur utilisée est convertie en grammes</td></tr>
+            <tr><th scope="row">Creality K1, K2</th><td>Creality</td><td>La longueur utilisée est convertie en grammes</td></tr>
+            <tr><th scope="row">Elegoo</th><td>Elegoo</td><td>Grammes ou longueur, selon le modèle</td></tr>
+            <tr><th scope="row">Prusa, OctoPrint</th><td>PrusaLink, OctoPrint</td><td>Vous tapez les grammes ou donnez le fichier</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Les bobines Bambu Lab sont reconnues par leur puce : une fois associées, elles se notent seules à la bonne place de l'AMS.</p>
+    </div>
+  </section>
+
+  <section class="wrap" id="installer">
+    <h2>Installer Filothèque dans Home Assistant</h2>
+    <p class="lead">Il faut Home Assistant OS ou Supervised, sur un appareil amd64 ou aarch64.</p>
+    <a class="badge" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAselophe%2Ffilotheque">Ajouter le dépôt à Home Assistant</a>
+    <ol class="steps">
+      <li>Touchez le bouton ci-dessus et confirmez avec <strong>Ajouter</strong>. À la main : <strong>Paramètres, Applications, Installer une application</strong>, puis menu ⋮ et <strong>Dépôts</strong>, et collez <code>https://github.com/Aselophe/filotheque</code>.</li>
+      <li>Dans le magasin d'applications, ouvrez <strong>Gestion filaments</strong> (c'est le nom de Filothèque dans le magasin), puis <strong>Installer</strong> et <strong>Démarrer</strong>.</li>
+      <li>Activez <strong>Afficher dans la barre latérale</strong>.</li>
+    </ol>
+    <p class="note">Avant Home Assistant 2026.2, les applications s'appelaient « modules complémentaires » (add-ons).</p>
+  </section>
+
+  <section class="sheet">
+    <div class="wrap">
+      <h2>Questions fréquentes</h2>
+      <div class="faq">
+        <div><h3>Faut-il une Bambu Lab ou un AMS&nbsp;?</h3><p>Non. Déclarez n'importe quelle imprimante, une ou plusieurs, et vos boîtiers multi-bobines seulement si vous en avez.</p></div>
+        <div><h3>Peut-on l'installer avec HACS&nbsp;?</h3><p>Non. HACS, devenu la Marketplace, n'installe pas les applications. Passez par le magasin d'applications de Home Assistant.</p></div>
+        <div><h3>Où vont mes données&nbsp;?</h3><p>Elles restent dans votre Home Assistant. Pas de compte, aucune donnée envoyée ailleurs. Une sauvegarde est faite chaque jour et vous pouvez la télécharger.</p></div>
+        <div><h3>Est-ce vraiment gratuit&nbsp;?</h3><p>Oui. Le code est ouvert, sous licence MIT. L'interface existe en français et en anglais, avec la devise de votre choix.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/Aselophe/filotheque">Code source</a></li>
+      <li><a href="https://github.com/Aselophe/filotheque/blob/main/filament_manager/DOCS.md">Documentation</a></li>
+      <li><a href="https://github.com/Aselophe/filotheque/blob/main/filament_manager/CHANGELOG.md">Nouveautés</a></li>
+      <li><a href="https://github.com/Aselophe/filotheque/issues/new/choose">Signaler un bug ou proposer une idée</a></li>
+    </ul>
+    <p>Projet indépendant, sans lien avec Home Assistant, Bambu Lab ou les autres marques citées.</p>
+  </div>
+</footer>
+</body>
+</html>
