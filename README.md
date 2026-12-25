@@ -13,14 +13,14 @@
 
 <p align="center">
   <img alt="Home Assistant add-on" src="https://img.shields.io/badge/Home%20Assistant-module%20compl%C3%A9mentaire-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.8.0-5b4ff5">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.8.4-5b4ff5">
   <img alt="Architectures" src="https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-555">
-  <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais-0b5cad">
+  <img alt="Langue" src="https://img.shields.io/badge/interface-fran%C3%A7ais%20%7C%20anglais-0b5cad">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22a06b">
 </p>
 
 <p align="center">
-  <img src="docs/images/apercu.png" alt="Filothèque : accueil, fenêtre rapide d'une place d'AMS, fiche d'une bobine" width="900">
+  <img src="docs/images/apercu.png" alt="Filothèque : accueil avec l'impression en cours, fenêtre rapide d'une place d'AMS, fiche d'une bobine" width="900">
 </p>
 
 ---
@@ -34,6 +34,7 @@ Home Assistant :
 - un **tableau de bord** qui montre chaque place de vos AMS et supports externes, avec le restant de la bobine et
   les réglages à utiliser ;
 - un **suivi du restant** en pourcentage, en grammes ou en pesant la bobine (le support vide est déduit) ;
+- vos **impressions**, notées à la main ou suivies par Home Assistant : les grammes sont alors retirés tout seuls à la fin ;
 - vos **filaments** (marque, modèle, matière, couleur) avec leurs réglages par buse, votre avis et vos
   avertissements ;
 - les **commandes**, la répartition des frais de port, le **coût réel** de chaque bobine et une **comptabilité**.
@@ -47,31 +48,40 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - Pour chaque bobine en place : couleur entourée d'un **anneau du restant**, poids restant, réserve de bobines
   neuves, températures buse / plateau / caisson, facteur K, ratio de débit, débit max (affichage réglable : tout,
   températures seulement, ou rien).
-- **Place vide** : un toucher pour y mettre une bobine — filtres État, Marque (puis ses modèles), Matière,
-  Couleur, qui ne proposent que ce que vous avez ; bobines entamées d'abord.
-- **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g), changer de
+- **En ce moment** : l'impression en cours, avec son avancement et, pour une Bambu Lab, l'heure de fin et les grammes déjà
+  imprimés (imprimante suivie dans Home Assistant).
+- **Place vide** : un toucher pour y mettre une bobine. Les filtres État, Marque (puis ses modèles), Matière et Couleur
+  ne proposent que ce que vous avez ; les bobines entamées viennent d'abord.
+- **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g, ou le poids exact), changer de
   bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation), et lire ses réglages
   d'impression et la fiche fabricant.
 - Valeur du stock (neuves, entamées, par marque, par matière), stock par matière avec ses couleurs, alertes
   « À racheter » (aussi par message de Home Assistant, si vous le voulez), bobines en commande.
-- Raccourcis : scanner un code-barres, nouvelle commande, comptabilité.
+- Raccourcis : scanner un code, noter une impression, nouvelle commande, comptabilité.
 
 ### 🖨️ Imprimantes et impressions
 - Imprimantes de **toutes marques**, une ou plusieurs, avec ou sans AMS.
 - **Noter une impression** à la main ou d'après le fichier du logiciel d'impression (`.gcode`, `.gcode.3mf`, `.bgcode`) ;
-  historique avec filtres, filament utilisé, coût et réglages gardés avec chaque impression.
+  historique avec filtres (période, matière, couleur, filament, résultat), filament utilisé et coût par mois.
 - **Résultat** de chaque impression : réussie, avec défauts, ratée ou test, avec leur part dans la comptabilité, vos **notes**
   et une évaluation de 1 à 10.
 - **Suivi facultatif** par Home Assistant (Bambu Lab, Klipper, Creality, Elegoo, Prusa, OctoPrint…) : impression en cours,
-  bobine insuffisante, grammes retirés à la fin. Avec une Bambu Lab : image de la pièce, heure de fin,
+  alerte si la bobine ne suffira pas, grammes retirés tout seuls à la fin. En cas de doute sur la bobine ou le poids,
+  l'application demande d'abord ; vous pouvez aussi choisir qu'elle demande toujours. Avec une Bambu Lab : image de la pièce, heure de fin,
   températures, humidité des AMS, caméra (en direct quand l'imprimante le permet) et photo de la pièce finie.
-- **Bobines Bambu Lab reconnues** par leur puce : mises dans l'AMS, elles sont notées toutes seules à la bonne place.
+- **Corriger après coup** : changer les grammes ou la bobine d'une impression, ou annuler le retrait, même si la bobine a
+  servi depuis.
+- **Réglages gardés** avec chaque impression, à reprendre dans ceux du filament : relevés sur l'imprimante avec une Bambu Lab
+  (températures, vitesse…), sinon ceux que vous avez notés.
+- **Bobines Bambu Lab reconnues** par leur puce : une fois associées, elles sont notées toutes seules à la bonne place de l'AMS.
+  Si l'imprimante voit une place vide alors qu'une bobine y est notée, l'accueil propose de la ranger.
 
 ### 🧵 Bobines et filaments
 - Liste regroupée par marque puis couleur, avec recherche, filtres (marque, matière, couleur, état, lieu) et
   cumul par filament (neuves, entamées, terminées, restant, coût).
-- Fiche bobine : restant (%, g net ou poids brut), historique des relevés, emplacement, photos, sortie du stock
+- Fiche bobine : restant (%, g net ou poids brut), historique des relevés, courbe du filament utilisé, impressions faites, emplacement, photos, sortie du stock
   (vendue, donnée, jetée), duplication.
+- Une bobine qui arrive à 0 g selon le calcul reste « **À vérifier** » : c'est vous qui dites si elle est finie.
 - Création de **plusieurs bobines identiques** d'un coup, avec prix par bobine ou pour le lot.
 - Filaments avec **codes-barres** (scan par caméra ou douchette USB), choix de couleur rapide (palette,
   couleurs déjà utilisées, nuances), translucide. Modèle facultatif ; liste simple ou en cascade.
@@ -91,7 +101,7 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
   recevoir » (« Commandé » puis rangé), suivi des livraisons partielles.
 - **Clients** : fiche (nom, adresse, e-mail, téléphone), recherche, client facultatif à chaque vente
   (sinon « client inconnu ») et historique de ses achats, avec le bénéfice.
-- Comptabilité par période : dépensé, consommé, prix moyen au kg, répartition par marque / matière /
+- Comptabilité par période : dépensé, utilisé, impressions réussies et ratées, prix moyen au kg, répartition par marque / matière /
   fournisseur, graphique, filaments les plus consommés, sorties du stock, **exports CSV**.
 - Alertes de stock par matière, couleur ou filament, en grammes ou en bobines neuves.
 
@@ -105,20 +115,21 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - Sauvegarde téléchargeable (données + photos) et restauration, avec copies de sécurité automatiques.
 - Sauvegarde automatique quotidienne, dans le module et/ou dans le dossier partagé de Home Assistant.
 - Les sauvegardes de Home Assistant incluent les données du module.
+- Vous choisissez combien de temps garder l'historique des impressions et leurs images.
 
 ## Captures d'écran
 
-| Accueil | Fenêtre rapide ⇄ | Mettre une bobine | Rappel d'avertissements |
+| Impression en cours | Places d'AMS | Fenêtre rapide ⇄ | Mettre une bobine |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/ams.png" width="200"> | <img src="docs/images/fenetre-rapide.png" width="200"> | <img src="docs/images/mettre-bobine.png" width="200"> | <img src="docs/images/rappel.png" width="200"> |
+| <img src="docs/images/accueil.png" width="200" alt="Impression en cours"> | <img src="docs/images/ams.png" width="200" alt="Places d'AMS"> | <img src="docs/images/fenetre-rapide.png" width="200" alt="Fenêtre rapide ⇄"> | <img src="docs/images/mettre-bobine.png" width="200" alt="Mettre une bobine"> |
 
-| Bobines | Filaments | Mon avis | Mode sombre |
+| Impressions | Bobines | Fiche bobine | Filaments |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/bobines.png" width="200"> | <img src="docs/images/references.png" width="200"> | <img src="docs/images/avis.png" width="200"> | <img src="docs/images/sombre.png" width="200"> |
+| <img src="docs/images/impressions.png" width="200" alt="Impressions"> | <img src="docs/images/bobines.png" width="200" alt="Bobines"> | <img src="docs/images/fiche-bobine.png" width="200" alt="Fiche bobine"> | <img src="docs/images/filaments.png" width="200" alt="Filaments"> |
 
-| Fiche bobine | Paramètres | Comptabilité |
-|:---:|:---:|:---:|
-| <img src="docs/images/fiche-bobine.png" width="200"> | <img src="docs/images/parametres.png" width="200"> | <img src="docs/images/compta.png" width="200"> |
+| Mon avis | Avertissements | Comptabilité | Mode sombre |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/avis.png" width="200" alt="Mon avis"> | <img src="docs/images/rappel.png" width="200" alt="Avertissements"> | <img src="docs/images/compta.png" width="200" alt="Comptabilité"> | <img src="docs/images/sombre.png" width="200" alt="Mode sombre"> |
 
 <p align="center"><img src="docs/images/pc-accueil.png" alt="Filothèque sur PC" width="900"></p>
 
@@ -161,7 +172,7 @@ continuez à l'étape 3 ci-dessous.
 2. **Paramètres** : marques (avec le poids du support vide), matières, fournisseurs, types de buse, et si vous le
    souhaitez vos avertissements.
 3. **Buses** : ajoutez vos buses et indiquez celle qui est montée.
-4. **Bobines → Ajouter une bobine**, puis **Nouveau filament** : le filament et sa bobine sont créés ensemble. Pour
+4. **Bobines → Nouvelle bobine**, puis **Nouveau filament** : le filament et sa bobine sont créés ensemble. Pour
    plusieurs bobines achetées d'un coup, passez par une commande.
 5. Sur l'accueil, touchez une place vide de l'AMS pour y mettre une bobine.
 
@@ -218,6 +229,7 @@ filament_manager/            module normal (Dockerfile, config.yaml, DOCS.md, CH
     static/                  interface : index.html, style.css, js/ (une vue par page)
 filament_manager_beta/       même chose, version bêta
 scripts/make-beta.sh         génère la bêta à partir d'une version du module normal
+scripts/captures.mjs         refait les captures d'écran de cette page avec des données d'exemple
 site/                        page de présentation (français et anglais), publiée sur GitHub Pages
 tests/                       tests Python (API), JavaScript (calculs) et parcours dans le navigateur
 ```

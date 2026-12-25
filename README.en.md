@@ -12,7 +12,7 @@
 <p align="center"><a href="README.md">Français</a> · <strong>English</strong> · <a href="https://aselophe.github.io/filotheque/en/">Website</a></p>
 
 <p align="center">
-  <img src="docs/images/apercu.png" alt="Filothèque: home, quick window of an AMS slot, spool details" width="900">
+  <img src="docs/images/apercu-en.png" alt="Filothèque: home with the current print, quick window of an AMS slot, spool details" width="900">
 </p>
 
 ---
@@ -25,6 +25,7 @@ With dozens of spools, you end up not knowing **what is left**, **where they are
 - a **dashboard** showing every spool on your printers, with or without an AMS, with the remaining weight of the spool
   and the settings to use;
 - **remaining weight tracking** in percent, in grams or by weighing the spool (the empty spool is subtracted);
+- your **prints**, logged by hand or followed through Home Assistant: the grams are then removed on their own at the end;
 - **filaments** (brand, model, material, colour) with their settings per nozzle, your review and your warnings;
 - **orders**, shipping fees spread over the spools, the **real cost** of each spool and **accounting**.
 
@@ -33,24 +34,41 @@ Everything stays at home: no external resources, no account, no data sent anywhe
 ## Features
 
 - **Home**: spools on your printers, with or without an AMS (AMS, AMS 2 Pro, AMS lite, AMS HT…); a ring shows what is left; temperatures,
-  K factor and flow for the mounted nozzle; tap an empty slot to load a spool (filters by brand, material,
-  colour; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g), change, store or
+  K factor and flow for the mounted nozzle; the current print with its progress (and end time on a Bambu Lab); tap an empty slot to load a spool (filters by state, brand, model, material and
+  colour that only offer what you have; started spools first); ⇄ button to remove what you just printed (−50 / −100 / −250 g
+  or the exact weight), change, store or
   finish a spool, and read its print settings and manufacturer data.
 - **Spools and filaments**: grouped list with search and filters, details page with history and photos, several
   identical spools at once, barcodes (camera or USB scanner), quick colour picker, manufacturer data
   and nozzle settings shared by all colours of a filament, QR code labels (single or A4 sheet).
 - **Printers and prints**: printers of any brand, with or without an AMS; log a print by hand or from its slicer file, with
-  history and cost; optionally follow prints through Home Assistant and have the grams removed when they end; on a
+  history, filters and cost; optionally follow prints through Home Assistant and have the grams removed when they end (the app asks first
+  when the spool or the weight is in doubt); correct the grams or the spool afterwards; on a
   Bambu Lab, also the picture of the part, end time, temperatures, AMS humidity, live camera and a photo of the finished part; result (good, flawed, failed, test), notes and settings
   kept with each print; Bambu Lab spools are
-  recognised by their chip when placed in the AMS.
+  recognised by their chip once linked, and noted in the right AMS slot on their own.
 - **Reviews and warnings**: rate each filament from 1 to 10, comment, mark it *discontinued*, *blocked* or
   *not compatible*; your own warnings (“Apply glue”, “Jams in the AMS”…) shown each time the spool is loaded.
 - **Orders and accounting**: fees spread over spools, receiving, spending and usage per period, price per kg,
-  breakdowns, chart, CSV exports, stock alerts (also as Home Assistant messages if you want).
+  successful and failed prints, breakdowns, chart, CSV exports, stock alerts (also as Home Assistant messages if you want).
 - **Interface**: phone first, light / dark / automatic mode, 5 accent colours, currency of your choice
   (CHF, EUR, USD, GBP, CAD, AUD), **French and English**.
-- **Data**: downloadable backup and restore, daily automatic backup, included in Home Assistant backups.
+- **Data**: downloadable backup and restore, daily automatic backup, included in Home Assistant backups; you choose how
+  long print history and pictures are kept.
+
+## Screenshots
+
+| Current print | Quick window ⇄ | Spool details |
+|:---:|:---:|:---:|
+| <img src="docs/images/accueil-en.png" width="200" alt="Current print"> | <img src="docs/images/fenetre-rapide-en.png" width="200" alt="Quick window ⇄"> | <img src="docs/images/fiche-bobine-en.png" width="200" alt="Spool details"> |
+
+| Prints | Spools | Accounting |
+|:---:|:---:|:---:|
+| <img src="docs/images/impressions-en.png" width="200" alt="Prints"> | <img src="docs/images/bobines-en.png" width="200" alt="Spools"> | <img src="docs/images/compta-en.png" width="200" alt="Accounting"> |
+
+<p align="center"><img src="docs/images/pc-accueil-en.png" alt="Filothèque on a PC" width="900"></p>
+
+*Taken with sample data.*
 
 ## Installation
 
