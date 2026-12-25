@@ -1449,6 +1449,9 @@ form + h3, .actions + .hint, .actions + .period-dates, .actions + form, .actions
 .live-warning.color-doubt > span:first-child { flex: 1 1 170px; font-weight: 600; }
 .live-warning.color-doubt > .color-pair { flex: none; display: flex; gap: 12px; }
 .live-warning.color-doubt > .doubt-answers { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.empty-doubt { flex-wrap: wrap; }
+.live-warning.empty-doubt > span:first-child { flex: 1 1 260px; }
+.live-warning.empty-doubt > .doubt-answers { flex: none; display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
 .color-side { display: inline-flex; align-items: center; gap: 6px; }
 .color-codes { display: flex; flex-direction: column; gap: 10px; }
 .color-codes .num { margin-left: auto; }
