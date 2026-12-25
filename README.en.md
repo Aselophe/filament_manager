@@ -9,7 +9,7 @@
   Stock, remaining weight, AMS slots, print settings, orders and costs — on your phone and on your PC.
 </p>
 
-<p align="center"><a href="README.md">Français</a> · <strong>English</strong></p>
+<p align="center"><a href="README.md">Français</a> · <strong>English</strong> · <a href="https://aselophe.github.io/filotheque/en/">Website</a></p>
 
 <p align="center">
   <img src="docs/images/apercu.png" alt="Filothèque: home, quick window of an AMS slot, spool details" width="900">
