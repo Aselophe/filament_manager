@@ -72,6 +72,34 @@ def test_live_stream_of_home_assistant(client, camera, core):
     assert client.get(f"{camera}/stream/segment/99.m4s").status_code == 404
 
 
+LISTE = """#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-MAP:URI="init.mp4"
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-PART-INF:PART-TARGET=1.000
+#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=2.000
+#EXT-X-START:TIME-OFFSET=-2.000,PRECISE=YES
+#EXT-X-PART:DURATION=0.933,URI="./segment/0.6.m4s",INDEPENDENT=YES
+#EXT-X-PART:DURATION=0.033,URI="./segment/0.7.m4s"
+#EXTINF:6.000,
+./segment/0.m4s
+#EXT-X-PART:DURATION=0.900,URI="./segment/1.0.m4s",INDEPENDENT=YES
+#EXT-X-PRELOAD-HINT:TYPE=PART,URI="./segment/1.1.m4s"
+"""
+
+
+@pytest.mark.skipif(importlib.util.find_spec("app.services.camera_webrtc") is None, reason="bêta")
+def test_whole_pieces_only(client, camera, monkeypatch):
+    """Le dernier morceau d'un segment peut ne durer qu'une image : le lecteur le redemande sans fin et la vidéo se fige après une seconde."""
+    monkeypatch.setitem(FILES, f"/api/hls/{TOKEN}/playlist.m3u8", (LISTE.encode(), "application/vnd.apple.mpegurl"))
+    client.post(f"{camera}/stream")
+    assert client.get(f"{camera}/stream/playlist.m3u8").text.splitlines() == [
+        "#EXTM3U", "#EXT-X-VERSION:6", "#EXT-X-INDEPENDENT-SEGMENTS", '#EXT-X-MAP:URI="init.mp4"', "#EXT-X-TARGETDURATION:6",
+        "#EXT-X-MEDIA-SEQUENCE:0", "#EXTINF:6.000,", "./segment/0.m4s"]
+
+
 def test_only_the_files_of_the_stream(client, camera, core):
     assert client.get(f"{camera}/stream/master_playlist.m3u8").status_code == 404  # jamais demandé
     client.post(f"{camera}/stream")

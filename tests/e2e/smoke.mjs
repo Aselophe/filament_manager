@@ -48,6 +48,7 @@ const QUICK = existsSync(join(ROOT, ADDON, "app/static/js/quick-print.js"));
 const PLAIN = existsSync(join(ROOT, ADDON, "app/static/js/print-plain.js"));
 const SHORT_STATS = existsSync(join(ROOT, ADDON, "app/static/js/fold-card.js"));
 const ONE_FORM = existsSync(join(ROOT, ADDON, "app/static/js/known-filament.js"));
+const CAMERA_WEBRTC = existsSync(join(ROOT, ADDON, "app/services/camera_webrtc.py"));
 const CAMERA_LIVE = existsSync(join(ROOT, ADDON, "app/services/camera_live.py"));
 const END_PHOTO = existsSync(join(ROOT, ADDON, "app/services/print_photos.py"));
 const PICTURES = existsSync(join(ROOT, ADDON, "app/services/print_pictures.py"));
@@ -2702,6 +2703,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
     await own.route("**/api/prints/live/1/camera?*", (r) => { shots++; return r.fulfill({ contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#888"/></svg>' }); });
+    await own.route("**/api/prints/live/1/camera/webrtc", (r) => r.fulfill({ status: 404, json: { detail: "non" } })); // go2rtc absent
     await own.route("**/api/prints/live/1/camera/stream", (r) => { asked++; return stream ? r.fulfill({ json: { url: "api/prints/live/1/camera/stream/playlist.m3u8" } }) : r.fulfill({ status: 404, json: { detail: "non" } }); });
     await own.route("**/api/prints/live/1/camera/stream/*", (r) => { videos++; return r.fulfill({ path: join(ROOT, "tests/e2e/live-video", new URL(r.request().url()).pathname.split("/").pop()) }); });
     const view = own.getByRole("button", { name: /Voir en direct|En direct|Images rapprochées|Connexion/ });
@@ -2744,6 +2746,90 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
       await view.click();
       await own.getByRole("button", { name: "Voir en direct" }).waitFor();
       assert.equal(await own.getByText(/Le direct ne marche pas/).isVisible(), false);
+    } finally { await own.close(); }
+  });
+
+  step("(dl) caméra : le direct de Home Assistant (WebRTC), son compteur, et une image arrêtée annoncée comme telle", async () => {
+    if (!CAMERA_WEBRTC) return; // bêta
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+    own.setDefaultTimeout(12_000);
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
+      humidity: {}, picture: null, camera: "api/prints/live/1/camera" };
+    let hls = 0, offers = 0, closed = 0, answers = true, late = null;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
+    await own.route("**/api/prints/live/1/camera?*", (r) => r.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#888"/></svg>' }));
+    await own.route("**/api/prints/live/1/camera/stream", (r) => { hls++; return r.fulfill({ status: 404, json: { detail: "non" } }); });
+    await own.route("**/api/prints/live/1/camera/webrtc", async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { configuration: {} } });
+      offers++;
+      if (late) { await late; late = null; return r.fulfill({ status: 404, json: { detail: "non" } }); }
+      if (!answers) return r.fulfill({ status: 404, json: { detail: "non" } });
+      // l'autre bout : une image qui bouge, donnée par la page elle-même
+      const answer = await own.evaluate(async (sdp) => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 90 }), draw = canvas.getContext("2d");
+        setInterval(() => { draw.fillStyle = `hsl(${Date.now() / 10 % 360} 80% 50%)`; draw.fillRect(0, 0, 160, 90); }, 50);
+        draw.fillRect(0, 0, 160, 90);
+        const far = new RTCPeerConnection(), [track] = canvas.captureStream().getTracks(), sender = far.addTrack(track);
+        window.send = (on) => sender.replaceTrack(on ? track : null);
+        await far.setRemoteDescription({ type: "offer", sdp });
+        await far.setLocalDescription(await far.createAnswer());
+        await new Promise((done) => { if (far.iceGatheringState === "complete") done(); else far.onicegatheringstatechange = () => far.iceGatheringState === "complete" && done(); });
+        return far.localDescription.sdp;
+      }, r.request().postDataJSON().offer);
+      return r.fulfill({ json: { session: "abc", answer, candidates: [] } });
+    });
+    await own.route("**/api/prints/live/1/camera/webrtc/abc", (r) => {
+      if (r.request().method() === "DELETE") { closed++; return r.fulfill({ status: 204 }); }
+      return r.fulfill({ json: { candidates: [] } });
+    });
+    const badge = own.locator(".camera-badge");
+    const shows = async (text) => { await badge.filter({ hasText: text }).waitFor(); };
+    try {
+      await own.goto(`${BASE}/#/impressions`);
+      await own.getByRole("button", { name: "Voir en direct" }).click();
+      await shows(/^En direct\s*0:0[2-4]$/); // il avance avec l'image
+      assert.deepEqual([offers, hls], [1, 0]);
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-webrtc-390.png") });
+      await own.evaluate(() => { return window.send(false); });
+      await shows(/^Image arrêtée/);
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "camera-arretee-390.png") });
+      await own.evaluate(() => { return window.send(true); });
+      await shows(/^En direct/); // repart seule
+      assert.equal(offers, 1);
+      await badge.click();
+      await own.getByRole("button", { name: "Voir en direct" }).waitFor();
+      for (let i = 0; closed === 0 && i < 50; i++) await own.waitForTimeout(50);
+      assert.equal(closed, 1);
+      // un premier essai, arrêté, qui n'est refusé qu'ensuite : le suivant n'en souffre pas
+      let refuse;
+      late = new Promise((r) => { refuse = r; });
+      await badge.click();
+      await shows(/^Connexion/);
+      for (let i = 0; offers < 2 && i < 60; i++) await own.waitForTimeout(50);
+      const waiting = late;
+      late = null;
+      await badge.click();
+      await badge.click();
+      await shows(/^En direct/);
+      refuse(); await waiting;
+      await own.waitForTimeout(1500);
+      const drawn = () => own.locator(".camera-view video").evaluate((v) => v.getVideoPlaybackQuality().totalVideoFrames);
+      const from = await drawn();
+      await own.waitForTimeout(500);
+      assert.ok(await drawn() > from);
+      assert.deepEqual([offers, hls], [3, 0]);
+      // une vidéo qui se fige après une seconde n'est pas redemandée sans fin : le flux, puis des images
+      await own.evaluate(() => window.send(false));
+      await badge.filter({ hasText: /^Images rapprochées/ }).waitFor({ timeout: 25_000 });
+      assert.deepEqual([offers, hls], [3, 1]);
+      await badge.click();
+      // Home Assistant ne donne pas de réponse
+      answers = false;
+      await badge.click();
+      await shows(/^Images rapprochées/);
+      assert.deepEqual([offers, hls], [4, 2]);
     } finally { await own.close(); }
   });
 
