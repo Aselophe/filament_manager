@@ -110,6 +110,8 @@ export async function openLoadSheet(slot, current = null, seen = null) {
       const chips = sorted.map(([value, { text, spool }]) => ({ value, el: h("button", { type: "button", class: "facet-chip", onclick: () => {
         picked = togglePick(list, picked, key, value === ALL ? "" : value);
         draw();
+        // la pastille touchée peut disparaître à son tour : le clavier reste dans la rangée
+        if (chips.find((c) => c.value === value).el.hidden) chips.find((c) => !c.el.hidden)?.el.focus({ preventScroll: true });
       } }, withSwatch ? swatch(spool.color_hex, "dot", spool.translucent) : null, text) }));
       const el = h("div", { class: "facet-row", role: "group", "aria-label": label },
         h("span", { class: "facet-label" }, label), h("div", { class: "facet-chips" }, chips.map((c) => c.el)));
@@ -130,7 +132,7 @@ export async function openLoadSheet(slot, current = null, seen = null) {
           c.el.hidden = c.value !== ALL && !options.has(c.value);
           c.el.setAttribute("aria-pressed", String(c.value === ALL ? !picked[key].size : picked[key].has(c.value)));
         }
-        el.hidden = key === "model" && ![...options].some(Boolean); // sans marque choisie, ou marque sans aucun modèle
+        el.hidden = !options.size; // modèle : sans marque choisie, ou marque sans aucun modèle
       }
     }
 

@@ -47,8 +47,8 @@ Tout reste chez vous : aucune ressource externe, aucun compte, aucune donnée en
 - Pour chaque bobine en place : couleur entourée d'un **anneau du restant**, poids restant, réserve de bobines
   neuves, températures buse / plateau / caisson, facteur K, ratio de débit, débit max (affichage réglable : tout,
   températures seulement, ou rien).
-- **Place vide** : un toucher pour y mettre une bobine — filtres État, Marque, Modèle, Matière, Couleur à
-  choix multiple, qui ne proposent que ce que vous avez ; bobines entamées d'abord.
+- **Place vide** : un toucher pour y mettre une bobine — filtres État, Marque (puis ses modèles), Matière,
+  Couleur, qui ne proposent que ce que vous avez ; bobines entamées d'abord.
 - **Place occupée** : bouton ⇄ pour retirer ce qui vient d'être imprimé (−50 / −100 / −250 g), changer de
   bobine, la ranger (en choisissant où) ou la marquer terminée (avec confirmation), et lire ses réglages
   d'impression et la fiche fabricant.

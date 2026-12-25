@@ -26,7 +26,9 @@ const brandKnown = (spools, sel) => sel.brand.size > 0 || new Set(spools.map(pic
 /** Valeurs à proposer dans la rangée `key`, choix en cours compris : on doit toujours pouvoir l'enlever. */
 export function pickOptions(spools, sel, key) {
   if (key === "model" && !brandKnown(spools, sel)) return new Set();
-  return new Set([...spools.filter((s) => matchesPicks(s, sel, key)).map(pickValue[key]), ...sel[key]]);
+  const values = new Set([...spools.filter((s) => matchesPicks(s, sel, key)).map(pickValue[key]), ...sel[key]]);
+  // « Sans modèle » tout seul : rien à choisir
+  return key === "model" && !sel.model.size && ![...values].some(Boolean) ? new Set() : values;
 }
 
 /** Choix après un toucher sur `value` (état : remplace l'ancien, "" = toutes) ; `sel` n'est pas modifié. Un modèle s'en va avec sa
@@ -42,10 +44,13 @@ export function togglePick(spools, sel, key, value) {
     const models = new Set(brandKnown(spools, out) ? spools.filter((s) => !out.brand.size || out.brand.has(s.brand)).map(pickValue.model) : []);
     out.model = new Set([...out.model].filter((m) => models.has(m)));
   }
-  for (const k of KEYS) {
-    if (k === key || found(spools, out)) continue;
-    const left = new Set(spools.filter((s) => matchesPicks(s, out, k)).map(pickValue[k]));
-    out[k] = new Set([...out[k]].filter((v) => left.has(v)));
-  }
-  return out;
+  if (found(spools, out)) return out;
+  const others = KEYS.filter((k) => k !== key);
+  const without = (from, k) => {
+    const left = new Set(spools.filter((s) => matchesPicks(s, from, k)).map(pickValue[k]));
+    return { ...from, [k]: new Set([...from[k]].filter((v) => left.has(v))) };
+  };
+  // une seule rangée bloque : les autres choix restent ; sinon, l'une après l'autre
+  const alone = others.map((k) => without(out, k)).find((o) => found(spools, o));
+  return alone ?? others.reduce((o, k) => (found(spools, o) ? o : without(o, k)), out);
 }

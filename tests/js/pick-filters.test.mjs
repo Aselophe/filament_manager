@@ -66,3 +66,16 @@ test("un choix retiré ne laisse jamais une liste vide : ce qui bloque est enlev
   assert.deepEqual([...bambu.color], []);
   assert.deepEqual(shown(bambu), [1, 2]);
 });
+
+test("un choix retiré : seul ce qui bloque s'en va, l'état choisi reste", () => {
+  const stock = [spool(1, "A", "", "PLA", "Noir"), spool(2, "A", "", "PLA", "Noir", "entamee"), spool(3, "B", "", "PLA", "Rouge")];
+  let sel = emptyPicks();
+  for (const [key, value] of [["brand", "A"], ["brand", "B"], ["status", "neuve"], ["color", "rouge"], ["brand", "B"]]) sel = togglePick(stock, sel, key, value);
+  assert.deepEqual([...sel.status], ["neuve"]);
+  assert.deepEqual(stock.filter((s) => matchesPicks(s, sel)).map((s) => s.id), [1]);
+});
+
+test("« Sans modèle » : jamais proposé seul, mais visible tant qu'il est choisi", () => {
+  assert.deepEqual(options(picks(["brand", "Elegoo"], ["material", "PLA"]), "model"), []);
+  assert.deepEqual(options(picks(["brand", "Elegoo"], ["model", ""], ["material", "PLA"]), "model"), [""]);
+});

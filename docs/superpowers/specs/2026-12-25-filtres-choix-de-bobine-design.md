@@ -14,7 +14,7 @@ proposer ce qui ne donne aucune bobine (« si je sélectionne PETG et que je n'a
 - Un choix en cours reste coché et visible, même s'il ne donne rien pour l'instant : « Bambu Lab ou Elegoo, en rouge ou blanc » doit
   rester possible. Si un changement ne laisse plus aucune bobine, les autres choix qui bloquent sont enlevés.
 - Une seule marque dans le stock : pas de rangée Marque, comme avant, et ses modèles sont proposés tout de suite.
-- La recherche écrite ne réduit pas les rangées  : elles bougeraient à chaque lettre.
+- La recherche écrite ne réduit pas les rangées : elles bougeraient à chaque lettre.
 
 ## Approches
 
