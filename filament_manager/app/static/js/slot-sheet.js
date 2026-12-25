@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { grams } from "./format.js";
 import { isPrinterLocation, loadLocations, locationLabel } from "./locations.js";
-import { foldColor } from "./facets.js";
+import { emptyPicks, matchesPicks, pickOptions, pickValue, togglePick } from "./pick-filters.js";
 import { matcher } from "./text-search.js";
 import { attempt, confirmBox, h, modal, swatch, toast } from "./ui.js";
 import { icon } from "./icons.js";
@@ -28,6 +28,8 @@ async function candidates(location, current) {
     + (current && s.filament_id === current.filament_id ? 0 : 1);
   return usable.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "fr") || a.id - b.id);
 }
+
+const ALL = Symbol("toutes"); // pastille « Toutes » de l'état
 
 const FINISHED = "terminee"; // réponse de chooseStorage : la bobine n'est pas rangée, elle est finie
 
@@ -55,6 +57,14 @@ async function takeAway(spool, place) {
   }
   await api.put(`api/spools/${spool.id}/location`, { location: place });
   return `bobine rangée (${locationLabel(place)})`;
+}
+
+/** Range la bobine de `slot` : demande où, puis libère la place. Résout true si c'est fait, null si la fenêtre est fermée. */
+export async function storeSpool(slot, spool) {
+  const place = await chooseStorage(spool);
+  if (!place) return null;
+  toast(`${slot.label} libéré : ${await takeAway(spool, place)}`, "ok");
+  return true;
 }
 
 /** Confirmation de « Terminée » : quelle bobine, ce qu'il en reste (mise en garde s'il en reste), où la
@@ -87,32 +97,44 @@ export async function openLoadSheet(slot, current = null, seen = null) {
     const results = h("div", { class: "pick-results" });
     const search = h("input", { type: "search", placeholder: "Rechercher (marque, couleur…)", "aria-label": "Rechercher une bobine",
       autocomplete: "off", oninput: () => draw() });
-    // pastilles Marque / Matière / Couleur : plusieurs choix possibles dans chaque rangée ; aucun = toutes
-    const picked = { brand: new Set(), material: new Set(), color: new Set() };
-    // « Noir » et « noir » : une seule pastille, au nom de la première bobine
-    const colorNames = new Map();
-    for (const s of list) if (!colorNames.has(foldColor(s.color_name))) colorNames.set(foldColor(s.color_name), s.color_name);
-    const colorOf = (s) => (colorNames.get(foldColor(s.color_name)) || "").trim() || "Sans nom";
-    const facetRow = (key, label, valueOf, withSwatch) => {
+    // pastilles État / Marque / Modèle / Matière / Couleur : celles qui ne donneraient aucune bobine sont cachées (pick-filters.js)
+    let picked = emptyPicks();
+    const rows = [];
+    const facetRow = (key, label, textOf, withSwatch = false) => {
       const values = new Map();
-      for (const s of list) if (!values.has(valueOf(s))) values.set(valueOf(s), s);
+      // « Noir » et « noir » : une seule pastille, au nom de la première bobine
+      for (const s of list) if (!values.has(pickValue[key](s))) values.set(pickValue[key](s), { text: textOf(s), spool: s });
       if (values.size < 2) return null; // une seule valeur : rien à choisir
-      const chips = [...values.entries()].sort(([a], [b]) => a.localeCompare(b, "fr")).map(([v, s]) => {
-        const chip = h("button", { type: "button", class: "facet-chip", "aria-pressed": "false", onclick: () => {
-          if (picked[key].has(v)) picked[key].delete(v); else picked[key].add(v);
-          chip.setAttribute("aria-pressed", String(picked[key].has(v)));
-          draw();
-        } }, withSwatch ? swatch(s.color_hex, "dot", s.translucent) : null, v);
-        return chip;
-      });
-      return h("div", { class: "facet-row", role: "group", "aria-label": label },
-        h("span", { class: "facet-label" }, label), h("div", { class: "facet-chips" }, chips));
+      const sorted = [...values].sort(([, a], [, b]) => a.text.localeCompare(b.text, "fr"));
+      if (key === "status") sorted.unshift([ALL, { text: "Toutes" }]);
+      const chips = sorted.map(([value, { text, spool }]) => ({ value, el: h("button", { type: "button", class: "facet-chip", onclick: () => {
+        picked = togglePick(list, picked, key, value === ALL ? "" : value);
+        draw();
+        // la pastille touchée peut disparaître à son tour : le clavier reste dans la rangée
+        if (chips.find((c) => c.value === value).el.hidden) chips.find((c) => !c.el.hidden)?.el.focus({ preventScroll: true });
+      } }, withSwatch ? swatch(spool.color_hex, "dot", spool.translucent) : null, text) }));
+      const el = h("div", { class: "facet-row", role: "group", "aria-label": label },
+        h("span", { class: "facet-label" }, label), h("div", { class: "facet-chips" }, chips.map((c) => c.el)));
+      rows.push({ key, el, chips });
+      return el;
     };
     const facets = [
+      facetRow("status", "État", (s) => (s.status === "entamee" ? "Entamées" : "Neuves")),
       facetRow("brand", "Marque", (s) => s.brand),
+      facetRow("model", "Modèle", (s) => s.model.trim() || "Sans modèle"),
       facetRow("material", "Matière", (s) => s.material),
-      facetRow("color", "Couleur", colorOf, true),
+      facetRow("color", "Couleur", (s) => s.color_name.trim() || "Sans nom", true),
     ].filter(Boolean);
+    function drawFacets() {
+      for (const { key, el, chips } of rows) {
+        const options = pickOptions(list, picked, key);
+        for (const c of chips) {
+          c.el.hidden = c.value !== ALL && !options.has(c.value);
+          c.el.setAttribute("aria-pressed", String(c.value === ALL ? !picked[key].size : picked[key].has(c.value)));
+        }
+        el.hidden = !options.size; // modèle : sans marque choisie, ou marque sans aucun modèle
+      }
+    }
 
     const row = (s) => h("li", {},
       h("button", { type: "button", class: "row row-button pick-row", onclick: async () => {
@@ -137,10 +159,9 @@ export async function openLoadSheet(slot, current = null, seen = null) {
       h("span", { class: `loc-badge${isPrinterLocation(s.location) ? "" : " stock"}` }, locationLabel(s.location))));
 
     function draw() {
+      drawFacets();
       const found = matcher(search.value);
-      const ok = (set, v) => !set.size || set.has(v);
-      const shown = list.filter((s) => found([s.label, s.note], s.id)
-        && ok(picked.brand, s.brand) && ok(picked.material, s.material) && ok(picked.color, colorOf(s)));
+      const shown = list.filter((s) => found([s.label, s.note], s.id) && matchesPicks(s, picked));
       const alike = shown.filter((s) => rankOf.has(s.id)).sort((a, b) => rankOf.get(a.id) - rankOf.get(b.id));
       const others = shown.filter((s) => !rankOf.has(s.id));
       const started = others.filter((s) => s.status === "entamee");
@@ -202,6 +223,7 @@ function slotMenu(slot, nozzle) {
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
       icon(ic), h("span", {}, label));
+    const store = () => attempt(async () => { if (await storeSpool(slot, s)) close(true); });
     return h("div", { class: "sheet-body" },
       h("div", { class: "sheet-spool" }, ring(s, "md"),
         h("div", { class: "row-main" },
@@ -210,25 +232,10 @@ function slotMenu(slot, nozzle) {
       (toCheck(s) ? emptyCheck : minusControls)(s, () => close(true)),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
-        act("Ranger", "", "retirer", async () => {
-          const place = await chooseStorage(s);
-          if (!place) return;
-          await attempt(async () => {
-            toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
-            close(true);
-          });
-        }),
+        act("Ranger", "", "retirer", store),
         act("Terminée", "danger", "supprimer", async () => {
           const answer = await confirmFinish(s, slot);
-          if (answer === "ranger") {
-            const place = await chooseStorage(s);
-            if (!place) return;
-            await attempt(async () => {
-              toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
-              close(true);
-            });
-            return;
-          }
+          if (answer === "ranger") { await store(); return; }
           if (answer !== "terminer") return;
           await attempt(async () => {
             await api.post(`api/spools/${s.id}/finish`, {});
