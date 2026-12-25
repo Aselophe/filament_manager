@@ -59,6 +59,7 @@ const NOTES = existsSync(join(ROOT, ADDON, "app/static/js/print-notes.js"));
 const DONE = existsSync(join(ROOT, ADDON, "app/static/js/print-done.js"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
+const PICK_FILTERS = existsSync(join(ROOT, ADDON, "app/static/js/pick-filters.js"));
 const STORE_DOUBT = readFileSync(join(ROOT, ADDON, "app/static/js/print-live.js"), "utf8").includes("Ranger la bobine");
 const QUALITY = existsSync(join(ROOT, ADDON, "app/static/js/explain.js"));
 // mots changés par la bêta 0.7.31 : le module normal garde les anciens jusqu'à la prochaine version officielle
@@ -3327,6 +3328,43 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     await page.locator(".quick").first().waitFor();
     const looks = await page.locator(".quick").evaluateAll((all) => all.map((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.padding, c.margin, Math.round(e.getBoundingClientRect().top)].join(); }));
     assert.equal(new Set(looks).size, 1, looks.join(" | "));
+  });
+
+  if (PICK_FILTERS) step("(eg) « Mettre une bobine » : les filtres se réduisent entre eux, le modèle suit la marque", async () => {
+    const mat = await api("POST", "api/materials", { name: "PETG-Filtre" });
+    const made = [];
+    for (const [b, model, color_name] of [[brand, "Mat", "Filtre rouge"], [brand, "Brillant", "Filtre vert"], [poly, "Autre", "Filtre bleu"]]) {
+      const f = await api("POST", "api/filaments", { brand_id: b.id, model, material_id: mat.id, color_name });
+      made.push(await api("POST", "api/spools", { filament_id: f.id, purchase_date: `${YEAR}-01-01` }));
+    }
+    await api("POST", `api/spools/${made[0].id}/remaining`, { mode: "net", value: 400 });
+    await open("/");
+    await page.locator("button.slot.empty").first().click();
+    const sheet = page.locator("dialog");
+    const group = (name) => sheet.getByRole("group", { name, exact: true });
+    const chips = async (name) => (await group(name).locator(".facet-chip:visible").allInnerTexts()).map((t) => t.trim());
+    const pick = (name, chip) => group(name).getByRole("button", { name: chip, exact: true }).click();
+    await group("Marque").waitFor();
+    assert.equal(await sheet.locator(".facet-label:visible").first().innerText(), "État");
+    assert.deepEqual(await chips("État"), ["Toutes", "Entamées", "Neuves"]);
+    assert.equal(await group("Modèle").count(), 0); // pas de marque choisie
+    await pick("Matière", "PETG-Filtre");
+    assert.deepEqual(await chips("Couleur"), ["Filtre bleu", "Filtre rouge", "Filtre vert"]);
+    await pick("Marque", brand.name);
+    assert.deepEqual(await chips("Modèle"), ["Brillant", "Mat"]);
+    assert.deepEqual(await chips("Couleur"), ["Filtre rouge", "Filtre vert"]);
+    await pick("État", "Entamées");
+    assert.deepEqual(await chips("Modèle"), ["Mat"]);
+    assert.equal(await sheet.locator(".pick-row").count(), 1);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "choix-bobine-filtres.png") });
+    await pick("État", "Toutes");
+    await pick("Modèle", "Brillant");
+    assert.deepEqual(await chips("Couleur"), ["Filtre vert"]);
+    await pick("Marque", brand.name); // marque enlevée : son modèle aussi
+    assert.equal(await group("Modèle").count(), 0);
+    assert.equal(await sheet.locator(".pick-row").count(), 3);
+    await sheet.getByRole("button", { name: "Fermer" }).click();
+    for (const s of made) await api("DELETE", `api/spools/${s.id}`);
   });
 
   step("(o) retirer l'AMS 2 et les supports externes : disparaissent du tableau de bord", async () => {

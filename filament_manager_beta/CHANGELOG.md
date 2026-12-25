@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.8.4-beta.1
+
+- « Mettre une bobine » : nouveau filtre tout en haut, « Toutes », « Entamées » ou « Neuves ».
+- Marque choisie : ses modèles apparaissent juste en dessous, à filtrer aussi.
+- Les filtres se réduisent entre eux : ce que vous n'avez pas disparaît. Avec PETG choisi, le noir n'est plus proposé si vous n'avez pas
+  de PETG noir, et inversement.
+
 ## 0.8.3-beta.1
 
 - Accueil : quand l'imprimante voit vide une place où une bobine est notée, « Ranger la bobine » la range tout de suite, à côté de
