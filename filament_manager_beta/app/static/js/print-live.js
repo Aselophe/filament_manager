@@ -118,6 +118,15 @@ function progressBar(percent) {
     h("span", { class: "bar-fill", style: { width: `${p}%` } }));
 }
 
+/** Place vue vide : range la bobine qui y est notée, si elle y est encore. Résout true si l'accueil est à relire. */
+async function storeNoted(d) {
+  const { storeSpool } = await import("./slot-sheet.js"); // chargé ici : il se sert lui-même de print-live.js
+  const spool = await api.get(`api/spools/${d.spool_id}`);
+  if (spool.location === d.code) return storeSpool({ label: d.place }, spool);
+  toast(`${d.label} n'est plus dans ${d.place}`);
+  return true;
+}
+
 function printerBlock(l, refresh, camera, detailed, redraw) {
   const doubt = (d) => {
     const answer = doubtAnswer(d);
@@ -128,6 +137,11 @@ function printerBlock(l, refresh, camera, detailed, redraw) {
     }) }, answer.label);
     if (d.kind === "couleur") return h("li", { class: "live-warning color-doubt" }, h("span", {}, doubtText(d)), colorPair(d),
       h("span", { class: "doubt-answers" }, d.chip ? [colorButtons(d, redraw), ok] : [ok, colorButtons(d, redraw)]));
+    if (d.kind === "vide") {
+      const store = h("button", { type: "button", class: "btn small",
+        onclick: () => whileBusy([store, ok], async () => { if (await storeNoted(d)) await redraw(); }) }, "Ranger la bobine");
+      return h("li", { class: "live-warning empty-doubt" }, h("span", {}, doubtText(d)), h("span", { class: "doubt-answers" }, store, ok));
+    }
     return h("li", { class: "live-warning" },
       h("span", {}, doubtText(d),
         d.kind === "absente" ? [" ", h("a", { href: "#/parametres?ouvrir=mon-installation" }, "L'ajouter à mon installation")] : null), ok);
