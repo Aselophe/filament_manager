@@ -106,3 +106,10 @@ def test_sitemap_lists_every_page():
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = {e.text for e in ET.parse(SITE / "sitemap.xml").iterfind("s:url/s:loc", ns)}
     assert locs == {url for _, url in PAGES.values()}
+
+
+def test_google_can_verify_the_home_page():
+    """Google relit cette balise régulièrement : sans elle, la Search Console perd l'accès au site."""
+    page = Page((SITE / "index.html").read_text(encoding="utf-8"))
+    assert [a["content"] for a in page.all("meta", name="google-site-verification")] == [
+        "NZAHI93TqUc7TbTp_yO8hvkoMpL7pgRXKue_Gdu6z9I"]
