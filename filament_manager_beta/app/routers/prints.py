@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import DB
 from ..errors import Conflict, NotFound
-from ..services import camera_live, print_checks, print_correct, print_estimate, print_log, print_notes, print_pictures, print_results, print_retention, print_trace, prints
+from ..services import camera_live, camera_webrtc, print_checks, print_correct, print_estimate, print_log, print_notes, print_pictures, print_results, print_retention, print_trace, prints
 from ._common import require_row
 
 router = APIRouter(prefix="/prints", tags=["impressions"])
@@ -20,6 +20,10 @@ class LineBody(BaseModel):
 
 class ResultBody(BaseModel):
     result: print_results.Result
+
+
+class OfferBody(BaseModel):
+    offer: str = Field(max_length=100_000)
 
 
 class ApplyBody(BaseModel):
@@ -139,6 +143,40 @@ def stream_file(printer_id: int, path: str, request: Request, conn: DB):
     if found is None:
         raise NotFound(NO_PICTURE)
     return Response(found[0], media_type=found[1], headers={"Cache-Control": "no-store"})
+
+
+@router.get("/live/{printer_id}/camera/webrtc")
+def webrtc_configuration(printer_id: int, request: Request, conn: DB):
+    """Réglages du direct WebRTC ; 404 si la caméra n'en donne pas."""
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    found = entity and camera_webrtc.configuration(entity)
+    if found is None:
+        raise NotFound(NO_PICTURE)
+    return {"configuration": found}
+
+
+@router.post("/live/{printer_id}/camera/webrtc")
+def start_webrtc(printer_id: int, body: OfferBody, request: Request, conn: DB):
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    found = entity and camera_webrtc.start(entity, body.offer)
+    if not found:
+        raise NotFound(NO_PICTURE)
+    return found
+
+
+@router.get("/live/{printer_id}/camera/webrtc/{session}")
+def webrtc_candidates(printer_id: int, session: str, request: Request, conn: DB):
+    """Adresses de Home Assistant ; la page le demande aussi pour garder le direct ouvert."""
+    entity = prints.camera_entity(conn, request.app.state.data_dir, printer_id)
+    found = camera_webrtc.candidates(entity, session) if entity else None
+    if found is None:
+        raise NotFound(NO_PICTURE)
+    return {"candidates": found}
+
+
+@router.delete("/live/{printer_id}/camera/webrtc/{session}", status_code=204)
+def stop_webrtc(printer_id: int, session: str):
+    camera_webrtc.close(session)
 
 
 @router.get("/storage")
