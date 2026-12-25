@@ -59,6 +59,14 @@ async function takeAway(spool, place) {
   return `bobine rangée (${locationLabel(place)})`;
 }
 
+/** Range la bobine de `slot` : demande où, puis libère la place. Résout true si c'est fait, null si la fenêtre est fermée. */
+export async function storeSpool(slot, spool) {
+  const place = await chooseStorage(spool);
+  if (!place) return null;
+  toast(`${slot.label} libéré : ${await takeAway(spool, place)}`, "ok");
+  return true;
+}
+
 /** Confirmation de « Terminée » : quelle bobine, ce qu'il en reste (mise en garde s'il en reste), où la
  *  retrouver ; « Ranger plutôt » si elle n'est pas finie. Résout "terminer", "ranger" ou null. */
 function confirmFinish(s, slot) {
@@ -213,6 +221,7 @@ function slotMenu(slot, nozzle) {
   return modal(slot.label, (close) => {
     const act = (label, cls, ic, run) => h("button", { type: "button", class: `sheet-action ${cls}`, onclick: run },
       icon(ic), h("span", {}, label));
+    const store = () => attempt(async () => { if (await storeSpool(slot, s)) close(true); });
     return h("div", { class: "sheet-body" },
       h("div", { class: "sheet-spool" }, ring(s, "md"),
         h("div", { class: "row-main" },
@@ -221,25 +230,10 @@ function slotMenu(slot, nozzle) {
       (toCheck(s) ? emptyCheck : minusControls)(s, () => close(true)),
       h("div", { class: "sheet-actions" },
         act("Changer de bobine", "", "bobines", () => close("changer")),
-        act("Ranger", "", "retirer", async () => {
-          const place = await chooseStorage(s);
-          if (!place) return;
-          await attempt(async () => {
-            toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
-            close(true);
-          });
-        }),
+        act("Ranger", "", "retirer", store),
         act("Terminée", "danger", "supprimer", async () => {
           const answer = await confirmFinish(s, slot);
-          if (answer === "ranger") {
-            const place = await chooseStorage(s);
-            if (!place) return;
-            await attempt(async () => {
-              toast(`${slot.label} libéré : ${await takeAway(s, place)}`, "ok");
-              close(true);
-            });
-            return;
-          }
+          if (answer === "ranger") { await store(); return; }
           if (answer !== "terminer") return;
           await attempt(async () => {
             await api.post(`api/spools/${s.id}/finish`, {});

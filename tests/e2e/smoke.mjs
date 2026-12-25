@@ -2,7 +2,7 @@
 // Usage : node tests/e2e/smoke.mjs   (variables : CHROME = chemin du navigateur, SHOTS = dossier de captures,
 //   ADDON = filament_manager_beta pour tester la bêta, PYTHON = interpréteur si pas de .venv)
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,7 @@ const DONE = existsSync(join(ROOT, ADDON, "app/static/js/print-done.js"));
 const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"));
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
 const PICK_FILTERS = existsSync(join(ROOT, ADDON, "app/static/js/pick-filters.js"));
+const STORE_DOUBT = readFileSync(join(ROOT, ADDON, "app/static/js/print-live.js"), "utf8").includes("Ranger la bobine");
 const QUALITY = existsSync(join(ROOT, ADDON, "app/static/js/explain.js"));
 // mots changés par la bêta 0.7.31 : le module normal garde les anciens jusqu'à la prochaine version officielle
 const NEW_WORDS = { "Référence": "Filament", "Références": "Filaments", "référence": "filament", "Une référence": "Un filament",
@@ -3261,6 +3262,57 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     await api("DELETE", `api/spools/${s.id}`);
   });
 
+  if (STORE_DOUBT) step("(ef) place vue vide : « Ranger la bobine » demande où, libère la place ; déjà déplacée, elle ne bouge pas", async () => {
+    const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
+    const slots = (await api("GET", "api/dashboard")).groups.flatMap((g) => g.slots).filter((x) => !x.spool);
+    const [free, other] = slots;
+    const { id: shelfId } = await api("POST", "api/storage-locations", { name: "Étagère test" });
+    const shelf = (await api("GET", "api/locations")).find((l) => l.label === "Étagère test");
+    await api("PUT", `api/spools/${s.id}/location`, { location: free.location });
+    const doubt = { key: "k", kind: "vide", code: free.location, place: free.label, spool_id: s.id, label: s.label };
+    const live = { printer_id: 1, printer: "X2D", status: "idle", name: null, progress: null, active: null, short: [], doubts: [doubt], trays: {}, uses: [], spools: {} };
+    await page.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    const where = async () => (await api("GET", `api/spools/${s.id}`)).location;
+    try {
+      await open("/");
+      const warning = page.locator(".live-warning", { hasText: "voit la place vide" }), store = warning.getByRole("button", { name: "Ranger la bobine" });
+      await store.waitFor();
+      assert.deepEqual(await warning.getByRole("button").allInnerTexts(), ["Ranger la bobine", "C'est normal"]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const text = await warning.locator("> span").first().boundingBox();
+      assert.ok(text.width > 200, `phrase écrasée : ${text.width}`);
+      if (SHOTS) {
+        const size = page.viewportSize();
+        await page.locator(".live").screenshot({ path: join(SHOTS, "ranger-alerte-390.png") });
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.locator(".live").screenshot({ path: join(SHOTS, "ranger-alerte-pc.png") });
+        await page.setViewportSize(size);
+      }
+      // fermée sans répondre : rien ne change
+      await store.click();
+      const ask = page.getByRole("dialog", { name: `Où ranger ${s.label} ?` });
+      await ask.getByRole("button", { name: "Fermer" }).click();
+      assert.equal(await where(), free.location);
+      await page.waitForFunction(() => document.activeElement?.textContent === "Ranger la bobine", null, { timeout: 3000 }); // au clavier, on reste au même endroit
+      // déplacée entre-temps sur un autre appareil : elle reste où elle est
+      await api("PUT", `api/spools/${s.id}/location`, { location: other.location });
+      await store.click();
+      await page.getByText(`${s.label} n'est plus dans ${free.label}`).waitFor();
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      assert.equal(await where(), other.location);
+      await api("PUT", `api/spools/${s.id}/location`, { location: free.location });
+      await store.click();
+      live.doubts = [];
+      await ask.getByRole("button", { name: shelf.label, exact: true }).click();
+      await page.getByText(`${free.label} libéré : bobine rangée (${shelf.label})`).waitFor();
+      await warning.waitFor({ state: "detached" });
+      assert.equal(await where(), shelf.code);
+      await page.locator(`button.slot.empty[data-place="${free.location}"], [data-place="${free.location}"] button.slot.empty, .slot.empty[data-place="${free.location}"]`).first().waitFor();
+    } finally { await page.unroute("**/api/prints/live"); }
+    await api("DELETE", `api/spools/${s.id}`);
+    await api("DELETE", `api/storage-locations/${shelfId}`);
+  });
+
   if (QUALITY) step("(ed) mêmes mots partout ; raccourcis de l'accueil tous pareils ; explications repliées en Comptabilité", async () => {
     for (const path of ["/", "/bobines", "/references", `/reference/${galaxy.id}`, "/reference/nouvelle", "/bobine/nouvelle", "/impressions", "/commandes", "/clients", "/buses", "/gamme", "/compta", "/parametres"]) {
       await raw(path);
@@ -3278,7 +3330,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     assert.equal(new Set(looks).size, 1, looks.join(" | "));
   });
 
-  if (PICK_FILTERS) step("(ef) « Mettre une bobine » : les filtres se réduisent entre eux, le modèle suit la marque", async () => {
+  if (PICK_FILTERS) step("(eg) « Mettre une bobine » : les filtres se réduisent entre eux, le modèle suit la marque", async () => {
     const mat = await api("POST", "api/materials", { name: "PETG-Filtre" });
     const made = [];
     for (const [b, model, color_name] of [[brand, "Mat", "Filtre rouge"], [brand, "Brillant", "Filtre vert"], [poly, "Autre", "Filtre bleu"]]) {

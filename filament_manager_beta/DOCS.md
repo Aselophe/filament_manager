@@ -1,4 +1,4 @@
-> **Version d'essai (0.8.2-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
+> **Version d'essai (0.8.3-beta.1).** Ce module bêta est indépendant de « Gestion filaments » :
 > ses données sont séparées et il peut tourner en même temps. Pour essayer avec vos bobines :
 > **Paramètres > Données du module normal > Copier les données dans la bêta**.
 > Ce que vous faites dans la bêta ne touche jamais le module normal, et n'y passe pas tout seul :
@@ -61,6 +61,7 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
 
 - **Ce que voit l'imprimante** (Bambu Lab) : chaque place de l'accueil montre la matière, la couleur, et le reste si la bobine a
   une puce Bambu Lab. Si aucune bobine n'y est notée, **Choisir la bobine** propose celles de votre stock qui correspondent.
+  Si l'imprimante voit vide une place où une bobine est notée, l'accueil le dit : **Ranger la bobine** demande où et libère la place.
 - **Bobines Bambu Lab reconnues** : notez une bobine à sa place une première fois ; sa marque doit contenir « Bambu ».
   L'application retient sa puce en une minute environ, et la place affiche « reconnue ». Si l'accueil signale une autre couleur
   ou matière alors que c'est la bonne, touchez **C'est normal**. Pour une couleur mal notée, **Corriger la
