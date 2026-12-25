@@ -8,7 +8,7 @@ import { changedGrams } from "../../filament_manager_beta/app/static/js/print-fi
 import { linesToApply } from "../../filament_manager_beta/app/static/js/print-lines.js";
 import * as live from "../../filament_manager_beta/app/static/js/print-live.js";
 import * as trace from "../../filament_manager_beta/app/static/js/print-trace.js";
-import { costText, shareText } from "../../filament_manager_beta/app/static/js/print-results.js";
+import { costText, otherResults, shareText } from "../../filament_manager_beta/app/static/js/print-results.js";
 import { SERIES, seriesValue } from "../../filament_manager_beta/app/static/js/chart.js";
 import { suggestSpool } from "../../filament_manager_beta/app/static/js/print-note.js";
 import { givesText } from "../../filament_manager_beta/app/static/js/views/prints-settings.js";
@@ -108,6 +108,16 @@ test("réussies et ratées : part des grammes, coût inconnu dit", () => {
   assert.equal(costText({ grams: 0, cost_cents: 0, unknown_cost: false }), "");
   assert.equal(costText({ grams: 5, cost_cents: 0, unknown_cost: true }), "prix inconnu");
   assert.match(costText({ grams: 5, cost_cents: 250, unknown_cost: true }), /2\.50.* \+ prix inconnus$/);
+});
+
+test("détail par bobine : ce qui n'est ni réussi ni raté est dit à part", () => {
+  const none = { count: 0, grams: 0 };
+  const figures = { reussie: { count: 1, grams: 100 }, defauts: none, ratee: none, test: { count: 1, grams: 15 }, sans_reponse: { count: 2, grams: 1200 } };
+  assert.deepEqual(otherResults(figures), ["1.20 kg sans réponse", "15 g de test"]);
+  assert.deepEqual(otherResults({ ...figures, test: none, sans_reponse: none }), []);
+  assert.equal(tr("15 g de test"), "15 g for tests");
+  assert.equal(tr("20 g sans réponse"), "20 g with no answer");
+  assert.equal(tr("20 g avec défauts"), "20 g flawed");
 });
 
 test("réussies et ratées : textes anglais", () => {

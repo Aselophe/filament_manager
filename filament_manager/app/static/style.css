@@ -1053,6 +1053,11 @@ a.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .text-link { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; font-weight: 600; }
 .print-figures { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .print-figures .muted { font-size: 0.85rem; }
+/* Comptabilité, détail par bobine : colonnes « Réussi » et « Raté », leur titre une seule fois */
+.spool-result { flex: none; width: 3.9rem; text-align: right; }
+.spool-results-head { min-height: 0; padding-bottom: 0; font-size: 0.85rem; font-weight: 600; }
+.spool-results-head .good { color: var(--ok); }
+.spool-results-head .bad { color: var(--low); }
 .print-history > details > summary { display: flex; align-items: center; gap: 10px; padding: 10px 0; min-height: 44px; cursor: pointer; list-style: none; }
 .print-history > details > summary::-webkit-details-marker { display: none; }
 .print-history > details[open] { padding-bottom: 10px; }
