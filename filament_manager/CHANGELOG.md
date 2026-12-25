@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.8.1
+
+- Caméra en direct : la vidéo pouvait tourner une seconde puis se figer, alors que « En direct » restait affiché. Elle passe maintenant
+  par le même chemin que dans Home Assistant (WebRTC), presque sans retard. Si ce chemin n'est pas possible, par exemple de loin,
+  l'ancien est utilisé, corrigé, avec de six à vingt secondes de retard.
+- « En direct » porte un compteur : tant qu'il avance, l'image est vraiment en direct. Si elle se fige, « Image arrêtée » s'affiche et
+  la connexion reprend toute seule.
+
 ## 0.8.0
 
 Toutes les nouveautés essayées dans la bêta. Vos données sont gardées telles quelles.
