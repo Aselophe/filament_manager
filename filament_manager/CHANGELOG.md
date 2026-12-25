@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.8.2
+
+- Comptabilité, « Détail par bobine » : deux colonnes, « Réussi » et « Raté », avec les grammes et leur part. Un tiret veut dire qu'il n'y
+  a rien. Avant, le chiffre seul à droite était celui des ratées, sans que ce soit clair.
+- Les grammes sans réponse, avec défauts ou de test sont écrits sous le nom de la bobine : ils ne sont ni réussis, ni ratés.
+
 ## 0.8.1
 
 - Caméra en direct : la vidéo pouvait tourner une seconde puis se figer, alors que « En direct » restait affiché. Elle passe maintenant

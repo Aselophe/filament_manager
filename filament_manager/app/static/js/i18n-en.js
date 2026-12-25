@@ -1407,8 +1407,7 @@ export const EN = {
   "Une impression arrêtée est toujours ratée": "A stopped print is always a failed one",
   "Résultat des impressions": "Print results", "Aucune impression dans la période.": "No print in this period.",
   "Détail par bobine ({0})": "Details per spool ({0})", "Voir les impressions ({0})": "Show prints ({0})",
-  "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.":
-    "On the right: what failed, and its share of what the spool printed.",
+  "Réussi": "Good", "Raté": "Failed", "{0} sans réponse": "{0} with no answer", "{0} avec défauts": "{0} flawed", "{0} de test": "{0} for tests",
   "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine.":
     "Share of the grams removed for prints. A stopped print is always a failed one; choose the result of the others in Prints or on the spool page.", "{0} (supprimée)": "{0} (deleted)",
   "Consommé": "Used", "Consommé, en grammes et en %": "Used, in grams and in %",

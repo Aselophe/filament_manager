@@ -10,7 +10,7 @@ import { field, h, select, svg, swatch, toast } from "../ui.js";
 import { labelStep, niceScale, pctText, pieSlices, SERIES, seriesValue, tickText } from "../chart.js";
 import { currencySymbol } from "../format.js";
 import { currentLang, tr } from "../i18n.js";
-import { allPrints, failedCount, printCount, resultRows, shareText, weight } from "../print-results.js";
+import { allPrints, failedCount, otherResults, printCount, resultRows, shareText, weight } from "../print-results.js";
 
 const PRESETS = [["month", "Ce mois"], ["year", "Cette année"], ["lastyear", "Année dernière"], ["all", "Tout"]];
 const BREAKDOWNS = [["brand", "Marque"], ["material", "Matière"], ["supplier", "Fournisseur"]];
@@ -394,13 +394,18 @@ function topCard(top) {
 
 // ---------- Résultat des impressions ----------
 
+/** Grammes et part d'un résultat, sous son titre ; un tiret si la bobine n'en a pas. */
+const resultCell = (title, x, total) => h("span", { class: "print-figures spool-result num" }, h("span", { class: "visually-hidden" }, title),
+  x.count ? [h("strong", {}, weight(x.grams)), h("span", { class: "muted" }, shareText(x.grams, total))] : h("span", { class: "muted" }, "–"));
+
 function printSpoolRow(s) {
   const all = allPrints(s), total = all.grams, count = printCount(all.count);
   return h("li", { class: "row" }, s.color_hex ? swatch(s.color_hex, "dot", s.translucent) : null,
     h("span", { class: "row-main" },
       s.spool_id ? h("a", { class: "row-title", href: `#/bobine/${s.spool_id}` }, `${s.label} (n° ${s.spool_id})`) : h("span", { class: "row-title" }, `${s.label} (supprimée)`),
-      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : s.sans_reponse.count ? count : `${count}, aucune ratée`, ` · ${weight(total)}`)),
-    h("span", { class: "print-figures num" }, h("strong", {}, weight(s.ratee.grams)), h("span", { class: "muted" }, shareText(s.ratee.grams, total))));
+      h("span", { class: "row-sub" }, s.ratee.count ? `${failedCount(s.ratee.count)} sur ${count}` : s.sans_reponse.count ? count : `${count}, aucune ratée`, ` · ${weight(total)}`,
+        otherResults(s).flatMap((text) => [" · ", text]))),
+    resultCell("Réussi", s.reussie, total), resultCell("Raté", s.ratee, total));
 }
 
 function printsCard(p) {
@@ -409,8 +414,9 @@ function printsCard(p) {
     h("h2", {}, "Résultat des impressions"),
     any ? resultRows(p) : h("p", { class: "muted" }, "Aucune impression dans la période."),
     any ? h("details", { class: "fold" }, h("summary", {}, `Détail par bobine (${p.spools.length})`),
-      h("ul", { class: "list" }, p.spools.map(printSpoolRow)),
-      h("p", { class: "hint" }, "À droite : ce qui a été raté, et sa part dans ce que la bobine a imprimé.")) : null,
+      h("div", { class: "row spool-results-head", "aria-hidden": "true" }, h("span", { class: "row-main" }),
+        h("span", { class: "spool-result good" }, "Réussi"), h("span", { class: "spool-result bad" }, "Raté")),
+      h("ul", { class: "list" }, p.spools.map(printSpoolRow))) : null,
     explain("D'où viennent ces chiffres ?", "Part des grammes retirés pour des impressions. Une impression arrêtée est toujours ratée ; "
       + "choisissez le résultat des autres dans Impressions ou sur la fiche de la bobine."),
     h("a", { class: "text-link", href: "#/impressions" }, "Toutes les impressions"));

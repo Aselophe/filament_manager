@@ -2385,7 +2385,15 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     const stats = page.locator("section.card", { has: page.locator("h2", { hasText: "Résultat des impressions" }) });
     await stats.getByText(/Détail par bobine/).click();
     const mine = stats.locator("li.row", { hasText: `n° ${s.id})` });
-    assert.match(await mine.innerText(), /1 ratée sur 3 impressions.*250 g.*50 g.*20 %/s);
+    assert.match(await mine.innerText(), /1 ratée sur 3 impressions.*250 g.*50 g de test.*Réussi.*150 g.*60 %.*Raté.*50 g.*20 %/s);
+    const head = stats.locator(".spool-results-head"); // titres écrits une fois, juste au-dessus de leur colonne
+    assert.equal(await head.count(), 1);
+    for (const [i, title] of ["Réussi", "Raté"].entries()) {
+      const [a, b] = [await head.getByText(title, { exact: true }).boundingBox(), await mine.locator(".spool-result").nth(i).boundingBox()];
+      assert.ok(Math.abs(a.x + a.width - b.x - b.width) < 1, `${title} : ${a.x + a.width} / ${b.x + b.width}`);
+    }
+    const never = stats.locator("li.row", { hasText: "aucune ratée" }).first(); // rien de raté : un tiret
+    assert.equal((await never.locator(".spool-result").nth(1).innerText()).replace("Raté", "").trim(), "–");
     if (SHOTS) await stats.screenshot({ path: join(SHOTS, "compta-ratees-390.png") });
     // graphique : barre affichée au départ, à cacher
     const chart = page.locator("section.chart-card");

@@ -74,6 +74,10 @@ export const RESULT_ROWS = [["reussie", "Réussies", "used"], ["defauts", "Avec 
 export const allPrints = (figures) => Object.keys(figures).filter((k) => RESULT_ROWS.some(([r]) => r === k)).reduce((t, k) => ({ count: t.count + figures[k].count, grams: t.grams + figures[k].grams }),
   { count: 0, grams: 0 });
 
+/** Ce qui n'est ni réussi ni raté, s'il y en a : « 20 g sans réponse ». */
+export const otherResults = (figures) => [[UNANSWERED, "sans réponse"], ["defauts", "avec défauts"], ["test", "de test"]]
+  .filter(([k]) => figures[k].grams).map(([k, label]) => `${weight(figures[k].grams)} ${label}`);
+
 /** « 12 impressions · 340 g · 7.50 CHF » : ensemble, ou un seul résultat (`only`) ; `ignored` : impressions ignorées en plus. */
 export function totalText(figures, only = "", ignored = 0) {
   const parts = only ? [figures[only]] : Object.values(figures);
