@@ -6,7 +6,7 @@ import { grams } from "./format.js";
 import { icon } from "./icons.js";
 import { cameraView } from "./print-camera.js";
 import { kLink } from "./print-k.js";
-import { picture } from "./print-picture.js";
+import { openPicture } from "./print-picture.js";
 import { duration, SPEEDS } from "./print-trace.js";
 import { h, swatch, toast, whileBusy } from "./ui.js";
 
@@ -158,7 +158,7 @@ function printerBlock(l, refresh, camera, detailed, redraw) {
     isPrinting(l) && l.progress !== null ? h("span", { class: "num strong live-percent" }, `${Math.round(l.progress)} %`) : null),
   isPrinting(l) && l.progress !== null ? progressBar(l.progress) : null];
   return h("div", { class: "live-block" },
-    h("div", { class: "print-top" }, picture(l.picture), h("div", { class: "print-top-text" }, head)),
+    h("div", { class: "print-top" }, openPicture(l.picture, l.name || l.printer), h("div", { class: "print-top-text" }, head)),
     figures(l, detailed),
     camera ? camera.el : null,
     l.uses.length ? h("ul", { class: "live-uses" }, l.uses.map((u) => h("li", { class: u.label ? "linked" : null },
@@ -242,6 +242,7 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
     if (!cameras.has(l.camera)) cameras.set(l.camera, cameraView(l.camera));
     return cameras.get(l.camera);
   };
+  const cameraFull = () => Boolean(document.querySelector("dialog.viewer .live-camera")); // redessiner la reprendrait
   const mark = () => {
     showTrays(root, seen);
     showHumidity(root, live);
@@ -265,11 +266,11 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
     const ids = (p) => [...p.pending, ...p.recent].map((x) => `${x.id}${x.status}`).join();
     const timer = setInterval(async () => {
       if (!holder.isConnected) { clearInterval(timer); return; } // autre page, ou page redessinée
-      if (document.hidden) return;
+      if (document.hidden || cameraFull()) return;
       try {
         const before = JSON.stringify(live);
         const [next, now] = await Promise.all([api.get("api/prints/live"), api.get("api/prints")]);
-        if (!holder.isConnected) return;
+        if (!holder.isConnected || cameraFull()) return;
         live = next;
         if ((ids(now) !== ids(prints) || placed(live) !== shown) && !busy(root)) { clearInterval(timer); await refresh(); return; }
         if (JSON.stringify(live) !== before || live.some(isPrinting)) draw(); // le temps restant avance aussi

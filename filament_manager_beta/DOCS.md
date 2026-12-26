@@ -80,6 +80,9 @@ seulement comment est la pièce. Ce que chaque imprimante donne :
   Pendant le direct, un compteur avance avec la vidéo ; si elle se fige, « Image arrêtée » s'affiche et la connexion reprend seule. Ce que Home Assistant n'a pas n'est pas affiché : pour l'image, l'imprimante a parfois besoin d'une clé USB ou
   d'une carte ; pour la caméra d'une X1, H2, P2S ou X2D, activez dans l'imprimante l'accès à la vidéo sur le réseau local
   (« LAN Mode Liveview »).
+- **Plein écran** : touchez l'image du modèle ou la photo de fin, ou l'icône dans le coin de la caméra. La croix referme. Sur un
+  téléphone tenu droit, une image en largeur est tournée : couchez le téléphone. Sur iPhone, l'image remplit l'application
+  plutôt que l'écran entier.
 - **Photo de fin** (Bambu Lab, avec ha-bambulab) : dès que l'impression finit ou s'arrête, l'application garde ce que montre la caméra.
   La photo aide à dire si la pièce est réussie, et reste dans l'historique ; elle suit les mêmes durées que les images. Rien n'est
   envoyé à l'imprimante : si la lumière du caisson est éteinte, il n'y a pas de photo. L'application réessaie pendant deux minutes.

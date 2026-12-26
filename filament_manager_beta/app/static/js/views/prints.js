@@ -11,7 +11,7 @@ import { printName, printsCard } from "../print-card.js";
 import { fixButtons, undoButton } from "../print-fix.js";
 import { printNotes } from "../print-notes.js";
 import { kLink } from "../print-k.js";
-import { endPhoto, picture } from "../print-picture.js";
+import { endPhoto, openPicture, picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { reuseButton } from "../print-reuse.js";
 import { notedText, usedItems } from "../print-trace.js";
@@ -80,6 +80,7 @@ function historyRow(p, several, refresh, marked, open = false) {
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
     own.text,
+    openPicture(p.picture, printText(p), true),
     endPhoto(p.photo, printText(p)),
     figureList(usedItems(p.conditions, p.start, p.minutes)),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },

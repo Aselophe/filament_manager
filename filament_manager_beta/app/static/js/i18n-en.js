@@ -1296,6 +1296,8 @@ export const EN = {
   "Début": "Start", "Début {0}": "Started {0}", "Début hier {0}": "Started yesterday {0}", "Début le {0}": "Started on {0}",
   "Reste ≈ {0}": "≈ {0} left", "Temps d'impression": "Print time", "≈ {0} imprimés": "≈ {0} printed",
   "Photo de fin": "End photo", "Agrandir la photo de la pièce": "Enlarge the photo of the part",
+  "Plein écran": "Full screen", "Voir l'image en plein écran": "View the picture in full screen", "Image de la pièce": "Picture of the part",
+  "Voir la caméra en plein écran": "View the camera in full screen",
   "Photo de la pièce à la fin de l'impression": "Photo of the part at the end of the print",
   "Noter la valeur K": "Enter the K value", "Noter la valeur K : {0}": "Enter the K value: {0}", "Valeur K": "K value", "Valeur K notée": "K value saved",
   "Votre imprimante ne la donne pas à Home Assistant. Elle est gardée avec cette impression, et pour ce filament.":
