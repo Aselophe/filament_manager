@@ -3,6 +3,7 @@
 import { api } from "./api.js";
 import { colorButtons, colorPair } from "./color-doubt.js";
 import { grams } from "./format.js";
+import { viewerClosed, viewerOpen } from "./fullscreen.js";
 import { icon } from "./icons.js";
 import { cameraView } from "./print-camera.js";
 import { kLink } from "./print-k.js";
@@ -242,7 +243,6 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
     if (!cameras.has(l.camera)) cameras.set(l.camera, cameraView(l.camera));
     return cameras.get(l.camera);
   };
-  const cameraFull = () => Boolean(document.querySelector("dialog.viewer .live-camera")); // redessiner la reprendrait
   const mark = () => {
     showTrays(root, seen);
     showHumidity(root, live);
@@ -251,7 +251,13 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
     for (const el of root.querySelectorAll("[data-place]")) el.classList.toggle("feeding", active.has(el.dataset.place));
   };
   const reload = async () => { live = await api.get("api/prints/live"); draw(); };
+  let waiting = false;
   const draw = () => {
+    if (viewerOpen()) { // redessiner reprendrait la caméra : à la fermeture
+      if (!waiting) viewerClosed().then(() => { waiting = false; draw(); });
+      waiting = true;
+      return;
+    }
     const card = liveCard(live, reload, hint, cameraOf, !withCamera, refresh);
     const focused = holder.contains(document.activeElement) ? document.activeElement : null;
     holder.replaceChildren(...(card ? [card] : []));
@@ -266,11 +272,11 @@ export function livePart(root, live, prints, refresh, { hint = null, withCamera 
     const ids = (p) => [...p.pending, ...p.recent].map((x) => `${x.id}${x.status}`).join();
     const timer = setInterval(async () => {
       if (!holder.isConnected) { clearInterval(timer); return; } // autre page, ou page redessinée
-      if (document.hidden || cameraFull()) return;
+      if (document.hidden || viewerOpen()) return;
       try {
         const before = JSON.stringify(live);
         const [next, now] = await Promise.all([api.get("api/prints/live"), api.get("api/prints")]);
-        if (!holder.isConnected || cameraFull()) return;
+        if (!holder.isConnected || viewerOpen()) return;
         live = next;
         if ((ids(now) !== ids(prints) || placed(live) !== shown) && !busy(root)) { clearInterval(timer); await refresh(); return; }
         if (JSON.stringify(live) !== before || live.some(isPrinting)) draw(); // le temps restant avance aussi

@@ -2856,7 +2856,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     const old = { id: 903, name: "Couvercle", printer: "X2D", status: "retiree", ended_at: `${YEAR}-01-02T10:00:00`, completed: true, manual: false, auto: false,
       can_undo: true, removed_g: 5, cost_cents: null, result: "reussie", picture: "api/prints/903/picture?v=1", photo: "api/prints/903/photo?v=1", conditions: null,
       lines: [{ id: 1, place: null, grams: 5, removed_g: 5, spool_id: null, label: null, color_hex: null }] };
-    let asked = 0, works = true;
+    let asked = 0;
     await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
     await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
     await own.route("**/api/prints/history*", async (r) => {
@@ -2865,7 +2865,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     });
     await own.route("**/picture?*", (r) => r.fulfill(svg(300, 300, "#d32f2f")));
     await own.route("**/photo?*", (r) => r.fulfill(svg(960, 540, "#1e60d0")));
-    await own.route("**/api/prints/live/1/camera?*", (r) => (works ? r.fulfill(svg(960, 540, "#888")) : r.fulfill({ status: 404 })));
+    await own.route("**/api/prints/live/1/camera?*", (r) => r.fulfill(svg(960, 540, "#888")));
     await own.route("**/api/prints/live/1/camera/webrtc", (r) => r.fulfill({ status: 404, json: { detail: "non" } }));
     await own.route("**/api/prints/live/1/camera/stream", (r) => { asked++; return r.fulfill({ json: { url: "api/prints/live/1/camera/stream/playlist.m3u8" } }); });
     await own.route("**/api/prints/live/1/camera/stream/*", (r) => r.fulfill({ path: join(ROOT, "tests/e2e/live-video", new URL(r.request().url()).pathname.split("/").pop()) }));
@@ -2975,6 +2975,49 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
       await tick(31_000);
       assert.match(await own.locator(".live-percent").innerText(), /^50/); // la page reprend
       assert.equal(await own.locator(".live-camera").count(), 1);
+      // page déjà en train d'être relue quand la caméra s'ouvre : après une réponse, puis pour une impression finie
+      works = true;
+      await tick(31_000);
+      const full = own.getByRole("button", { name: "Voir la caméra en plein écran" }), camera = await own.locator(".live-camera").elementHandle();
+      const back = async () => {
+        assert.equal(await viewer.locator(".camera-view").isVisible(), true);
+        await viewer.getByRole("button", { name: "Fermer" }).click();
+        await viewer.waitFor({ state: "detached" });
+        await tick(100);
+      };
+      let release;
+      live.doubts = [{ key: "a", kind: "matiere", code: "AMS1-1", place: "AMS 1 · 1", label: "PLA", seen_type: "PETG" }];
+      await tick(31_000);
+      await own.route("**/api/prints/doubts/ok", (r) => r.fulfill({ json: { ok: true } }));
+      await own.route("**/api/prints/live", async (r) => { await new Promise((done) => { release = done; }); return r.fulfill({ json: [live] }); });
+      await own.getByRole("button", { name: "C'est normal" }).click();
+      for (let i = 0; !release && i < 50; i++) await own.waitForTimeout(50);
+      await full.click();
+      live.doubts = [];
+      release();
+      await own.waitForTimeout(300);
+      await back();
+      assert.equal(await camera.evaluate((e) => e.isConnected), true);
+      assert.equal(await own.getByRole("button", { name: "C'est normal" }).count(), 0); // relue à la fermeture
+      await own.unroute("**/api/prints/live");
+      await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+      release = null;
+      await own.route("**/api/prints/history*", async (r) => { await new Promise((done) => { release = done; }); return r.continue(); }, { times: 1 });
+      await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [{ id: 999, status: "retiree" }] } }));
+      await tick(31_000);
+      for (let i = 0; !release && i < 50; i++) await own.waitForTimeout(50);
+      await full.click();
+      release();
+      await own.waitForTimeout(300);
+      await back();
+      await own.locator(".live-camera .camera-view").waitFor();
+      assert.equal(await own.locator(".live-camera").count(), 1);
+      // fermée et rouverte aussitôt : la sortie de la première ne ferme pas la seconde
+      await full.click();
+      await own.waitForFunction(() => document.fullscreenElement);
+      await own.evaluate(() => { document.querySelector(".viewer-close").click(); document.querySelector(".camera-full").click(); });
+      await own.waitForTimeout(500);
+      await back();
     } finally { await own.close(); }
   });
 

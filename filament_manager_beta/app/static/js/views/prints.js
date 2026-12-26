@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
 import { clearFilters } from "../facet-menus.js";
 import { facetOptions, foldColor, matchesFacets, pruneFacets } from "../facets.js";
+import { viewerClosed, viewerOpen } from "../fullscreen.js";
 import { filterPills } from "../filter-pills.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
@@ -98,8 +99,14 @@ function historyRow(p, several, refresh, marked, open = false) {
 
 export async function render(root, _params, query = {}) {
   const refresh = async () => {
-    const y = window.scrollY, page = h("div", {});
-    await fill(page);
+    let page;
+    do { // la caméra ouverte en plein écran pendant ce temps garderait la page d'avant
+      await viewerClosed();
+      page = h("div", {});
+      await fill(page);
+    } while (viewerOpen());
+    if (!root.isConnected) return; // page quittée
+    const y = window.scrollY;
     root.replaceChildren(...page.childNodes);
     delete root.dataset.touched; // plus rien de tapé dans une impression à valider
     window.scrollTo(0, y);

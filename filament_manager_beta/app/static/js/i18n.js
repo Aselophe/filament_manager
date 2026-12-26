@@ -96,7 +96,7 @@ function translateCore(core, depth) {
 
 // ---------- Application à la page ----------
 
-const ATTRS = ["placeholder", "aria-label", "title", "data-label"];
+const ATTRS = ["placeholder", "alt", "aria-label", "title", "data-label"];
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE"]);
 
 function skipped(el) {

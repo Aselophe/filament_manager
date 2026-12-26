@@ -61,6 +61,7 @@ export function cameraView(url) {
     const resume = () => { if (!video.hidden && video.paused) video.play().catch(() => {}); }; // déplacée, une vidéo peut s'arrêter
     el.replaceWith(place);
     fullView("Caméra", el, { wide: true, onclose: () => {
+      if (!place.isConnected) return; // page quittée
       place.replaceWith(el);
       resume();
       setTimeout(() => fullButton.focus({ preventScroll: true })); // une fois la fenêtre fermée
