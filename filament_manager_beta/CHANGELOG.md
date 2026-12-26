@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.8.5-beta.1
+
+- Plein écran : touchez l'image du modèle, la photo de fin ou une photo de bobine pour la voir sur tout l'écran. La caméra a son bouton
+  dans le coin, et le direct continue sans se reconnecter.
+- Sur un téléphone tenu droit, la caméra et les photos en largeur sont tournées pour remplir l'écran.
+- Historique : une ligne dépliée montre aussi l'image du modèle en plus grand.
+
 ## 0.8.4-beta.1
 
 - « Mettre une bobine » : nouveau filtre tout en haut, « Toutes », « Entamées » ou « Neuves ».

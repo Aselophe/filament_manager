@@ -21,6 +21,8 @@ const PATHS = {
   supprimer: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
   humidite: "M12 3.5s6 6.3 6 10.7a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5z",
   retirer: "M5 12h14",
+  fermer: "M6 6l12 12M18 6 6 18",
+  "plein-ecran": "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   scanner: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8",
 };
 

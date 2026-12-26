@@ -12,7 +12,8 @@ import { lotSummary } from "../lot.js";
 import { emptyCheck } from "../empty-check.js";
 import { estimateLine } from "../print-estimate.js";
 import { minusControls } from "../minus.js";
-import { picture } from "../print-picture.js";
+import { fullIcon, fullImage } from "../fullscreen.js";
+import { endPhoto, openPicture } from "../print-picture.js";
 import { quickPrint } from "../quick-print.js";
 import { printNotes } from "../print-notes.js";
 import { resultRows, resultSelect, weight } from "../print-results.js";
@@ -674,7 +675,7 @@ function printsCard({ prints, open, reload }) {
     resultRows(prints),
     h("details", { class: "fold", open: open.prints, ontoggle: (e) => { open.prints = e.currentTarget.open; } },
       h("summary", {}, `Voir les impressions (${prints.prints.length})`),
-      h("ul", { class: "list" }, prints.prints.map((p) => [p, printNotes(p)]).map(([p, own]) => h("li", { class: "row item-row" }, picture(p.picture || p.photo),
+      h("ul", { class: "list" }, prints.prints.map((p) => [p, printNotes(p)]).map(([p, own]) => h("li", { class: "row item-row" }, openPicture(p.picture, p.name || "Impression sans nom") || endPhoto(p.photo, p.name || "Impression sans nom", true),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name ? h("span", { translate: "no" }, p.name) : "Impression sans nom"), own.marks,
           h("span", { class: "row-sub" }, dateTimeFr(p.ended_at), " · ", weight(p.grams),
             p.completed ? null : [" · ", h("span", { class: "print-ratee" }, "Arrêtée : ratée")])),
@@ -763,8 +764,8 @@ function photosCard({ spool: s, photos, reload }) {
     h("h2", {}, "Photos"),
     photos.length
       ? h("div", { class: "photos" }, photos.map((p) => h("figure", { class: "photo" },
-        h("a", { href: p.url, target: "_blank", rel: "noopener" },
-          h("img", { src: p.url, alt: `Photo de la bobine n° ${s.id}`, loading: "lazy" })),
+        h("button", { type: "button", class: "photo-open", title: "Plein écran", onclick: () => fullImage(`Photo de la bobine n° ${s.id}`, p.url, `Photo de la bobine n° ${s.id}`) },
+          h("img", { src: p.url, alt: `Photo de la bobine n° ${s.id}`, loading: "lazy" }), fullIcon()),
         h("button", { type: "button", class: "btn small danger", onclick: async () => {
           if (!(await confirmBox("Supprimer cette photo ?", "Supprimer", true))) return;
           await attempt(async () => {

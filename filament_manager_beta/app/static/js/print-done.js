@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { dateTimeFr, grams } from "./format.js";
 import { countedLines, fixButtons } from "./print-fix.js";
 import { printNotes } from "./print-notes.js";
-import { endPhoto, picture } from "./print-picture.js";
+import { endPhoto, openPicture } from "./print-picture.js";
 import { RESULTS, resultLabel } from "./print-results.js";
 import { h, toast, whileBusy } from "./ui.js";
 
@@ -37,7 +37,7 @@ export function doneBlock(p, title, several, refresh) {
     : [h("button", { type: "button", class: "btn", onclick: () => answer("seen", {}) }, "OK")];
   const used = p.lines.filter((l) => l.removed_g), fixes = fixButtons(p, refresh), own = printNotes(p);
   return h("div", { class: "print-done", role: "group", "aria-labelledby": name },
-    h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" },
+    h("div", { class: "print-top" }, openPicture(p.picture, p.name || "Impression sans nom"), h("div", { class: "print-top-text" },
       h("h3", { class: "print-name", id: name }, title), own.marks,
       h("p", { class: "print-taken" }, takenText(p)),
       used.length > 1 ? h("p", { class: "muted" }, used.map((l) => `${l.label} : ${grams(l.removed_g)}`).join(" · ")) : null,

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { chf, dateTimeFr, grams } from "../format.js";
 import { clearFilters } from "../facet-menus.js";
 import { facetOptions, foldColor, matchesFacets, pruneFacets } from "../facets.js";
+import { viewerClosed, viewerOpen } from "../fullscreen.js";
 import { filterPills } from "../filter-pills.js";
 import { emptyState } from "../icons.js";
 import { currentLang } from "../i18n.js";
@@ -11,7 +12,7 @@ import { printName, printsCard } from "../print-card.js";
 import { fixButtons, undoButton } from "../print-fix.js";
 import { printNotes } from "../print-notes.js";
 import { kLink } from "../print-k.js";
-import { endPhoto, picture } from "../print-picture.js";
+import { endPhoto, openPicture, picture } from "../print-picture.js";
 import { openNoteDialog } from "../print-note.js";
 import { reuseButton } from "../print-reuse.js";
 import { notedText, usedItems } from "../print-trace.js";
@@ -80,6 +81,7 @@ function historyRow(p, several, refresh, marked, open = false) {
       p.status === "ignoree" ? null : h("span", { class: "print-figures num" }, h("strong", {}, grams(p.removed_g)),
         h("span", { class: "muted" }, p.cost_cents === null ? "prix inconnu" : chf(p.cost_cents)))),
     own.text,
+    openPicture(p.picture, printText(p), true),
     endPhoto(p.photo, printText(p)),
     figureList(usedItems(p.conditions, p.start, p.minutes)),
     h("ul", { class: "list" }, (used.length ? used : p.lines).map((l) => h("li", { class: "row" },
@@ -97,8 +99,14 @@ function historyRow(p, several, refresh, marked, open = false) {
 
 export async function render(root, _params, query = {}) {
   const refresh = async () => {
-    const y = window.scrollY, page = h("div", {});
-    await fill(page);
+    let page;
+    do { // la caméra ouverte en plein écran pendant ce temps garderait la page d'avant
+      await viewerClosed();
+      page = h("div", {});
+      await fill(page);
+    } while (viewerOpen());
+    if (!root.isConnected) return; // page quittée
+    const y = window.scrollY;
     root.replaceChildren(...page.childNodes);
     delete root.dataset.touched; // plus rien de tapé dans une impression à valider
     window.scrollTo(0, y);

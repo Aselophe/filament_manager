@@ -5,7 +5,7 @@ import { dateTimeFr, grams } from "./format.js";
 import { doneBlock } from "./print-done.js";
 import { linesEditor, usableSpools } from "./print-lines.js";
 import { printNotes } from "./print-notes.js";
-import { endPhoto, picture } from "./print-picture.js";
+import { endPhoto, openPicture } from "./print-picture.js";
 import { plainLine } from "./print-plain.js";
 import { resultChoice } from "./print-results.js";
 import { errorLine, h, toast, whileBusy } from "./ui.js";
@@ -83,7 +83,7 @@ function printBlock(p, spools, several, refresh) {
   const own = printNotes(p);
   const form = h("form", { class: "print-block", novalidate: true, oninput: () => { form.dataset.edited = ""; },
     onsubmit: (e) => { e.preventDefault(); send(); } },
-  h("div", { class: "print-top" }, picture(p.picture), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)), own.marks,
+  h("div", { class: "print-top" }, openPicture(p.picture, p.name || "Impression sans nom"), h("div", { class: "print-top-text" }, h("h3", { class: "print-name" }, printName(p)), own.marks,
   h("p", { class: "muted print-when" }, p.completed ? "Impression terminée" : "Impression arrêtée : ratée",
     several && p.printer ? [" · ", h("span", { translate: "no" }, p.printer)] : null, " · ", dateTimeFr(p.ended_at),
     p.completed || p.total_g === null ? null : [" · ", h("strong", {}, "estimé")]))),

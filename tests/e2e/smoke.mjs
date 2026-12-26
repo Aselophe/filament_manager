@@ -61,6 +61,7 @@ const STORAGE = existsSync(join(ROOT, ADDON, "app/services/print_retention.py"))
 const USE_CHART = existsSync(join(ROOT, ADDON, "app/static/js/use-chart.js"));
 const PICK_FILTERS = existsSync(join(ROOT, ADDON, "app/static/js/pick-filters.js"));
 const STORE_DOUBT = readFileSync(join(ROOT, ADDON, "app/static/js/print-live.js"), "utf8").includes("Ranger la bobine");
+const FULL = existsSync(join(ROOT, ADDON, "app/static/js/fullscreen.js"));
 const QUALITY = existsSync(join(ROOT, ADDON, "app/static/js/explain.js"));
 // mots changés par la bêta 0.7.31 : le module normal garde les anciens jusqu'à la prochaine version officielle
 const NEW_WORDS = { "Référence": "Filament", "Références": "Filaments", "référence": "filament", "Une référence": "Un filament",
@@ -2843,6 +2844,183 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     } finally { await own.close(); }
   });
 
+  step("(dq) plein écran : image du modèle, photo de fin et caméra, qui continue sans se reconnecter", async () => {
+    if (!FULL) return; // bêta
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", hasTouch: true, isMobile: true });
+    const own = await context.newPage();
+    own.setDefaultTimeout(8000);
+    const svg = (w, h_, color) => ({ contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h_}"><rect x="10%" y="10%" width="80%" height="80%" fill="${color}"/></svg>` });
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
+      humidity: {}, picture: "api/prints/live/1/picture?v=1", camera: "api/prints/live/1/camera" };
+    const old = { id: 903, name: "Couvercle", printer: "X2D", status: "retiree", ended_at: `${YEAR}-01-02T10:00:00`, completed: true, manual: false, auto: false,
+      can_undo: true, removed_g: 5, cost_cents: null, result: "reussie", picture: "api/prints/903/picture?v=1", photo: "api/prints/903/photo?v=1", conditions: null,
+      lines: [{ id: 1, place: null, grams: 5, removed_g: 5, spool_id: null, label: null, color_hex: null }] };
+    let asked = 0;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
+    await own.route("**/api/prints/history*", async (r) => {
+      const json = await (await r.fetch()).json();
+      return r.fulfill({ json: { ...json, prints: [old] } });
+    });
+    await own.route("**/picture?*", (r) => r.fulfill(svg(300, 300, "#d32f2f")));
+    await own.route("**/photo?*", (r) => r.fulfill(svg(960, 540, "#1e60d0")));
+    await own.route("**/api/prints/live/1/camera?*", (r) => r.fulfill(svg(960, 540, "#888")));
+    await own.route("**/api/prints/live/1/camera/webrtc", (r) => r.fulfill({ status: 404, json: { detail: "non" } }));
+    await own.route("**/api/prints/live/1/camera/stream", (r) => { asked++; return r.fulfill({ json: { url: "api/prints/live/1/camera/stream/playlist.m3u8" } }); });
+    await own.route("**/api/prints/live/1/camera/stream/*", (r) => r.fulfill({ path: join(ROOT, "tests/e2e/live-video", new URL(r.request().url()).pathname.split("/").pop()) }));
+    const viewer = own.locator("dialog.viewer"), shut = viewer.getByRole("button", { name: "Fermer" });
+    const real = () => own.evaluate(() => Boolean(document.fullscreenElement));
+    const closed = async () => { await viewer.waitFor({ state: "detached" }); await own.waitForFunction(() => !document.fullscreenElement); };
+    const size = async (sel) => { const b = await viewer.locator(sel).boundingBox(); return [Math.round(b.width), Math.round(b.height)]; };
+    const shot = async (name) => { if (SHOTS) await own.screenshot({ path: join(SHOTS, `plein-ecran-${name}.png`) }); };
+    try {
+      // accueil : l'image s'ouvre, sans suivre le lien de la carte
+      await own.goto(`${BASE}/#/`);
+      await own.locator(".live .print-picture").waitFor();
+      await shot("accueil");
+      await own.locator(".live").getByRole("button", { name: "Voir l'image en plein écran" }).click();
+      await own.waitForFunction(() => document.fullscreenElement);
+      assert.match(own.url(), /#\/$/);
+      assert.equal((await size("img"))[0], await own.evaluate(() => innerWidth));
+      await shot("dessin");
+      await shut.click();
+      await closed();
+      // Impressions : photo en largeur, tournée sur un téléphone tenu droit, droite s'il est couché
+      await own.goto(`${BASE}/#/impressions`);
+      const row = own.locator(".print-history", { hasText: "Couvercle" });
+      await row.locator("summary").click();
+      await row.getByRole("button", { name: "Voir l'image en plein écran" }).waitFor();
+      await own.waitForFunction(() => document.querySelector(".end-photo img").naturalWidth > 0);
+      await row.locator(".end-photo").scrollIntoViewIfNeeded();
+      await shot("historique");
+      await row.getByRole("button", { name: "Agrandir la photo de la pièce" }).click();
+      await viewer.locator(".viewer-stage.wide").waitFor();
+      const turned = () => viewer.locator(".viewer-media").evaluate((m) => getComputedStyle(m).transform !== "none");
+      assert.equal(await turned(), true);
+      assert.ok((await size(".viewer-media"))[1] > 700);
+      await shot("photo");
+      await own.setViewportSize({ width: 844, height: 390 });
+      await own.waitForFunction(() => getComputedStyle(document.querySelector(".viewer-media")).transform === "none");
+      await own.setViewportSize({ width: 390, height: 844 });
+      await own.evaluate(() => document.exitFullscreen()); // « retour » d'Android
+      await closed();
+      // caméra : le même direct, dans la page puis en plein écran, et retour
+      await own.getByRole("button", { name: "Voir en direct" }).click();
+      await own.getByRole("button", { name: /^En direct/ }).waitFor();
+      const video = await own.locator(".camera-view video").elementHandle();
+      const holds = await own.locator(".live-holder").evaluate((e) => e.offsetHeight);
+      await own.getByRole("button", { name: "Voir la caméra en plein écran" }).click();
+      await viewer.locator(".camera-view video").waitFor();
+      assert.equal(await own.locator(".live-holder").evaluate((e) => e.offsetHeight), holds); // la page ne bouge pas derrière
+      const from = await video.evaluate((v) => v.currentTime);
+      await own.waitForFunction(([v, t]) => v.currentTime > t + 0.3 && !v.paused, [video, from]);
+      assert.equal(await turned(), true);
+      assert.deepEqual(await size(".camera-frame"), await size(".viewer-stage")); // rien de coupé, badge compris
+      await own.waitForTimeout(400); // apparition finie
+      await shot("camera");
+      await shut.click();
+      await closed();
+      await own.locator(".live-holder .camera-view video").waitFor();
+      await own.waitForFunction(() => document.activeElement.className === "camera-full");
+      await own.waitForFunction(([v, t]) => v.isConnected && !v.paused && v.currentTime > t + 0.6, [video, from]);
+      assert.equal(asked, 1);
+      // page quittée en plein écran : fenêtre fermée
+      await own.getByRole("button", { name: "Voir la caméra en plein écran" }).click();
+      await viewer.waitFor();
+      await own.evaluate(() => { location.hash = "#/bobines"; });
+      await closed();
+      await own.locator("h1", { hasText: "Bobines" }).waitFor();
+      // sans le plein écran du navigateur (iPhone) : toute la fenêtre
+      await own.evaluate(() => { Element.prototype.requestFullscreen = undefined; location.hash = "#/impressions"; });
+      await own.getByRole("button", { name: "Voir la caméra en plein écran" }).click();
+      await viewer.waitFor();
+      assert.equal(await real(), false);
+      assert.deepEqual(await size(".viewer-stage"), await own.evaluate(() => [innerWidth, innerHeight]));
+      await own.keyboard.press("Escape");
+      await closed();
+      assert.ok(await own.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } finally { await context.close(); }
+  });
+
+  step("(dr) caméra en plein écran : la page relue derrière ne la reprend pas, une caméra muette est dite", async () => {
+    if (!FULL) return; // bêta
+    const own = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "fr-FR" });
+    own.setDefaultTimeout(5000);
+    const live = { printer_id: 1, printer: "X2D", status: "printing", name: "Casque de moto", progress: 34, active: null, short: [], doubts: [], trays: {}, uses: [],
+      humidity: {}, picture: null, camera: "api/prints/live/1/camera" };
+    let works = true;
+    await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+    await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [] } }));
+    await own.route("**/api/prints/live/1/camera?*", (r) => (works ? r.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#888"/></svg>' }) : r.fulfill({ status: 404 })));
+    await own.clock.install();
+    const tick = async (ms) => { await own.clock.runFor(ms); await own.waitForTimeout(200); };
+    const viewer = own.locator("dialog.viewer");
+    try {
+      await own.goto(`${BASE}/#/impressions`);
+      await own.locator("h1", { hasText: "Impressions" }).waitFor();
+      await tick(100);
+      await own.getByRole("button", { name: "Voir la caméra en plein écran" }).click();
+      await viewer.locator(".camera-view img").waitFor();
+      if (SHOTS) await own.screenshot({ path: join(SHOTS, "plein-ecran-camera-pc.png") });
+      live.progress = 50;
+      await tick(31_000);
+      assert.equal(await viewer.locator(".camera-view img").isVisible(), true);
+      works = false;
+      await tick(11_000);
+      await viewer.getByText("La caméra ne répond pas pour l'instant.").waitFor();
+      await viewer.getByRole("button", { name: "Fermer" }).click();
+      await viewer.waitFor({ state: "detached" });
+      await tick(31_000);
+      assert.match(await own.locator(".live-percent").innerText(), /^50/); // la page reprend
+      assert.equal(await own.locator(".live-camera").count(), 1);
+      // page déjà en train d'être relue quand la caméra s'ouvre : après une réponse, puis pour une impression finie
+      works = true;
+      await tick(31_000);
+      const full = own.getByRole("button", { name: "Voir la caméra en plein écran" }), camera = await own.locator(".live-camera").elementHandle();
+      const back = async () => {
+        assert.equal(await viewer.locator(".camera-view").isVisible(), true);
+        await viewer.getByRole("button", { name: "Fermer" }).click();
+        await viewer.waitFor({ state: "detached" });
+        await tick(100);
+      };
+      let release;
+      live.doubts = [{ key: "a", kind: "matiere", code: "AMS1-1", place: "AMS 1 · 1", label: "PLA", seen_type: "PETG" }];
+      await tick(31_000);
+      await own.route("**/api/prints/doubts/ok", (r) => r.fulfill({ json: { ok: true } }));
+      await own.route("**/api/prints/live", async (r) => { await new Promise((done) => { release = done; }); return r.fulfill({ json: [live] }); });
+      await own.getByRole("button", { name: "C'est normal" }).click();
+      for (let i = 0; !release && i < 50; i++) await own.waitForTimeout(50);
+      await full.click();
+      live.doubts = [];
+      release();
+      await own.waitForTimeout(300);
+      await back();
+      assert.equal(await camera.evaluate((e) => e.isConnected), true);
+      assert.equal(await own.getByRole("button", { name: "C'est normal" }).count(), 0); // relue à la fermeture
+      await own.unroute("**/api/prints/live");
+      await own.route("**/api/prints/live", (r) => r.fulfill({ json: [live] }));
+      release = null;
+      await own.route("**/api/prints/history*", async (r) => { await new Promise((done) => { release = done; }); return r.continue(); }, { times: 1 });
+      await own.route("**/api/prints", (r) => r.fulfill({ json: { watching: true, pending: [], recent: [{ id: 999, status: "retiree" }] } }));
+      await tick(31_000);
+      for (let i = 0; !release && i < 50; i++) await own.waitForTimeout(50);
+      await full.click();
+      release();
+      await own.waitForTimeout(300);
+      await back();
+      await own.locator(".live-camera .camera-view").waitFor();
+      assert.equal(await own.locator(".live-camera").count(), 1);
+      // fermée et rouverte aussitôt : la sortie de la première ne ferme pas la seconde
+      await full.click();
+      await own.waitForFunction(() => document.fullscreenElement);
+      await own.evaluate(() => { document.querySelector(".viewer-close").click(); document.querySelector(".camera-full").click(); });
+      await own.waitForTimeout(500);
+      await back();
+    } finally { await own.close(); }
+  });
+
   step("(cv) impression en cours : l'essentiel sur l'accueil, le détail sur la page Impressions", async () => {
     if (!FIGURES) return; // bêta
     const s = await api("POST", "api/spools", { filament_id: petg.id, purchase_date: `${YEAR}-02-01` });
@@ -3086,9 +3264,9 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
     try {
       await open("/impressions");
       const row = (name) => page.locator(".print-history", { hasText: name }).first();
-      await row("Vase").locator(".print-picture").waitFor();
+      await row("Vase").locator(".print-thumb .print-picture").waitFor();
       assert.ok(await row("Vase").locator(".print-dots .swatch").isVisible()); // la couleur reste visible
-      await row("Crochet").locator(".print-picture").waitFor({ state: "detached" });
+      await row("Crochet").locator(".print-thumb .print-picture").waitFor({ state: "detached" });
       assert.ok(await row("Crochet").locator(".print-dots .swatch").isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await open(`/bobine/${s.id}`);

@@ -111,7 +111,7 @@ async function route() {
   if (shownHash !== null) scrollByHash.set(shownHash, window.scrollY);
   const hash = location.hash;
   // une fenêtre restée ouverte (retour arrière du navigateur) se ferme comme sur « Annuler »
-  for (const dlg of document.querySelectorAll("dialog.modal[open]")) dlg.dispatchEvent(new Event("cancel"));
+  for (const dlg of document.querySelectorAll("dialog.modal[open], dialog.viewer[open]")) dlg.dispatchEvent(new Event("cancel"));
   const { path, query } = parseHash();
   const match = ROUTES.map(([re, view, key]) => [re.exec(path), view, key]).find(([m]) => m);
   if (!match) {
