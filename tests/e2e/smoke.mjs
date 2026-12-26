@@ -3223,7 +3223,7 @@ c.execute("INSERT INTO unanswered_prints VALUES (?)", sys.argv[3:])`, at, String
       const row = (name) => page.locator(".print-history", { hasText: name }).first();
       await row("Vase").locator(".print-thumb .print-picture").waitFor();
       assert.ok(await row("Vase").locator(".print-dots .swatch").isVisible()); // la couleur reste visible
-      await row("Crochet").locator(".print-picture").waitFor({ state: "detached" });
+      await row("Crochet").locator(".print-thumb .print-picture").waitFor({ state: "detached" });
       assert.ok(await row("Crochet").locator(".print-dots .swatch").isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await open(`/bobine/${s.id}`);
